@@ -197,10 +197,11 @@ each result already carries its peer and sender keys. `tg.SearchChat` uses
 `messages.search` with the selected peer and the same parsing path. The UI
 debounces the query by 350 ms, ignores responses whose query or scope is no
 longer current, and renders one signal-backed result list.
-Paging keeps a cursor per scope: the `messagesSlice.next_rate`, the last
-message's peer (`offset_peer`) and ID, or the last date when no rate is given.
-New searches bump a sequence so late responses cannot overwrite a newer query;
-the UI appends and de-duplicates pages by peer+message ID.
+Filters map to `InputMessagesFilterEmpty/Photos/Video/Document/URL`. Paging
+keeps a cursor per scope: the `messagesSlice.next_rate`, the last message's peer
+(`offset_peer`) and ID, or the last date when no rate is given. New searches
+bump a sequence so late responses cannot overwrite a newer query or filter; the
+UI appends and de-duplicates pages by peer+message ID.
 
 Opening a result loads context with `messages.getHistory` around the target
 (`OffsetID: target+1`, `AddOffset: -20`) and replaces that history with the
@@ -310,8 +311,8 @@ auth keys.
 - `ui.NewTester` headless tests cover the config page, phone flow, QR screen,
   main chat rendering, Enter-to-send, cached-message load, offline cached
   account preview, settings, manual proxy entry, theme persistence, photo
-  viewer albums, paged global/chat search with jump-to-message, the forward
-  picker, multi-select batch actions and profile editing.
+  viewer albums, paged and filtered global/chat search with jump-to-message,
+  the forward picker, multi-select batch actions and profile editing.
 - `internal/app` tests cover the account metadata file (round trip, `0600`) and
   the fallback self peer used for offline startup.
 - `internal/store` tests round-trip peers, contacts, dialogs, drafts, messages,

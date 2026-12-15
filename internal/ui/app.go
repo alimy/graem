@@ -40,10 +40,10 @@ type Service interface {
 	LoadDialogs()
 	LoadHistory(peer *model.Peer, offsetID, limit int)
 	LoadHistoryAt(peer *model.Peer, targetID int)
-	SearchMessages(query string)
-	SearchMessagesMore(query string)
-	SearchChat(peer *model.Peer, query string)
-	SearchChatMore(peer *model.Peer, query string)
+	SearchMessages(query string, filter model.SearchFilter)
+	SearchMessagesMore(query string, filter model.SearchFilter)
+	SearchChat(peer *model.Peer, query string, filter model.SearchFilter)
+	SearchChatMore(peer *model.Peer, query string, filter model.SearchFilter)
 	SendText(peer *model.Peer, text string, replyTo int) int64
 	SendFile(peer *model.Peer, path, caption string, replyTo int)
 	EditMessage(peer *model.Peer, id int, text string)
@@ -143,6 +143,7 @@ type App struct {
 	viewerScroll      *ui.ScrollState
 	searchOpen        *ui.Signal[bool]
 	searchScope       *ui.Signal[string]
+	searchFilter      *ui.Signal[model.SearchFilter]
 	searchQuery       *ui.Signal[string]
 	searchResults     *ui.Signal[[]*model.Message]
 	searchLoading     *ui.Signal[bool]
@@ -231,6 +232,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		viewerScroll:      ui.NewScrollState(),
 		searchOpen:        ui.NewSignal(false),
 		searchScope:       ui.NewSignal("global"),
+		searchFilter:      ui.NewSignal(model.SearchFilterAll),
 		searchQuery:       ui.NewSignal(""),
 		searchResults:     ui.NewSignalFunc[[]*model.Message](nil, nil),
 		searchLoading:     ui.NewSignal(false),
@@ -1131,6 +1133,7 @@ func (a *App) OnLoggedOut() {
 	a.viewerMsg.Set(nil)
 	a.searchOpen.Set(false)
 	a.searchScope.Set("global")
+	a.searchFilter.Set(model.SearchFilterAll)
 	a.searchQuery.Set("")
 	a.searchPeer = ""
 	a.searchResults.Set(nil)

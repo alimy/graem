@@ -38,6 +38,7 @@ var (
 func (a *App) openGlobalSearch() {
 	a.searchPeer = ""
 	a.searchScope.Set("global")
+	a.searchFilter.Set(model.SearchFilterAll)
 	a.openSearchDialog()
 }
 
@@ -54,6 +55,7 @@ func (a *App) openChatSearch() {
 	}
 	a.searchPeer = peer.Key
 	a.searchScope.Set("chat")
+	a.searchFilter.Set(model.SearchFilterAll)
 	a.searchQuery.Set("")
 	a.searchResults.Set(nil)
 	a.searchDone.Set(true)
@@ -145,20 +147,21 @@ func (a *App) submitSearch() {
 }
 
 func (a *App) runSearch(query string) {
+	filter := a.searchFilter.Peek()
 	if a.searchScope.Peek() == "chat" && a.searchPeer != "" {
 		peer := a.reg.Peer(a.searchPeer)
 		if peer == nil {
-			a.OnChatSearchFailed(a.searchPeer, query, nil, false)
+			a.OnChatSearchFailed(a.searchPeer, query, filter, nil, false)
 			return
 		}
-		a.service.SearchChat(peer, query)
+		a.service.SearchChat(peer, query, filter)
 		return
 	}
-	a.service.SearchMessages(query)
+	a.service.SearchMessages(query, filter)
 }
 
-func (a *App) OnSearchResults(query string, messages []*model.Message, done bool, more bool) {
-	if a.searchScope.Peek() != "global" {
+func (a *App) OnSearchResults(query string, filter model.SearchFilter, messages []*model.Message, done bool, more bool) {
+	if a.searchScope.Peek() != "global" || filter != a.searchFilter.Peek() {
 		return
 	}
 	if strings.TrimSpace(query) != strings.TrimSpace(a.searchQuery.Peek()) {
@@ -167,8 +170,8 @@ func (a *App) OnSearchResults(query string, messages []*model.Message, done bool
 	a.applySearchResults(messages, done, more)
 }
 
-func (a *App) OnSearchFailed(query string, _ error, more bool) {
-	if a.searchScope.Peek() != "global" {
+func (a *App) OnSearchFailed(query string, filter model.SearchFilter, _ error, more bool) {
+	if a.searchScope.Peek() != "global" || filter != a.searchFilter.Peek() {
 		return
 	}
 	if strings.TrimSpace(query) != strings.TrimSpace(a.searchQuery.Peek()) {
@@ -177,8 +180,8 @@ func (a *App) OnSearchFailed(query string, _ error, more bool) {
 	a.searchFailed(more)
 }
 
-func (a *App) OnChatSearchResults(peer model.PeerKey, query string, messages []*model.Message, done bool, more bool) {
-	if a.searchScope.Peek() != "chat" || peer != a.searchPeer {
+func (a *App) OnChatSearchResults(peer model.PeerKey, query string, filter model.SearchFilter, messages []*model.Message, done bool, more bool) {
+	if a.searchScope.Peek() != "chat" || peer != a.searchPeer || filter != a.searchFilter.Peek() {
 		return
 	}
 	if strings.TrimSpace(query) != strings.TrimSpace(a.searchQuery.Peek()) {
@@ -187,14 +190,30 @@ func (a *App) OnChatSearchResults(peer model.PeerKey, query string, messages []*
 	a.applySearchResults(messages, done, more)
 }
 
-func (a *App) OnChatSearchFailed(peer model.PeerKey, query string, _ error, more bool) {
-	if a.searchScope.Peek() != "chat" || peer != a.searchPeer {
+func (a *App) OnChatSearchFailed(peer model.PeerKey, query string, filter model.SearchFilter, _ error, more bool) {
+	if a.searchScope.Peek() != "chat" || peer != a.searchPeer || filter != a.searchFilter.Peek() {
 		return
 	}
 	if strings.TrimSpace(query) != strings.TrimSpace(a.searchQuery.Peek()) {
 		return
 	}
 	a.searchFailed(more)
+}
+
+func (a *App) searchFilterChanged(filter model.SearchFilter) {
+	a.searchFilter.Set(filter)
+	a.searchSeq++
+	a.searchResults.Set(nil)
+	a.searchError.Set("")
+	a.searchDone.Set(true)
+	a.searchMoreLoading.Set(false)
+	query := strings.TrimSpace(a.searchQuery.Peek())
+	if len([]rune(query)) < 2 {
+		a.searchLoading.Set(false)
+		return
+	}
+	a.searchLoading.Set(true)
+	a.runSearch(query)
 }
 
 func (a *App) searchFailed(more bool) {
@@ -251,10 +270,10 @@ func (a *App) loadMoreSearch() {
 			a.searchMoreLoading.Set(false)
 			return
 		}
-		a.service.SearchChatMore(peer, query)
+		a.service.SearchChatMore(peer, query, a.searchFilter.Peek())
 		return
 	}
-	a.service.SearchMessagesMore(query)
+	a.service.SearchMessagesMore(query, a.searchFilter.Peek())
 }
 
 func (a *App) searchDialog() {
@@ -276,6 +295,13 @@ func (a *App) searchDialog() {
 				a.searchScopeChip("chat", i18n.T("search.thisChat"))
 				a.searchScopeChip("global", i18n.T("search.global"))
 			})
+		})
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(6)).Children(func() {
+			a.searchFilterChip(model.SearchFilterAll, i18n.T("search.filter.all"))
+			a.searchFilterChip(model.SearchFilterPhotos, i18n.T("search.filter.photos"))
+			a.searchFilterChip(model.SearchFilterVideos, i18n.T("search.filter.videos"))
+			a.searchFilterChip(model.SearchFilterFiles, i18n.T("search.filter.files"))
+			a.searchFilterChip(model.SearchFilterLinks, i18n.T("search.filter.links"))
 		})
 		ui.TextInput(a.searchQuery).
 			Placeholder(func() string {
@@ -331,6 +357,28 @@ func (a *App) searchScopeChip(scope, label string) {
 			}),
 		)
 	}).OnClick(func() { a.searchScopeChanged(scope) })
+}
+
+func (a *App) searchFilterChip(filter model.SearchFilter, label string) {
+	ui.Box().Style(
+		searchScopeChipStyle,
+		s.Background(func() s.Color {
+			if a.searchFilter.Get() == filter {
+				return s.Palette.SurfacePressed
+			}
+			return s.Transparent
+		}),
+	).Children(func() {
+		ui.Text(label).Style(
+			s.FontSize(12), s.FontWeight(s.Semibold),
+			s.TextColor(func() s.Color {
+				if a.searchFilter.Get() == filter {
+					return s.Palette.Text
+				}
+				return s.Palette.TextMuted
+			}),
+		)
+	}).OnClick(func() { a.searchFilterChanged(filter) })
 }
 
 func (a *App) searchResultsView() {

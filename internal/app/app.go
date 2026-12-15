@@ -387,27 +387,27 @@ func (a *App) LoadHistoryAt(peer *model.Peer, targetID int) {
 	}
 }
 
-func (a *App) SearchMessages(query string) {
+func (a *App) SearchMessages(query string, filter model.SearchFilter) {
 	if c := a.tgClient(); c != nil {
-		c.SearchMessages(query)
+		c.SearchMessages(query, filter)
 	}
 }
 
-func (a *App) SearchMessagesMore(query string) {
+func (a *App) SearchMessagesMore(query string, filter model.SearchFilter) {
 	if c := a.tgClient(); c != nil {
-		c.SearchMessagesMore(query)
+		c.SearchMessagesMore(query, filter)
 	}
 }
 
-func (a *App) SearchChat(peer *model.Peer, query string) {
+func (a *App) SearchChat(peer *model.Peer, query string, filter model.SearchFilter) {
 	if c := a.tgClient(); c != nil {
-		c.SearchChat(peer, query)
+		c.SearchChat(peer, query, filter)
 	}
 }
 
-func (a *App) SearchChatMore(peer *model.Peer, query string) {
+func (a *App) SearchChatMore(peer *model.Peer, query string, filter model.SearchFilter) {
 	if c := a.tgClient(); c != nil {
-		c.SearchChatMore(peer, query)
+		c.SearchChatMore(peer, query, filter)
 	}
 }
 
@@ -656,9 +656,9 @@ func (a *App) OnHistoryAt(peer model.PeerKey, messages []*model.Message, targetI
 	})
 }
 
-func (a *App) OnSearchResults(query string, messages []*model.Message, done bool, more bool) {
+func (a *App) OnSearchResults(query string, filter model.SearchFilter, messages []*model.Message, done bool, more bool) {
 	a.post(func() {
-		a.ui.OnSearchResults(query, messages, done, more)
+		a.ui.OnSearchResults(query, filter, messages, done, more)
 	})
 }
 
@@ -668,21 +668,21 @@ func (a *App) OnForwarded(peer model.PeerKey) {
 	})
 }
 
-func (a *App) OnSearchFailed(query string, err error, more bool) {
+func (a *App) OnSearchFailed(query string, filter model.SearchFilter, err error, more bool) {
 	a.post(func() {
-		a.ui.OnSearchFailed(query, err, more)
+		a.ui.OnSearchFailed(query, filter, err, more)
 	})
 }
 
-func (a *App) OnChatSearchResults(peer model.PeerKey, query string, messages []*model.Message, done bool, more bool) {
+func (a *App) OnChatSearchResults(peer model.PeerKey, query string, filter model.SearchFilter, messages []*model.Message, done bool, more bool) {
 	a.post(func() {
-		a.ui.OnChatSearchResults(peer, query, messages, done, more)
+		a.ui.OnChatSearchResults(peer, query, filter, messages, done, more)
 	})
 }
 
-func (a *App) OnChatSearchFailed(peer model.PeerKey, query string, err error, more bool) {
+func (a *App) OnChatSearchFailed(peer model.PeerKey, query string, filter model.SearchFilter, err error, more bool) {
 	a.post(func() {
-		a.ui.OnChatSearchFailed(peer, query, err, more)
+		a.ui.OnChatSearchFailed(peer, query, filter, err, more)
 	})
 }
 

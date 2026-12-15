@@ -10,6 +10,16 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+type SearchFilter string
+
+const (
+	SearchFilterAll    SearchFilter = "all"
+	SearchFilterPhotos SearchFilter = "photos"
+	SearchFilterVideos SearchFilter = "videos"
+	SearchFilterFiles  SearchFilter = "files"
+	SearchFilterLinks  SearchFilter = "links"
+)
+
 type PeerKind uint8
 
 const (

@@ -15,6 +15,7 @@ const searchLimit = 50
 
 type searchState struct {
 	query      string
+	filter     model.SearchFilter
 	peer       model.PeerKey
 	seq        int
 	nextRate   int
@@ -23,43 +24,44 @@ type searchState struct {
 	valid      bool
 }
 
-func (c *Client) SearchMessages(query string) {
-	c.startGlobalSearch(query, false)
+func (c *Client) SearchMessages(query string, filter model.SearchFilter) {
+	c.startGlobalSearch(query, filter, false)
 }
 
-func (c *Client) SearchMessagesMore(query string) {
-	c.startGlobalSearch(query, true)
+func (c *Client) SearchMessagesMore(query string, filter model.SearchFilter) {
+	c.startGlobalSearch(query, filter, true)
 }
 
-func (c *Client) startGlobalSearch(query string, more bool) {
+func (c *Client) startGlobalSearch(query string, filter model.SearchFilter, more bool) {
 	query = strings.TrimSpace(query)
+	filter = normalizeSearchFilter(filter)
 	if query == "" {
 		return
 	}
 	if !c.ready.Load() {
-		c.handler.OnSearchFailed(query, errString("not connected"), more)
+		c.handler.OnSearchFailed(query, filter, errString("not connected"), more)
 		return
 	}
 	if !more {
 		c.searchMu.Lock()
-		c.globalSearch = searchState{query: query, seq: c.globalSearch.seq + 1}
+		c.globalSearch = searchState{query: query, filter: filter, seq: c.globalSearch.seq + 1}
 		c.searchMu.Unlock()
 	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		c.searchMessages(ctx, query, more)
+		c.searchMessages(ctx, query, filter, more)
 	}()
 }
 
-func (c *Client) searchMessages(ctx context.Context, query string, more bool) {
-	state := searchState{query: query}
+func (c *Client) searchMessages(ctx context.Context, query string, filter model.SearchFilter, more bool) {
+	state := searchState{query: query, filter: filter}
 	if more {
 		c.searchMu.Lock()
 		state = c.globalSearch
 		c.searchMu.Unlock()
-		if !state.valid || state.query != query {
-			c.handler.OnSearchResults(query, nil, true, true)
+		if !state.valid || state.query != query || state.filter != filter {
+			c.handler.OnSearchResults(query, filter, nil, true, true)
 			return
 		}
 	} else {
@@ -69,7 +71,7 @@ func (c *Client) searchMessages(ctx context.Context, query string, more bool) {
 	}
 	req := &tg.MessagesSearchGlobalRequest{
 		Q:      query,
-		Filter: &tg.InputMessagesFilterEmpty{},
+		Filter: messageFilter(filter),
 		Limit:  searchLimit,
 	}
 	if more {
@@ -82,69 +84,65 @@ func (c *Client) searchMessages(ctx context.Context, query string, more bool) {
 	res, err := c.api.MessagesSearchGlobal(ctx, req)
 	if err != nil {
 		c.log.Zap.Warn("search messages", zapString("query", query), zapErr(err))
-		c.handler.OnSearchFailed(query, err, more)
+		c.handler.OnSearchFailed(query, filter, err, more)
 		return
 	}
 
 	msgs, next, count := c.parseSearchMessages(res, nil)
 	next.query = query
+	next.filter = filter
 	next.seq = state.seq
-	if !more {
-		c.searchMu.Lock()
-		if c.globalSearch.seq == next.seq {
-			next.seq = c.globalSearch.seq
-			c.globalSearch = next
-		}
-		c.searchMu.Unlock()
-	} else {
-		c.searchMu.Lock()
-		if c.globalSearch.seq == state.seq {
-			next.seq = state.seq
-			c.globalSearch = next
-		}
-		c.searchMu.Unlock()
+	c.searchMu.Lock()
+	current := c.globalSearch.seq == state.seq
+	if current {
+		c.globalSearch = next
+	}
+	c.searchMu.Unlock()
+	if !current {
+		return
 	}
 	done := count < searchLimit || !next.valid
-	c.handler.OnSearchResults(query, msgs, done, more)
+	c.handler.OnSearchResults(query, filter, msgs, done, more)
 }
 
-func (c *Client) SearchChat(peer *model.Peer, query string) {
-	c.startChatSearch(peer, query, false)
+func (c *Client) SearchChat(peer *model.Peer, query string, filter model.SearchFilter) {
+	c.startChatSearch(peer, query, filter, false)
 }
 
-func (c *Client) SearchChatMore(peer *model.Peer, query string) {
-	c.startChatSearch(peer, query, true)
+func (c *Client) SearchChatMore(peer *model.Peer, query string, filter model.SearchFilter) {
+	c.startChatSearch(peer, query, filter, true)
 }
 
-func (c *Client) startChatSearch(peer *model.Peer, query string, more bool) {
+func (c *Client) startChatSearch(peer *model.Peer, query string, filter model.SearchFilter, more bool) {
 	query = strings.TrimSpace(query)
+	filter = normalizeSearchFilter(filter)
 	if query == "" || peer == nil {
 		return
 	}
 	if !c.ready.Load() {
-		c.handler.OnChatSearchFailed(peer.Key, query, errString("not connected"), more)
+		c.handler.OnChatSearchFailed(peer.Key, query, filter, errString("not connected"), more)
 		return
 	}
 	if !more {
 		c.searchMu.Lock()
-		c.chatSearch = searchState{query: query, peer: peer.Key, seq: c.chatSearch.seq + 1}
+		c.chatSearch = searchState{query: query, filter: filter, peer: peer.Key, seq: c.chatSearch.seq + 1}
 		c.searchMu.Unlock()
 	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		c.searchChat(ctx, peer, query, more)
+		c.searchChat(ctx, peer, query, filter, more)
 	}()
 }
 
-func (c *Client) searchChat(ctx context.Context, peer *model.Peer, query string, more bool) {
-	state := searchState{query: query, peer: peer.Key}
+func (c *Client) searchChat(ctx context.Context, peer *model.Peer, query string, filter model.SearchFilter, more bool) {
+	state := searchState{query: query, filter: filter, peer: peer.Key}
 	if more {
 		c.searchMu.Lock()
 		state = c.chatSearch
 		c.searchMu.Unlock()
-		if !state.valid || state.query != query || state.peer != peer.Key {
-			c.handler.OnChatSearchResults(peer.Key, query, nil, true, true)
+		if !state.valid || state.query != query || state.filter != filter || state.peer != peer.Key {
+			c.handler.OnChatSearchResults(peer.Key, query, filter, nil, true, true)
 			return
 		}
 	} else {
@@ -154,13 +152,13 @@ func (c *Client) searchChat(ctx context.Context, peer *model.Peer, query string,
 	}
 	input, err := inputPeer(peer)
 	if err != nil {
-		c.handler.OnChatSearchFailed(peer.Key, query, err, more)
+		c.handler.OnChatSearchFailed(peer.Key, query, filter, err, more)
 		return
 	}
 	req := &tg.MessagesSearchRequest{
 		Peer:   input,
 		Q:      query,
-		Filter: &tg.InputMessagesFilterEmpty{},
+		Filter: messageFilter(filter),
 		Limit:  searchLimit,
 	}
 	if more {
@@ -169,21 +167,49 @@ func (c *Client) searchChat(ctx context.Context, peer *model.Peer, query string,
 	res, err := c.api.MessagesSearch(ctx, req)
 	if err != nil {
 		c.log.Zap.Warn("search chat", zapString("peer", string(peer.Key)), zapString("query", query), zapErr(err))
-		c.handler.OnChatSearchFailed(peer.Key, query, err, more)
+		c.handler.OnChatSearchFailed(peer.Key, query, filter, err, more)
 		return
 	}
 	msgs, next, count := c.parseSearchMessages(res, peer)
 	next.query = query
+	next.filter = filter
 	next.peer = peer.Key
 	next.seq = state.seq
 	c.searchMu.Lock()
-	if c.chatSearch.seq == state.seq {
-		next.seq = state.seq
+	current := c.chatSearch.seq == state.seq
+	if current {
 		c.chatSearch = next
 	}
 	c.searchMu.Unlock()
+	if !current {
+		return
+	}
 	done := count < searchLimit || !next.valid
-	c.handler.OnChatSearchResults(peer.Key, query, msgs, done, more)
+	c.handler.OnChatSearchResults(peer.Key, query, filter, msgs, done, more)
+}
+
+func normalizeSearchFilter(filter model.SearchFilter) model.SearchFilter {
+	switch filter {
+	case model.SearchFilterPhotos, model.SearchFilterVideos, model.SearchFilterFiles, model.SearchFilterLinks:
+		return filter
+	default:
+		return model.SearchFilterAll
+	}
+}
+
+func messageFilter(filter model.SearchFilter) tg.MessagesFilterClass {
+	switch filter {
+	case model.SearchFilterPhotos:
+		return &tg.InputMessagesFilterPhotos{}
+	case model.SearchFilterVideos:
+		return &tg.InputMessagesFilterVideo{}
+	case model.SearchFilterFiles:
+		return &tg.InputMessagesFilterDocument{}
+	case model.SearchFilterLinks:
+		return &tg.InputMessagesFilterURL{}
+	default:
+		return &tg.InputMessagesFilterEmpty{}
+	}
 }
 
 func (c *Client) parseSearchMessages(res tg.MessagesMessagesClass, fallback *model.Peer) ([]*model.Message, searchState, int) {
