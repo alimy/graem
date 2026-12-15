@@ -24,6 +24,7 @@ var (
 	iconDelete   = svg(`<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>`)
 	iconEdit     = svg(`<path d="M4 20h4L20 8l-4-4L4 16v4Z"/><path d="m14 6 4 4"/>`)
 	iconReply    = svg(`<path d="M9 7 4 12l5 5"/><path d="M4 12h9a6 6 0 0 1 6 6v1"/>`)
+	iconForward  = svg(`<path d="m15 6 6 6-6 6"/><path d="M21 12H8a5 5 0 0 0-5 5"/>`)
 	iconCopy     = svg(`<rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h3"/>`)
 	iconDownload = svg(`<path d="M12 4v11M8 11l4 4 4-4M5 20h14"/>`)
 	iconFile     = svg(`<path d="M6 3h8l4 4v14H6V3Z"/><path d="M14 3v5h5"/>`)

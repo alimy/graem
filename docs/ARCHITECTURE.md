@@ -116,10 +116,17 @@ the pending ID with the server ID; the server message update then fills in the
 real date/media. If a server message arrives before the ID mapping, the pending
 message with the same text and reply is removed to avoid a duplicate.
 
-Forwarding is not optimistic: the message menu opens a filtered dialog picker,
-then `messages.forwardMessages` runs with fresh random IDs. `consumeUpdates`
-applies the returned `updateNewMessage`/`updateNewChannelMessage`, and a success
-toast confirms the forwarded message; failures go through the usual error toast.
+Forwarding is not optimistic: the message menu or the selection bar opens a
+filtered dialog picker, then `messages.forwardMessages` runs with fresh random
+IDs. `consumeUpdates` applies the returned
+`updateNewMessage`/`updateNewChannelMessage`, and a success toast confirms the
+forwarded message; failures go through the usual error toast.
+
+Selection is part of `model.History`: `Selecting` and `Selected` feed
+`ChatRow.Selecting`/`Selected`, so toggling one message rebuilds the visible
+rows and the flattened list. Every bubble gets a check circle and a transparent
+click layer while selecting; the selection bar hides the pinned bar and offers
+forward, copy and delete for the chosen IDs.
 
 ## Model and chat rows
 
@@ -292,7 +299,8 @@ auth keys.
 - `ui.NewTester` headless tests cover the config page, phone flow, QR screen,
   main chat rendering, Enter-to-send, cached-message load, offline cached
   account preview, settings, manual proxy entry, theme persistence, photo
-  viewer albums, global/chat search with jump-to-message and the forward picker.
+  viewer albums, global/chat search with jump-to-message, the forward picker
+  and multi-select batch actions.
 - `internal/app` tests cover the account metadata file (round trip, `0600`) and
   the fallback self peer used for offline startup.
 - `internal/store` tests round-trip peers, contacts, dialogs, drafts, messages,

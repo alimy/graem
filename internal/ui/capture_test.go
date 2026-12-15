@@ -352,3 +352,51 @@ func TestCaptureForwardPicker(t *testing.T) {
 	tt.Advance(100 * time.Millisecond)
 	saveImage(t, dir, "forward.png", tt)
 }
+
+func TestCaptureSelection(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true, Sig: ui.NewSignal(0)}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice", Sig: ui.NewSignal(0)}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	a.narrowChat.Set(true)
+	msg := func(id int, out bool, text string) *model.Message {
+		m := model.NewMessage()
+		m.ID = id
+		m.Peer = alice.Key
+		m.From = alice.Key
+		if out {
+			m.From = self.Key
+			m.Out = true
+			m.State = model.StateRead
+		}
+		m.Date = time.Now().Add(time.Duration(id-2) * time.Minute)
+		m.Text = text
+		return m
+	}
+	m1 := msg(1, false, "the design is ready, can you send it to the team?")
+	m2 := msg(2, true, "sure, I will forward it now")
+	m3 := msg(3, false, "thanks!")
+	a.OnHistory(alice.Key, []*model.Message{m1, m2, m3}, true, false)
+	tt := ui.NewTester(a.View, 1000, 700)
+	a.startSelection(alice.Key, 1)
+	a.toggleSelection(alice.Key, 2)
+	tt.Frame()
+	saveImage(t, dir, "selection.png", tt)
+}

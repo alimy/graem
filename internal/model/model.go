@@ -349,6 +349,8 @@ type ChatRow struct {
 	Group      GroupPosition
 	ShowAvatar bool
 	ShowSender bool
+	Selecting  bool
+	Selected   bool
 	Peer       *Peer
 	Unread     int
 }
@@ -366,6 +368,8 @@ type History struct {
 	Typing         map[PeerKey]time.Time
 	TypingNames    map[PeerKey]string
 	TopID          int
+	Selecting      bool
+	Selected       map[int]bool
 }
 
 func NewHistory(p *Peer) *History {
@@ -374,6 +378,7 @@ func NewHistory(p *Peer) *History {
 		RowsSig:     ui.NewSignalFunc[[]ChatRow](nil, rowsEqual),
 		Typing:      map[PeerKey]time.Time{},
 		TypingNames: map[PeerKey]string{},
+		Selected:    map[int]bool{},
 	}
 	return h
 }
@@ -396,6 +401,55 @@ func (h *History) TouchMessage(id int) {
 	if m := h.MessageByID(id); m != nil {
 		m.Touch()
 	}
+}
+
+func (h *History) StartSelection(id int) {
+	if h == nil || id <= 0 {
+		return
+	}
+	h.Selecting = true
+	if h.Selected == nil {
+		h.Selected = map[int]bool{}
+	}
+	h.Selected[id] = true
+	h.Rebuild()
+}
+
+func (h *History) ToggleSelection(id int) {
+	if h == nil || id <= 0 || !h.Selecting {
+		return
+	}
+	if h.Selected == nil {
+		h.Selected = map[int]bool{}
+	}
+	if h.Selected[id] {
+		delete(h.Selected, id)
+	} else {
+		h.Selected[id] = true
+	}
+	h.Rebuild()
+}
+
+func (h *History) ClearSelection() {
+	if h == nil {
+		return
+	}
+	h.Selecting = false
+	h.Selected = map[int]bool{}
+	h.Rebuild()
+}
+
+func (h *History) SelectedMessages() []*Message {
+	if h == nil || len(h.Selected) == 0 {
+		return nil
+	}
+	out := make([]*Message, 0, len(h.Selected))
+	for _, m := range h.Messages {
+		if m != nil && h.Selected[m.ID] {
+			out = append(out, m)
+		}
+	}
+	return out
 }
 
 type Registry struct {
@@ -894,7 +948,8 @@ func rowsEqual(a, b []ChatRow) bool {
 	for i := range a {
 		if a[i].Key != b[i].Key || a[i].Kind != b[i].Kind ||
 			a[i].Group != b[i].Group || a[i].ShowAvatar != b[i].ShowAvatar ||
-			a[i].ShowSender != b[i].ShowSender || a[i].Msg != b[i].Msg ||
+			a[i].ShowSender != b[i].ShowSender || a[i].Selecting != b[i].Selecting ||
+			a[i].Selected != b[i].Selected || a[i].Msg != b[i].Msg ||
 			a[i].Date != b[i].Date {
 			return false
 		}

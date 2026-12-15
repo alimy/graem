@@ -90,6 +90,8 @@ func BuildRows(h *History) []ChatRow {
 			Group:      group,
 			ShowAvatar: showAvatar,
 			ShowSender: showSender,
+			Selecting:  h.Selecting,
+			Selected:   h.Selected[m.ID],
 			Peer:       h.Peer,
 		})
 	}

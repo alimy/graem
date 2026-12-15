@@ -1,0 +1,187 @@
+package appui
+
+import (
+	"strings"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/alimy/graem/internal/i18n"
+	"github.com/alimy/graem/internal/model"
+	"github.com/alimy/graem/internal/theme"
+)
+
+var (
+	selectionBar = s.Of(
+		s.Width(s.Fill), s.Height(44), s.PaddingX(10), s.Gap(6),
+		s.Direction(s.Horizontal), s.Align(s.Center),
+		s.Background(s.Palette.Surface),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
+	)
+	selectionCount = s.Of(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Accent), s.Grow(1))
+)
+
+func (a *App) startSelection(peer model.PeerKey, id int) {
+	h := a.reg.Histories[peer]
+	if h == nil || id <= 0 {
+		return
+	}
+	m := h.MessageByID(id)
+	if m == nil || m.Service {
+		return
+	}
+	h.StartSelection(id)
+}
+
+func (a *App) toggleSelection(peer model.PeerKey, id int) {
+	h := a.reg.Histories[peer]
+	if h == nil || !h.Selecting || id <= 0 {
+		return
+	}
+	if m := h.MessageByID(id); m == nil || m.Service {
+		return
+	}
+	h.ToggleSelection(id)
+	if len(h.Selected) == 0 {
+		h.ClearSelection()
+	}
+}
+
+func (a *App) clearSelection(peer model.PeerKey) {
+	if h := a.reg.Histories[peer]; h != nil && h.Selecting {
+		h.ClearSelection()
+	}
+}
+
+func (a *App) selecting(peer model.PeerKey) bool {
+	h := a.reg.Histories[peer]
+	return h != nil && h.Selecting
+}
+
+func (a *App) selectionBarView(peer model.PeerKey) {
+	ui.Show(func() bool {
+		h := a.reg.Histories[peer]
+		if h == nil {
+			return false
+		}
+		h.RowsSig.Get()
+		return h.Selecting
+	}, func() {
+		ui.Row().Style(selectionBar).Children(func() {
+			a.iconButton(iconClose, 30, func() { a.clearSelection(peer) })
+			ui.Text(func() string {
+				h := a.reg.Histories[peer]
+				if h == nil {
+					return ""
+				}
+				h.RowsSig.Get()
+				return i18n.Tf("selection.count", len(h.SelectedMessages()))
+			}).Style(selectionCount)
+			a.iconButton(iconForward, 30, func() { a.forwardSelected(peer) })
+			a.iconButton(iconCopy, 30, func() { a.copySelected(peer) })
+			a.iconButton(iconDelete, 30, func() { a.deleteSelected(peer) })
+		})
+	})
+}
+
+func (a *App) forwardSelected(peer model.PeerKey) {
+	a.openForwardSelection(peer)
+}
+
+func (a *App) copySelected(peer model.PeerKey) {
+	h := a.reg.Histories[peer]
+	if h == nil {
+		return
+	}
+	var parts []string
+	for _, m := range h.SelectedMessages() {
+		if m != nil && strings.TrimSpace(m.Text) != "" {
+			parts = append(parts, m.Text)
+		}
+	}
+	if len(parts) == 0 {
+		return
+	}
+	a.ctx.WriteClipboard(strings.Join(parts, "\n\n"))
+	a.toast(i18n.T("chat.copied"))
+}
+
+func (a *App) deleteSelected(peer model.PeerKey) {
+	h := a.reg.Histories[peer]
+	if h == nil {
+		return
+	}
+	msgs := h.SelectedMessages()
+	if len(msgs) == 0 {
+		return
+	}
+	ids := make([]int, 0, len(msgs))
+	for _, m := range msgs {
+		if m != nil && m.ID > 0 {
+			ids = append(ids, m.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	a.confirm(i18n.T("chat.confirmDelete"), i18n.T("chat.confirmDeleteDetail"), func() {
+		a.deleteSelectedNow(peer, ids)
+	})
+}
+
+func (a *App) deleteSelectedNow(peer model.PeerKey, ids []int) {
+	if len(ids) == 0 {
+		return
+	}
+	if p := a.reg.Peer(peer); p != nil {
+		a.service.DeleteMessages(p, ids)
+	}
+	a.reg.RemoveMessages(peer, ids)
+	for _, id := range ids {
+		delete(a.msgPeer, id)
+	}
+	if h := a.reg.Histories[peer]; h != nil {
+		h.ClearSelection()
+	}
+	a.updateBadge()
+}
+
+func (a *App) selectionCheck(row model.ChatRow) {
+	bg := s.Transparent
+	if row.Selected {
+		bg = theme.Accent
+	}
+	label := i18n.T("selection.toggle")
+	if row.Msg != nil {
+		label += " " + model.FirstLine(model.PreviewText(row.Msg), 60)
+	}
+	ui.Box().Style(
+		s.Width(22), s.Height(22), s.Radius(11),
+		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+		s.BorderWidth(1.5), s.BorderColor(theme.Accent),
+		s.Background(bg),
+	).Children(func() {
+		if row.Selected {
+			ui.Icon(iconCheck).Style(s.Width(14), s.Height(14), s.TextColor(theme.ServiceFG))
+		}
+	}).Label(label).OnClick(func() {
+		if row.Msg != nil {
+			a.toggleSelection(row.Msg.Peer, row.Msg.ID)
+		}
+	})
+}
+
+func (a *App) pruneSelection(peer model.PeerKey, ids []int) {
+	h := a.reg.Histories[peer]
+	if h == nil || !h.Selecting {
+		return
+	}
+	for _, id := range ids {
+		delete(h.Selected, id)
+	}
+	if len(h.Selected) == 0 {
+		h.ClearSelection()
+		return
+	}
+	h.Rebuild()
+}

@@ -93,7 +93,16 @@ func (a *App) chatWithPeer(key model.PeerKey) {
 	ui.Column().Style(chatPage).Children(func() {
 		a.chatHeaderView(key, peer, dialog)
 		ui.Box().Style(headerRule)
-		a.pinnedBar(key)
+		a.selectionBarView(key)
+		ui.Show(func() bool {
+			if h := a.reg.Histories[key]; h != nil {
+				h.RowsSig.Get()
+				return !h.Selecting
+			}
+			return true
+		}, func() {
+			a.pinnedBar(key)
+		})
 		ui.Box().Style(s.Grow(1), s.MinHeight(0), ui.GradientFill(theme.ChatGradient())).Children(func() {
 			a.messageListView(key)
 		})

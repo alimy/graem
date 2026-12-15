@@ -158,7 +158,8 @@ type App struct {
 	searchEl       ui.Element
 	searchDialogEl ui.Element
 	forwardEl      ui.Element
-	forwardMsg     *model.Message
+	forwardMsgs    []*model.Message
+	forwardFrom    model.PeerKey
 	composer       ui.Element
 	composerArea   *ui.TextAreaElement
 	msgList        *ui.ListElement[model.ChatRow, string]
@@ -426,6 +427,7 @@ func (a *App) openChat(key model.PeerKey) {
 	prev := a.selected.Peek()
 	if prev != "" && prev != string(key) {
 		a.drafts[model.PeerKey(prev)] = a.draft.Peek()
+		a.clearSelection(model.PeerKey(prev))
 	}
 	a.selected.Set(string(key))
 	a.narrowChat.Set(true)
@@ -1120,7 +1122,8 @@ func (a *App) OnLoggedOut() {
 	a.jumpContext = ""
 	a.forwardOpen.Set(false)
 	a.forwardQuery.Set("")
-	a.forwardMsg = nil
+	a.forwardMsgs = nil
+	a.forwardFrom = ""
 	a.qrImage.Set(nil)
 	a.ready.Set(false)
 	a.connected.Set(true)
@@ -1287,6 +1290,10 @@ func (a *App) OnHistory(peer model.PeerKey, messages []*model.Message, done bool
 	if p := a.reg.Peer(peer); p != nil {
 		h.Peer = p
 	}
+	if !older && h.Selecting {
+		h.Selecting = false
+		h.Selected = map[int]bool{}
+	}
 	if older {
 		existing := map[int]bool{}
 		for _, m := range h.Messages {
@@ -1376,6 +1383,8 @@ func (a *App) OnHistoryAt(peer model.PeerKey, messages []*model.Message, targetI
 		return
 	}
 	h.Loading = false
+	h.Selecting = false
+	h.Selected = map[int]bool{}
 	if p := a.reg.Peer(peer); p != nil {
 		h.Peer = p
 	}
@@ -1557,6 +1566,7 @@ func (a *App) OnDeleteMessages(peer model.PeerKey, ids []int) {
 		}
 		for key, list := range byPeer {
 			a.reg.RemoveMessages(key, list)
+			a.pruneSelection(key, list)
 			if a.hooks.Store != nil {
 				a.hooks.Store.PersistDeleteMessages(key, list)
 			}
@@ -1566,6 +1576,7 @@ func (a *App) OnDeleteMessages(peer model.PeerKey, ids []int) {
 		}
 	} else {
 		a.reg.RemoveMessages(peer, ids)
+		a.pruneSelection(peer, ids)
 		if a.hooks.Store != nil {
 			a.hooks.Store.PersistDeleteMessages(peer, ids)
 		}

@@ -56,6 +56,9 @@ func (a *App) messageBubble(row model.ChatRow) {
 				ui.Box().Style(s.Width(theme.AvatarMsg), s.Height(theme.AvatarMsg))
 			}
 		}
+		if row.Selecting {
+			a.selectionCheck(row)
+		}
 		bubble := ui.Column().Style(
 			s.MaxWidth(theme.BubbleMaxWidth),
 			s.MinWidth(theme.BubbleMinWidth),
@@ -71,6 +74,17 @@ func (a *App) messageBubble(row model.ChatRow) {
 				m.Rev.Get()
 				a.messageBody(m, row, ink, link, date)
 			})
+			if row.Selecting {
+				ui.Box().Style(
+					s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
+					s.Cursor(s.CursorPointer),
+				).OnClick(func() { a.toggleSelection(m.Peer, m.ID) })
+			}
+		})
+		bubble.OnClick(func() {
+			if row.Selecting {
+				a.toggleSelection(m.Peer, m.ID)
+			}
 		})
 		bubble.ContextMenu(func(menu *ui.Menu) {
 			if m.Media.Kind == model.MediaPhoto && m.Media.Location.Kind != model.LocationNone {
@@ -81,6 +95,9 @@ func (a *App) messageBubble(row model.ChatRow) {
 			menu.Item(i18n.T("chat.reply")).OnClick(func() { a.replyToMessage(m) })
 			if !m.Service && m.ID > 0 {
 				menu.Item(i18n.T("chat.forward")).OnClick(func() { a.openForward(m) })
+				if !a.selecting(m.Peer) {
+					menu.Item(i18n.T("chat.select")).OnClick(func() { a.startSelection(m.Peer, m.ID) })
+				}
 			}
 			if m.Out && m.ID > 0 {
 				menu.Item(i18n.T("chat.edit")).OnClick(func() { a.editMessage(m) })

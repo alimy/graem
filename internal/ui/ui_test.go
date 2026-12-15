@@ -805,3 +805,79 @@ func TestForwardMessagePicker(t *testing.T) {
 		t.Fatalf("forward = %+v", got)
 	}
 }
+
+func TestMultiSelectForwardAndDelete(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	bob := &model.Peer{Key: model.UserKey(9), Kind: model.PeerUser, ID: 9, Title: "Bob"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.UpsertPeer(bob)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice), model.NewDialog(bob)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	a.narrowChat.Set(true)
+	m1 := model.NewMessage()
+	m1.ID = 1
+	m1.Peer = alice.Key
+	m1.From = alice.Key
+	m1.Date = time.Now().Add(-time.Minute)
+	m1.Text = "Hello one"
+	m2 := model.NewMessage()
+	m2.ID = 2
+	m2.Peer = alice.Key
+	m2.From = alice.Key
+	m2.Date = time.Now()
+	m2.Text = "Hello two"
+	a.OnHistory(alice.Key, []*model.Message{m1, m2}, true, false)
+	tt := ui.NewTester(a.View, 900, 640)
+	a.startSelection(alice.Key, 1)
+	tt.Frame()
+	h := a.reg.Histories[alice.Key]
+	if !h.Selecting || !h.Selected[1] || !tt.HasText("1 selected") {
+		t.Fatalf("selection not started: %+v texts=%v", h.Selected, tt.Texts())
+	}
+	rect, ok := tt.Find("Hello one")
+	if !ok {
+		t.Fatal("message text not found")
+	}
+	tt.ClickAt(rect.Center())
+	tt.Frame()
+	if h.Selecting {
+		t.Fatal("clicking the only selected message did not leave selection mode")
+	}
+	a.startSelection(alice.Key, 1)
+	a.toggleSelection(alice.Key, 2)
+	tt.Frame()
+	if len(h.Selected) != 2 || !tt.HasText("2 selected") {
+		t.Fatalf("selection = %+v texts=%v", h.Selected, tt.Texts())
+	}
+	a.forwardSelected(alice.Key)
+	tt.Advance(60 * time.Millisecond)
+	if !a.forwardOpen.Peek() || !tt.HasText("2 messages") {
+		t.Fatalf("selection forward did not open: %v %v", a.forwardOpen.Peek(), tt.Texts())
+	}
+	a.forwardTo(bob)
+	tt.Frame()
+	if len(svc.forwards) != 1 || len(svc.forwards[0].ids) != 2 || svc.forwards[0].ids[0] != 1 || svc.forwards[0].ids[1] != 2 {
+		t.Fatalf("forwards = %+v", svc.forwards)
+	}
+	a.OnForwarded(bob.Key)
+	tt.Frame()
+	if h.Selecting {
+		t.Fatal("selection was not cleared after forwarding")
+	}
+	a.startSelection(alice.Key, 1)
+	a.deleteSelectedNow(alice.Key, []int{1})
+	tt.Frame()
+	if h.MessageByID(1) != nil || h.Selecting {
+		t.Fatalf("batch delete failed: selecting=%v messages=%d", h.Selecting, len(h.Messages))
+	}
+}

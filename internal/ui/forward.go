@@ -23,8 +23,8 @@ var (
 		s.Hover(s.Background(s.Palette.SurfaceHover)),
 		s.Cursor(s.CursorPointer),
 	)
-	forwardName    = s.Of(s.FontSize(13), s.FontWeight(s.Semibold), s.SingleLine(true), s.Grow(1))
-	forwardPreview = s.Of(
+	forwardName         = s.Of(s.FontSize(13), s.FontWeight(s.Semibold), s.SingleLine(true), s.Grow(1))
+	forwardPreviewStyle = s.Of(
 		s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true),
 		s.Background(s.Palette.Surface), s.Padding(8, 10), s.Radius(6),
 	)
@@ -34,6 +34,31 @@ func (a *App) openForward(m *model.Message) {
 	if m == nil || m.Service || m.ID <= 0 {
 		return
 	}
+	a.openForwardMessages([]*model.Message{m})
+}
+
+func (a *App) openForwardSelection(peer model.PeerKey) {
+	h := a.reg.Histories[peer]
+	if h == nil {
+		return
+	}
+	msgs := h.SelectedMessages()
+	if len(msgs) == 0 {
+		return
+	}
+	a.openForwardMessages(msgs)
+}
+
+func (a *App) openForwardMessages(messages []*model.Message) {
+	msgs := make([]*model.Message, 0, len(messages))
+	for _, m := range messages {
+		if m != nil && !m.Service && m.ID > 0 {
+			msgs = append(msgs, m)
+		}
+	}
+	if len(msgs) == 0 {
+		return
+	}
 	if !a.ready.Get() {
 		return
 	}
@@ -41,7 +66,8 @@ func (a *App) openForward(m *model.Message) {
 		a.toast(i18n.T("auth.connecting"))
 		return
 	}
-	a.forwardMsg = m
+	a.forwardMsgs = msgs
+	a.forwardFrom = msgs[0].Peer
 	a.forwardQuery.Set("")
 	a.forwardOpen.Set(true)
 	if a.ctx != nil {
@@ -77,21 +103,50 @@ func (a *App) forwardDialogs() []*model.Dialog {
 }
 
 func (a *App) forwardTo(peer *model.Peer) {
-	m := a.forwardMsg
-	if peer == nil || m == nil || !a.forwardOpen.Peek() {
+	if peer == nil || len(a.forwardMsgs) == 0 || !a.forwardOpen.Peek() {
 		return
 	}
-	from := a.reg.Peer(m.Peer)
+	from := a.reg.Peer(a.forwardFrom)
 	if from == nil {
 		a.toast(i18n.T("forward.failed"))
 		return
 	}
+	ids := make([]int, 0, len(a.forwardMsgs))
+	for _, m := range a.forwardMsgs {
+		if m != nil && m.ID > 0 {
+			ids = append(ids, m.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
 	a.forwardOpen.Set(false)
-	a.service.ForwardMessages(peer, from, []int{m.ID})
+	a.service.ForwardMessages(peer, from, ids)
 }
 
 func (a *App) OnForwarded(_ model.PeerKey) {
+	if h := a.reg.Histories[a.forwardFrom]; h != nil && h.Selecting {
+		h.ClearSelection()
+	}
+	a.forwardMsgs = nil
+	a.forwardFrom = ""
 	a.toast(i18n.T("forward.done"))
+}
+
+func (a *App) forwardPreview() string {
+	switch len(a.forwardMsgs) {
+	case 0:
+		return ""
+	case 1:
+		m := a.forwardMsgs[0]
+		text := model.FirstLine(model.PreviewText(m), 140)
+		if from := a.reg.Peer(m.From); from != nil && from.Key != m.Peer {
+			text = from.DisplayName() + ": " + text
+		}
+		return text
+	default:
+		return i18n.Tf("forward.count", len(a.forwardMsgs))
+	}
 }
 
 func (a *App) forwardDialog() {
@@ -108,17 +163,7 @@ func (a *App) forwardDialog() {
 			)
 			a.iconButton(iconClose, 32, a.closeForward)
 		})
-		ui.Text(func() string {
-			m := a.forwardMsg
-			if m == nil {
-				return ""
-			}
-			text := model.FirstLine(model.PreviewText(m), 140)
-			if from := a.reg.Peer(m.From); from != nil && from.Key != m.Peer {
-				text = from.DisplayName() + ": " + text
-			}
-			return text
-		}).Style(forwardPreview)
+		ui.Text(func() string { return a.forwardPreview() }).Style(forwardPreviewStyle)
 		ui.TextInput(a.forwardQuery).
 			Placeholder(i18n.T("forward.placeholder")).
 			Style(forwardField).
