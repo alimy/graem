@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -72,6 +73,10 @@ func (a *App) messageBubble(row model.ChatRow) {
 			})
 		})
 		bubble.ContextMenu(func(menu *ui.Menu) {
+			if m.Media.Kind == model.MediaPhoto && m.Media.Location.Kind != model.LocationNone {
+				menu.Item(i18n.T("chat.viewPhoto")).OnClick(func() { a.openPhoto(m) })
+				menu.Separator()
+			}
 			menu.Item(i18n.T("chat.copy")).Disabled(m.Text == "").OnClick(func() { a.copyMessage(m) })
 			menu.Item(i18n.T("chat.reply")).OnClick(func() { a.replyToMessage(m) })
 			if m.Out && m.ID > 0 {
@@ -202,7 +207,7 @@ func (a *App) messageMedia(m *model.Message) {
 	media := m.Media
 	switch media.Kind {
 	case model.MediaPhoto:
-		a.photoView(media, 430, 430)
+		a.photoView(media, 430, 430, func() { a.openPhoto(m) })
 	case model.MediaSticker:
 		a.stickerView(media)
 	case model.MediaVideo, model.MediaVoice, model.MediaAudio, model.MediaFile:
@@ -212,7 +217,7 @@ func (a *App) messageMedia(m *model.Message) {
 	}
 }
 
-func (a *App) photoView(media model.Media, maxW, maxH float32) {
+func (a *App) photoView(media model.Media, maxW, maxH float32, onClick func()) {
 	if media.Location.Kind == model.LocationNone {
 		ui.Text(i18n.T("chat.photo")).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 		return
@@ -233,7 +238,13 @@ func (a *App) photoView(media model.Media, maxW, maxH float32) {
 	if fw < 120 {
 		fw, fh = 220, 160
 	}
-	ui.Box().Style(s.Width(fw), s.Height(fh), s.Radius(12), s.Overflow(s.Clip), s.Background(s.Palette.Surface)).Children(func() {
+	box := ui.Box().Style(s.Width(fw), s.Height(fh), s.Radius(12), s.Overflow(s.Clip), s.Background(s.Palette.Surface))
+	if onClick != nil {
+		box.Label(i18n.T("viewer.photo"))
+		box.Style(s.Cursor(s.CursorPointer))
+		box.OnClick(onClick)
+	}
+	box.Children(func() {
 		ui.Dynamic(func() {
 			if a.media == nil {
 				return
@@ -277,7 +288,7 @@ func (a *App) documentView(m *model.Message) {
 	media := m.Media
 	if media.Thumb.Kind != model.LocationNone && (media.Kind == model.MediaVideo || media.Kind == model.MediaFile) && media.Width > 0 && media.Height > 0 {
 		ui.Box().Style(s.Width(300), s.Height(200)).Children(func() {
-			a.photoView(model.Media{Location: media.Thumb, Width: media.Width, Height: media.Height}, 300, 200)
+			a.photoView(model.Media{Location: media.Thumb, Width: media.Width, Height: media.Height}, 300, 200, nil)
 			ui.Row().Style(
 				s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0),
 				s.Height(28), s.PaddingX(8), s.Align(s.Center), s.Gap(4),
@@ -351,7 +362,11 @@ func (a *App) downloadMedia(m *model.Message) {
 	ctx := a.ctx
 	name := m.Media.FileName
 	if name == "" {
-		name = "telegram-file"
+		if m.Media.Kind == model.MediaPhoto {
+			name = "photo-" + strconv.Itoa(m.ID) + ".jpg"
+		} else {
+			name = "telegram-file"
+		}
 	}
 	name = filepath.Base(name)
 	go func() {

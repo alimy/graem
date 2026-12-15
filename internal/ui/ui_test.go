@@ -2,6 +2,7 @@ package appui
 
 import (
 	"context"
+	"errors"
 	"image"
 	"testing"
 	"time"
@@ -33,6 +34,7 @@ type fakeService struct {
 	manualUser   string
 	manualPass   string
 	manualErr    error
+	download     []byte
 }
 
 func (f *fakeService) StartQR()                        { f.qrStarted = true }
@@ -66,7 +68,10 @@ func (f *fakeService) DeleteChat(*model.Peer, bool)              {}
 func (f *fakeService) ClearHistory(*model.Peer)                  {}
 func (f *fakeService) GetFullPeer(*model.Peer)                   {}
 func (f *fakeService) Download(context.Context, model.MediaLocation) ([]byte, error) {
-	return nil, nil
+	if f.download == nil {
+		return nil, errors.New("no media in test")
+	}
+	return f.download, nil
 }
 
 func (f *fakeService) AvatarLocation(*model.Peer) (model.MediaLocation, bool) {
@@ -468,5 +473,102 @@ func TestManualProxyFormSavesSettings(t *testing.T) {
 	}
 	if a.proxyMode.Peek() != "manual" || a.proxyOpen.Peek() {
 		t.Fatalf("mode = %q open = %v", a.proxyMode.Peek(), a.proxyOpen.Peek())
+	}
+}
+
+func TestPhotoViewerNavigationAndZoom(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Kin", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.OnReady(self)
+	photo := func(id int) *model.Message {
+		m := model.NewMessage()
+		m.ID = id
+		m.Peer = alice.Key
+		m.From = alice.Key
+		m.Date = time.Now()
+		m.Media = model.Media{
+			Kind:     model.MediaPhoto,
+			Width:    800,
+			Height:   600,
+			Location: model.MediaLocation{Kind: model.LocationPhoto, PhotoID: int64(id), AccessHash: 1},
+		}
+		return m
+	}
+	m1, m2 := photo(1), photo(2)
+	a.OnHistory(alice.Key, []*model.Message{m1, m2}, true, false)
+	a.openPhoto(m2)
+	tt := ui.NewTester(a.View, 800, 600)
+	tt.Frame()
+	if !a.viewerOpen.Peek() || a.viewerIndex.Peek() != 1 || a.viewerCount.Peek() != 2 {
+		t.Fatalf("viewer state = open %v index %d count %d", a.viewerOpen.Peek(), a.viewerIndex.Peek(), a.viewerCount.Peek())
+	}
+	if !tt.HasText("Alice") || !tt.HasText("2 / 2") {
+		t.Fatalf("viewer header missing: %v", tt.Texts())
+	}
+	tt.Key(0, ui.KeyLeft)
+	tt.Frame()
+	if a.viewerIndex.Peek() != 0 || !tt.HasText("1 / 2") {
+		t.Fatalf("previous photo failed: index %d", a.viewerIndex.Peek())
+	}
+	if err := tt.Click("Zoom in"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.viewerZoom.Peek() <= 1 || !tt.HasText("150%") {
+		t.Fatalf("zoom = %v", a.viewerZoom.Peek())
+	}
+	if err := tt.Click("Close photo"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.viewerOpen.Peek() {
+		t.Fatal("viewer still open")
+	}
+	a.openPhoto(m1)
+	tt.Frame()
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if a.viewerOpen.Peek() {
+		t.Fatal("Escape did not close the viewer")
+	}
+}
+
+func TestPhotoMessageOpensViewer(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Kin", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.OnReady(self)
+	m := model.NewMessage()
+	m.ID = 5
+	m.Peer = alice.Key
+	m.From = alice.Key
+	m.Date = time.Now()
+	m.Media = model.Media{Kind: model.MediaPhoto, Width: 800, Height: 600, Location: model.MediaLocation{Kind: model.LocationPhoto, PhotoID: 5, AccessHash: 1}}
+	a.selected.Set(string(alice.Key))
+	a.narrowChat.Set(true)
+	a.OnHistory(alice.Key, []*model.Message{m}, true, false)
+	tt := ui.NewTester(a.View, 800, 600)
+	tt.Frame()
+	if err := tt.Click("Photo"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !a.viewerOpen.Peek() || a.viewerIndex.Peek() != 0 {
+		t.Fatalf("photo click did not open viewer: %v %d", a.viewerOpen.Peek(), a.viewerIndex.Peek())
 	}
 }

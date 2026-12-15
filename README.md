@@ -28,7 +28,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
 - Read-only contacts from `contacts.getContacts`, merged into peers and cached.
 - Media: profile photos, photo messages, file cards, static sticker thumbnails,
-  file downloads and attachment uploads.
+  file downloads and attachment uploads; a photo viewer with zoom, scrolling,
+  previous/next navigation and saving.
 - Proxy support: automatic system detection (environment, GNOME, macOS and
   Windows settings) plus a manual SOCKS5/HTTP proxy with optional authentication,
   in a tdesktop-style connection dialog in Settings > Advanced.
@@ -124,7 +125,10 @@ and media cache respectively.
 | Ctrl+, | Settings |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous chat |
 | Ctrl+Q | Quit |
-| Esc | Close info/settings or leave a narrow chat |
+| Esc | Close info/settings/viewer or leave a narrow chat |
+| ← / → | Previous / next photo in the viewer |
+| + / − / 0 | Zoom in / out / reset in the viewer |
+| Ctrl+S | Save the open photo |
 
 ## Architecture
 
@@ -152,8 +156,8 @@ goroutines and posts results back with `Window.Update`. See
 
 - M1 targets one account and a core chat experience. Folders, forums/topics,
   global search, contact editing, voice/video calls, stories, polls, bots,
-  mini apps, payments, animated stickers, media viewer and many menus are not
-  implemented yet.
+  mini apps, payments, animated stickers and many menus are not implemented
+  yet.
 - The SQLite cache stores the subset of tdesktop's cache needed by M1 (no
   stickers, folders, trusted peers, search suggestions or file locations). It
   is not encrypted, unlike tdesktop's local storage.
@@ -168,8 +172,9 @@ goroutines and posts results back with `Window.Update`. See
   diagnostics are not implemented yet. A network that cannot reach Telegram
   keeps Graem on the connecting screen or on the cached account.
 - Message tails and some fine tdesktop layout details are simplified in M1.
-- Attachments are uploaded as photos or plain documents; captions are supported,
-  but albums and media editing are not.
+- Attachments are uploaded as photos or plain documents; captions are supported.
+  The photo viewer moves through photos in the chat, but album grouping/swiping
+  and media editing are not implemented.
 
 ## License
 

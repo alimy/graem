@@ -152,6 +152,14 @@ Views are written once and follow signals.
   entities become `ui.RichText` runs; links become `ui.Link`.
 - The composer is a `ui.TextArea` (1–8 lines), Enter/Shift+Enter handling via
   `OnTextKey`, an emoji popover, attachment picker and circular send button.
+- The photo viewer is a `ui.DialogBase` over the window: a fixed header (name,
+  date, counter, previous/next, zoom, save, close) and a scrollable canvas. The
+  image is decoded at 1600 px, fitted to the window at 100%, then scaled by a
+  `viewerZoom` signal; a `ui.ScrollState` pans the zoomed image and is centered
+  after each zoom step. Left/Right, `+`/`-`/`0` and Ctrl+S are overlay
+  shortcuts. Clicking a photo bubble or its **View photo** menu item opens the
+  viewer with all photo messages of the current history, so previous/next move
+  through the loaded chat photos.
 - Theme colors are `s.LightDark(light, dark)`, so switching the window theme
   repaints without a custom palette signal. `Theme.Font` is "Open Sans" with
   the system fallback.

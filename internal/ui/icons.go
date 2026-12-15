@@ -14,6 +14,7 @@ var (
 	iconSearch   = svg(`<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>`)
 	iconMenu     = svg(`<path d="M4 7h16M4 12h16M4 17h16"/>`)
 	iconBack     = svg(`<path d="m14 6-6 6 6 6"/>`)
+	iconNext     = svg(`<path d="m10 6 6 6-6 6"/>`)
 	iconClose    = svg(`<path d="m6 6 12 12M18 6 6 18"/>`)
 	iconCheck    = svg(`<path d="m5 12 4.5 4.5L19 7"/>`)
 	iconChecks   = svg(`<path d="m3 12 4 4 8-8"/><path d="m11 16 1 1 9-9"/>`)

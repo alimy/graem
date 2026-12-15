@@ -127,6 +127,13 @@ type App struct {
 	proxyUser      *ui.Signal[string]
 	proxyPass      *ui.Signal[string]
 	proxyFormErr   *ui.Signal[string]
+	viewerOpen     *ui.Signal[bool]
+	viewerMsg      *ui.Signal[*model.Message]
+	viewerIndex    *ui.Signal[int]
+	viewerCount    *ui.Signal[int]
+	viewerZoom     *ui.Signal[float32]
+	viewerPhotos   []*model.Message
+	viewerScroll   *ui.ScrollState
 	proxyDetail    *ui.Signal[string]
 	proxyDetected  *ui.Signal[bool]
 
@@ -183,6 +190,12 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		proxyUser:      ui.NewSignal(cfg.ProxyUsername),
 		proxyPass:      ui.NewSignal(cfg.ProxyPassword),
 		proxyFormErr:   ui.NewSignal(""),
+		viewerOpen:     ui.NewSignal(false),
+		viewerMsg:      ui.NewSignalFunc[*model.Message](nil, nil),
+		viewerIndex:    ui.NewSignal(0),
+		viewerCount:    ui.NewSignal(0),
+		viewerZoom:     ui.NewSignal(float32(1)),
+		viewerScroll:   ui.NewScrollState(),
 		proxyDetail:    ui.NewSignal(""),
 		proxyDetected:  ui.NewSignal(false),
 		themeMode:      ui.NewSignal(cfg.Theme),
@@ -227,6 +240,7 @@ func (a *App) View() {
 		a.titleBar()
 	})
 	a.proxyDialog()
+	a.viewer()
 }
 
 func (a *App) titleBarBottom() float32 {
@@ -1048,6 +1062,9 @@ func (a *App) OnLoggedOut() {
 	a.settingsOpen.Set(false)
 	a.infoOpen.Set(false)
 	a.narrowChat.Set(false)
+	a.viewerOpen.Set(false)
+	a.viewerPhotos = nil
+	a.viewerMsg.Set(nil)
 	a.qrImage.Set(nil)
 	a.ready.Set(false)
 	a.connected.Set(true)

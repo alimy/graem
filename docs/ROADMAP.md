@@ -16,7 +16,7 @@ close the gap with tdesktop in layers, without changing the architecture:
 - Forward picker, multi-select, save to Saved Messages, scheduled messages and
   message links.
 - Full offline cache parity with tdesktop: sticker/folder/trusted-peer sets, search suggestions and file locations (the M1 cache already supports startup when the last account's session is stored).
-- Media viewer: photo zoom, album swiping, video/voice playback with seek.
+- Album grouping/swiping in the media viewer, video/voice playback with seek.
 - Animated stickers, GIFs and emoji panel categories.
 - Wallpapers and cloud themes; font-size and density settings.
 - PAC/auto-config scripts, MTProto proxies and connection diagnostics.

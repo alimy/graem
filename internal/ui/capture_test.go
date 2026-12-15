@@ -1,6 +1,9 @@
 package appui
 
 import (
+	"bytes"
+	"image"
+	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -180,4 +183,78 @@ func saveImage(t *testing.T, dir, name string, tt *ui.Tester) {
 	if err := png.Encode(f, img); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestCapturePhotoViewer(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true, Sig: ui.NewSignal(0)}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice", Sig: ui.NewSignal(0)}
+	svc := &fakeService{ready: true, self: self, download: gradientPNG(t, 960, 640)}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.OnReady(self)
+	photo := func(id int, w, h int) *model.Message {
+		m := model.NewMessage()
+		m.ID = id
+		m.Peer = alice.Key
+		m.From = alice.Key
+		m.Date = time.Now()
+		m.Media = model.Media{Kind: model.MediaPhoto, Width: w, Height: h, Location: model.MediaLocation{Kind: model.LocationPhoto, PhotoID: int64(id), AccessHash: 1}}
+		return m
+	}
+	m1 := photo(1, 960, 640)
+	m2 := photo(2, 640, 960)
+	a.OnHistory(alice.Key, []*model.Message{m1, m2}, true, false)
+	a.openPhoto(m1)
+	tt := ui.NewTester(a.View, 900, 640)
+	for i := 0; i < 50; i++ {
+		tt.Frame()
+		if a.media.Get(m1.Media.Location, 1600).Peek() != nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	tt.Frame()
+	saveImage(t, dir, "viewer.png", tt)
+	a.viewerZoomIn()
+	a.viewerZoomIn()
+	tt.Frame()
+	tt.Advance(100 * time.Millisecond)
+	for i := 0; i < 5; i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	tt.Frame()
+	saveImage(t, dir, "viewer-zoom.png", tt)
+}
+
+func gradientPNG(t *testing.T, w, h int) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			img.SetRGBA(x, y, color.RGBA{
+				R: uint8(40 + 170*x/w),
+				G: uint8(80 + 120*y/h),
+				B: uint8(160 - 100*x/w),
+				A: 255,
+			})
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
 }
