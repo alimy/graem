@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -39,6 +41,7 @@ type App struct {
 	storeMu       sync.Mutex
 	dataStore     *store.Store
 	storeUser     int64
+	cachePreview  atomic.Bool
 	proxy         *systemproxy.Proxy
 	proxyDetail   string
 	proxyDetected bool
@@ -101,6 +104,7 @@ func (a *App) start() {
 		zapBool("configured", a.cfg.Configured()),
 	)
 	if a.cfg.Configured() {
+		a.loadCachedAccount()
 		a.startTG()
 	}
 }
@@ -146,8 +150,16 @@ func (a *App) startTG() {
 }
 
 func (a *App) detectProxy() *systemproxy.Proxy {
-	if a.cfg.ProxyMode == "disabled" {
+	switch a.cfg.ProxyMode {
+	case "disabled":
 		return nil
+	case "manual":
+		proxy, err := systemproxy.Manual(a.cfg.ProxyScheme, a.cfg.ProxyHost, a.cfg.ProxyPort, a.cfg.ProxyUsername, a.cfg.ProxyPassword)
+		if err != nil {
+			a.log.Zap.Warn("manual proxy is invalid", zapErr(err))
+			return nil
+		}
+		return proxy
 	}
 	ctx, cancel := context.WithTimeout(a.ctx, 4*time.Second)
 	defer cancel()
@@ -467,6 +479,27 @@ func (a *App) SetProxyMode(mode string) {
 	go a.restartTG()
 }
 
+func (a *App) SetManualProxy(scheme, host string, port int, username, password string) error {
+	proxy, err := systemproxy.Manual(scheme, host, port, username, password)
+	if err != nil {
+		return err
+	}
+	normalizedPort, _ := strconv.Atoi(proxy.URL.Port())
+	old := *a.cfg
+	a.cfg.ProxyMode = "manual"
+	a.cfg.ProxyScheme = proxy.URL.Scheme
+	a.cfg.ProxyHost = proxy.URL.Hostname()
+	a.cfg.ProxyPort = normalizedPort
+	a.cfg.ProxyUsername = username
+	a.cfg.ProxyPassword = password
+	if err := a.saveConfig(); err != nil {
+		*a.cfg = old
+		return err
+	}
+	go a.restartTG()
+	return nil
+}
+
 func (a *App) ProxyStatus() (string, string, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -496,6 +529,15 @@ func (a *App) Self() *model.Peer {
 }
 
 func (a *App) OnAuth(state graemtg.AuthState) {
+	if a.cachePreview.Load() && state.Step == graemtg.StepWelcome {
+		a.cachePreview.Store(false)
+		a.closeStore()
+		_ = os.Remove(a.paths.AccountFile)
+		a.post(func() {
+			a.ui.OnLoggedOut()
+		})
+		return
+	}
 	a.post(func() {
 		a.ui.OnAuth(state)
 	})
@@ -509,6 +551,10 @@ func (a *App) OnQRToken(token graemtg.QRToken) {
 
 func (a *App) OnReady(self *model.Peer) {
 	a.log.Zap.Info("Telegram session ready")
+	a.cachePreview.Store(false)
+	if self != nil {
+		a.saveAccount(self)
+	}
 	var snapshot *store.Snapshot
 	if self != nil {
 		snapshot = a.openStore(self.ID)
@@ -523,7 +569,9 @@ func (a *App) OnReady(self *model.Peer) {
 
 func (a *App) OnLoggedOut() {
 	a.log.Zap.Info("Telegram session logged out")
+	a.cachePreview.Store(false)
 	a.closeStore()
+	_ = os.Remove(a.paths.AccountFile)
 	a.post(func() {
 		mygo.App.SetBadgeCount(0)
 		a.ui.OnLoggedOut()
@@ -656,7 +704,7 @@ func (a *App) openStore(selfID int64) *store.Snapshot {
 	if old != nil {
 		_ = old.Close()
 	}
-	path := filepath.Join(a.paths.DataDir, "accounts", strconv.FormatInt(selfID, 10), "cache.db")
+	path := a.storePath(selfID)
 	dataStore, err := store.Open(path, func(err error) {
 		a.log.Zap.Warn("message store", zapErr(err))
 	})
@@ -678,6 +726,68 @@ func (a *App) openStore(selfID int64) *store.Snapshot {
 		return nil
 	}
 	return &snapshot
+}
+
+func (a *App) storePath(selfID int64) string {
+	return filepath.Join(a.paths.DataDir, "accounts", strconv.FormatInt(selfID, 10), "cache.db")
+}
+
+func (a *App) saveAccount(self *model.Peer) {
+	if self == nil {
+		return
+	}
+	if err := writeAccount(a.paths.AccountFile, accountFromPeer(self)); err != nil {
+		a.log.Zap.Warn("save account metadata", zapErr(err))
+	}
+}
+
+func (a *App) loadCachedAccount() {
+	if info, err := os.Stat(a.paths.SessionFile); err != nil || info.Size() == 0 {
+		return
+	}
+	meta, err := readAccount(a.paths.AccountFile)
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			a.log.Zap.Warn("read account metadata", zapErr(err))
+		}
+		return
+	}
+	if info, err := os.Stat(a.storePath(meta.UserID)); err != nil || info.Size() == 0 {
+		return
+	}
+	snapshot := a.openStore(meta.UserID)
+	if snapshot == nil {
+		return
+	}
+	self := cachedSelf(snapshot.Peers, meta)
+	if self == nil {
+		return
+	}
+	a.cachePreview.Store(true)
+	a.ui.OnCached(self, snapshot.Peers, snapshot.Dialogs)
+	a.log.Zap.Info("showing cached account",
+		zapInt64("user_id", meta.UserID),
+		zapInt("dialogs", len(snapshot.Dialogs)),
+	)
+}
+
+func cachedSelf(peers []*model.Peer, meta accountMeta) *model.Peer {
+	for _, p := range peers {
+		if p != nil && (p.IsSelf || (p.Kind == model.PeerUser && p.ID == meta.UserID)) {
+			return p
+		}
+	}
+	if meta.UserID <= 0 {
+		return nil
+	}
+	return &model.Peer{
+		Key:      model.UserKey(meta.UserID),
+		Kind:     model.PeerUser,
+		ID:       meta.UserID,
+		Title:    meta.Title,
+		Username: meta.Username,
+		IsSelf:   true,
+	}
 }
 
 func (a *App) closeStore() {

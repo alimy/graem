@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -44,6 +45,56 @@ func fromEnvironment(lookup func(string) string) *Proxy {
 		return &Proxy{URL: u, NoProxy: noProxy, Source: "environment (" + key + ")"}
 	}
 	return nil
+}
+
+func Manual(scheme, host string, port int, username, password string) (*Proxy, error) {
+	scheme = strings.ToLower(strings.TrimSpace(scheme))
+	switch scheme {
+	case "socks", "socks5", "socks5h":
+		scheme = "socks5"
+	case "http", "https":
+	default:
+		return nil, fmt.Errorf("unsupported proxy scheme %q", scheme)
+	}
+	host = strings.TrimSpace(host)
+	if host == "" {
+		return nil, fmt.Errorf("proxy host is empty")
+	}
+	if strings.Contains(host, "://") {
+		return nil, fmt.Errorf("proxy host must not contain a scheme")
+	}
+	if h, p, err := net.SplitHostPort(host); err == nil {
+		host = h
+		if port == 0 {
+			if parsed, err := strconv.Atoi(p); err == nil {
+				port = parsed
+			}
+		}
+	}
+	host = strings.Trim(host, "[]")
+	if strings.ContainsAny(host, " \t\r\n/@") {
+		return nil, fmt.Errorf("invalid proxy host %q", host)
+	}
+	if port == 0 {
+		switch scheme {
+		case "socks5":
+			port = 1080
+		default:
+			port = 80
+		}
+	}
+	if port < 1 || port > 65535 {
+		return nil, fmt.Errorf("invalid proxy port %d", port)
+	}
+	u := &url.URL{Scheme: scheme, Host: net.JoinHostPort(host, strconv.Itoa(port))}
+	if username != "" {
+		if password != "" {
+			u.User = url.UserPassword(username, password)
+		} else {
+			u.User = url.User(username)
+		}
+	}
+	return &Proxy{URL: u, NoProxy: first(os.Getenv, "NO_PROXY", "no_proxy"), Source: "manual proxy"}, nil
 }
 
 func parseProxyURL(raw string) (*url.URL, error) {

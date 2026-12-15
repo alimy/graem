@@ -132,3 +132,32 @@ func mustURL(t *testing.T, raw string) *url.URL {
 	}
 	return u
 }
+
+func TestManualProxy(t *testing.T) {
+	p, err := Manual("SOCKS5", "127.0.0.1", 0, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.URL.Scheme != "socks5" || p.URL.Host != "127.0.0.1:1080" || p.Source != "manual proxy" {
+		t.Fatalf("socks = %+v", p.URL)
+	}
+	p, err = Manual("http", "proxy.example:8080", 0, "user", "secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.URL.Scheme != "http" || p.URL.Host != "proxy.example:8080" || !strings.Contains(p.Display(), "user") {
+		t.Fatalf("http = %+v", p.URL)
+	}
+	if strings.Contains(p.Display(), "secret") {
+		t.Fatalf("display leaks password: %s", p.Display())
+	}
+	if _, err := Manual("socks5", " ", 1080, "", ""); err == nil {
+		t.Fatal("empty host accepted")
+	}
+	if _, err := Manual("socks5", "http://127.0.0.1", 1080, "", ""); err == nil {
+		t.Fatal("scheme in host accepted")
+	}
+	if _, err := Manual("socks5", "127.0.0.1", 70000, "", ""); err == nil {
+		t.Fatal("invalid port accepted")
+	}
+}

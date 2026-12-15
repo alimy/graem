@@ -68,14 +68,29 @@ dispatcher before the manager's `Run` starts. Using `BeforeRunBuffer` would
 deadlock QR login. The token image is generated with `qr.Encode(...).PNG()`
 instead of `Token.Image()`, which does not scale its pixels in rsc.io/qr.
 
+Before the network handshake finishes, `app` can show a cached account:
+
+1. If the session file is non-empty, `account.json` names the last user and its
+   `accounts/<id>/cache.db` exists, open the store and build a minimal self peer.
+2. `ui.OnCached` switches to the main screen with the cached peer list, dialogs
+   and drafts; `connected` stays false, so the sidebar shows **Connecting…** and
+   the composer refuses to send.
+3. If the stored session turns out to be unauthorized, `OnAuth(StepWelcome)`
+   drops the preview, closes the store, removes `account.json` and returns to
+   the welcome screen. The database is kept for a future login.
+
 After success:
 
-1. `Client.Self` gives the logged-in user.
-2. The UI receives `OnReady` and switches to the main screen.
+1. `Client.Self` gives the logged-in user; `account.json` is written (id, title,
+   username; no secrets) for the next offline start.
+2. The UI receives `OnReady`, switches to the main screen and marks the
+   connection ready.
 3. `updates.Manager.Run` starts with a persistent state file.
-4. `messages.getDialogs` loads the first 100 conversations.
-5. The account cache is opened, its snapshot is loaded and posted to the UI,
-   then `contacts.getContacts` refreshes the contact flags in the background.
+4. `messages.getDialogs` loads the first 100 conversations and replaces the
+   cached list.
+5. The account cache is opened (or reused), its snapshot is posted to the UI if
+   it was not already shown, then `contacts.getContacts` refreshes contact flags
+   in the background.
 
 Logout calls `telegram.Client.LogOut`, clears the update state, cancels the
 session context and returns to the welcome screen; the client itself keeps
@@ -160,6 +175,9 @@ Each authorized account gets `data/accounts/<self_id>/cache.db`. The file is
 created with mode `0600`, uses WAL, and starts with `PRAGMA user_version = 1`
 (the schema version in `meta`). It is a pure-Go SQLite database
 (`modernc.org/sqlite`), so Linux, macOS and Windows builds need no cgo.
+`data/account.json` (also `0600`) stores the last user id and display name so
+startup can find the database before the network is available; it contains no
+session key or message data.
 
 The relational schema is a projection of tdesktop's in-memory data model. It
 is not binary-compatible with tdesktop's encrypted `tdata` binlog; the goal is
@@ -188,7 +206,8 @@ Write path:
 
 Read path:
 
-- `LoadSnapshot` returns peers, dialogs and drafts after login. The UI merges
+- `LoadSnapshot` returns peers, dialogs and drafts both for the pre-network
+  cached preview and after login. The UI merges
   it with the network dialogs, keeping cached `LastText`/`LastDate` when they
   are newer than the dialogs just fetched, without overwriting live unread
   counters or signals.
@@ -201,11 +220,22 @@ Read path:
 ## Settings and proxy UI
 
 Settings > Advanced has a tdesktop-style **Connection** section. Its
-**Connection type** row shows the detected proxy and opens a dialog with
-**Use system proxy settings** and **Disable proxy**, the detected proxy address,
-and **Detect again**. Selecting a mode saves `proxy_mode` and restarts the
-Telegram client; the dialog follows tdesktop's proxy box wording and immediate
-application.
+**Connection type** row shows the detected or manual proxy and opens a dialog
+with three choices:
+
+- **Disable proxy** and **Use system proxy settings** apply immediately, save
+  `proxy_mode` and restart the Telegram client.
+- **Manual proxy** shows a SOCKS5/HTTP selector, host, port, username and
+  password. **Save** validates and normalizes the endpoint through
+  `systemproxy.Manual`, writes the fields to the 0600 config file, keeps the
+  password out of logs, and reconnects. The form and options scroll inside the
+  dialog while **Detect again** and the actions stay fixed at the bottom.
+
+The dialog follows tdesktop's proxy box wording and immediate application.
+
+System-proxy changes are watched only in `system` mode; `manual` uses the saved
+endpoint and `disabled` dials directly. The same `systemproxy.Proxy` type serves
+SOCKS5 and HTTP CONNECT for both sources.
 
 ## Configuration and logging
 
@@ -225,8 +255,10 @@ auth keys.
 - TL conversion tests cover messages, entities, replies, documents and services.
 - QR image tests check the non-broken PNG encoder.
 - `ui.NewTester` headless tests cover the config page, phone flow, QR screen,
-  main chat rendering, Enter-to-send, cached-message load, settings and theme
-  persistence.
+  main chat rendering, Enter-to-send, cached-message load, offline cached
+  account preview, settings, manual proxy entry and theme persistence.
+- `internal/app` tests cover the account metadata file (round trip, `0600`) and
+  the fallback self peer used for offline startup.
 - `internal/store` tests round-trip peers, contacts, dialogs, drafts, messages,
   entities, media and deletes through a temporary SQLite database, including
   cache warm-up.

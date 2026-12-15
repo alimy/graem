@@ -55,6 +55,7 @@ type Service interface {
 	Download(ctx context.Context, loc model.MediaLocation) ([]byte, error)
 	AvatarLocation(peer *model.Peer) (model.MediaLocation, bool)
 	SetProxyMode(mode string)
+	SetManualProxy(scheme, host string, port int, username, password string) error
 	ProxyStatus() (mode, detail string, detected bool)
 	DetectSystemProxy() (detail string, detected bool)
 	IsReady() bool
@@ -113,11 +114,19 @@ type App struct {
 	tick           *ui.Signal[int]
 	uploading      *ui.Signal[bool]
 	ready          *ui.Signal[bool]
+	connected      *ui.Signal[bool]
 	emojiOpen      *ui.Signal[bool]
 	dialogsLoading *ui.Signal[bool]
 	connectSlow    *ui.Signal[bool]
 	proxyOpen      *ui.Signal[bool]
 	proxyMode      *ui.Signal[string]
+	proxyChoice    *ui.Signal[string]
+	proxyScheme    *ui.Signal[string]
+	proxyHost      *ui.Signal[string]
+	proxyPort      *ui.Signal[string]
+	proxyUser      *ui.Signal[string]
+	proxyPass      *ui.Signal[string]
+	proxyFormErr   *ui.Signal[string]
 	proxyDetail    *ui.Signal[string]
 	proxyDetected  *ui.Signal[bool]
 
@@ -161,11 +170,19 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		tick:           ui.NewSignal(0),
 		uploading:      ui.NewSignal(false),
 		ready:          ui.NewSignal(false),
+		connected:      ui.NewSignal(true),
 		emojiOpen:      ui.NewSignal(false),
 		dialogsLoading: ui.NewSignal(true),
 		connectSlow:    ui.NewSignal(false),
 		proxyOpen:      ui.NewSignal(false),
 		proxyMode:      ui.NewSignal(cfg.ProxyMode),
+		proxyChoice:    ui.NewSignal(cfg.ProxyMode),
+		proxyScheme:    ui.NewSignal(proxySchemeValue(cfg.ProxyScheme)),
+		proxyHost:      ui.NewSignal(cfg.ProxyHost),
+		proxyPort:      ui.NewSignal(proxyPortText(cfg.ProxyPort)),
+		proxyUser:      ui.NewSignal(cfg.ProxyUsername),
+		proxyPass:      ui.NewSignal(cfg.ProxyPassword),
+		proxyFormErr:   ui.NewSignal(""),
 		proxyDetail:    ui.NewSignal(""),
 		proxyDetected:  ui.NewSignal(false),
 		themeMode:      ui.NewSignal(cfg.Theme),
@@ -658,6 +675,10 @@ func (a *App) attach() {
 	if peer == nil {
 		return
 	}
+	if !a.service.IsReady() {
+		a.toast(i18n.T("auth.connecting"))
+		return
+	}
 	ctx := a.ctx
 	caption := strings.TrimSpace(a.draft.Peek())
 	reply := 0
@@ -961,17 +982,53 @@ func (a *App) OnQRToken(token graemtg.QRToken) {
 	a.qrExpires.Set(token.Expires)
 }
 
-func (a *App) OnReady(self *model.Peer) {
+func (a *App) OnCached(self *model.Peer, peers []*model.Peer, dialogs []*model.Dialog) {
 	if self != nil {
 		self = a.reg.UpsertPeer(self)
 		a.reg.Self = self
 	}
 	a.ready.Set(true)
+	a.connected.Set(false)
+	a.configured.Set(true)
+	a.dialogsLoading.Set(true)
+	a.screen.Set(ScreenMain)
+	a.OnCache(peers, dialogs)
+	a.dialogsLoading.Set(false)
+	a.updateBadge()
+}
+
+func (a *App) OnReady(self *model.Peer) {
+	wasOffline := !a.connected.Get()
+	if self != nil {
+		self = a.reg.UpsertPeer(self)
+		a.reg.Self = self
+	}
+	a.ready.Set(true)
+	a.connected.Set(true)
 	a.connectSlow.Set(false)
 	a.configured.Set(true)
 	a.dialogsLoading.Set(true)
 	a.screen.Set(ScreenMain)
 	a.updateBadge()
+	if wasOffline {
+		a.resumeOfflineHistories()
+	}
+}
+
+func (a *App) resumeOfflineHistories() {
+	for _, h := range a.reg.Histories {
+		if h != nil && !h.Primed && h.Loading {
+			h.Loading = false
+			h.Rebuild()
+		}
+	}
+	key := model.PeerKey(a.selected.Peek())
+	if key == "" {
+		return
+	}
+	if h := a.reg.Histories[key]; h != nil && !h.Primed {
+		a.openChat(key)
+	}
 }
 
 func (a *App) OnLoggedOut() {
@@ -993,6 +1050,7 @@ func (a *App) OnLoggedOut() {
 	a.narrowChat.Set(false)
 	a.qrImage.Set(nil)
 	a.ready.Set(false)
+	a.connected.Set(true)
 	a.auth.Set(graemtg.AuthState{Step: graemtg.StepWelcome})
 	a.screen.Set(ScreenAuth)
 	a.authForm.reset()

@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/alimy/graem/internal/config"
+	"github.com/alimy/graem/internal/i18n"
 	"github.com/alimy/graem/internal/model"
 	graemtg "github.com/alimy/graem/internal/tg"
 )
@@ -26,6 +27,12 @@ type fakeService struct {
 	files        []string
 	historyLoads []model.PeerKey
 	proxyMode    string
+	manualScheme string
+	manualHost   string
+	manualPort   int
+	manualUser   string
+	manualPass   string
+	manualErr    error
 }
 
 func (f *fakeService) StartQR()                        { f.qrStarted = true }
@@ -66,6 +73,16 @@ func (f *fakeService) AvatarLocation(*model.Peer) (model.MediaLocation, bool) {
 	return model.MediaLocation{}, false
 }
 func (f *fakeService) SetProxyMode(mode string) { f.proxyMode = mode }
+func (f *fakeService) SetManualProxy(scheme, host string, port int, username, password string) error {
+	f.proxyMode = "manual"
+	f.manualScheme = scheme
+	f.manualHost = host
+	f.manualPort = port
+	f.manualUser = username
+	f.manualPass = password
+	return f.manualErr
+}
+
 func (f *fakeService) ProxyStatus() (string, string, bool) {
 	return f.proxyMode, "", false
 }
@@ -343,5 +360,113 @@ func TestCachedMessagesShownWhenOpeningChat(t *testing.T) {
 	}
 	if !tt.HasText("cached message") {
 		t.Fatalf("cached message missing: %v", tt.Texts())
+	}
+}
+
+func TestOfflineCachedAccountShowsChats(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Kin", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	d := model.NewDialog(alice)
+	d.LastText = "cached preview"
+	d.LastDate = time.Now()
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{Store: &fakeStore{}})
+	a.OnCached(self, []*model.Peer{self, alice}, []*model.Dialog{d})
+	tt := ui.NewTester(a.View, 800, 600)
+	tt.Frame()
+	if a.reg.Self == nil || a.reg.Self.ID != 7 {
+		t.Fatalf("self not applied")
+	}
+	if a.connected.Get() {
+		t.Fatalf("offline cache marked connected")
+	}
+	if !tt.HasText("Alice") || !tt.HasText("cached preview") || !tt.HasText(i18n.T("auth.connecting")) {
+		t.Fatalf("offline cache missing: %v", tt.Texts())
+	}
+	a.OnReady(self)
+	tt.Frame()
+	if !a.connected.Get() {
+		t.Fatalf("network ready did not connect")
+	}
+	if tt.HasText(i18n.T("auth.connecting")) {
+		t.Fatalf("connecting banner still visible")
+	}
+}
+
+func TestReconnectReloadsOfflineHistory(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Kin", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	d := model.NewDialog(alice)
+	d.LastDate = time.Now()
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{Store: &fakeStore{}})
+	a.OnCached(self, []*model.Peer{self, alice}, []*model.Dialog{d})
+	a.selected.Set(string(alice.Key))
+	a.openChat(alice.Key)
+	if len(svc.historyLoads) != 1 {
+		t.Fatalf("offline load = %v", svc.historyLoads)
+	}
+	a.OnReady(self)
+	if len(svc.historyLoads) != 2 {
+		t.Fatalf("reconnect did not reload: %v", svc.historyLoads)
+	}
+}
+
+func TestManualProxyFormSavesSettings(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	cfg.ProxyScheme = "socks5"
+	cfg.ProxyHost = "127.0.0.1"
+	cfg.ProxyPort = 7899
+	svc := &fakeService{ready: true, proxyMode: "system"}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.screen.Set(ScreenMain)
+	a.ready.Set(true)
+	a.settingsPage.Set("advanced")
+	a.OpenSettings()
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	if err := tt.Click("Connection type"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("Manual proxy"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("SOCKS5") || !tt.HasText("HTTP") || !tt.HasText("Host") || !tt.HasText("Port") {
+		t.Fatalf("manual form missing: %v", tt.Texts())
+	}
+	a.proxyPort.Set("70000")
+	tt.Frame()
+	if err := tt.Click("Save"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if svc.manualHost != "" || !tt.HasText(i18n.T("proxy.invalidPort")) {
+		t.Fatalf("invalid port was saved: %+v", svc)
+	}
+	a.proxyScheme.Set("http")
+	a.proxyHost.Set("proxy.example")
+	a.proxyPort.Set("8081")
+	a.proxyUser.Set("user")
+	a.proxyPass.Set("secret")
+	tt.Frame()
+	if err := tt.Click("Save"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if svc.manualScheme != "http" || svc.manualHost != "proxy.example" || svc.manualPort != 8081 || svc.manualUser != "user" || svc.manualPass != "secret" {
+		t.Fatalf("manual proxy = %+v", svc)
+	}
+	if a.proxyMode.Peek() != "manual" || a.proxyOpen.Peek() {
+		t.Fatalf("mode = %q open = %v", a.proxyMode.Peek(), a.proxyOpen.Peek())
 	}
 }

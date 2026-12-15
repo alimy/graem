@@ -104,3 +104,23 @@ func TestEnvSecretsNotPersisted(t *testing.T) {
 		t.Fatalf("saved env secrets: %+v", saved)
 	}
 }
+
+func TestManualProxyNormalize(t *testing.T) {
+	cfg := Config{ProxyMode: "manual", ProxyScheme: "SOCKS", ProxyHost: " 127.0.0.1 ", ProxyPort: 0}
+	cfg.normalize()
+	if cfg.ProxyMode != "manual" || cfg.ProxyScheme != "socks5" || cfg.ProxyHost != "127.0.0.1" || cfg.ProxyPort != 1080 {
+		t.Fatalf("socks = %+v", cfg)
+	}
+	cfg.ProxyScheme = "HTTP"
+	cfg.ProxyPort = 0
+	cfg.normalize()
+	if cfg.ProxyScheme != "http" || cfg.ProxyPort != 80 {
+		t.Fatalf("http = %+v", cfg)
+	}
+	cfg.ProxyHost = ""
+	cfg.ProxyPort = 8080
+	cfg.normalize()
+	if cfg.ProxyPort != 0 {
+		t.Fatalf("port without host = %+v", cfg)
+	}
+}

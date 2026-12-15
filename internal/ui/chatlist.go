@@ -22,7 +22,11 @@ var (
 		s.BorderWidth(0, 0, 0, 1),
 		s.BorderColor(theme.DialogBorder),
 	)
-	searchWrap  = s.Of(s.Padding(4, 12, 6, 12))
+	searchWrap    = s.Of(s.Padding(4, 12, 6, 12))
+	connectionBar = s.Of(
+		s.Width(s.Fill), s.Height(24), s.PaddingX(12), s.Gap(6),
+		s.Align(s.Center), s.Background(s.Palette.Surface),
+	)
 	searchStyle = s.Of(
 		s.Width(s.Fill), s.Height(theme.SearchHeight),
 		s.PaddingX(12), s.FontSize(13), s.Radius(theme.SearchHeight/2),
@@ -56,6 +60,12 @@ func (a *App) sidebar() {
 				Placeholder(i18n.T("chats.search")).
 				Style(searchStyle).
 				Ref(&a.searchEl)
+		})
+		ui.Show(func() bool { return a.ready.Get() && !a.connected.Get() }, func() {
+			ui.Row().Style(connectionBar).Children(func() {
+				ui.Box().Style(s.Width(6), s.Height(6), s.Radius(3), s.Background(theme.Accent))
+				ui.Text(i18n.T("auth.connecting")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+			})
 		})
 		ui.Watch(func() string { return a.selected.Get() }, func(key, prev string) {
 			if key == "" {

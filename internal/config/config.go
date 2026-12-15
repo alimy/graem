@@ -24,6 +24,11 @@ type Config struct {
 	Notifications bool   `json:"notifications"`
 	SendOnEnter   bool   `json:"send_on_enter"`
 	ProxyMode     string `json:"proxy_mode"`
+	ProxyScheme   string `json:"proxy_scheme"`
+	ProxyHost     string `json:"proxy_host"`
+	ProxyPort     int    `json:"proxy_port"`
+	ProxyUsername string `json:"proxy_username"`
+	ProxyPassword string `json:"proxy_password"`
 	LogLevel      string `json:"log_level"`
 
 	apiIDFromEnv   bool
@@ -37,6 +42,7 @@ type Paths struct {
 	ConfigFile  string
 	SessionFile string
 	UpdatesFile string
+	AccountFile string
 	LogDir      string
 	LogFile     string
 	MediaDir    string
@@ -49,6 +55,7 @@ func Default() Config {
 		Notifications: true,
 		SendOnEnter:   true,
 		ProxyMode:     "system",
+		ProxyScheme:   "socks5",
 		LogLevel:      "info",
 	}
 }
@@ -108,6 +115,7 @@ func ResolvePaths() (Paths, error) {
 		ConfigFile:  filepath.Join(base, "config.json"),
 		SessionFile: envOr("GRAEM_SESSION", filepath.Join(dataDir, "session.json")),
 		UpdatesFile: filepath.Join(dataDir, "updates.json"),
+		AccountFile: filepath.Join(dataDir, "account.json"),
 		LogDir:      filepath.Join(dataDir, "logs"),
 		MediaDir:    filepath.Join(cache, "media"),
 	}
@@ -127,9 +135,28 @@ func (c *Config) normalize() {
 		c.Language = ""
 	}
 	switch c.ProxyMode {
-	case "system", "disabled":
+	case "system", "disabled", "manual":
 	default:
 		c.ProxyMode = "system"
+	}
+	switch strings.ToLower(strings.TrimSpace(c.ProxyScheme)) {
+	case "socks", "socks5", "socks5h":
+		c.ProxyScheme = "socks5"
+	case "http", "https":
+		c.ProxyScheme = strings.ToLower(strings.TrimSpace(c.ProxyScheme))
+	default:
+		c.ProxyScheme = "socks5"
+	}
+	c.ProxyHost = strings.TrimSpace(c.ProxyHost)
+	if c.ProxyHost == "" {
+		c.ProxyPort = 0
+	} else if c.ProxyPort <= 0 || c.ProxyPort > 65535 {
+		switch c.ProxyScheme {
+		case "socks5":
+			c.ProxyPort = 1080
+		default:
+			c.ProxyPort = 80
+		}
 	}
 	switch strings.ToLower(c.LogLevel) {
 	case "debug", "info", "warn", "error":

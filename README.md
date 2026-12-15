@@ -22,14 +22,16 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
 - Real-time updates: new/edit/delete, read receipts, typing and online status,
   dialog pinning.
 - SQLite cache for peers, contacts, dialogs, messages, entities, media and
-  drafts, so the chat list and opened chats survive a restart. The schema
-  mirrors tdesktop's data model (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+  drafts, so the chat list and opened chats survive a restart. With a stored
+  session it also starts straight from the cache while the network reconnects.
+  The schema mirrors tdesktop's data model (see
+  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
 - Read-only contacts from `contacts.getContacts`, merged into peers and cached.
 - Media: profile photos, photo messages, file cards, static sticker thumbnails,
   file downloads and attachment uploads.
-- Automatic system proxy detection (environment, GNOME, macOS and Windows
-  settings; SOCKS5, HTTP and HTTPS proxies), with a tdesktop-style connection
-  type dialog in Settings > Advanced.
+- Proxy support: automatic system detection (environment, GNOME, macOS and
+  Windows settings) plus a manual SOCKS5/HTTP proxy with optional authentication,
+  in a tdesktop-style connection dialog in Settings > Advanced.
 - Light, dark and system themes using the classic tdesktop palette.
 - Info panel, settings (account, notifications, theme, language, data paths,
   about, logout), desktop notifications and unread badge.
@@ -62,6 +64,11 @@ Credentials are read from the environment or from
   "notifications": true,
   "send_on_enter": true,
   "proxy_mode": "system",
+  "proxy_scheme": "socks5",
+  "proxy_host": "",
+  "proxy_port": 0,
+  "proxy_username": "",
+  "proxy_password": "",
   "log_level": "info"
 }
 ```
@@ -98,6 +105,8 @@ them; fix the environment or the config file and press **Retry**.
   auth key).
 - Per-account cache: `~/.config/graem/accounts/<user_id>/cache.db` (SQLite,
   mode `0600`, WAL).
+- Account index for offline start: `~/.config/graem/account.json` (mode `0600`;
+  user id and display name only, no secrets).
 - Updates state: `~/.config/graem/updates.json`.
 - Logs: `~/.config/graem/logs/graem.log` (rotated, 10 MB × 5, 14 days).
 - Media cache: `~/.cache/graem/media`.
@@ -148,11 +157,16 @@ goroutines and posts results back with `Window.Update`. See
 - The SQLite cache stores the subset of tdesktop's cache needed by M1 (no
   stickers, folders, trusted peers, search suggestions or file locations). It
   is not encrypted, unlike tdesktop's local storage.
+- Offline start needs one successful online launch first, which writes
+  `account.json` and the cache. Without network the app reconnects in the
+  background; sending is disabled until the session is ready again.
 - The session file is not encrypted; protect the account's config directory.
+  A manual proxy password, if set, is stored in the 0600 config file.
 - System proxy detection covers environment variables and the GNOME, macOS and
-  Windows settings; PAC/automatic configuration scripts and manually entered
-  proxies are not implemented yet. A network that cannot reach Telegram keeps
-  Graem on the connecting screen.
+  Windows settings. Manual SOCKS5/HTTP proxies are configured in Settings >
+  Advanced; PAC/automatic configuration scripts, MTProto proxies and connection
+  diagnostics are not implemented yet. A network that cannot reach Telegram
+  keeps Graem on the connecting screen or on the cached account.
 - Message tails and some fine tdesktop layout details are simplified in M1.
 - Attachments are uploaded as photos or plain documents; captions are supported,
   but albums and media editing are not.

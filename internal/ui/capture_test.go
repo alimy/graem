@@ -129,6 +129,14 @@ func TestCaptureScreens(t *testing.T) {
 	mainApp.openProxySettings()
 	mainTester.Frame()
 	save("proxy.png", mainTester)
+	mainApp.proxyChoice.Set("manual")
+	mainApp.proxyScheme.Set("socks5")
+	mainApp.proxyHost.Set("127.0.0.1")
+	mainApp.proxyPort.Set("7899")
+	mainApp.proxyUser.Set("")
+	mainApp.proxyPass.Set("")
+	mainTester.Frame()
+	save("proxy-manual.png", mainTester)
 }
 
 func TestCaptureAuthScreens(t *testing.T) {

@@ -198,6 +198,9 @@ func (a *App) pinnedBar(key model.PeerKey) {
 }
 
 func (a *App) statusText(peer *model.Peer, dialog *model.Dialog) string {
+	if a.ready.Get() && !a.connected.Get() {
+		return i18n.T("auth.connecting")
+	}
 	if typing := a.reg.TypingText(peer.Key, time.Now()); typing != "" {
 		if peer.IsGroup || peer.IsChannel {
 			return typing + " " + i18n.T("chat.typing")

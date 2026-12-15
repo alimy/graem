@@ -1,16 +1,41 @@
 package appui
 
 import (
+	"fmt"
+	"strconv"
+	"strings"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/alimy/graem/internal/config"
 	"github.com/alimy/graem/internal/i18n"
+)
+
+var (
+	proxyField = s.Of(
+		s.Width(s.Fill), s.Height(34), s.PaddingX(10), s.FontSize(13), s.Radius(6),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+	)
+	proxyFieldLabel = s.Of(s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted))
+	proxyFormErr    = s.Of(s.FontSize(12), s.TextColor(s.Palette.Danger))
+	proxyChip       = s.Of(
+		s.Height(30), s.PaddingX(14), s.Radius(15),
+		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+	)
 )
 
 func (a *App) proxyLabel() string {
 	switch a.proxyMode.Get() {
 	case "disabled":
 		return i18n.T("proxy.disabledValue")
+	case "manual":
+		detail := manualProxyDisplay(a.cfg)
+		if detail == "" {
+			return i18n.T("proxy.manualNoProxy")
+		}
+		return i18n.Tf("proxy.manualValue", detail)
 	default:
 		detail := a.proxyDetail.Get()
 		if a.proxyDetected.Get() && detail != "" {
@@ -20,9 +45,74 @@ func (a *App) proxyLabel() string {
 	}
 }
 
+func proxySchemeValue(scheme string) string {
+	if scheme == "" {
+		return "socks5"
+	}
+	return scheme
+}
+
+func proxyPortText(port int) string {
+	if port > 0 {
+		return strconv.Itoa(port)
+	}
+	return ""
+}
+
+func manualProxyDisplay(cfg *config.Config) string {
+	if cfg == nil || strings.TrimSpace(cfg.ProxyHost) == "" {
+		return ""
+	}
+	scheme := cfg.ProxyScheme
+	if scheme == "" {
+		scheme = "socks5"
+	}
+	port := cfg.ProxyPort
+	if port == 0 {
+		if scheme == "socks5" {
+			port = 1080
+		} else {
+			port = 80
+		}
+	}
+	return fmt.Sprintf("%s://%s:%d", scheme, cfg.ProxyHost, port)
+}
+
 func (a *App) openProxySettings() {
 	a.proxyOpen.Set(true)
+	a.proxyChoice.Set(a.proxyMode.Peek())
+	a.proxyFormErr.Set("")
+	a.loadProxyForm()
 	a.refreshProxyInfo()
+}
+
+func (a *App) closeProxySettings() {
+	a.proxyChoice.Set(a.proxyMode.Peek())
+	a.proxyFormErr.Set("")
+	a.proxyOpen.Set(false)
+}
+
+func (a *App) cancelProxyManual() {
+	a.proxyChoice.Set(a.proxyMode.Peek())
+	a.loadProxyForm()
+	a.proxyFormErr.Set("")
+	a.proxyOpen.Set(false)
+}
+
+func (a *App) loadProxyForm() {
+	scheme := a.cfg.ProxyScheme
+	if scheme == "" {
+		scheme = "socks5"
+	}
+	a.proxyScheme.Set(scheme)
+	a.proxyHost.Set(a.cfg.ProxyHost)
+	port := ""
+	if a.cfg.ProxyPort > 0 {
+		port = strconv.Itoa(a.cfg.ProxyPort)
+	}
+	a.proxyPort.Set(port)
+	a.proxyUser.Set(a.cfg.ProxyUsername)
+	a.proxyPass.Set(a.cfg.ProxyPassword)
 }
 
 func (a *App) refreshProxyInfo() {
@@ -40,6 +130,16 @@ func (a *App) refreshProxyInfo() {
 	}()
 }
 
+func (a *App) selectProxyChoice(mode string) {
+	a.proxyFormErr.Set("")
+	if mode == "manual" {
+		a.proxyChoice.Set("manual")
+		return
+	}
+	a.proxyChoice.Set(mode)
+	a.selectProxyMode(mode)
+}
+
 func (a *App) selectProxyMode(mode string) {
 	if a.proxyMode.Peek() == mode {
 		return
@@ -54,41 +154,170 @@ func (a *App) selectProxyMode(mode string) {
 	a.refreshProxyInfo()
 }
 
+func (a *App) saveManualProxy() {
+	if a.proxyChoice.Peek() != "manual" {
+		return
+	}
+	scheme := a.proxyScheme.Peek()
+	host := strings.TrimSpace(a.proxyHost.Peek())
+	if host == "" {
+		a.proxyFormErr.Set(i18n.T("proxy.hostRequired"))
+		return
+	}
+	port := 0
+	if raw := strings.TrimSpace(a.proxyPort.Peek()); raw != "" {
+		value, err := strconv.Atoi(raw)
+		if err != nil || value < 1 || value > 65535 {
+			a.proxyFormErr.Set(i18n.T("proxy.invalidPort"))
+			return
+		}
+		port = value
+	}
+	username := strings.TrimSpace(a.proxyUser.Peek())
+	password := a.proxyPass.Peek()
+	if err := a.service.SetManualProxy(scheme, host, port, username, password); err != nil {
+		a.proxyFormErr.Set(err.Error())
+		return
+	}
+	a.proxyFormErr.Set("")
+	a.proxyMode.Set("manual")
+	a.proxyChoice.Set("manual")
+	a.proxyDetail.Set(manualProxyDisplay(a.cfg))
+	a.proxyOpen.Set(false)
+	a.toast(i18n.T("proxy.reconnectingManual"))
+}
+
 func (a *App) proxyDialog() {
 	ui.Dialog(a.proxyOpen, func(panel ui.Element) {
 		panel.Label(i18n.T("proxy.settings"))
-		panel.Style(s.Width(s.Percent(92)), s.MaxWidth(460), s.Padding(22), s.Gap(12))
+		panel.Style(s.Width(s.Percent(92)), s.MaxWidth(480), s.MaxHeight(s.Percent(98)), s.Padding(22), s.Gap(10))
 		ui.Text(i18n.T("proxy.settings")).Style(
 			s.FontSize(20), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text),
 		)
 		ui.Text(i18n.T("proxy.about")).Style(
-			s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.4), s.MaxWidth(410),
+			s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.4), s.MaxWidth(430),
 		)
-		a.proxyOptionRow("disabled", i18n.T("proxy.disable"), i18n.T("proxy.disableHint"))
-		a.proxyOptionRow("system", i18n.T("proxy.useSystem"), i18n.T("proxy.useSystemHint"))
-		ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(s.Palette.Border), s.MarginY(4))
-		ui.Column().Style(s.Width(s.Fill), s.Gap(3)).Children(func() {
-			ui.Text(i18n.T("proxy.detected")).Style(
-				s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted),
-			)
-			ui.Text(func() string {
-				if a.proxyMode.Get() == "disabled" {
-					return i18n.T("proxy.disabledValue")
-				}
-				detail := a.proxyDetail.Get()
-				if a.proxyDetected.Get() && detail != "" {
-					return detail
-				}
-				return i18n.T("proxy.notDetected")
-			}).Selectable().Style(
-				s.FontSize(13), s.Font("monospace"), s.TextColor(s.Palette.Text),
-				s.Background(s.Palette.Surface), s.Padding(8), s.Radius(6),
-			)
+		ui.Box().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Overflow(s.Scroll)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
+				a.proxyOptionRow("disabled", i18n.T("proxy.disable"), i18n.T("proxy.disableHint"))
+				a.proxyOptionRow("system", i18n.T("proxy.useSystem"), i18n.T("proxy.useSystemHint"))
+				a.proxyOptionRow("manual", i18n.T("proxy.manual"), i18n.T("proxy.manualHint"))
+				ui.Show(func() bool { return a.proxyChoice.Get() == "manual" }, func() {
+					a.proxyManualForm()
+				}, func() {
+					a.proxyDetectedBox()
+				})
+			})
 		})
-		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8), s.PaddingTop(4)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8), s.PaddingTop(2)).Children(func() {
 			ui.Button(i18n.T("proxy.detectAgain")).OnClick(a.refreshProxyInfo)
-			ui.PrimaryButton(i18n.T("proxy.close")).OnClick(func() { a.proxyOpen.Set(false) })
+			ui.Show(func() bool { return a.proxyChoice.Get() == "manual" }, func() {
+				ui.Button(i18n.T("proxy.cancel")).OnClick(a.cancelProxyManual)
+				ui.PrimaryButton(i18n.T("proxy.save")).OnClick(a.saveManualProxy)
+			}, func() {
+				ui.Button(i18n.T("proxy.close")).OnClick(a.closeProxySettings)
+			})
 		})
+	})
+}
+
+func (a *App) proxyDetectedBox() {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(3)).Children(func() {
+		ui.Text(i18n.T("proxy.detected")).Style(
+			s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted),
+		)
+		ui.Text(func() string {
+			if a.proxyMode.Get() == "disabled" {
+				return i18n.T("proxy.disabledValue")
+			}
+			detail := a.proxyDetail.Get()
+			if a.proxyDetected.Get() && detail != "" {
+				return detail
+			}
+			return i18n.T("proxy.notDetected")
+		}).Selectable().Style(
+			s.FontSize(13), s.Font("monospace"), s.TextColor(s.Palette.Text),
+			s.Background(s.Palette.Surface), s.Padding(8), s.Radius(6),
+		)
+	})
+}
+
+func (a *App) proxyManualForm() {
+	ui.Column().Style(
+		s.Width(s.Fill), s.Gap(8), s.Padding(10), s.Radius(8),
+		s.Background(s.Palette.Surface),
+	).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
+			ui.Text(i18n.T("proxy.type")).Style(proxyFieldLabel)
+			a.proxySchemeChip("socks5", "SOCKS5")
+			a.proxySchemeChip("http", "HTTP")
+			ui.Box().Style(s.Grow(1))
+		})
+		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.End)).Children(func() {
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				ui.Text(i18n.T("proxy.host")).Style(proxyFieldLabel)
+				ui.TextInput(a.proxyHost).
+					Placeholder("127.0.0.1").
+					Style(proxyField).
+					Label(i18n.T("proxy.host"))
+			})
+			ui.Column().Style(s.Width(78), s.Gap(2)).Children(func() {
+				ui.Text(i18n.T("proxy.port")).Style(proxyFieldLabel)
+				ui.TextInput(a.proxyPort).
+					Placeholder(func() string {
+						if a.proxyScheme.Get() == "socks5" {
+							return "1080"
+						}
+						return "80"
+					}).
+					Style(proxyField).
+					Label(i18n.T("proxy.port"))
+			})
+		})
+		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.End)).Children(func() {
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				ui.Text(i18n.T("proxy.username")).Style(proxyFieldLabel)
+				ui.TextInput(a.proxyUser).
+					Style(proxyField).
+					Label(i18n.T("proxy.username"))
+			})
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				ui.Text(i18n.T("proxy.password")).Style(proxyFieldLabel)
+				ui.TextInput(a.proxyPass).
+					Password(true).
+					Style(proxyField).
+					Label(i18n.T("proxy.password"))
+			})
+		})
+		ui.Show(func() bool { return a.proxyFormErr.Get() != "" }, func() {
+			ui.Text(func() string { return a.proxyFormErr.Get() }).Style(proxyFormErr)
+		})
+	})
+}
+
+func (a *App) proxySchemeChip(mode, label string) {
+	ui.Box().Style(
+		proxyChip,
+		s.Background(func() s.Color {
+			if a.proxyScheme.Get() == mode {
+				return s.Palette.Accent
+			}
+			return s.Palette.Background
+		}),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	).Children(func() {
+		ui.Text(label).Style(
+			s.FontSize(12), s.FontWeight(s.Semibold),
+			s.TextColor(func() s.Color {
+				if a.proxyScheme.Get() == mode {
+					return s.Palette.AccentText
+				}
+				return s.Palette.Text
+			}),
+		)
+	}).OnClick(func() {
+		a.proxyScheme.Set(mode)
+		a.proxyFormErr.Set("")
 	})
 }
 
@@ -97,7 +326,7 @@ func (a *App) proxyOptionRow(mode, title, hint string) {
 		s.Width(s.Fill), s.MinHeight(52), s.Padding(8, 10), s.Gap(10),
 		s.Direction(s.Horizontal), s.Align(s.Center), s.Radius(8),
 		s.Background(func() s.Color {
-			if a.proxyMode.Get() == mode {
+			if a.proxyChoice.Get() == mode {
 				return s.Palette.SurfacePressed
 			}
 			return s.Palette.Surface
@@ -110,7 +339,7 @@ func (a *App) proxyOptionRow(mode, title, hint string) {
 			s.BorderWidth(1), s.BorderColor(s.Palette.BorderStrong),
 			s.Align(s.Center), s.Justify(s.Center),
 		).Children(func() {
-			ui.Show(func() bool { return a.proxyMode.Get() == mode }, func() {
+			ui.Show(func() bool { return a.proxyChoice.Get() == mode }, func() {
 				ui.Box().Style(s.Width(10), s.Height(10), s.Radius(5), s.Background(s.Palette.Accent))
 			})
 		})
@@ -119,6 +348,6 @@ func (a *App) proxyOptionRow(mode, title, hint string) {
 			ui.Text(hint).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))
 		})
 	}).OnClick(func() {
-		a.selectProxyMode(mode)
+		a.selectProxyChoice(mode)
 	})
 }

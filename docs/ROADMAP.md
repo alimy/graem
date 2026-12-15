@@ -15,11 +15,11 @@ close the gap with tdesktop in layers, without changing the architecture:
 - Forums/topics, topic creation and topic tabs.
 - Forward picker, multi-select, save to Saved Messages, scheduled messages and
   message links.
-- Full offline cache parity with tdesktop: sticker/folder/trusted-peer sets, search suggestions and file locations.
+- Full offline cache parity with tdesktop: sticker/folder/trusted-peer sets, search suggestions and file locations (the M1 cache already supports startup when the last account's session is stored).
 - Media viewer: photo zoom, album swiping, video/voice playback with seek.
 - Animated stickers, GIFs and emoji panel categories.
 - Wallpapers and cloud themes; font-size and density settings.
-- Manual proxy entries, PAC/auto-config scripts, MTProto proxies and connection diagnostics.
+- PAC/auto-config scripts, MTProto proxies and connection diagnostics.
 - Complete English and Simplified Chinese strings; time/date localization.
 
 ## M3 — communication and platform
@@ -43,5 +43,5 @@ close the gap with tdesktop in layers, without changing the architecture:
   section-stack implementation.
 - Settings cover the core account/notification/chat/advanced pages, not every
   tdesktop section.
-- The session file is plain 0600 JSON and the SQLite cache is unencrypted; encryption is M2.
-- The cache covers peers, contacts, dialogs, opened-chat messages, media references and drafts. It does not yet mirror tdesktop's sticker, folder, trusted-peer or file-location stores.
+- The session file is plain 0600 JSON and the SQLite cache is unencrypted; encryption is M2. Manual proxy credentials are stored in the 0600 config file.
+- The cache covers peers, contacts, dialogs, opened-chat messages, media references and drafts, and can show the last account before the network connects. It does not yet mirror tdesktop's sticker, folder, trusted-peer or file-location stores.
