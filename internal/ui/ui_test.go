@@ -32,29 +32,31 @@ type forwardedMessage struct {
 }
 
 type fakeService struct {
-	ready        bool
-	self         *model.Peer
-	qrStarted    bool
-	phone        string
-	code         string
-	password     string
-	first        string
-	last         string
-	sent         []string
-	files        []string
-	historyLoads []model.PeerKey
-	historyAt    []searchTarget
-	searches     []string
-	chatSearches []chatSearch
-	forwards     []forwardedMessage
-	proxyMode    string
-	manualScheme string
-	manualHost   string
-	manualPort   int
-	manualUser   string
-	manualPass   string
-	manualErr    error
-	download     []byte
+	ready            bool
+	self             *model.Peer
+	qrStarted        bool
+	phone            string
+	code             string
+	password         string
+	first            string
+	last             string
+	sent             []string
+	files            []string
+	historyLoads     []model.PeerKey
+	historyAt        []searchTarget
+	searches         []string
+	searchesMore     []string
+	chatSearches     []chatSearch
+	chatSearchesMore []chatSearch
+	forwards         []forwardedMessage
+	proxyMode        string
+	manualScheme     string
+	manualHost       string
+	manualPort       int
+	manualUser       string
+	manualPass       string
+	manualErr        error
+	download         []byte
 }
 
 func (f *fakeService) StartQR()                        { f.qrStarted = true }
@@ -81,9 +83,19 @@ func (f *fakeService) SearchMessages(query string) {
 	f.searches = append(f.searches, query)
 }
 
+func (f *fakeService) SearchMessagesMore(query string) {
+	f.searchesMore = append(f.searchesMore, query)
+}
+
 func (f *fakeService) SearchChat(p *model.Peer, query string) {
 	if p != nil {
 		f.chatSearches = append(f.chatSearches, chatSearch{peer: p.Key, query: query})
+	}
+}
+
+func (f *fakeService) SearchChatMore(p *model.Peer, query string) {
+	if p != nil {
+		f.chatSearchesMore = append(f.chatSearchesMore, chatSearch{peer: p.Key, query: query})
 	}
 }
 
@@ -670,7 +682,7 @@ func TestGlobalSearchOpensResultAtMessage(t *testing.T) {
 	m.From = alice.Key
 	m.Date = time.Now()
 	m.Text = "hello search result"
-	a.OnSearchResults("hello", []*model.Message{m}, true)
+	a.OnSearchResults("hello", []*model.Message{m}, true, false)
 	tt.Frame()
 	if !tt.HasText("hello search result") || !tt.HasText("Alice") {
 		t.Fatalf("search results missing: %v", tt.Texts())
@@ -734,7 +746,7 @@ func TestChatSearchScopesToSelectedChat(t *testing.T) {
 	m.From = alice.Key
 	m.Date = time.Now()
 	m.Text = "hello from this chat"
-	a.OnChatSearchResults(alice.Key, "hello", []*model.Message{m}, true)
+	a.OnChatSearchResults(alice.Key, "hello", []*model.Message{m}, true, false)
 	tt.Frame()
 	if !tt.HasText("hello from this chat") {
 		t.Fatalf("chat result missing: %v", tt.Texts())
@@ -745,7 +757,7 @@ func TestChatSearchScopesToSelectedChat(t *testing.T) {
 	other.From = alice.Key
 	other.Date = time.Now()
 	other.Text = "stale global result"
-	a.OnSearchResults("hello", []*model.Message{other}, true)
+	a.OnSearchResults("hello", []*model.Message{other}, true, false)
 	tt.Frame()
 	if tt.HasText("stale global result") {
 		t.Fatal("global response replaced chat-scoped results")
@@ -879,5 +891,89 @@ func TestMultiSelectForwardAndDelete(t *testing.T) {
 	tt.Frame()
 	if h.MessageByID(1) != nil || h.Selecting {
 		t.Fatalf("batch delete failed: selecting=%v messages=%d", h.Selecting, len(h.Messages))
+	}
+}
+
+func TestGlobalSearchLoadMore(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.OnReady(self)
+	m1 := model.NewMessage()
+	m1.ID = 2
+	m1.Peer = alice.Key
+	m1.From = alice.Key
+	m1.Date = time.Now()
+	m1.Text = "first page result"
+	m2 := model.NewMessage()
+	m2.ID = 1
+	m2.Peer = alice.Key
+	m2.From = alice.Key
+	m2.Date = time.Now().Add(-time.Hour)
+	m2.Text = "second page result"
+	tt := ui.NewTester(a.View, 900, 640)
+	a.searchQuery.Set("hello")
+	a.openGlobalSearch()
+	tt.Advance(400 * time.Millisecond)
+	a.OnSearchResults("hello", []*model.Message{m1}, false, false)
+	tt.Frame()
+	if !tt.HasText("Load more results") {
+		t.Fatalf("load more missing: %v", tt.Texts())
+	}
+	a.loadMoreSearch()
+	tt.Frame()
+	if len(svc.searchesMore) != 1 || svc.searchesMore[0] != "hello" {
+		t.Fatalf("search more = %v", svc.searchesMore)
+	}
+	a.OnSearchResults("hello", []*model.Message{m2}, true, true)
+	tt.Frame()
+	if !tt.HasText("first page result") || !tt.HasText("second page result") {
+		t.Fatalf("paged results missing: %v", tt.Texts())
+	}
+	if tt.HasText("Load more results") {
+		t.Fatal("load more still shown after the last page")
+	}
+}
+
+func TestChatSearchLoadMore(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	a.narrowChat.Set(true)
+	tt := ui.NewTester(a.View, 900, 640)
+	a.openChatSearch()
+	a.searchQuery.Set("hello")
+	a.searchChanged("hello")
+	tt.Advance(400 * time.Millisecond)
+	m := model.NewMessage()
+	m.ID = 2
+	m.Peer = alice.Key
+	m.From = alice.Key
+	m.Date = time.Now()
+	m.Text = "chat page one"
+	a.OnChatSearchResults(alice.Key, "hello", []*model.Message{m}, false, false)
+	tt.Frame()
+	if !tt.HasText("Load more results") {
+		t.Fatalf("chat load more missing: %v", tt.Texts())
+	}
+	a.loadMoreSearch()
+	if len(svc.chatSearchesMore) != 1 || svc.chatSearchesMore[0] != (chatSearch{peer: alice.Key, query: "hello"}) {
+		t.Fatalf("chat search more = %+v", svc.chatSearchesMore)
 	}
 }

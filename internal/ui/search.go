@@ -96,6 +96,7 @@ func (a *App) searchScopeChanged(scope string) {
 	a.searchResults.Set(nil)
 	a.searchError.Set("")
 	a.searchLoading.Set(false)
+	a.searchMoreLoading.Set(false)
 	a.searchDone.Set(true)
 	a.scheduleSearch(a.searchQuery.Peek())
 }
@@ -110,12 +111,14 @@ func (a *App) scheduleSearch(query string) {
 	seq := a.searchSeq
 	if len([]rune(query)) < 2 {
 		a.searchLoading.Set(false)
+		a.searchMoreLoading.Set(false)
 		a.searchError.Set("")
 		a.searchResults.Set(nil)
 		a.searchDone.Set(true)
 		return
 	}
 	a.searchLoading.Set(true)
+	a.searchMoreLoading.Set(false)
 	a.searchError.Set("")
 	if a.ctx == nil {
 		return
@@ -135,6 +138,7 @@ func (a *App) submitSearch() {
 	}
 	a.searchSeq++
 	a.searchLoading.Set(true)
+	a.searchMoreLoading.Set(false)
 	a.searchError.Set("")
 	a.searchResults.Set(nil)
 	a.runSearch(query)
@@ -144,7 +148,7 @@ func (a *App) runSearch(query string) {
 	if a.searchScope.Peek() == "chat" && a.searchPeer != "" {
 		peer := a.reg.Peer(a.searchPeer)
 		if peer == nil {
-			a.OnChatSearchFailed(a.searchPeer, query, nil)
+			a.OnChatSearchFailed(a.searchPeer, query, nil, false)
 			return
 		}
 		a.service.SearchChat(peer, query)
@@ -153,21 +157,50 @@ func (a *App) runSearch(query string) {
 	a.service.SearchMessages(query)
 }
 
-func (a *App) OnSearchResults(query string, messages []*model.Message, done bool) {
+func (a *App) OnSearchResults(query string, messages []*model.Message, done bool, more bool) {
 	if a.searchScope.Peek() != "global" {
 		return
 	}
 	if strings.TrimSpace(query) != strings.TrimSpace(a.searchQuery.Peek()) {
 		return
 	}
-	a.applySearchResults(messages, done)
+	a.applySearchResults(messages, done, more)
 }
 
-func (a *App) OnSearchFailed(query string, _ error) {
+func (a *App) OnSearchFailed(query string, _ error, more bool) {
 	if a.searchScope.Peek() != "global" {
 		return
 	}
 	if strings.TrimSpace(query) != strings.TrimSpace(a.searchQuery.Peek()) {
+		return
+	}
+	a.searchFailed(more)
+}
+
+func (a *App) OnChatSearchResults(peer model.PeerKey, query string, messages []*model.Message, done bool, more bool) {
+	if a.searchScope.Peek() != "chat" || peer != a.searchPeer {
+		return
+	}
+	if strings.TrimSpace(query) != strings.TrimSpace(a.searchQuery.Peek()) {
+		return
+	}
+	a.applySearchResults(messages, done, more)
+}
+
+func (a *App) OnChatSearchFailed(peer model.PeerKey, query string, _ error, more bool) {
+	if a.searchScope.Peek() != "chat" || peer != a.searchPeer {
+		return
+	}
+	if strings.TrimSpace(query) != strings.TrimSpace(a.searchQuery.Peek()) {
+		return
+	}
+	a.searchFailed(more)
+}
+
+func (a *App) searchFailed(more bool) {
+	if more {
+		a.searchMoreLoading.Set(false)
+		a.toast(i18n.T("search.failed"))
 		return
 	}
 	a.searchLoading.Set(false)
@@ -175,33 +208,53 @@ func (a *App) OnSearchFailed(query string, _ error) {
 	a.searchError.Set(i18n.T("search.failed"))
 }
 
-func (a *App) OnChatSearchResults(peer model.PeerKey, query string, messages []*model.Message, done bool) {
-	if a.searchScope.Peek() != "chat" || peer != a.searchPeer {
-		return
-	}
-	if strings.TrimSpace(query) != strings.TrimSpace(a.searchQuery.Peek()) {
-		return
-	}
-	a.applySearchResults(messages, done)
-}
-
-func (a *App) OnChatSearchFailed(peer model.PeerKey, query string, _ error) {
-	if a.searchScope.Peek() != "chat" || peer != a.searchPeer {
-		return
-	}
-	if strings.TrimSpace(query) != strings.TrimSpace(a.searchQuery.Peek()) {
-		return
+func (a *App) applySearchResults(messages []*model.Message, done bool, more bool) {
+	if more {
+		a.searchResults.Set(appendSearchResults(a.searchResults.Peek(), messages))
+	} else {
+		a.searchResults.Set(messages)
 	}
 	a.searchLoading.Set(false)
-	a.searchResults.Set(nil)
-	a.searchError.Set(i18n.T("search.failed"))
-}
-
-func (a *App) applySearchResults(messages []*model.Message, done bool) {
-	a.searchResults.Set(messages)
-	a.searchLoading.Set(false)
+	a.searchMoreLoading.Set(false)
 	a.searchError.Set("")
 	a.searchDone.Set(done)
+}
+
+func appendSearchResults(existing, add []*model.Message) []*model.Message {
+	seen := make(map[string]bool, len(existing)+len(add))
+	out := make([]*model.Message, 0, len(existing)+len(add))
+	for _, list := range [][]*model.Message{existing, add} {
+		for _, m := range list {
+			if m == nil {
+				continue
+			}
+			key := fmt.Sprintf("%s:%d", m.Peer, m.ID)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+func (a *App) loadMoreSearch() {
+	query := strings.TrimSpace(a.searchQuery.Peek())
+	if len([]rune(query)) < 2 || a.searchDone.Peek() || a.searchLoading.Peek() || a.searchMoreLoading.Peek() {
+		return
+	}
+	a.searchMoreLoading.Set(true)
+	if a.searchScope.Peek() == "chat" && a.searchPeer != "" {
+		peer := a.reg.Peer(a.searchPeer)
+		if peer == nil {
+			a.searchMoreLoading.Set(false)
+			return
+		}
+		a.service.SearchChatMore(peer, query)
+		return
+	}
+	a.service.SearchMessagesMore(query)
 }
 
 func (a *App) searchDialog() {
@@ -298,9 +351,16 @@ func (a *App) searchResultsView() {
 				Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).
 				Label(i18n.T("search.title"))
 			ui.Show(func() bool { return !a.searchDone.Get() }, func() {
-				ui.Text(i18n.T("search.more")).Style(
-					s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Padding(4, 2),
-				)
+				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Padding(4, 2), s.Gap(8)).Children(func() {
+					ui.Show(func() bool { return a.searchMoreLoading.Get() }, func() {
+						ui.Spinner()
+						ui.Text(i18n.T("search.loadingMore")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+					}, func() {
+						ui.Text(i18n.T("search.loadMore")).Style(
+							s.FontSize(12), s.TextColor(s.Palette.Accent), s.Cursor(s.CursorPointer),
+						).OnClick(a.loadMoreSearch)
+					})
+				})
 			})
 		})
 	}, func() {

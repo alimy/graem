@@ -10,8 +10,7 @@ close the gap with tdesktop in layers, without changing the architecture:
 - Multiple accounts and a saved-session account switcher.
 - QR/Passkey login refinements, login email handling and code resend timers.
 - Contact management (add/edit/delete), user/group/channel profiles and editing your own profile.
-- Search filters (media, sender, date, folder) and pagination for global and
-  in-chat search.
+- Search filters (media, sender, date, folder) for global and in-chat search.
 - Chat folders/Archive and the folder rail.
 - Forums/topics, topic creation and topic tabs.
 - Save selected messages to Saved Messages, scheduled messages and message
@@ -46,7 +45,7 @@ close the gap with tdesktop in layers, without changing the architecture:
   tdesktop section.
 - The session file is plain 0600 JSON and the SQLite cache is unencrypted; encryption is M2. Manual proxy credentials are stored in the 0600 config file.
 - The cache covers peers, contacts, dialogs, opened-chat messages, media references and drafts, and can show the last account before the network connects. It does not yet mirror tdesktop's sticker, folder, trusted-peer or file-location stores.
-- Global search shows one page of recent results and does not yet highlight the
-  query or jump back to the newest messages from a context window.
+- Search does not yet highlight the query or jump back to the newest messages
+  from a context window.
 - Multi-select supports forward/copy/delete; a dedicated Saved Messages
   shortcut and scheduled messages are left for M2.

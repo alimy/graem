@@ -301,7 +301,7 @@ func TestCaptureGlobalSearch(t *testing.T) {
 	a.searchQuery.Set("hello")
 	a.openGlobalSearch()
 	tt.Advance(400 * time.Millisecond)
-	a.OnSearchResults("hello", results, true)
+	a.OnSearchResults("hello", results, false, false)
 	tt.Frame()
 	saveImage(t, dir, "search.png", tt)
 
@@ -313,7 +313,7 @@ func TestCaptureGlobalSearch(t *testing.T) {
 	a.searchQuery.Set("hello")
 	a.searchChanged("hello")
 	tt.Advance(400 * time.Millisecond)
-	a.OnChatSearchResults(alice.Key, "hello", results[1:], true)
+	a.OnChatSearchResults(alice.Key, "hello", results[1:], true, false)
 	tt.Frame()
 	saveImage(t, dir, "search-chat.png", tt)
 }

@@ -41,7 +41,9 @@ type Service interface {
 	LoadHistory(peer *model.Peer, offsetID, limit int)
 	LoadHistoryAt(peer *model.Peer, targetID int)
 	SearchMessages(query string)
+	SearchMessagesMore(query string)
 	SearchChat(peer *model.Peer, query string)
+	SearchChatMore(peer *model.Peer, query string)
 	SendText(peer *model.Peer, text string, replyTo int) int64
 	SendFile(peer *model.Peer, path, caption string, replyTo int)
 	EditMessage(peer *model.Peer, id int, text string)
@@ -106,49 +108,50 @@ type App struct {
 	qrExpires  *ui.Signal[time.Time]
 	qrError    *ui.Signal[string]
 
-	selected       *ui.Signal[string]
-	query          *ui.Signal[string]
-	draft          *ui.Signal[string]
-	replyTo        *ui.Signal[*model.Message]
-	editing        *ui.Signal[*model.Message]
-	infoOpen       *ui.Signal[bool]
-	settingsOpen   *ui.Signal[bool]
-	settingsPage   *ui.Signal[string]
-	narrowChat     *ui.Signal[bool]
-	tick           *ui.Signal[int]
-	uploading      *ui.Signal[bool]
-	ready          *ui.Signal[bool]
-	connected      *ui.Signal[bool]
-	emojiOpen      *ui.Signal[bool]
-	dialogsLoading *ui.Signal[bool]
-	connectSlow    *ui.Signal[bool]
-	proxyOpen      *ui.Signal[bool]
-	proxyMode      *ui.Signal[string]
-	proxyChoice    *ui.Signal[string]
-	proxyScheme    *ui.Signal[string]
-	proxyHost      *ui.Signal[string]
-	proxyPort      *ui.Signal[string]
-	proxyUser      *ui.Signal[string]
-	proxyPass      *ui.Signal[string]
-	proxyFormErr   *ui.Signal[string]
-	viewerOpen     *ui.Signal[bool]
-	viewerMsg      *ui.Signal[*model.Message]
-	viewerIndex    *ui.Signal[int]
-	viewerCount    *ui.Signal[int]
-	viewerZoom     *ui.Signal[float32]
-	viewerPhotos   []*model.Message
-	viewerScroll   *ui.ScrollState
-	searchOpen     *ui.Signal[bool]
-	searchScope    *ui.Signal[string]
-	searchQuery    *ui.Signal[string]
-	searchResults  *ui.Signal[[]*model.Message]
-	searchLoading  *ui.Signal[bool]
-	searchError    *ui.Signal[string]
-	searchDone     *ui.Signal[bool]
-	forwardOpen    *ui.Signal[bool]
-	forwardQuery   *ui.Signal[string]
-	proxyDetail    *ui.Signal[string]
-	proxyDetected  *ui.Signal[bool]
+	selected          *ui.Signal[string]
+	query             *ui.Signal[string]
+	draft             *ui.Signal[string]
+	replyTo           *ui.Signal[*model.Message]
+	editing           *ui.Signal[*model.Message]
+	infoOpen          *ui.Signal[bool]
+	settingsOpen      *ui.Signal[bool]
+	settingsPage      *ui.Signal[string]
+	narrowChat        *ui.Signal[bool]
+	tick              *ui.Signal[int]
+	uploading         *ui.Signal[bool]
+	ready             *ui.Signal[bool]
+	connected         *ui.Signal[bool]
+	emojiOpen         *ui.Signal[bool]
+	dialogsLoading    *ui.Signal[bool]
+	connectSlow       *ui.Signal[bool]
+	proxyOpen         *ui.Signal[bool]
+	proxyMode         *ui.Signal[string]
+	proxyChoice       *ui.Signal[string]
+	proxyScheme       *ui.Signal[string]
+	proxyHost         *ui.Signal[string]
+	proxyPort         *ui.Signal[string]
+	proxyUser         *ui.Signal[string]
+	proxyPass         *ui.Signal[string]
+	proxyFormErr      *ui.Signal[string]
+	viewerOpen        *ui.Signal[bool]
+	viewerMsg         *ui.Signal[*model.Message]
+	viewerIndex       *ui.Signal[int]
+	viewerCount       *ui.Signal[int]
+	viewerZoom        *ui.Signal[float32]
+	viewerPhotos      []*model.Message
+	viewerScroll      *ui.ScrollState
+	searchOpen        *ui.Signal[bool]
+	searchScope       *ui.Signal[string]
+	searchQuery       *ui.Signal[string]
+	searchResults     *ui.Signal[[]*model.Message]
+	searchLoading     *ui.Signal[bool]
+	searchMoreLoading *ui.Signal[bool]
+	searchError       *ui.Signal[string]
+	searchDone        *ui.Signal[bool]
+	forwardOpen       *ui.Signal[bool]
+	forwardQuery      *ui.Signal[string]
+	proxyDetail       *ui.Signal[string]
+	proxyDetected     *ui.Signal[bool]
 
 	themeMode     *ui.Signal[string]
 	language      *ui.Signal[string]
@@ -176,66 +179,67 @@ type App struct {
 
 func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *App {
 	return &App{
-		cfg:            cfg,
-		paths:          paths,
-		service:        service,
-		hooks:          hooks,
-		reg:            model.NewRegistry(),
-		screen:         ui.NewSignal(ScreenAuth),
-		configured:     ui.NewSignal(cfg.Configured()),
-		auth:           ui.NewSignal(graemtg.AuthState{Step: graemtg.StepWelcome}),
-		qrImage:        ui.NewSignalFunc[*ui.Bitmap](nil, nil),
-		qrExpires:      ui.NewSignal(time.Time{}),
-		qrError:        ui.NewSignal(""),
-		selected:       ui.NewSignal(""),
-		query:          ui.NewSignal(""),
-		draft:          ui.NewSignal(""),
-		replyTo:        ui.NewSignalFunc[*model.Message](nil, nil),
-		editing:        ui.NewSignalFunc[*model.Message](nil, nil),
-		infoOpen:       ui.NewSignal(false),
-		settingsOpen:   ui.NewSignal(false),
-		settingsPage:   ui.NewSignal("account"),
-		narrowChat:     ui.NewSignal(false),
-		tick:           ui.NewSignal(0),
-		uploading:      ui.NewSignal(false),
-		ready:          ui.NewSignal(false),
-		connected:      ui.NewSignal(true),
-		emojiOpen:      ui.NewSignal(false),
-		dialogsLoading: ui.NewSignal(true),
-		connectSlow:    ui.NewSignal(false),
-		proxyOpen:      ui.NewSignal(false),
-		proxyMode:      ui.NewSignal(cfg.ProxyMode),
-		proxyChoice:    ui.NewSignal(cfg.ProxyMode),
-		proxyScheme:    ui.NewSignal(proxySchemeValue(cfg.ProxyScheme)),
-		proxyHost:      ui.NewSignal(cfg.ProxyHost),
-		proxyPort:      ui.NewSignal(proxyPortText(cfg.ProxyPort)),
-		proxyUser:      ui.NewSignal(cfg.ProxyUsername),
-		proxyPass:      ui.NewSignal(cfg.ProxyPassword),
-		proxyFormErr:   ui.NewSignal(""),
-		viewerOpen:     ui.NewSignal(false),
-		viewerMsg:      ui.NewSignalFunc[*model.Message](nil, nil),
-		viewerIndex:    ui.NewSignal(0),
-		viewerCount:    ui.NewSignal(0),
-		viewerZoom:     ui.NewSignal(float32(1)),
-		viewerScroll:   ui.NewScrollState(),
-		searchOpen:     ui.NewSignal(false),
-		searchScope:    ui.NewSignal("global"),
-		searchQuery:    ui.NewSignal(""),
-		searchResults:  ui.NewSignalFunc[[]*model.Message](nil, nil),
-		searchLoading:  ui.NewSignal(false),
-		searchError:    ui.NewSignal(""),
-		searchDone:     ui.NewSignal(true),
-		forwardOpen:    ui.NewSignal(false),
-		forwardQuery:   ui.NewSignal(""),
-		proxyDetail:    ui.NewSignal(""),
-		proxyDetected:  ui.NewSignal(false),
-		themeMode:      ui.NewSignal(cfg.Theme),
-		language:       ui.NewSignal(string(i18n.Resolve(cfg.Language))),
-		notifications:  ui.NewSignal(cfg.Notifications),
-		sendOnEnter:    ui.NewSignal(cfg.SendOnEnter),
-		drafts:         map[model.PeerKey]string{},
-		msgPeer:        map[int]model.PeerKey{},
-		authForm:       newAuthForm(),
+		cfg:               cfg,
+		paths:             paths,
+		service:           service,
+		hooks:             hooks,
+		reg:               model.NewRegistry(),
+		screen:            ui.NewSignal(ScreenAuth),
+		configured:        ui.NewSignal(cfg.Configured()),
+		auth:              ui.NewSignal(graemtg.AuthState{Step: graemtg.StepWelcome}),
+		qrImage:           ui.NewSignalFunc[*ui.Bitmap](nil, nil),
+		qrExpires:         ui.NewSignal(time.Time{}),
+		qrError:           ui.NewSignal(""),
+		selected:          ui.NewSignal(""),
+		query:             ui.NewSignal(""),
+		draft:             ui.NewSignal(""),
+		replyTo:           ui.NewSignalFunc[*model.Message](nil, nil),
+		editing:           ui.NewSignalFunc[*model.Message](nil, nil),
+		infoOpen:          ui.NewSignal(false),
+		settingsOpen:      ui.NewSignal(false),
+		settingsPage:      ui.NewSignal("account"),
+		narrowChat:        ui.NewSignal(false),
+		tick:              ui.NewSignal(0),
+		uploading:         ui.NewSignal(false),
+		ready:             ui.NewSignal(false),
+		connected:         ui.NewSignal(true),
+		emojiOpen:         ui.NewSignal(false),
+		dialogsLoading:    ui.NewSignal(true),
+		connectSlow:       ui.NewSignal(false),
+		proxyOpen:         ui.NewSignal(false),
+		proxyMode:         ui.NewSignal(cfg.ProxyMode),
+		proxyChoice:       ui.NewSignal(cfg.ProxyMode),
+		proxyScheme:       ui.NewSignal(proxySchemeValue(cfg.ProxyScheme)),
+		proxyHost:         ui.NewSignal(cfg.ProxyHost),
+		proxyPort:         ui.NewSignal(proxyPortText(cfg.ProxyPort)),
+		proxyUser:         ui.NewSignal(cfg.ProxyUsername),
+		proxyPass:         ui.NewSignal(cfg.ProxyPassword),
+		proxyFormErr:      ui.NewSignal(""),
+		viewerOpen:        ui.NewSignal(false),
+		viewerMsg:         ui.NewSignalFunc[*model.Message](nil, nil),
+		viewerIndex:       ui.NewSignal(0),
+		viewerCount:       ui.NewSignal(0),
+		viewerZoom:        ui.NewSignal(float32(1)),
+		viewerScroll:      ui.NewScrollState(),
+		searchOpen:        ui.NewSignal(false),
+		searchScope:       ui.NewSignal("global"),
+		searchQuery:       ui.NewSignal(""),
+		searchResults:     ui.NewSignalFunc[[]*model.Message](nil, nil),
+		searchLoading:     ui.NewSignal(false),
+		searchMoreLoading: ui.NewSignal(false),
+		searchError:       ui.NewSignal(""),
+		searchDone:        ui.NewSignal(true),
+		forwardOpen:       ui.NewSignal(false),
+		forwardQuery:      ui.NewSignal(""),
+		proxyDetail:       ui.NewSignal(""),
+		proxyDetected:     ui.NewSignal(false),
+		themeMode:         ui.NewSignal(cfg.Theme),
+		language:          ui.NewSignal(string(i18n.Resolve(cfg.Language))),
+		notifications:     ui.NewSignal(cfg.Notifications),
+		sendOnEnter:       ui.NewSignal(cfg.SendOnEnter),
+		drafts:            map[model.PeerKey]string{},
+		msgPeer:           map[int]model.PeerKey{},
+		authForm:          newAuthForm(),
 	}
 }
 
@@ -1115,6 +1119,7 @@ func (a *App) OnLoggedOut() {
 	a.searchPeer = ""
 	a.searchResults.Set(nil)
 	a.searchLoading.Set(false)
+	a.searchMoreLoading.Set(false)
 	a.searchError.Set("")
 	a.searchSeq++
 	a.jumpID = 0

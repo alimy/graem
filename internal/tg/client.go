@@ -56,6 +56,10 @@ type Client struct {
 	tos       tg.HelpTermsOfService
 	selfUser  *tg.User
 
+	searchMu     sync.Mutex
+	globalSearch searchState
+	chatSearch   searchState
+
 	peerMu sync.RWMutex
 	peers  map[model.PeerKey]*model.Peer
 	self   *model.Peer
