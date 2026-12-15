@@ -10,13 +10,14 @@ close the gap with tdesktop in layers, without changing the architecture:
 - Multiple accounts and a saved-session account switcher.
 - QR/Passkey login refinements, login email handling and code resend timers.
 - Contact management (add/edit/delete), user/group/channel profiles and editing your own profile.
-- Global and in-chat search over cached and server messages.
+- In-chat search with filters over cached and server messages; richer global
+  search filters and pagination.
 - Chat folders/Archive and the folder rail.
 - Forums/topics, topic creation and topic tabs.
 - Forward picker, multi-select, save to Saved Messages, scheduled messages and
   message links.
 - Full offline cache parity with tdesktop: sticker/folder/trusted-peer sets, search suggestions and file locations (the M1 cache already supports startup when the last account's session is stored).
-- Album grouping/swiping in the media viewer, video/voice playback with seek.
+- Album grouping in the chat list and message view, video/voice playback with seek.
 - Animated stickers, GIFs and emoji panel categories.
 - Wallpapers and cloud themes; font-size and density settings.
 - PAC/auto-config scripts, MTProto proxies and connection diagnostics.
@@ -45,3 +46,5 @@ close the gap with tdesktop in layers, without changing the architecture:
   tdesktop section.
 - The session file is plain 0600 JSON and the SQLite cache is unencrypted; encryption is M2. Manual proxy credentials are stored in the 0600 config file.
 - The cache covers peers, contacts, dialogs, opened-chat messages, media references and drafts, and can show the last account before the network connects. It does not yet mirror tdesktop's sticker, folder, trusted-peer or file-location stores.
+- Global search shows one page of recent results and does not yet highlight the
+  query or jump back to the newest messages from a context window.

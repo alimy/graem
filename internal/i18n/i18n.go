@@ -223,6 +223,16 @@ var en = map[string]string{
 	"menu.theme":    "Theme",
 	"menu.info":     "Toggle Info Panel",
 	"menu.about":    "About Græm",
+
+	"search.title":       "Search messages",
+	"search.placeholder": "Search messages",
+	"search.hint":        "Type at least 2 characters.",
+	"search.loading":     "Searching…",
+	"search.empty":       "No messages found.",
+	"search.failed":      "Search failed. Check your connection and try again.",
+	"search.more":        "Showing the most recent results. Refine your search to see more.",
+	"search.loadFailed":  "Could not load messages around that result.",
+	"search.notFound":    "That message is no longer available.",
 }
 
 var zh = map[string]string{
@@ -433,6 +443,16 @@ var zh = map[string]string{
 	"menu.theme":    "主题",
 	"menu.info":     "切换信息面板",
 	"menu.about":    "关于 Græm",
+
+	"search.title":       "搜索消息",
+	"search.placeholder": "搜索消息",
+	"search.hint":        "至少输入 2 个字符。",
+	"search.loading":     "正在搜索…",
+	"search.empty":       "未找到消息。",
+	"search.failed":      "搜索失败，请检查网络后重试。",
+	"search.more":        "仅显示最近的结果，请缩小搜索范围以查看更多。",
+	"search.loadFailed":  "无法加载该结果附近的消息。",
+	"search.notFound":    "该消息已不存在。",
 }
 
 func Resolve(requested string) Lang {

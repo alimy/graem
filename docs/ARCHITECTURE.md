@@ -152,17 +152,36 @@ Views are written once and follow signals.
   entities become `ui.RichText` runs; links become `ui.Link`.
 - The composer is a `ui.TextArea` (1–8 lines), Enter/Shift+Enter handling via
   `OnTextKey`, an emoji popover, attachment picker and circular send button.
+- Global search is a `ui.Dialog` with a debounced `TextInput`; results bind to
+  a signal list and show the peer, sender prefix, time and one-line preview.
+  Selecting a result closes the dialog and opens the chat at that message.
 - The photo viewer is a `ui.DialogBase` over the window: a fixed header (name,
   date, counter, previous/next, zoom, save, close) and a scrollable canvas. The
   image is decoded at 1600 px, fitted to the window at 100%, then scaled by a
   `viewerZoom` signal; a `ui.ScrollState` pans the zoomed image and is centered
   after each zoom step. Left/Right, `+`/`-`/`0` and Ctrl+S are overlay
   shortcuts. Clicking a photo bubble or its **View photo** menu item opens the
-  viewer with all photo messages of the current history, so previous/next move
+  viewer with the photo messages of the current history; a message with a
+  `GroupedID` restricts previous/next to its album, while standalone photos move
   through the loaded chat photos.
 - Theme colors are `s.LightDark(light, dark)`, so switching the window theme
   repaints without a custom palette signal. `Theme.Font` is "Open Sans" with
   the system fallback.
+
+## Search
+
+`tg.SearchMessages` calls `messages.searchGlobal` with the empty message filter
+and the first 50 results, absorbing the returned users/chats before parsing so
+each result already carries its peer and sender keys. The UI debounces the
+query by 350 ms, ignores responses whose query is no longer current, and renders
+one signal-backed result list.
+
+Opening a result loads context with `messages.getHistory` around the target
+(`OffsetID: target+1`, `AddOffset: -20`) and replaces that history with the
+returned window. The history is marked unprimed, so closing and reopening the
+chat reloads the latest page; scrolling to the target happens after the list
+rebuilds. A target that has since disappeared shows the surrounding context
+plus a toast.
 
 ## Media
 
@@ -264,7 +283,8 @@ auth keys.
 - QR image tests check the non-broken PNG encoder.
 - `ui.NewTester` headless tests cover the config page, phone flow, QR screen,
   main chat rendering, Enter-to-send, cached-message load, offline cached
-  account preview, settings, manual proxy entry and theme persistence.
+  account preview, settings, manual proxy entry, theme persistence, photo
+  viewer albums and global-search jump-to-message.
 - `internal/app` tests cover the account metadata file (round trip, `0600`) and
   the fallback self peer used for offline startup.
 - `internal/store` tests round-trip peers, contacts, dialogs, drafts, messages,
@@ -284,5 +304,5 @@ covered by the headless tests and screen captures.
   registry pointer stable so views can bind to it.
 - New screens belong in `internal/ui`; a narrow, testable service interface for
   backend actions keeps them independent of gotd.
-- Folders/topics/search/media viewer/voice calls can be layered on without
-  changing the authentication or threading model.
+- Folders/topics/in-chat search/media viewer/voice calls can be layered on
+  without changing the authentication or threading model.

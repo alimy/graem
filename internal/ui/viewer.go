@@ -25,6 +25,9 @@ func (a *App) openPhoto(m *model.Message) {
 			if candidate == nil || candidate.Media.Kind != model.MediaPhoto || candidate.Media.Location.Kind == model.LocationNone {
 				continue
 			}
+			if m.GroupedID != 0 && candidate.GroupedID != m.GroupedID {
+				continue
+			}
 			photos = append(photos, candidate)
 		}
 	}

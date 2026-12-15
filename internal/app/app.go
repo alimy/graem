@@ -381,6 +381,18 @@ func (a *App) LoadHistory(peer *model.Peer, offsetID, limit int) {
 	}
 }
 
+func (a *App) LoadHistoryAt(peer *model.Peer, targetID int) {
+	if c := a.tgClient(); c != nil {
+		c.LoadHistoryAt(peer, targetID)
+	}
+}
+
+func (a *App) SearchMessages(query string) {
+	if c := a.tgClient(); c != nil {
+		c.SearchMessages(query)
+	}
+}
+
 func (a *App) SendText(peer *model.Peer, text string, replyTo int) int64 {
 	if c := a.tgClient(); c != nil {
 		return c.SendText(peer, text, replyTo)
@@ -605,6 +617,24 @@ func (a *App) OnHistory(peer model.PeerKey, messages []*model.Message, done bool
 func (a *App) OnHistoryFailed(peer model.PeerKey, older bool) {
 	a.post(func() {
 		a.ui.OnHistoryFailed(peer, older)
+	})
+}
+
+func (a *App) OnHistoryAt(peer model.PeerKey, messages []*model.Message, targetID int) {
+	a.post(func() {
+		a.ui.OnHistoryAt(peer, messages, targetID)
+	})
+}
+
+func (a *App) OnSearchResults(query string, messages []*model.Message, done bool) {
+	a.post(func() {
+		a.ui.OnSearchResults(query, messages, done)
+	})
+}
+
+func (a *App) OnSearchFailed(query string, err error) {
+	a.post(func() {
+		a.ui.OnSearchFailed(query, err)
 	})
 }
 

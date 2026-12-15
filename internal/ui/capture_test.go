@@ -258,3 +258,50 @@ func gradientPNG(t *testing.T, w, h int) []byte {
 	}
 	return buf.Bytes()
 }
+
+func TestCaptureGlobalSearch(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true, Sig: ui.NewSignal(0)}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice", Sig: ui.NewSignal(0)}
+	team := &model.Peer{Key: model.ChannelKey(9), Kind: model.PeerChannel, ID: 9, Title: "Go Team", IsGroup: true, Sig: ui.NewSignal(0)}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.UpsertPeer(team)
+	a.reg.Self = self
+	a.OnReady(self)
+	msg := func(id int, peer, from *model.Peer, text string) *model.Message {
+		m := model.NewMessage()
+		m.ID = id
+		m.Peer = peer.Key
+		m.From = from.Key
+		m.Date = time.Now().Add(-time.Duration(id) * time.Hour)
+		m.Text = text
+		return m
+	}
+	results := []*model.Message{
+		msg(3, team, alice, "hello from the team channel, this is a longer preview that should stay on one line"),
+		msg(2, alice, alice, "hello, are we still on for lunch?"),
+		msg(1, team, self, "hello everyone"),
+	}
+	if got := a.searchResultText(results[2]); got != "hello everyone" {
+		t.Fatalf("self preview = %q", got)
+	}
+	tt := ui.NewTester(a.View, 1000, 700)
+	a.searchQuery.Set("hello")
+	a.openGlobalSearch()
+	tt.Advance(400 * time.Millisecond)
+	a.OnSearchResults("hello", results, true)
+	tt.Frame()
+	saveImage(t, dir, "search.png", tt)
+}

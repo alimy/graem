@@ -15,6 +15,11 @@ import (
 	graemtg "github.com/alimy/graem/internal/tg"
 )
 
+type searchTarget struct {
+	peer model.PeerKey
+	id   int
+}
+
 type fakeService struct {
 	ready        bool
 	self         *model.Peer
@@ -27,6 +32,8 @@ type fakeService struct {
 	sent         []string
 	files        []string
 	historyLoads []model.PeerKey
+	historyAt    []searchTarget
+	searches     []string
 	proxyMode    string
 	manualScheme string
 	manualHost   string
@@ -49,6 +56,16 @@ func (f *fakeService) LoadHistory(p *model.Peer, _, _ int) {
 	if p != nil {
 		f.historyLoads = append(f.historyLoads, p.Key)
 	}
+}
+
+func (f *fakeService) LoadHistoryAt(p *model.Peer, targetID int) {
+	if p != nil {
+		f.historyAt = append(f.historyAt, searchTarget{peer: p.Key, id: targetID})
+	}
+}
+
+func (f *fakeService) SearchMessages(query string) {
+	f.searches = append(f.searches, query)
 }
 
 func (f *fakeService) SendText(_ *model.Peer, text string, _ int) int64 {
@@ -570,5 +587,86 @@ func TestPhotoMessageOpensViewer(t *testing.T) {
 	tt.Frame()
 	if !a.viewerOpen.Peek() || a.viewerIndex.Peek() != 0 {
 		t.Fatalf("photo click did not open viewer: %v %d", a.viewerOpen.Peek(), a.viewerIndex.Peek())
+	}
+}
+
+func TestPhotoViewerStaysWithinAlbum(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	a := newTestApp(&cfg, &fakeService{ready: true}, Hooks{})
+	a.reg.UpsertPeer(alice)
+	photo := func(id int, grouped int64) *model.Message {
+		m := model.NewMessage()
+		m.ID = id
+		m.Peer = alice.Key
+		m.From = alice.Key
+		m.Date = time.Now()
+		m.GroupedID = grouped
+		m.Media = model.Media{Kind: model.MediaPhoto, Width: 800, Height: 600, Location: model.MediaLocation{Kind: model.LocationPhoto, PhotoID: int64(id), AccessHash: 1}}
+		return m
+	}
+	album1, album2 := photo(1, 99), photo(2, 99)
+	standalone := photo(3, 0)
+	a.OnHistory(alice.Key, []*model.Message{album1, album2, standalone}, true, false)
+	a.openPhoto(album2)
+	if a.viewerCount.Peek() != 2 || a.viewerPhotos[0] != album1 || a.viewerPhotos[1] != album2 {
+		t.Fatalf("album photos = %d %+v", a.viewerCount.Peek(), a.viewerPhotos)
+	}
+	a.viewerPrev()
+	if a.viewerMsg.Peek() != album1 {
+		t.Fatal("album previous failed")
+	}
+}
+
+func TestGlobalSearchOpensResultAtMessage(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.OnReady(self)
+	tt := ui.NewTester(a.View, 900, 640)
+	a.searchQuery.Set("hello")
+	a.openGlobalSearch()
+	tt.Advance(400 * time.Millisecond)
+	if len(svc.searches) != 1 || svc.searches[0] != "hello" {
+		t.Fatalf("searches = %v", svc.searches)
+	}
+	m := model.NewMessage()
+	m.ID = 42
+	m.Peer = alice.Key
+	m.From = alice.Key
+	m.Date = time.Now()
+	m.Text = "hello search result"
+	a.OnSearchResults("hello", []*model.Message{m}, true)
+	tt.Frame()
+	if !tt.HasText("hello search result") || !tt.HasText("Alice") {
+		t.Fatalf("search results missing: %v", tt.Texts())
+	}
+	if err := tt.Click("hello search result"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.selected.Peek() != string(alice.Key) {
+		t.Fatalf("selected = %q", a.selected.Peek())
+	}
+	if len(svc.historyAt) != 1 || svc.historyAt[0] != (searchTarget{peer: alice.Key, id: 42}) {
+		t.Fatalf("historyAt = %+v", svc.historyAt)
+	}
+	a.OnHistoryAt(alice.Key, []*model.Message{m}, m.ID)
+	tt.Advance(100 * time.Millisecond)
+	h := a.reg.Histories[alice.Key]
+	if h == nil || h.Loading || len(h.Messages) != 1 || h.Messages[0].ID != 42 {
+		t.Fatalf("history after jump = %+v", h)
+	}
+	if h.Primed {
+		t.Fatal("jumped history must reload latest on next open")
 	}
 }

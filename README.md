@@ -21,6 +21,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   messages, replies, editing, deleting, copying and pinning messages.
 - Real-time updates: new/edit/delete, read receipts, typing and online status,
   dialog pinning.
+- Global message search through `messages.searchGlobal`, with debounced input,
+  chat/sender/date previews and jump-to-message context loading.
 - SQLite cache for peers, contacts, dialogs, messages, entities, media and
   drafts, so the chat list and opened chats survive a restart. With a stored
   session it also starts straight from the cache while the network reconnects.
@@ -29,7 +31,7 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
 - Read-only contacts from `contacts.getContacts`, merged into peers and cached.
 - Media: profile photos, photo messages, file cards, static sticker thumbnails,
   file downloads and attachment uploads; a photo viewer with zoom, scrolling,
-  previous/next navigation and saving.
+  previous/next navigation, album-aware swiping and saving.
 - Proxy support: automatic system detection (environment, GNOME, macOS and
   Windows settings) plus a manual SOCKS5/HTTP proxy with optional authentication,
   in a tdesktop-style connection dialog in Settings > Advanced.
@@ -121,7 +123,8 @@ and media cache respectively.
 | Shortcut | Action |
 |---|---|
 | Enter / Shift+Enter | Send / new line |
-| Ctrl+F | Focus search |
+| Ctrl+F | Focus chat-list search |
+| Ctrl+Shift+F | Global message search |
 | Ctrl+, | Settings |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous chat |
 | Ctrl+Q | Quit |
@@ -133,7 +136,7 @@ and media cache respectively.
 ## Architecture
 
 - `internal/tg` — gotd client, QR and phone authentication state machine,
-  updates manager, dialogs/history/send/media RPCs.
+  updates manager, dialogs/history/search/send/media RPCs.
 - `internal/model` — the main-thread session registry: peers, dialogs,
   histories, messages, message grouping and date/unread rows.
 - `internal/store` — SQLite cache (pure-Go `modernc.org/sqlite`): schema,
@@ -155,9 +158,11 @@ goroutines and posts results back with `Window.Update`. See
 ## Known limitations
 
 - M1 targets one account and a core chat experience. Folders, forums/topics,
-  global search, contact editing, voice/video calls, stories, polls, bots,
+  in-chat search, contact editing, voice/video calls, stories, polls, bots,
   mini apps, payments, animated stickers and many menus are not implemented
   yet.
+- Global search loads one page of recent results; pagination, media/folder
+  filters and query highlighting are not implemented yet.
 - The SQLite cache stores the subset of tdesktop's cache needed by M1 (no
   stickers, folders, trusted peers, search suggestions or file locations). It
   is not encrypted, unlike tdesktop's local storage.
@@ -173,8 +178,8 @@ goroutines and posts results back with `Window.Update`. See
   keeps Graem on the connecting screen or on the cached account.
 - Message tails and some fine tdesktop layout details are simplified in M1.
 - Attachments are uploaded as photos or plain documents; captions are supported.
-  The photo viewer moves through photos in the chat, but album grouping/swiping
-  and media editing are not implemented.
+  The photo viewer stays within an album when the message has one, but the chat
+  still renders album messages one by one; media editing is not implemented.
 
 ## License
 

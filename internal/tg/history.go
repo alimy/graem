@@ -43,43 +43,10 @@ func (c *Client) loadHistory(ctx context.Context, peer *model.Peer, offsetID, li
 		return
 	}
 
-	var (
-		raw    []tg.MessageClass
-		users  []tg.UserClass
-		chats  []tg.ChatClass
-		notMod bool
-	)
-	switch v := res.(type) {
-	case *tg.MessagesMessages:
-		raw, users, chats = v.Messages, v.Users, v.Chats
-	case *tg.MessagesMessagesSlice:
-		raw, users, chats = v.Messages, v.Users, v.Chats
-	case *tg.MessagesChannelMessages:
-		raw, users, chats = v.Messages, v.Users, v.Chats
-	case *tg.MessagesMessagesNotModified:
-		notMod = true
-	}
-	if notMod {
+	raw, es, peers, notModified := c.collectMessages(res)
+	if notModified {
 		c.handler.OnHistory(peer.Key, nil, true, offsetID != 0)
 		return
-	}
-
-	es := newEntitySet(0).absorb(users, chats)
-	peers := make([]*model.Peer, 0, len(users)+len(chats))
-	for _, u := range es.users {
-		p := peerFromUser(u)
-		c.rememberPeer(p)
-		peers = append(peers, p)
-	}
-	for _, ch := range es.chats {
-		p := peerFromChat(ch)
-		c.rememberPeer(p)
-		peers = append(peers, p)
-	}
-	for _, ch := range es.channels {
-		p := peerFromChannel(ch)
-		c.rememberPeer(p)
-		peers = append(peers, p)
 	}
 	if len(peers) > 0 {
 		c.handler.OnPeers(peers)
@@ -99,4 +66,41 @@ func (c *Client) loadHistory(ctx context.Context, peer *model.Peer, offsetID, li
 	})
 	done := len(raw) < limit
 	c.handler.OnHistory(peer.Key, msgs, done, offsetID != 0)
+}
+
+func (c *Client) collectMessages(res tg.MessagesMessagesClass) ([]tg.MessageClass, entitySet, []*model.Peer, bool) {
+	var (
+		raw   []tg.MessageClass
+		users []tg.UserClass
+		chats []tg.ChatClass
+	)
+	switch v := res.(type) {
+	case *tg.MessagesMessages:
+		raw, users, chats = v.Messages, v.Users, v.Chats
+	case *tg.MessagesMessagesSlice:
+		raw, users, chats = v.Messages, v.Users, v.Chats
+	case *tg.MessagesChannelMessages:
+		raw, users, chats = v.Messages, v.Users, v.Chats
+	case *tg.MessagesMessagesNotModified:
+		return nil, newEntitySet(0), nil, true
+	}
+
+	es := newEntitySet(0).absorb(users, chats)
+	peers := make([]*model.Peer, 0, len(users)+len(chats))
+	for _, u := range es.users {
+		p := peerFromUser(u)
+		c.rememberPeer(p)
+		peers = append(peers, p)
+	}
+	for _, ch := range es.chats {
+		p := peerFromChat(ch)
+		c.rememberPeer(p)
+		peers = append(peers, p)
+	}
+	for _, ch := range es.channels {
+		p := peerFromChannel(ch)
+		c.rememberPeer(p)
+		peers = append(peers, p)
+	}
+	return raw, es, peers, false
 }

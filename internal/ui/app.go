@@ -39,6 +39,8 @@ type Service interface {
 
 	LoadDialogs()
 	LoadHistory(peer *model.Peer, offsetID, limit int)
+	LoadHistoryAt(peer *model.Peer, targetID int)
+	SearchMessages(query string)
 	SendText(peer *model.Peer, text string, replyTo int) int64
 	SendFile(peer *model.Peer, path, caption string, replyTo int)
 	EditMessage(peer *model.Peer, id int, text string)
@@ -134,6 +136,12 @@ type App struct {
 	viewerZoom     *ui.Signal[float32]
 	viewerPhotos   []*model.Message
 	viewerScroll   *ui.ScrollState
+	searchOpen     *ui.Signal[bool]
+	searchQuery    *ui.Signal[string]
+	searchResults  *ui.Signal[[]*model.Message]
+	searchLoading  *ui.Signal[bool]
+	searchError    *ui.Signal[string]
+	searchDone     *ui.Signal[bool]
 	proxyDetail    *ui.Signal[string]
 	proxyDetected  *ui.Signal[bool]
 
@@ -142,14 +150,19 @@ type App struct {
 	notifications *ui.Signal[bool]
 	sendOnEnter   *ui.Signal[bool]
 
-	searchEl     ui.Element
-	composer     ui.Element
-	composerArea *ui.TextAreaElement
-	msgList      *ui.ListElement[model.ChatRow, string]
+	searchEl       ui.Element
+	searchDialogEl ui.Element
+	composer       ui.Element
+	composerArea   *ui.TextAreaElement
+	msgList        *ui.ListElement[model.ChatRow, string]
 
-	drafts   map[model.PeerKey]string
-	msgPeer  map[int]model.PeerKey
-	authForm *authForm
+	searchSeq   int
+	jumpID      int
+	jumpPeer    model.PeerKey
+	jumpContext model.PeerKey
+	drafts      map[model.PeerKey]string
+	msgPeer     map[int]model.PeerKey
+	authForm    *authForm
 }
 
 func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *App {
@@ -196,6 +209,12 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		viewerCount:    ui.NewSignal(0),
 		viewerZoom:     ui.NewSignal(float32(1)),
 		viewerScroll:   ui.NewScrollState(),
+		searchOpen:     ui.NewSignal(false),
+		searchQuery:    ui.NewSignal(""),
+		searchResults:  ui.NewSignalFunc[[]*model.Message](nil, nil),
+		searchLoading:  ui.NewSignal(false),
+		searchError:    ui.NewSignal(""),
+		searchDone:     ui.NewSignal(true),
 		proxyDetail:    ui.NewSignal(""),
 		proxyDetected:  ui.NewSignal(false),
 		themeMode:      ui.NewSignal(cfg.Theme),
@@ -241,6 +260,7 @@ func (a *App) View() {
 	})
 	a.proxyDialog()
 	a.viewer()
+	a.searchDialog()
 }
 
 func (a *App) titleBarBottom() float32 {
@@ -319,6 +339,7 @@ func (a *App) startTicker() {
 
 func (a *App) registerShortcuts() {
 	ui.Shortcut(ui.Ctrl, ui.KeyF, a.focusSearch)
+	ui.Shortcut(ui.Ctrl|ui.Shift, ui.KeyF, a.openGlobalSearch)
 	ui.Shortcut(ui.Ctrl, ui.KeyComma, a.openSettings)
 	ui.Shortcut(ui.Ctrl, ui.KeyTab, func() { a.switchChat(1) })
 	ui.Shortcut(ui.Ctrl|ui.Shift, ui.KeyTab, func() { a.switchChat(-1) })
@@ -404,7 +425,16 @@ func (a *App) openChat(key model.PeerKey) {
 		d.Touch()
 	}
 	h := a.reg.EnsureHistory(key)
-	if h != nil && !h.Loading && !h.Primed {
+	jumpID := 0
+	if a.jumpID > 0 && a.jumpPeer == key {
+		jumpID = a.jumpID
+		a.jumpID = 0
+		a.jumpPeer = ""
+	}
+	if jumpID > 0 && h != nil {
+		a.startHistoryAt(peer, jumpID)
+	} else if h != nil && !h.Loading && !h.Primed {
+		a.jumpContext = ""
 		if a.hooks.Store != nil && len(h.Messages) == 0 {
 			if cached, ok := a.hooks.Store.CachedMessages(key, 100); ok && len(cached) > 0 {
 				h.Messages = cached
@@ -1065,6 +1095,15 @@ func (a *App) OnLoggedOut() {
 	a.viewerOpen.Set(false)
 	a.viewerPhotos = nil
 	a.viewerMsg.Set(nil)
+	a.searchOpen.Set(false)
+	a.searchQuery.Set("")
+	a.searchResults.Set(nil)
+	a.searchLoading.Set(false)
+	a.searchError.Set("")
+	a.searchSeq++
+	a.jumpID = 0
+	a.jumpPeer = ""
+	a.jumpContext = ""
 	a.qrImage.Set(nil)
 	a.ready.Set(false)
 	a.connected.Set(true)
@@ -1218,6 +1257,9 @@ func (a *App) OnDialogs(dialogs []*model.Dialog, peers []*model.Peer) {
 }
 
 func (a *App) OnHistory(peer model.PeerKey, messages []*model.Message, done bool, older bool) {
+	if !older && a.jumpContext == peer {
+		return
+	}
 	h := a.reg.Histories[peer]
 	if h == nil {
 		h = a.reg.EnsureHistory(peer)
@@ -1308,6 +1350,67 @@ func (a *App) OnHistoryFailed(peer model.PeerKey, older bool) {
 	if h := a.reg.Histories[peer]; h != nil {
 		h.Loading = false
 		h.Rebuild()
+	}
+}
+
+func (a *App) OnHistoryAt(peer model.PeerKey, messages []*model.Message, targetID int) {
+	h := a.reg.EnsureHistory(peer)
+	if h == nil {
+		return
+	}
+	h.Loading = false
+	if p := a.reg.Peer(peer); p != nil {
+		h.Peer = p
+	}
+	if len(messages) == 0 {
+		h.Rebuild()
+		if a.selected.Peek() == string(peer) {
+			a.toast(i18n.T("search.loadFailed"))
+		}
+		return
+	}
+	for id, key := range a.msgPeer {
+		if key == peer {
+			delete(a.msgPeer, id)
+		}
+	}
+	h.Messages = nil
+	for _, m := range messages {
+		if m == nil {
+			continue
+		}
+		if d := a.reg.Dialog(peer); d != nil && m.Out && m.ID <= d.ReadOutboxMaxID {
+			m.State = model.StateRead
+		}
+		h.Messages = append(h.Messages, m)
+		a.rememberMessagePeer(m)
+	}
+	sort.SliceStable(h.Messages, func(i, j int) bool {
+		return model.LessMessage(h.Messages[i], h.Messages[j])
+	})
+	if len(h.Messages) > 0 {
+		h.TopID = h.Messages[len(h.Messages)-1].ID
+	}
+	h.LoadedAll = false
+	h.Primed = false
+	if d := a.reg.Dialog(peer); d != nil {
+		h.ReadInboxMaxID = d.ReadInboxMaxID
+	}
+	h.Rebuild()
+	if a.hooks.Store != nil {
+		a.hooks.Store.PersistMessages(peer, messages)
+	}
+	if d := a.reg.Dialog(peer); d != nil {
+		a.saveDialog(d)
+	}
+	if a.selected.Peek() != string(peer) {
+		return
+	}
+	if h.MessageByID(targetID) == nil {
+		a.toast(i18n.T("search.notFound"))
+	}
+	if a.ctx != nil {
+		a.ctx.After(60*time.Millisecond, func() { a.scrollToMessage(targetID) })
 	}
 }
 
@@ -1593,7 +1696,7 @@ func maxInt(a, b int) int {
 
 func (a *App) OpenSettings()            { a.openSettings() }
 func (a *App) ToggleInfoPanel()         { a.toggleInfoPanel() }
-func (a *App) OpenSearch()              { a.focusSearch() }
+func (a *App) OpenSearch()              { a.openGlobalSearch() }
 func (a *App) Logout()                  { a.logout() }
 func (a *App) SetThemeMode(mode string) { a.setTheme(mode) }
 func (a *App) OpenChatKey(key model.PeerKey) {

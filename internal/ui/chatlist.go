@@ -58,6 +58,7 @@ func (a *App) sidebar() {
 		ui.Box().Style(searchWrap).Children(func() {
 			ui.TextInput(a.query).
 				Placeholder(i18n.T("chats.search")).
+				OnSubmit(func() { a.openGlobalSearchFor(a.query.Peek()) }).
 				Style(searchStyle).
 				Ref(&a.searchEl)
 		})
