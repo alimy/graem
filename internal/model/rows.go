@@ -225,3 +225,22 @@ func SizeLabel(bytes int64) string {
 		return fmt.Sprintf("%d B", bytes)
 	}
 }
+
+func MessageLink(p *Peer, id int) string {
+	if p == nil || id <= 0 {
+		return ""
+	}
+	if p.Username != "" {
+		return fmt.Sprintf("https://t.me/%s/%d", p.Username, id)
+	}
+	switch p.Kind {
+	case PeerChannel:
+		return fmt.Sprintf("https://t.me/c/%d/%d", p.ID, id)
+	case PeerChat:
+		return fmt.Sprintf("tg://openmessage?chat_id=%d&message_id=%d", p.ID, id)
+	case PeerUser, PeerSelf:
+		return fmt.Sprintf("tg://openmessage?user_id=%d&message_id=%d", p.ID, id)
+	default:
+		return ""
+	}
+}

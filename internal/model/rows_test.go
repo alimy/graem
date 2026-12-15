@@ -109,3 +109,22 @@ func TestDialogSortAndLessMessage(t *testing.T) {
 		t.Fatal("real message sorted after a pending one")
 	}
 }
+
+func TestMessageLink(t *testing.T) {
+	username := &Peer{Key: UserKey(7), Kind: PeerUser, ID: 7, Username: "alice"}
+	if got := MessageLink(username, 12); got != "https://t.me/alice/12" {
+		t.Fatalf("username link = %q", got)
+	}
+	channel := &Peer{Key: ChannelKey(42), Kind: PeerChannel, ID: 42}
+	if got := MessageLink(channel, 9); got != "https://t.me/c/42/9" {
+		t.Fatalf("channel link = %q", got)
+	}
+	chat := &Peer{Key: ChatKey(8), Kind: PeerChat, ID: 8}
+	if got := MessageLink(chat, 3); got != "tg://openmessage?chat_id=8&message_id=3" {
+		t.Fatalf("chat link = %q", got)
+	}
+	user := &Peer{Key: UserKey(11), Kind: PeerUser, ID: 11}
+	if got := MessageLink(user, 4); got != "tg://openmessage?user_id=11&message_id=4" {
+		t.Fatalf("user link = %q", got)
+	}
+}

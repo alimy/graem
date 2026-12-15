@@ -92,6 +92,9 @@ func (a *App) messageBubble(row model.ChatRow) {
 				menu.Separator()
 			}
 			menu.Item(i18n.T("chat.copy")).Disabled(m.Text == "").OnClick(func() { a.copyMessage(m) })
+			if m.ID > 0 {
+				menu.Item(i18n.T("chat.copyLink")).OnClick(func() { a.copyMessageLink(m) })
+			}
 			menu.Item(i18n.T("chat.reply")).OnClick(func() { a.replyToMessage(m) })
 			if !m.Service && m.ID > 0 {
 				menu.Item(i18n.T("chat.forward")).OnClick(func() { a.openForward(m) })

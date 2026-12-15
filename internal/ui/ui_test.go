@@ -1178,3 +1178,24 @@ func TestAddAndDeleteContact(t *testing.T) {
 		t.Fatalf("invalid phone accepted: open=%v err=%q", a.contactOpen.Peek(), a.contactErr.Peek())
 	}
 }
+
+func TestCopyMessageLink(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice", Username: "alice"}
+	a := newTestApp(&cfg, &fakeService{ready: true}, Hooks{})
+	a.reg.UpsertPeer(alice)
+	tt := ui.NewTester(a.View, 900, 640)
+	m := model.NewMessage()
+	m.ID = 5
+	m.Peer = alice.Key
+	m.From = alice.Key
+	m.Date = time.Now()
+	a.selected.Set(string(alice.Key))
+	a.copyMessageLink(m)
+	tt.Frame()
+	if got := tt.Clipboard(); got != "https://t.me/alice/5" {
+		t.Fatalf("clipboard = %q", got)
+	}
+}

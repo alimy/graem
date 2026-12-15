@@ -126,6 +126,10 @@ The picker always prepends a synthetic **Saved Messages** entry for the current
 self peer; forwarding to it uses `InputPeerSelf` and reloads dialogs so the saved
 chat appears in the sidebar.
 
+`model.MessageLink` builds `t.me/<username>/<id>`, `t.me/c/<id>/<id>` for
+private channels or a `tg://openmessage` fallback for other peers; the context
+menu copies it with the usual clipboard path.
+
 Selection is part of `model.History`: `Selecting` and `Selected` feed
 `ChatRow.Selecting`/`Selected`, so toggling one message rebuilds the visible
 rows and the flattened list. Every bubble gets a check circle and a transparent

@@ -727,6 +727,19 @@ func (a *App) copyMessage(m *model.Message) {
 	a.toast(i18n.T("chat.copied"))
 }
 
+func (a *App) copyMessageLink(m *model.Message) {
+	if m == nil {
+		return
+	}
+	peer := a.reg.Peer(m.Peer)
+	link := model.MessageLink(peer, m.ID)
+	if link == "" {
+		return
+	}
+	a.ctx.WriteClipboard(link)
+	a.toast(i18n.T("chat.linkCopied"))
+}
+
 func (a *App) deleteMessage(m *model.Message) {
 	peer := a.selectedPeer()
 	if peer == nil || m == nil {
