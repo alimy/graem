@@ -280,6 +280,10 @@ func TestCaptureGlobalSearch(t *testing.T) {
 	a.reg.UpsertPeer(team)
 	a.reg.Self = self
 	a.OnReady(self)
+	a.OnFolders([]model.Folder{
+		{ID: 2, Title: "Work", Emoticon: "💼"},
+		{ID: 3, Title: "Friends", Emoticon: "🎉"},
+	})
 	msg := func(id int, peer, from *model.Peer, text string) *model.Message {
 		m := model.NewMessage()
 		m.ID = id
@@ -374,6 +378,7 @@ func TestCaptureSelection(t *testing.T) {
 	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
 	a.reg.DialogsSig.Set(a.reg.Dialogs)
 	a.OnReady(self)
+	a.OnFolders([]model.Folder{{ID: 2, Title: "Work", Emoticon: "💼"}, {ID: 3, Title: "Friends", Emoticon: "🎉"}})
 	a.selected.Set(string(alice.Key))
 	a.narrowChat.Set(true)
 	msg := func(id int, out bool, text string) *model.Message {

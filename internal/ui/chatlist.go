@@ -68,8 +68,17 @@ func (a *App) sidebar() {
 				Ref(&a.searchEl)
 		})
 		ui.Row().Style(folderRow).Children(func() {
-			a.folderChip(false, i18n.T("chats.title"))
-			a.folderChip(true, i18n.T("chats.archive"))
+			a.folderChip(0, i18n.T("chats.title"))
+			a.folderChip(1, i18n.T("chats.archive"))
+			ui.Dynamic(func() {
+				for _, folder := range a.folders.Get() {
+					label := folder.Title
+					if folder.Emoticon != "" {
+						label = folder.Emoticon + " " + label
+					}
+					a.folderChip(folder.ID, label)
+				}
+			})
 		})
 		ui.Show(func() bool { return a.ready.Get() && !a.connected.Get() }, func() {
 			ui.Row().Style(connectionBar).Children(func() {
@@ -108,12 +117,7 @@ func (a *App) sidebar() {
 				return d.Peer.DisplayName()
 			}).
 			Style(s.Grow(1), s.MinHeight(0)).
-			Label(func() string {
-				if a.archive.Get() {
-					return i18n.T("chats.archive")
-				}
-				return i18n.T("chats.title")
-			}).
+			Label(a.folderLabel).
 			Children(func() {
 				ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(6)).Children(func() {
 					ui.Show(func() bool { return a.dialogsLoading.Get() }, func() {
@@ -319,24 +323,34 @@ func (a *App) avatarBitmap(p *model.Peer, maxSide int) *ui.Bitmap {
 	return a.media.Get(loc, maxSide).Get()
 }
 
-func (a *App) folderChip(archive bool, label string) {
+func (a *App) folderChip(id int, label string) {
+	active := func() bool { return a.folderID() == id }
+	width := float32(30)
+	for _, r := range label {
+		if r < 128 {
+			width += 8
+		} else {
+			width += 14
+		}
+	}
 	ui.Box().Style(
 		folderTab,
+		s.Width(width),
 		s.Background(func() s.Color {
-			if a.archive.Get() == archive {
+			if active() {
 				return s.Palette.SurfacePressed
 			}
 			return s.Transparent
 		}),
 	).Children(func() {
 		ui.Text(label).Style(
-			s.FontSize(12), s.FontWeight(s.Semibold),
+			s.FontSize(12), s.FontWeight(s.Semibold), s.SingleLine(true),
 			s.TextColor(func() s.Color {
-				if a.archive.Get() == archive {
+				if active() {
 					return s.Palette.Text
 				}
 				return s.Palette.TextMuted
 			}),
 		)
-	}).OnClick(func() { a.setFolder(archive) })
+	}).OnClick(func() { a.setFolderID(id) })
 }

@@ -60,6 +60,7 @@ type fakeService struct {
 	deletedContact   model.PeerKey
 	archivedPeer     model.PeerKey
 	archived         bool
+	folderLoads      []int
 	proxyMode        string
 	manualScheme     string
 	manualHost       string
@@ -141,6 +142,10 @@ func (f *fakeService) SetArchived(p *model.Peer, archived bool) {
 	if p != nil {
 		f.archivedPeer, f.archived = p.Key, archived
 	}
+}
+
+func (f *fakeService) LoadFolderDialogs(folderID int) {
+	f.folderLoads = append(f.folderLoads, folderID)
 }
 
 func (f *fakeService) ForwardMessages(to, from *model.Peer, ids []int) {
@@ -1337,5 +1342,48 @@ func TestEditContactName(t *testing.T) {
 	tt.Frame()
 	if !svc.contactSaved || svc.contactFirst != "Alicia" || svc.contactLast != "Cooper" || a.contactOpen.Peek() {
 		t.Fatalf("saved contact = %v %q %q open=%v", svc.contactSaved, svc.contactFirst, svc.contactLast, a.contactOpen.Peek())
+	}
+}
+
+func TestCustomFolderFiltersDialogs(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	bob := &model.Peer{Key: model.UserKey(9), Kind: model.PeerUser, ID: 9, Title: "Bob"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.UpsertPeer(bob)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	tt := ui.NewTester(a.View, 900, 640)
+	a.OnFolders([]model.Folder{{ID: 2, Title: "Work", Emoticon: "💼"}})
+	tt.Frame()
+	if !tt.HasText("Work") {
+		t.Fatalf("folder tab missing: %v", tt.Texts())
+	}
+	if err := tt.Click("💼 Work"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if len(svc.folderLoads) != 1 || svc.folderLoads[0] != 2 {
+		t.Fatalf("folder loads = %v", svc.folderLoads)
+	}
+	a.OnFolderDialogs(2, []*model.Dialog{model.NewDialog(bob)}, []*model.Peer{bob})
+	tt.Frame()
+	if !tt.HasText("Bob") || tt.HasText("Alice") {
+		t.Fatalf("custom folder = %v", tt.Texts())
+	}
+	if err := tt.Click("Chats"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("Alice") || tt.HasText("Bob") {
+		t.Fatalf("main folder after custom = %v", tt.Texts())
 	}
 }

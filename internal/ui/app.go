@@ -38,6 +38,7 @@ type Service interface {
 	Logout()
 
 	LoadDialogs()
+	LoadFolderDialogs(folderID int)
 	LoadHistory(peer *model.Peer, offsetID, limit int)
 	LoadHistoryAt(peer *model.Peer, targetID int)
 	SearchMessages(query string, filter model.SearchFilter)
@@ -115,6 +116,10 @@ type App struct {
 
 	selected          *ui.Signal[string]
 	archive           *ui.Signal[bool]
+	folders           *ui.Signal[[]model.Folder]
+	customFolder      *ui.Signal[int]
+	customDialogs     *ui.Signal[map[int][]*model.Dialog]
+	folderLoading     *ui.Signal[int]
 	query             *ui.Signal[string]
 	draft             *ui.Signal[string]
 	replyTo           *ui.Signal[*model.Message]
@@ -214,6 +219,10 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		qrError:           ui.NewSignal(""),
 		selected:          ui.NewSignal(""),
 		archive:           ui.NewSignal(false),
+		folders:           ui.NewSignalFunc[[]model.Folder](nil, nil),
+		customFolder:      ui.NewSignal(0),
+		customDialogs:     ui.NewSignalFunc[map[int][]*model.Dialog](nil, nil),
+		folderLoading:     ui.NewSignal(0),
 		query:             ui.NewSignal(""),
 		draft:             ui.NewSignal(""),
 		replyTo:           ui.NewSignalFunc[*model.Message](nil, nil),
@@ -1016,7 +1025,20 @@ func (a *App) deleteChat(d *model.Dialog) {
 	})
 }
 
+func (a *App) folderID() int {
+	if id := a.customFolder.Peek(); id > 0 {
+		return id
+	}
+	if a.archive.Peek() {
+		return 1
+	}
+	return 0
+}
+
 func (a *App) folderDialogs() []*model.Dialog {
+	if id := a.customFolder.Get(); id > 0 {
+		return a.customDialogs.Get()[id]
+	}
 	dialogs := a.reg.DialogsSig.Get()
 	archive := a.archive.Get()
 	out := make([]*model.Dialog, 0, len(dialogs))
@@ -1027,6 +1049,21 @@ func (a *App) folderDialogs() []*model.Dialog {
 		out = append(out, d)
 	}
 	return out
+}
+
+func (a *App) folderLabel() string {
+	if id := a.customFolder.Get(); id > 0 {
+		for _, folder := range a.folders.Get() {
+			if folder.ID == id {
+				return folder.Title
+			}
+		}
+		return i18n.T("chats.title")
+	}
+	if a.archive.Get() {
+		return i18n.T("chats.archive")
+	}
+	return i18n.T("chats.title")
 }
 
 func (a *App) searchDialogs() []*model.Dialog {
@@ -1049,19 +1086,80 @@ func (a *App) searchDialogs() []*model.Dialog {
 }
 
 func (a *App) setFolder(archive bool) {
-	if a.archive.Peek() == archive {
+	if archive {
+		a.setFolderID(1)
 		return
 	}
-	a.archive.Set(archive)
+	a.setFolderID(0)
+}
+
+func (a *App) setFolderID(id int) {
+	if a.folderID() == id {
+		return
+	}
+	if id == 1 {
+		a.archive.Set(true)
+		a.customFolder.Set(0)
+	} else if id > 1 {
+		a.archive.Set(false)
+		a.customFolder.Set(id)
+		a.loadFolder(id)
+	} else {
+		a.archive.Set(false)
+		a.customFolder.Set(0)
+	}
+	a.ensureSelectedInFolder()
+}
+
+func (a *App) loadFolder(id int) {
+	if id <= 1 || a.folderLoading.Peek() == id {
+		return
+	}
+	a.folderLoading.Set(id)
+	a.service.LoadFolderDialogs(id)
+}
+
+func (a *App) ensureSelectedInFolder() {
 	key := model.PeerKey(a.selected.Peek())
 	if key == "" {
 		return
 	}
-	d := a.reg.Dialog(key)
-	if d == nil || (d.FolderID == 1) != archive {
-		a.selected.Set("")
-		a.narrowChat.Set(false)
-		a.infoOpen.Set(false)
+	for _, d := range a.folderDialogs() {
+		if d != nil && d.Peer != nil && d.Peer.Key == key {
+			return
+		}
+	}
+	a.selected.Set("")
+	a.narrowChat.Set(false)
+	a.infoOpen.Set(false)
+}
+
+func (a *App) OnFolders(folders []model.Folder) {
+	a.folders.Set(folders)
+	if id := a.customFolder.Peek(); id > 0 {
+		for _, folder := range folders {
+			if folder.ID == id {
+				return
+			}
+		}
+		a.setFolderID(0)
+	}
+}
+
+func (a *App) OnFolderDialogs(folderID int, dialogs []*model.Dialog, peers []*model.Peer) {
+	a.OnPeers(peers)
+	current := a.customDialogs.Peek()
+	updated := make(map[int][]*model.Dialog, len(current)+1)
+	for id, list := range current {
+		updated[id] = list
+	}
+	updated[folderID] = dialogs
+	a.customDialogs.Set(updated)
+	if a.folderLoading.Peek() == folderID {
+		a.folderLoading.Set(0)
+	}
+	if a.customFolder.Peek() == folderID {
+		a.ensureSelectedInFolder()
 	}
 }
 
@@ -1186,6 +1284,10 @@ func (a *App) OnLoggedOut() {
 	a.drafts = map[model.PeerKey]string{}
 	a.selected.Set("")
 	a.archive.Set(false)
+	a.folders.Set(nil)
+	a.customFolder.Set(0)
+	a.customDialogs.Set(nil)
+	a.folderLoading.Set(0)
 	a.draft.Set("")
 	a.replyTo.Set(nil)
 	a.editing.Set(nil)
@@ -1284,10 +1386,8 @@ func (a *App) OnArchived(peer model.PeerKey, archived bool) {
 	d.Touch()
 	a.reg.DialogsSig.Set(a.reg.Dialogs)
 	a.saveDialog(d)
-	if a.selected.Peek() == string(peer) && archived != a.archive.Peek() {
-		a.selected.Set("")
-		a.narrowChat.Set(false)
-		a.infoOpen.Set(false)
+	if a.selected.Peek() == string(peer) {
+		a.ensureSelectedInFolder()
 	}
 }
 
@@ -1839,6 +1939,9 @@ func (a *App) OnError(err error) {
 	}
 	if a.dialogsLoading.Get() {
 		a.dialogsLoading.Set(false)
+	}
+	if a.folderLoading.Get() != 0 {
+		a.folderLoading.Set(0)
 	}
 	a.toast(graemtg.FriendlyError(err))
 }

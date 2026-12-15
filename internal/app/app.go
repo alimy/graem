@@ -375,6 +375,12 @@ func (a *App) LoadDialogs() {
 	}
 }
 
+func (a *App) LoadFolderDialogs(folderID int) {
+	if c := a.tgClient(); c != nil {
+		c.LoadFolderDialogs(folderID)
+	}
+}
+
 func (a *App) LoadHistory(peer *model.Peer, offsetID, limit int) {
 	if c := a.tgClient(); c != nil {
 		c.LoadHistory(peer, offsetID, limit)
@@ -659,6 +665,18 @@ func (a *App) OnPeers(peers []*model.Peer) {
 func (a *App) OnDialogs(dialogs []*model.Dialog, peers []*model.Peer) {
 	a.post(func() {
 		a.ui.OnDialogs(dialogs, peers)
+	})
+}
+
+func (a *App) OnFolders(folders []model.Folder) {
+	a.post(func() {
+		a.ui.OnFolders(folders)
+	})
+}
+
+func (a *App) OnFolderDialogs(folderID int, dialogs []*model.Dialog, peers []*model.Peer) {
+	a.post(func() {
+		a.ui.OnFolderDialogs(folderID, dialogs, peers)
 	})
 }
 

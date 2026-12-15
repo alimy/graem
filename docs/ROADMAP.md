@@ -12,7 +12,7 @@ close the gap with tdesktop in layers, without changing the architecture:
 - Contact notes, bulk import/export and user/group/channel profiles; profile
   photo/username editing.
 - Sender/date/folder search filters.
-- Custom chat folders and the folder rail.
+- Folder creation/editing, folder tags and drag-to-reorder.
 - Forums/topics, topic creation and topic tabs.
 - Scheduled messages and opening t.me message links in-app.
 - Full offline cache parity with tdesktop: sticker/folder/trusted-peer sets, search suggestions and file locations (the M1 cache already supports startup when the last account's session is stored).

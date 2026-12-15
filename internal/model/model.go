@@ -20,6 +20,12 @@ const (
 	SearchFilterLinks  SearchFilter = "links"
 )
 
+type Folder struct {
+	ID       int
+	Title    string
+	Emoticon string
+}
+
 type PeerKind uint8
 
 const (

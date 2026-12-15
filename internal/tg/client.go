@@ -207,6 +207,7 @@ func (c *Client) session(ctx context.Context, user *tg.User) error {
 	}()
 	go c.loadDialogs(sessionCtx)
 	go c.loadContacts(sessionCtx)
+	go c.loadFolders(sessionCtx)
 
 	select {
 	case <-ctx.Done():

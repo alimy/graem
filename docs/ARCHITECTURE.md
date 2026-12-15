@@ -168,10 +168,12 @@ Views are written once and follow signals.
   panel as a third column on wide windows and as a replacement on narrow ones.
 - The chat list is a fixed-height `ui.List` (62 DIP rows), with the selection
   bound to `App.Selected`. A `ui.Watch` opens the selected conversation.
-  **Chats/Archive** chips filter `Dialog.FolderID`; switching folders clears a
-  selection that belongs to the other list. The chat menu moves a peer with
-  `folders.editPeerFolders` (folder 1 to archive, 0 to restore) and applies
-  `OnArchived` locally.
+  **Chats/Archive** and custom folder chips filter the list; switching folders
+  clears a selection that belongs to another list. The chat menu moves a peer
+  with `folders.editPeerFolders` (folder 1 to archive, 0 to restore) and applies
+  `OnArchived` locally. `messages.getDialogFilters` supplies read-only custom
+  folders; each folder's dialogs are fetched lazily with
+  `messages.getDialogs(folder_id)` and cached in the UI.
 - The message list is a variable-height `ui.List` over `History.RowsSig`, with
   `FollowEnd`. Only visible rows are built; rows read peer/message signals so
   avatars and ticks update without rebuilding the list.
@@ -330,7 +332,7 @@ auth keys.
   account preview, settings, manual proxy entry, theme persistence, photo
   viewer albums, grouped album bubbles, paged and filtered global/chat search
   with jump-to-message, the forward picker, multi-select batch actions, profile
-  editing, contact add/delete and Archive filtering.
+  editing, contact add/edit/delete, Archive and read-only custom folders.
 - `internal/app` tests cover the account metadata file (round trip, `0600`) and
   the fallback self peer used for offline startup.
 - `internal/store` tests round-trip peers, contacts, dialogs, drafts, messages,
