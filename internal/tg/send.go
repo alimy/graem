@@ -98,6 +98,33 @@ func (c *Client) SendFile(peer *model.Peer, path, caption string, replyTo int) {
 	}()
 }
 
+func (c *Client) UpdateProfile(first, last, bio string) {
+	first = strings.TrimSpace(first)
+	if first == "" {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		res, err := c.api.AccountUpdateProfile(ctx, &tg.AccountUpdateProfileRequest{
+			FirstName: first,
+			LastName:  strings.TrimSpace(last),
+			About:     strings.TrimSpace(bio),
+		})
+		if err != nil {
+			c.log.Zap.Warn("update profile", zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		if user, ok := res.(*tg.User); ok {
+			if p := peerFromUser(user); p != nil {
+				c.rememberPeer(p)
+				c.handler.OnPeers([]*model.Peer{p})
+			}
+		}
+	}()
+}
+
 func (c *Client) ForwardMessages(to, from *model.Peer, ids []int) {
 	if to == nil || from == nil || len(ids) == 0 {
 		return

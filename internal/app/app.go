@@ -430,6 +430,12 @@ func (a *App) EditMessage(peer *model.Peer, id int, text string) {
 	}
 }
 
+func (a *App) UpdateProfile(first, last, bio string) {
+	if c := a.tgClient(); c != nil {
+		c.UpdateProfile(first, last, bio)
+	}
+}
+
 func (a *App) ForwardMessages(to, from *model.Peer, ids []int) {
 	if c := a.tgClient(); c != nil {
 		c.ForwardMessages(to, from, ids)

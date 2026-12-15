@@ -116,6 +116,10 @@ func (a *App) settingsAccount() {
 			}
 		})
 	})
+	ui.Row().Style(settingsRowStyle).Children(func() {
+		ui.Text(i18n.T("settings.editProfile")).Style(settingsLabel)
+		ui.Button(i18n.T("common.edit")).OnClick(a.openProfileEditor)
+	})
 	a.settingsValueRow(i18n.T("settings.name"), a.selfName())
 	a.settingsValueRow(i18n.T("settings.username"), a.selfUsername())
 	a.settingsValueRow(i18n.T("settings.phone"), a.selfPhone())

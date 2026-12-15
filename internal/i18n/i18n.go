@@ -135,6 +135,7 @@ var en = map[string]string{
 
 	"settings.title":                 "Settings",
 	"settings.account":               "My Account",
+	"settings.editProfile":           "Profile",
 	"settings.notifications":         "Notifications",
 	"settings.chat":                  "Chat Settings",
 	"settings.advanced":              "Advanced",
@@ -167,6 +168,7 @@ var en = map[string]string{
 	"common.ok":     "OK",
 	"common.close":  "Close",
 	"common.delete": "Delete",
+	"common.edit":   "Edit",
 	"common.clear":  "Clear",
 	"common.save":   "Save",
 	"common.retry":  "Retry",
@@ -225,6 +227,12 @@ var en = map[string]string{
 	"menu.theme":    "Theme",
 	"menu.info":     "Toggle Info Panel",
 	"menu.about":    "About Græm",
+
+	"profile.title":    "Edit profile",
+	"profile.first":    "First name",
+	"profile.last":     "Last name",
+	"profile.bio":      "Bio",
+	"profile.required": "First name is required.",
 
 	"forward.title":       "Forward message",
 	"forward.placeholder": "Search chats",
@@ -375,6 +383,7 @@ var zh = map[string]string{
 
 	"settings.title":                 "设置",
 	"settings.account":               "我的账号",
+	"settings.editProfile":           "个人资料",
 	"settings.notifications":         "通知",
 	"settings.chat":                  "聊天设置",
 	"settings.advanced":              "高级",
@@ -407,6 +416,7 @@ var zh = map[string]string{
 	"common.ok":     "确定",
 	"common.close":  "关闭",
 	"common.delete": "删除",
+	"common.edit":   "编辑",
 	"common.clear":  "清空",
 	"common.save":   "保存",
 	"common.retry":  "重试",
@@ -465,6 +475,12 @@ var zh = map[string]string{
 	"menu.theme":    "主题",
 	"menu.info":     "切换信息面板",
 	"menu.about":    "关于 Græm",
+
+	"profile.title":    "编辑个人资料",
+	"profile.first":    "名字",
+	"profile.last":     "姓氏",
+	"profile.bio":      "简介",
+	"profile.required": "名字不能为空。",
 
 	"forward.title":       "转发消息",
 	"forward.placeholder": "搜索聊天",

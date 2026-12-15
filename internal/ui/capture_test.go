@@ -400,3 +400,29 @@ func TestCaptureSelection(t *testing.T) {
 	tt.Frame()
 	saveImage(t, dir, "selection.png", tt)
 }
+
+func TestCaptureProfileEditor(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{
+		Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "Kin Lane",
+		FirstName: "Kin", LastName: "Lane", Username: "kinlane", Bio: "Go, design and open source.",
+		IsSelf: true, Sig: ui.NewSignal(0),
+	}
+	a := newTestApp(&cfg, &fakeService{ready: true, self: self}, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.Self = self
+	a.OnReady(self)
+	tt := ui.NewTester(a.View, 1000, 700)
+	a.openProfileEditor()
+	tt.Advance(100 * time.Millisecond)
+	saveImage(t, dir, "profile.png", tt)
+}

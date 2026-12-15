@@ -1,0 +1,117 @@
+package appui
+
+import (
+	"strings"
+	"time"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/alimy/graem/internal/i18n"
+)
+
+var (
+	profileField = s.Of(
+		s.Width(s.Fill), s.Height(36), s.PaddingX(10), s.FontSize(13), s.Radius(6),
+		s.Background(s.Palette.Surface),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+	)
+	profileLabel = s.Of(s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted))
+	profileError = s.Of(s.FontSize(12), s.TextColor(s.Palette.Danger))
+)
+
+func (a *App) openProfileEditor() {
+	self := a.reg.Self
+	if self == nil {
+		return
+	}
+	if !a.service.IsReady() {
+		a.toast(i18n.T("auth.connecting"))
+		return
+	}
+	a.profileFirst.Set(self.FirstName)
+	a.profileLast.Set(self.LastName)
+	a.profileBio.Set(self.Bio)
+	a.profileErr.Set("")
+	a.profileOpen.Set(true)
+	if a.ctx != nil {
+		a.ctx.After(50*time.Millisecond, func() {
+			if a.profileEl.Valid() {
+				a.profileEl.Focus()
+			}
+		})
+	}
+}
+
+func (a *App) closeProfileEditor() {
+	a.profileOpen.Set(false)
+}
+
+func (a *App) saveProfile() {
+	first := strings.TrimSpace(a.profileFirst.Peek())
+	if first == "" {
+		a.profileErr.Set(i18n.T("profile.required"))
+		return
+	}
+	if !a.service.IsReady() {
+		a.toast(i18n.T("auth.connecting"))
+		return
+	}
+	a.service.UpdateProfile(first, a.profileLast.Peek(), a.profileBio.Peek())
+	a.profileOpen.Set(false)
+}
+
+func (a *App) profileDialog() {
+	ui.Dialog(a.profileOpen, func(panel ui.Element) {
+		panel.Label(i18n.T("profile.title"))
+		panel.Style(s.Width(s.Percent(92)), s.MaxWidth(520), s.Padding(20), s.Gap(10))
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+			ui.Text(i18n.T("profile.title")).Style(
+				s.FontSize(19), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.Grow(1),
+			)
+			a.iconButton(iconClose, 32, a.closeProfileEditor)
+		})
+		ui.Text(func() string {
+			if self := a.reg.Self; self != nil && self.Username != "" {
+				return "@" + self.Username
+			}
+			return ""
+		}).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+		ui.Row().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
+				ui.Text(i18n.T("profile.first")).Style(profileLabel)
+				ui.TextInput(a.profileFirst).
+					Placeholder(i18n.T("profile.first")).
+					MaxLength(64).
+					Style(profileField).
+					Label(i18n.T("profile.first")).
+					Ref(&a.profileEl)
+			})
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
+				ui.Text(i18n.T("profile.last")).Style(profileLabel)
+				ui.TextInput(a.profileLast).
+					Placeholder(i18n.T("profile.last")).
+					MaxLength(64).
+					Style(profileField).
+					Label(i18n.T("profile.last"))
+			})
+		})
+		ui.Column().Style(s.Width(s.Fill), s.Gap(3)).Children(func() {
+			ui.Text(i18n.T("profile.bio")).Style(profileLabel)
+			ui.TextInput(a.profileBio).
+				Placeholder(i18n.T("profile.bio")).
+				MaxLength(70).
+				Style(profileField).
+				Label(i18n.T("profile.bio"))
+		})
+		ui.Show(func() bool { return a.profileErr.Get() != "" }, func() {
+			ui.Text(func() string { return a.profileErr.Get() }).Style(profileError)
+		})
+		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8), s.PaddingTop(4)).Children(func() {
+			ui.Button(i18n.T("common.cancel")).OnClick(a.closeProfileEditor)
+			ui.PrimaryButton(i18n.T("common.save")).
+				Disabled(func() bool { return strings.TrimSpace(a.profileFirst.Get()) == "" }).
+				OnClick(a.saveProfile)
+		})
+	})
+}

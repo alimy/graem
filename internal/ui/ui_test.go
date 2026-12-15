@@ -49,6 +49,9 @@ type fakeService struct {
 	chatSearches     []chatSearch
 	chatSearchesMore []chatSearch
 	forwards         []forwardedMessage
+	profileFirst     string
+	profileLast      string
+	profileBio       string
 	proxyMode        string
 	manualScheme     string
 	manualHost       string
@@ -106,6 +109,10 @@ func (f *fakeService) SendText(_ *model.Peer, text string, _ int) int64 {
 
 func (f *fakeService) SendFile(*model.Peer, string, string, int) { f.files = append(f.files, "file") }
 func (f *fakeService) EditMessage(*model.Peer, int, string)      {}
+func (f *fakeService) UpdateProfile(first, last, bio string) {
+	f.profileFirst, f.profileLast, f.profileBio = first, last, bio
+}
+
 func (f *fakeService) ForwardMessages(to, from *model.Peer, ids []int) {
 	if to == nil || from == nil {
 		return
@@ -975,5 +982,47 @@ func TestChatSearchLoadMore(t *testing.T) {
 	a.loadMoreSearch()
 	if len(svc.chatSearchesMore) != 1 || svc.chatSearchesMore[0] != (chatSearch{peer: alice.Key, query: "hello"}) {
 		t.Fatalf("chat search more = %+v", svc.chatSearchesMore)
+	}
+}
+
+func TestProfileEditorSavesNameAndBio(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{
+		Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "Old Name",
+		FirstName: "Old", LastName: "Name", Bio: "old bio", IsSelf: true,
+	}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.Self = self
+	a.OnReady(self)
+	tt := ui.NewTester(a.View, 900, 640)
+	a.openProfileEditor()
+	tt.Advance(60 * time.Millisecond)
+	if !a.profileOpen.Peek() || !tt.HasText("Edit profile") {
+		t.Fatalf("profile dialog missing: %v", tt.Texts())
+	}
+	if a.profileFirst.Peek() != "Old" || a.profileLast.Peek() != "Name" || a.profileBio.Peek() != "old bio" {
+		t.Fatalf("profile fields = %q %q %q", a.profileFirst.Peek(), a.profileLast.Peek(), a.profileBio.Peek())
+	}
+	a.profileFirst.Set("New")
+	a.profileLast.Set("Person")
+	a.profileBio.Set("new bio")
+	a.saveProfile()
+	tt.Frame()
+	if a.profileOpen.Peek() {
+		t.Fatal("profile dialog did not close")
+	}
+	if svc.profileFirst != "New" || svc.profileLast != "Person" || svc.profileBio != "new bio" {
+		t.Fatalf("saved profile = %q %q %q", svc.profileFirst, svc.profileLast, svc.profileBio)
+	}
+	a.openProfileEditor()
+	a.profileFirst.Set("   ")
+	a.saveProfile()
+	tt.Frame()
+	if !a.profileOpen.Peek() || a.profileErr.Peek() == "" {
+		t.Fatalf("empty first name accepted: open=%v err=%q", a.profileOpen.Peek(), a.profileErr.Peek())
 	}
 }

@@ -47,6 +47,7 @@ type Service interface {
 	SendText(peer *model.Peer, text string, replyTo int) int64
 	SendFile(peer *model.Peer, path, caption string, replyTo int)
 	EditMessage(peer *model.Peer, id int, text string)
+	UpdateProfile(first, last, bio string)
 	ForwardMessages(to, from *model.Peer, ids []int)
 	DeleteMessages(peer *model.Peer, ids []int)
 	PinMessage(peer *model.Peer, id int, unpin bool)
@@ -150,6 +151,11 @@ type App struct {
 	searchDone        *ui.Signal[bool]
 	forwardOpen       *ui.Signal[bool]
 	forwardQuery      *ui.Signal[string]
+	profileOpen       *ui.Signal[bool]
+	profileFirst      *ui.Signal[string]
+	profileLast       *ui.Signal[string]
+	profileBio        *ui.Signal[string]
+	profileErr        *ui.Signal[string]
 	proxyDetail       *ui.Signal[string]
 	proxyDetected     *ui.Signal[bool]
 
@@ -161,6 +167,7 @@ type App struct {
 	searchEl       ui.Element
 	searchDialogEl ui.Element
 	forwardEl      ui.Element
+	profileEl      ui.Element
 	forwardMsgs    []*model.Message
 	forwardFrom    model.PeerKey
 	composer       ui.Element
@@ -231,6 +238,11 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		searchDone:        ui.NewSignal(true),
 		forwardOpen:       ui.NewSignal(false),
 		forwardQuery:      ui.NewSignal(""),
+		profileOpen:       ui.NewSignal(false),
+		profileFirst:      ui.NewSignal(""),
+		profileLast:       ui.NewSignal(""),
+		profileBio:        ui.NewSignal(""),
+		profileErr:        ui.NewSignal(""),
 		proxyDetail:       ui.NewSignal(""),
 		proxyDetected:     ui.NewSignal(false),
 		themeMode:         ui.NewSignal(cfg.Theme),
@@ -278,6 +290,7 @@ func (a *App) View() {
 	a.viewer()
 	a.searchDialog()
 	a.forwardDialog()
+	a.profileDialog()
 }
 
 func (a *App) titleBarBottom() float32 {
@@ -1129,6 +1142,11 @@ func (a *App) OnLoggedOut() {
 	a.forwardQuery.Set("")
 	a.forwardMsgs = nil
 	a.forwardFrom = ""
+	a.profileOpen.Set(false)
+	a.profileFirst.Set("")
+	a.profileLast.Set("")
+	a.profileBio.Set("")
+	a.profileErr.Set("")
 	a.qrImage.Set(nil)
 	a.ready.Set(false)
 	a.connected.Set(true)
