@@ -180,9 +180,10 @@ Views are written once and follow signals.
   entities become `ui.RichText` runs; links become `ui.Link`.
 - The composer is a `ui.TextArea` (1–8 lines), Enter/Shift+Enter handling via
   `OnTextKey`, an emoji popover, attachment picker and circular send button.
-- The info panel offers **Add to contacts** (`contacts.importContacts`) or
-  **Delete contact** (`contacts.deleteContacts`) for users. Contact changes
-  come back through `OnPeers`/`OnContact`, update the peer flag and persist it.
+- The info panel offers **Add to contacts** (`contacts.importContacts`), and
+  **Edit/Delete contact** (`contacts.addContact`/`contacts.deleteContacts`) for
+  users. Contact changes come back through `OnPeers`/`OnContact`, update the
+  peer name/flags and persist them.
 - Settings > Account opens a profile dialog (`account.updateProfile`) for first
   name, last name and bio; the returned user is merged through the normal
   `OnPeers` path so the sidebar, settings and cached peer update together.

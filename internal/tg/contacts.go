@@ -105,6 +105,47 @@ func (c *Client) AddContact(phone, first, last string) {
 	}()
 }
 
+func (c *Client) SaveContact(peer *model.Peer, phone, first, last string) {
+	if peer == nil || peer.Kind != model.PeerUser {
+		return
+	}
+	first = strings.TrimSpace(first)
+	if first == "" {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		input, err := inputUser(peer)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		res, err := c.api.ContactsAddContact(ctx, &tg.ContactsAddContactRequest{
+			ID:        input,
+			FirstName: first,
+			LastName:  strings.TrimSpace(last),
+			Phone:     strings.TrimSpace(phone),
+		})
+		if err != nil {
+			c.log.Zap.Warn("save contact", zapString("peer", string(peer.Key)), zapErr(err))
+			c.handler.OnContactFailed(err)
+			return
+		}
+		c.consumeUpdates(res)
+		updated := *peer
+		updated.FirstName = first
+		updated.LastName = strings.TrimSpace(last)
+		updated.Title = strings.TrimSpace(first + " " + updated.LastName)
+		if phone = strings.TrimSpace(phone); phone != "" {
+			updated.Phone = phone
+		}
+		updated.IsContact = true
+		c.rememberPeer(&updated)
+		c.handler.OnPeers([]*model.Peer{&updated})
+	}()
+}
+
 func (c *Client) DeleteContact(peer *model.Peer) {
 	if peer == nil || peer.Kind != model.PeerUser {
 		return

@@ -9,8 +9,8 @@ close the gap with tdesktop in layers, without changing the architecture:
 - Encrypted session and SQLite cache, plus an optional local passcode.
 - Multiple accounts and a saved-session account switcher.
 - QR/Passkey login refinements, login email handling and code resend timers.
-- Contact renaming/notes, bulk import/export and user/group/channel profiles;
-  profile photo/username editing.
+- Contact notes, bulk import/export and user/group/channel profiles; profile
+  photo/username editing.
 - Sender/date/folder search filters.
 - Custom chat folders and the folder rail.
 - Forums/topics, topic creation and topic tabs.

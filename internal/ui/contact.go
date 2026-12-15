@@ -11,17 +11,13 @@ import (
 	"github.com/alimy/graem/internal/model"
 )
 
-func (a *App) contactAction(peer *model.Peer) {
-	if peer == nil || peer.Kind != model.PeerUser || peer.IsSelf {
+func (a *App) deleteContact(peer *model.Peer) {
+	if peer == nil || !peer.IsContact {
 		return
 	}
-	if peer.IsContact {
-		a.confirmAction(i18n.T("contacts.delete"), i18n.T("contacts.deleteDetail"), i18n.T("common.delete"), func() {
-			a.deleteContactNow(peer)
-		})
-		return
-	}
-	a.openContactEditor(peer)
+	a.confirmAction(i18n.T("contacts.delete"), i18n.T("contacts.deleteDetail"), i18n.T("common.delete"), func() {
+		a.deleteContactNow(peer)
+	})
 }
 
 func (a *App) deleteContactNow(peer *model.Peer) {
@@ -40,6 +36,7 @@ func (a *App) openContactEditor(peer *model.Peer) {
 		return
 	}
 	a.contactPeer = peer.Key
+	a.contactEdit = peer.IsContact
 	a.contactPhone.Set(peer.Phone)
 	a.contactFirst.Set(peer.FirstName)
 	a.contactLast.Set(peer.LastName)
@@ -65,7 +62,7 @@ func (a *App) saveContact() {
 		return
 	}
 	phone := normalizePhone(a.contactPhone.Peek())
-	if !validPhone(phone) {
+	if (!a.contactEdit || phone != "") && !validPhone(phone) {
 		a.contactErr.Set(i18n.T("contacts.invalidPhone"))
 		return
 	}
@@ -73,7 +70,16 @@ func (a *App) saveContact() {
 		a.toast(i18n.T("auth.connecting"))
 		return
 	}
-	a.service.AddContact(phone, first, a.contactLast.Peek())
+	if a.contactEdit {
+		peer := a.reg.Peer(a.contactPeer)
+		if peer == nil {
+			a.contactErr.Set(i18n.T("contacts.failed"))
+			return
+		}
+		a.service.SaveContact(peer, phone, first, a.contactLast.Peek())
+	} else {
+		a.service.AddContact(phone, first, a.contactLast.Peek())
+	}
 	a.contactOpen.Set(false)
 }
 
@@ -103,10 +109,14 @@ func (a *App) OnContactFailed(_ error) {
 
 func (a *App) contactDialog() {
 	ui.Dialog(a.contactOpen, func(panel ui.Element) {
-		panel.Label(i18n.T("contacts.title"))
+		title := i18n.T("contacts.title")
+		if a.contactEdit {
+			title = i18n.T("contacts.editTitle")
+		}
+		panel.Label(title)
 		panel.Style(s.Width(s.Percent(92)), s.MaxWidth(500), s.Padding(20), s.Gap(10))
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
-			ui.Text(i18n.T("contacts.title")).Style(
+			ui.Text(title).Style(
 				s.FontSize(19), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.Grow(1),
 			)
 			a.iconButton(iconClose, 32, a.closeContactEditor)

@@ -56,6 +56,7 @@ type fakeService struct {
 	contactPhone     string
 	contactFirst     string
 	contactLast      string
+	contactSaved     bool
 	deletedContact   model.PeerKey
 	archivedPeer     model.PeerKey
 	archived         bool
@@ -123,6 +124,11 @@ func (f *fakeService) UpdateProfile(first, last, bio string) {
 
 func (f *fakeService) AddContact(phone, first, last string) {
 	f.contactPhone, f.contactFirst, f.contactLast = phone, first, last
+}
+
+func (f *fakeService) SaveContact(_ *model.Peer, phone, first, last string) {
+	f.contactPhone, f.contactFirst, f.contactLast = phone, first, last
+	f.contactSaved = true
 }
 
 func (f *fakeService) DeleteContact(p *model.Peer) {
@@ -1303,5 +1309,33 @@ func TestArchiveFolderSwitchesChatList(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText("Alice") || tt.HasText("Bob") {
 		t.Fatalf("main folder after return = %v", tt.Texts())
+	}
+}
+
+func TestEditContactName(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice", FirstName: "Alice", IsContact: true}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.OnReady(self)
+	tt := ui.NewTester(a.View, 900, 640)
+	a.openContactEditor(alice)
+	tt.Advance(60 * time.Millisecond)
+	if !a.contactEdit || !tt.HasText("Edit contact") {
+		t.Fatalf("edit mode = %v texts=%v", a.contactEdit, tt.Texts())
+	}
+	a.contactPhone.Set("")
+	a.contactFirst.Set("Alicia")
+	a.contactLast.Set("Cooper")
+	a.saveContact()
+	tt.Frame()
+	if !svc.contactSaved || svc.contactFirst != "Alicia" || svc.contactLast != "Cooper" || a.contactOpen.Peek() {
+		t.Fatalf("saved contact = %v %q %q open=%v", svc.contactSaved, svc.contactFirst, svc.contactLast, a.contactOpen.Peek())
 	}
 }

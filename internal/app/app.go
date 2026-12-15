@@ -442,6 +442,12 @@ func (a *App) AddContact(phone, first, last string) {
 	}
 }
 
+func (a *App) SaveContact(peer *model.Peer, phone, first, last string) {
+	if c := a.tgClient(); c != nil {
+		c.SaveContact(peer, phone, first, last)
+	}
+}
+
 func (a *App) DeleteContact(peer *model.Peer) {
 	if c := a.tgClient(); c != nil {
 		c.DeleteContact(peer)

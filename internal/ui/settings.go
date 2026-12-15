@@ -283,11 +283,12 @@ func (a *App) infoView() {
 					if peer.Kind != model.PeerUser || peer.IsSelf {
 						return
 					}
-					label := i18n.T("contacts.add")
 					if peer.IsContact {
-						label = i18n.T("contacts.delete")
+						ui.Button(i18n.T("contacts.edit")).OnClick(func() { a.openContactEditor(peer) })
+						ui.Button(i18n.T("contacts.delete")).OnClick(func() { a.deleteContact(peer) })
+						return
 					}
-					ui.Button(label).OnClick(func() { a.contactAction(peer) })
+					ui.Button(i18n.T("contacts.add")).OnClick(func() { a.openContactEditor(peer) })
 				})
 				ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Gap(10), s.Padding(12, 0)).Children(func() {
 					a.infoAction(iconMute, func() {

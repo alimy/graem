@@ -49,6 +49,7 @@ type Service interface {
 	EditMessage(peer *model.Peer, id int, text string)
 	UpdateProfile(first, last, bio string)
 	AddContact(phone, first, last string)
+	SaveContact(peer *model.Peer, phone, first, last string)
 	DeleteContact(peer *model.Peer)
 	ForwardMessages(to, from *model.Peer, ids []int)
 	DeleteMessages(peer *model.Peer, ids []int)
@@ -180,6 +181,7 @@ type App struct {
 	profileEl      ui.Element
 	contactEl      ui.Element
 	contactPeer    model.PeerKey
+	contactEdit    bool
 	forwardMsgs    []*model.Message
 	forwardFrom    model.PeerKey
 	savedDialog    *model.Dialog
@@ -1222,6 +1224,7 @@ func (a *App) OnLoggedOut() {
 	a.contactLast.Set("")
 	a.contactErr.Set("")
 	a.contactPeer = ""
+	a.contactEdit = false
 	a.qrImage.Set(nil)
 	a.ready.Set(false)
 	a.connected.Set(true)
