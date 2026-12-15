@@ -200,3 +200,33 @@ func messageKind(m *model.Message) string {
 	}
 	return ""
 }
+
+func (c *Client) SetArchived(peer *model.Peer, archived bool) {
+	if peer == nil || !c.ready.Load() {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		input, err := inputPeer(peer)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		folderID := 0
+		if archived {
+			folderID = 1
+		}
+		res, err := c.api.FoldersEditPeerFolders(ctx, []tg.InputFolderPeer{{
+			Peer:     input,
+			FolderID: folderID,
+		}})
+		if err != nil {
+			c.log.Zap.Warn("archive peer", zapString("peer", string(peer.Key)), zapBool("archived", archived), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		c.consumeUpdates(res)
+		c.handler.OnArchived(peer.Key, archived)
+	}()
+}

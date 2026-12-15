@@ -57,6 +57,8 @@ type fakeService struct {
 	contactFirst     string
 	contactLast      string
 	deletedContact   model.PeerKey
+	archivedPeer     model.PeerKey
+	archived         bool
 	proxyMode        string
 	manualScheme     string
 	manualHost       string
@@ -126,6 +128,12 @@ func (f *fakeService) AddContact(phone, first, last string) {
 func (f *fakeService) DeleteContact(p *model.Peer) {
 	if p != nil {
 		f.deletedContact = p.Key
+	}
+}
+
+func (f *fakeService) SetArchived(p *model.Peer, archived bool) {
+	if p != nil {
+		f.archivedPeer, f.archived = p.Key, archived
 	}
 }
 
@@ -1265,6 +1273,20 @@ func TestArchiveFolderSwitchesChatList(t *testing.T) {
 	if !tt.HasText("Alice") || tt.HasText("Bob") {
 		t.Fatalf("main folder = %v", tt.Texts())
 	}
+	a.archiveDialog(mainDialog)
+	if svc.archivedPeer != alice.Key || !svc.archived {
+		t.Fatalf("archive action = %q %v", svc.archivedPeer, svc.archived)
+	}
+	a.OnArchived(alice.Key, true)
+	tt.Frame()
+	if mainDialog.FolderID != 1 || a.selected.Peek() != "" {
+		t.Fatalf("archive result = folder %d selected %q", mainDialog.FolderID, a.selected.Peek())
+	}
+	a.OnArchived(alice.Key, false)
+	if mainDialog.FolderID != 0 {
+		t.Fatalf("unarchive folder = %d", mainDialog.FolderID)
+	}
+	a.selected.Set(string(alice.Key))
 	if err := tt.Click("Archive"); err != nil {
 		t.Fatal(err)
 	}

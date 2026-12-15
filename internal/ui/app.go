@@ -57,6 +57,7 @@ type Service interface {
 	SetTyping(peer *model.Peer)
 	SetMuted(peer *model.Peer, muted bool)
 	PinDialog(peer *model.Peer, pinned bool)
+	SetArchived(peer *model.Peer, archived bool)
 	DeleteChat(peer *model.Peer, clear bool)
 	ClearHistory(peer *model.Peer)
 	GetFullPeer(peer *model.Peer)
@@ -1257,6 +1258,33 @@ func (a *App) applyPeers(peers []*model.Peer, persist bool) {
 func (a *App) savePeers(peers []*model.Peer) {
 	if a.hooks.Store != nil {
 		a.hooks.Store.PersistPeers(peers)
+	}
+}
+
+func (a *App) archiveDialog(d *model.Dialog) {
+	if d == nil || d.Peer == nil {
+		return
+	}
+	a.service.SetArchived(d.Peer, d.FolderID != 1)
+}
+
+func (a *App) OnArchived(peer model.PeerKey, archived bool) {
+	d := a.reg.Dialog(peer)
+	if d == nil {
+		return
+	}
+	if archived {
+		d.FolderID = 1
+	} else {
+		d.FolderID = 0
+	}
+	d.Touch()
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.saveDialog(d)
+	if a.selected.Peek() == string(peer) && archived != a.archive.Peek() {
+		a.selected.Set("")
+		a.narrowChat.Set(false)
+		a.infoOpen.Set(false)
 	}
 }
 

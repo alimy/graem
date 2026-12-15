@@ -169,7 +169,9 @@ Views are written once and follow signals.
 - The chat list is a fixed-height `ui.List` (62 DIP rows), with the selection
   bound to `App.Selected`. A `ui.Watch` opens the selected conversation.
   **Chats/Archive** chips filter `Dialog.FolderID`; switching folders clears a
-  selection that belongs to the other list.
+  selection that belongs to the other list. The chat menu moves a peer with
+  `folders.editPeerFolders` (folder 1 to archive, 0 to restore) and applies
+  `OnArchived` locally.
 - The message list is a variable-height `ui.List` over `History.RowsSig`, with
   `FollowEnd`. Only visible rows are built; rows read peer/message signals so
   avatars and ticks update without rebuilding the list.

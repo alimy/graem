@@ -147,6 +147,11 @@ func (a *App) chatHeaderView(key model.PeerKey, peer *model.Peer, dialog *model.
 					m.Item(i18n.T("chats.mute")).OnClick(func() { a.muteDialog(dialog) })
 				}
 				m.Separator()
+				if dialog.FolderID == 1 {
+					m.Item(i18n.T("chats.unarchiveChat")).OnClick(func() { a.archiveDialog(dialog) })
+				} else {
+					m.Item(i18n.T("chats.archiveChat")).OnClick(func() { a.archiveDialog(dialog) })
+				}
 				m.Item(i18n.T("chats.clearHistory")).OnClick(func() { a.clearHistory(dialog) })
 				m.Item(i18n.T("chats.deleteChat")).Danger().OnClick(func() { a.deleteChat(dialog) })
 			}

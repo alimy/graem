@@ -224,6 +224,11 @@ func (a *App) dialogRow(d *model.Dialog, r ui.ListRow) {
 			m.Item(i18n.T("chats.mute")).OnClick(func() { a.muteDialog(d) })
 		}
 		m.Separator()
+		if d.FolderID == 1 {
+			m.Item(i18n.T("chats.unarchiveChat")).OnClick(func() { a.archiveDialog(d) })
+		} else {
+			m.Item(i18n.T("chats.archiveChat")).OnClick(func() { a.archiveDialog(d) })
+		}
 		m.Item(i18n.T("chats.clearHistory")).OnClick(func() { a.clearHistory(d) })
 		m.Item(i18n.T("chats.deleteChat")).Danger().OnClick(func() { a.deleteChat(d) })
 	})

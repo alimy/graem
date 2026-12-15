@@ -490,6 +490,12 @@ func (a *App) PinDialog(peer *model.Peer, pinned bool) {
 	}
 }
 
+func (a *App) SetArchived(peer *model.Peer, archived bool) {
+	if c := a.tgClient(); c != nil {
+		c.SetArchived(peer, archived)
+	}
+}
+
 func (a *App) DeleteChat(peer *model.Peer, clear bool) {
 	if c := a.tgClient(); c != nil {
 		c.DeleteChat(peer, clear)
@@ -671,6 +677,12 @@ func (a *App) OnHistoryAt(peer model.PeerKey, messages []*model.Message, targetI
 func (a *App) OnSearchResults(query string, filter model.SearchFilter, messages []*model.Message, done bool, more bool) {
 	a.post(func() {
 		a.ui.OnSearchResults(query, filter, messages, done, more)
+	})
+}
+
+func (a *App) OnArchived(peer model.PeerKey, archived bool) {
+	a.post(func() {
+		a.ui.OnArchived(peer, archived)
 	})
 }
 
