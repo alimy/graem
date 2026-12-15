@@ -450,3 +450,54 @@ func TestCaptureContactEditor(t *testing.T) {
 	tt.Advance(100 * time.Millisecond)
 	saveImage(t, dir, "contact.png", tt)
 }
+
+func TestCaptureAlbum(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true, Sig: ui.NewSignal(0)}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice", Sig: ui.NewSignal(0)}
+	svc := &fakeService{ready: true, self: self, download: gradientPNG(t, 960, 640)}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	a.narrowChat.Set(true)
+	photo := func(id int, w, h int) *model.Message {
+		m := model.NewMessage()
+		m.ID = id
+		m.Peer = alice.Key
+		m.From = alice.Key
+		m.Date = time.Now().Add(time.Duration(id) * time.Second)
+		m.GroupedID = 77
+		m.Media = model.Media{Kind: model.MediaPhoto, Width: w, Height: h, Location: model.MediaLocation{Kind: model.LocationPhoto, PhotoID: int64(id), AccessHash: 1}}
+		return m
+	}
+	m1 := photo(1, 960, 640)
+	m2 := photo(2, 640, 960)
+	m3 := photo(3, 960, 640)
+	m4 := photo(4, 640, 480)
+	m4.Text = "design review shots"
+	a.OnHistory(alice.Key, []*model.Message{m1, m2, m3, m4}, true, false)
+	tt := ui.NewTester(a.View, 1000, 700)
+	for i := 0; i < 50; i++ {
+		tt.Frame()
+		if a.media.Get(m1.Media.Location, 900).Peek() != nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	tt.Frame()
+	saveImage(t, dir, "album.png", tt)
+}

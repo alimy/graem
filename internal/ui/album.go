@@ -1,0 +1,207 @@
+package appui
+
+import (
+	"fmt"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/alimy/graem/internal/i18n"
+	"github.com/alimy/graem/internal/model"
+	"github.com/alimy/graem/internal/theme"
+)
+
+func (a *App) albumBubble(row model.ChatRow) {
+	if len(row.Album) == 0 || row.Msg == nil {
+		return
+	}
+	m := row.Msg
+	out := m.Out
+	bg, ink, link, date := bubbleColors(out)
+	justify := s.Start
+	if out {
+		justify = s.End
+	}
+	outer := s.Of(
+		s.Width(s.Fill),
+		s.Padding(bubbleTop(row.Group), 16, 6, 16),
+	)
+	ui.Row().Style(outer, s.Justify(justify), s.Align(s.End), s.Gap(7)).Children(func() {
+		if !out {
+			if row.ShowAvatar {
+				ui.Dynamic(func() {
+					from := a.reg.Peer(m.From)
+					if from == nil {
+						from = a.reg.Peer(m.Peer)
+					}
+					if from != nil {
+						a.avatarView(from, theme.AvatarMsg)
+					} else {
+						ui.Box().Style(s.Width(theme.AvatarMsg), s.Height(theme.AvatarMsg))
+					}
+				})
+			} else {
+				ui.Box().Style(s.Width(theme.AvatarMsg), s.Height(theme.AvatarMsg))
+			}
+		}
+		if row.Selecting {
+			a.selectionCheck(row)
+		}
+		bubble := ui.Column().Style(
+			s.MaxWidth(theme.BubbleMaxWidth),
+			s.MinWidth(theme.BubbleMinWidth),
+			s.Padding(theme.BubblePadY, theme.BubblePadX),
+			s.Radius(bubbleCorners(row.Group, out)),
+			s.Background(bg),
+		)
+		bubble.Children(func() {
+			if row.ShowSender && !out {
+				if name := a.albumSender(m); name != "" {
+					ui.Text(name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(link), s.SingleLine(true))
+				}
+			}
+			a.albumGrid(row.Album)
+			if caption := albumCaption(row.Album); caption != nil {
+				a.messageText(caption, ink, link)
+			}
+			a.messageFooter(row.Album[len(row.Album)-1], date)
+			if row.Selecting {
+				ui.Box().Style(
+					s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
+					s.Cursor(s.CursorPointer),
+				).OnClick(func() { a.toggleAlbumSelection(row.Peer.Key, row.Album) })
+			}
+		})
+		bubble.ContextMenu(func(menu *ui.Menu) {
+			caption := albumCaption(row.Album)
+			menu.Item(i18n.T("chat.copy")).Disabled(caption == nil).OnClick(func() { a.copyMessage(caption) })
+			menu.Item(i18n.T("chat.copyLink")).OnClick(func() { a.copyMessageLink(m) })
+			menu.Item(i18n.T("chat.reply")).OnClick(func() { a.replyToMessage(m) })
+			if caption != nil && caption.Out && caption.ID > 0 {
+				menu.Item(i18n.T("chat.edit")).OnClick(func() { a.editMessage(caption) })
+			}
+			menu.Item(i18n.T("chat.forward")).OnClick(func() { a.openForwardMessages(row.Album) })
+			if !a.selecting(row.Peer.Key) {
+				menu.Item(i18n.T("chat.select")).OnClick(func() { a.startAlbumSelection(row.Peer.Key, row.Album) })
+			}
+			menu.Separator()
+			menu.Item(i18n.T("chat.delete")).Danger().OnClick(func() { a.deleteAlbum(row.Album) })
+		})
+	})
+}
+
+func (a *App) albumSender(m *model.Message) string {
+	name := ""
+	if from := a.reg.Peer(m.From); from != nil {
+		from.Sig.Get()
+		name = from.DisplayName()
+	}
+	if m.PostAuthor != "" {
+		name = m.PostAuthor
+	}
+	return name
+}
+
+func (a *App) albumGrid(messages []*model.Message) {
+	cols := 2
+	cellW, cellH := float32(200), float32(170)
+	switch {
+	case len(messages) == 2:
+		cols = 2
+	case len(messages) == 3:
+		cols = 3
+		cellW, cellH = 134, 150
+	default:
+		cols = 2
+		cellW, cellH = 200, 146
+	}
+	shown := messages
+	if len(shown) > 4 {
+		shown = shown[:4]
+	}
+	for i := 0; i < len(shown); i += cols {
+		end := min(i+cols, len(shown))
+		ui.Row().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+			for j, m := range shown[i:end] {
+				extra := 0
+				if len(messages) > len(shown) && i+j == len(shown)-1 {
+					extra = len(messages) - len(shown)
+				}
+				a.albumCell(m, cellW, cellH, extra)
+			}
+		})
+	}
+}
+
+func (a *App) albumCell(m *model.Message, width, height float32, extra int) {
+	ui.Box().Style(s.Width(width), s.Height(height), s.Radius(10), s.Overflow(s.Clip)).Children(func() {
+		a.photoView(m.Media, width, height, func() { a.openPhoto(m) })
+		if extra > 0 {
+			ui.Box().Style(
+				s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
+				s.Background(s.RGBA(0, 0, 0, 0.45)), s.Align(s.Center), s.Justify(s.Center),
+			).Children(func() {
+				ui.Text(fmt.Sprintf("+%d", extra)).Style(s.FontSize(20), s.FontWeight(s.Semibold), s.TextColor(s.RGB(255, 255, 255)))
+			})
+		}
+	})
+}
+
+func albumCaption(messages []*model.Message) *model.Message {
+	for _, m := range messages {
+		if m != nil && m.Text != "" {
+			return m
+		}
+	}
+	return nil
+}
+
+func (a *App) startAlbumSelection(peer model.PeerKey, album []*model.Message) {
+	h := a.reg.Histories[peer]
+	if h == nil || len(album) == 0 {
+		return
+	}
+	ids := make([]int, 0, len(album))
+	for _, m := range album {
+		if m != nil && m.ID > 0 {
+			ids = append(ids, m.ID)
+		}
+	}
+	h.StartSelectionIDs(ids)
+}
+
+func (a *App) toggleAlbumSelection(peer model.PeerKey, album []*model.Message) {
+	h := a.reg.Histories[peer]
+	if h == nil || !h.Selecting {
+		return
+	}
+	ids := make([]int, 0, len(album))
+	for _, m := range album {
+		if m != nil && m.ID > 0 {
+			ids = append(ids, m.ID)
+		}
+	}
+	h.ToggleSelectionIDs(ids)
+	if len(h.Selected) == 0 {
+		h.ClearSelection()
+	}
+}
+
+func (a *App) deleteAlbum(album []*model.Message) {
+	if len(album) == 0 || album[0] == nil {
+		return
+	}
+	peer := album[0].Peer
+	ids := make([]int, 0, len(album))
+	for _, m := range album {
+		if m != nil && m.ID > 0 {
+			ids = append(ids, m.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	a.confirm(i18n.T("chat.confirmDelete"), i18n.T("chat.confirmDeleteDetail"), func() {
+		a.deleteSelectedNow(peer, ids)
+	})
+}

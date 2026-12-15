@@ -149,11 +149,15 @@ forward, copy and delete for the chosen IDs.
 - `History.RowsSig`: the flattened list the UI actually renders.
 
 A row is a date separator, an unread divider, the top loader, or a message.
-Message rows carry a group position (`Single/First/Middle/Last`) computed with
-tdesktop's rule: same sender, same day, no service message, and less than 15
-minutes apart. Avatars appear at the bottom of a group, sender names at the top
-of a group in group chats. `Run` rows are rebuilt on edits, deletions and day
-changes; a state-only change just bumps `Message.Rev`.
+Consecutive photo messages with the same non-zero `GroupedID` become one
+`ChatRow.Album`; the UI draws a 2/3-column grid, a single caption and one footer,
+while selection/forward/delete address every message in the album. Other media
+types stay individual for now. Message rows carry a group position
+(`Single/First/Middle/Last`) computed with tdesktop's rule: same sender, same
+day, no service message, and less than 15 minutes apart. Avatars appear at the
+bottom of a group, sender names at the top of a group in group chats. Rows are
+rebuilt on edits, deletions and day changes; a state-only change just bumps
+`Message.Rev`.
 
 ## UI
 
@@ -319,9 +323,9 @@ auth keys.
 - `ui.NewTester` headless tests cover the config page, phone flow, QR screen,
   main chat rendering, Enter-to-send, cached-message load, offline cached
   account preview, settings, manual proxy entry, theme persistence, photo
-  viewer albums, paged and filtered global/chat search with jump-to-message,
-  the forward picker, multi-select batch actions, profile editing and contact
-  add/delete.
+  viewer albums, grouped album bubbles, paged and filtered global/chat search
+  with jump-to-message, the forward picker, multi-select batch actions, profile
+  editing and contact add/delete.
 - `internal/app` tests cover the account metadata file (round trip, `0600`) and
   the fallback self peer used for offline startup.
 - `internal/store` tests round-trip peers, contacts, dialogs, drafts, messages,

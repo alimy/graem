@@ -27,6 +27,10 @@ func (a *App) messageBubble(row model.ChatRow) {
 		})
 		return
 	}
+	if len(row.Album) > 1 {
+		a.albumBubble(row)
+		return
+	}
 
 	out := m.Out
 	bg, ink, link, date := bubbleColors(out)
@@ -191,6 +195,12 @@ func (a *App) scrollToMessage(id int) {
 		if row.Msg != nil && row.Msg.ID == id {
 			a.msgList.ScrollTo(i, s.Center)
 			return
+		}
+		for _, m := range row.Album {
+			if m != nil && m.ID == id {
+				a.msgList.ScrollTo(i, s.Center)
+				return
+			}
 		}
 	}
 }

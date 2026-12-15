@@ -34,9 +34,10 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
 - Contacts from `contacts.getContacts`, merged into peers and cached; users can
   be added by phone or removed from the info panel.
-- Media: profile photos, photo messages, file cards, static sticker thumbnails,
-  file downloads and attachment uploads; a photo viewer with zoom, scrolling,
-  previous/next navigation, album-aware swiping and saving.
+- Media: profile photos, photo messages with album grids, file cards, static
+  sticker thumbnails, file downloads and attachment uploads; a photo viewer
+  with zoom, scrolling, previous/next navigation, album-aware swiping and
+  saving.
 - Proxy support: automatic system detection (environment, GNOME, macOS and
   Windows settings) plus a manual SOCKS5/HTTP proxy with optional authentication,
   in a tdesktop-style connection dialog in Settings > Advanced.

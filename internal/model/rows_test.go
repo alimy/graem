@@ -128,3 +128,43 @@ func TestMessageLink(t *testing.T) {
 		t.Fatalf("user link = %q", got)
 	}
 }
+
+func TestBuildRowsGroupsPhotoAlbums(t *testing.T) {
+	peer := &Peer{Key: ChannelKey(42), Kind: PeerChannel, ID: 42, IsGroup: true}
+	h := NewHistory(peer)
+	photo := func(id int, grouped int64) *Message {
+		m := NewMessage()
+		m.ID = id
+		m.Peer = peer.Key
+		m.From = UserKey(7)
+		m.Date = time.Unix(1700000000+int64(id), 0)
+		m.GroupedID = grouped
+		m.Media = Media{Kind: MediaPhoto, Location: MediaLocation{Kind: LocationPhoto, PhotoID: int64(id), AccessHash: 1}}
+		return m
+	}
+	album1, album2, solo := photo(1, 99), photo(2, 99), photo(3, 0)
+	h.Messages = []*Message{album1, album2, solo}
+	h.LoadedAll = true
+	rows := BuildRows(h)
+	var messages []ChatRow
+	for _, row := range rows {
+		if row.Kind == RowMessage {
+			messages = append(messages, row)
+		}
+	}
+	if len(messages) != 2 {
+		t.Fatalf("message rows = %d", len(messages))
+	}
+	if len(messages[0].Album) != 2 || messages[0].Album[0] != album1 || messages[0].Album[1] != album2 {
+		t.Fatalf("album row = %+v", messages[0])
+	}
+	if len(messages[1].Album) != 0 || messages[1].Msg != solo {
+		t.Fatalf("solo row = %+v", messages[1])
+	}
+	h.Selecting = true
+	h.Selected = map[int]bool{1: true, 2: true}
+	rows = BuildRows(h)
+	if !rows[len(rows)-2].Selected {
+		t.Fatal("album is not selected when all its messages are")
+	}
+}

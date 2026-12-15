@@ -1199,3 +1199,43 @@ func TestCopyMessageLink(t *testing.T) {
 		t.Fatalf("clipboard = %q", got)
 	}
 }
+
+func TestAlbumSelectionTogglesAllMessages(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	a := newTestApp(&cfg, &fakeService{ready: true, self: self}, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.OnReady(self)
+	photo := func(id int) *model.Message {
+		m := model.NewMessage()
+		m.ID = id
+		m.Peer = alice.Key
+		m.From = alice.Key
+		m.Date = time.Now().Add(time.Duration(id) * time.Second)
+		m.GroupedID = 55
+		m.Media = model.Media{Kind: model.MediaPhoto, Width: 100, Height: 100, Location: model.MediaLocation{Kind: model.LocationPhoto, PhotoID: int64(id), AccessHash: 1}}
+		return m
+	}
+	album := []*model.Message{photo(1), photo(2)}
+	a.selected.Set(string(alice.Key))
+	a.OnHistory(alice.Key, album, true, false)
+	h := a.reg.Histories[alice.Key]
+	a.startAlbumSelection(alice.Key, album)
+	if !h.Selecting || len(h.SelectedMessages()) != 2 {
+		t.Fatalf("album selection = %v", h.Selected)
+	}
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	if !tt.HasText("2 selected") {
+		t.Fatalf("selection count missing: %v", tt.Texts())
+	}
+	a.toggleAlbumSelection(alice.Key, album)
+	if h.Selecting {
+		t.Fatal("album selection did not clear")
+	}
+}

@@ -356,6 +356,7 @@ type ChatRow struct {
 	Key        string
 	Date       time.Time
 	Msg        *Message
+	Album      []*Message
 	Group      GroupPosition
 	ShowAvatar bool
 	ShowSender bool
@@ -414,14 +415,49 @@ func (h *History) TouchMessage(id int) {
 }
 
 func (h *History) StartSelection(id int) {
-	if h == nil || id <= 0 {
+	h.StartSelectionIDs([]int{id})
+}
+
+func (h *History) StartSelectionIDs(ids []int) {
+	if h == nil {
 		return
 	}
 	h.Selecting = true
 	if h.Selected == nil {
 		h.Selected = map[int]bool{}
 	}
-	h.Selected[id] = true
+	for _, id := range ids {
+		if id > 0 {
+			h.Selected[id] = true
+		}
+	}
+	h.Rebuild()
+}
+
+func (h *History) ToggleSelectionIDs(ids []int) {
+	if h == nil || !h.Selecting {
+		return
+	}
+	if h.Selected == nil {
+		h.Selected = map[int]bool{}
+	}
+	all := len(ids) > 0
+	for _, id := range ids {
+		if id <= 0 || !h.Selected[id] {
+			all = false
+			break
+		}
+	}
+	for _, id := range ids {
+		if id <= 0 {
+			continue
+		}
+		if all {
+			delete(h.Selected, id)
+		} else {
+			h.Selected[id] = true
+		}
+	}
 	h.Rebuild()
 }
 
@@ -951,6 +987,18 @@ func dialogsEqual(a, b []*Dialog) bool {
 	return true
 }
 
+func sameAlbum(a, b []*Message) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
 func rowsEqual(a, b []ChatRow) bool {
 	if len(a) != len(b) {
 		return false
@@ -960,7 +1008,7 @@ func rowsEqual(a, b []ChatRow) bool {
 			a[i].Group != b[i].Group || a[i].ShowAvatar != b[i].ShowAvatar ||
 			a[i].ShowSender != b[i].ShowSender || a[i].Selecting != b[i].Selecting ||
 			a[i].Selected != b[i].Selected || a[i].Msg != b[i].Msg ||
-			a[i].Date != b[i].Date {
+			a[i].Date != b[i].Date || !sameAlbum(a[i].Album, b[i].Album) {
 			return false
 		}
 	}

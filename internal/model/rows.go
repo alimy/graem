@@ -42,12 +42,15 @@ func BuildRows(h *History) []ChatRow {
 	if !h.LoadedAll || len(h.Messages) == 0 {
 		rows = append(rows, ChatRow{Kind: RowTop, Key: "top", Peer: h.Peer})
 	}
+	units := buildUnits(h.Messages)
 	unreadShown := false
-	for i, m := range h.Messages {
-		if m == nil {
+	for i, unit := range units {
+		if len(unit) == 0 {
 			continue
 		}
-		if i == 0 || !sameDay(h.Messages[i-1].Date, m.Date) {
+		m := unit[0]
+		lastMsg := unit[len(unit)-1]
+		if i == 0 || !sameDay(units[i-1][len(units[i-1])-1].Date, m.Date) {
 			day := time.Date(m.Date.Year(), m.Date.Month(), m.Date.Day(), 0, 0, 0, 0, m.Date.Location())
 			rows = append(rows, ChatRow{
 				Kind: RowDate,
@@ -56,20 +59,25 @@ func BuildRows(h *History) []ChatRow {
 				Peer: h.Peer,
 			})
 		}
-		if !unreadShown && !m.Out && !m.Service && m.ID > h.ReadInboxMaxID && m.ID > 0 {
-			rows = append(rows, ChatRow{Kind: RowUnread, Key: "unread", Peer: h.Peer})
-			unreadShown = true
+		if !unreadShown {
+			for _, candidate := range unit {
+				if candidate != nil && !candidate.Out && !candidate.Service && candidate.ID > h.ReadInboxMaxID && candidate.ID > 0 {
+					rows = append(rows, ChatRow{Kind: RowUnread, Key: "unread", Peer: h.Peer})
+					unreadShown = true
+					break
+				}
+			}
 		}
 
 		var prev, next *Message
-		if i > 0 {
-			prev = h.Messages[i-1]
+		if i > 0 && len(units[i-1]) > 0 {
+			prev = units[i-1][len(units[i-1])-1]
 		}
-		if i+1 < len(h.Messages) {
-			next = h.Messages[i+1]
+		if i+1 < len(units) && len(units[i+1]) > 0 {
+			next = units[i+1][0]
 		}
 		first := !attached(prev, m)
-		last := !attached(m, next)
+		last := !attached(lastMsg, next)
 		group := GroupSingle
 		switch {
 		case first && last:
@@ -81,21 +89,71 @@ func BuildRows(h *History) []ChatRow {
 		default:
 			group = GroupMiddle
 		}
-		showAvatar := !m.Out && last && !m.Service
+		showAvatar := !lastMsg.Out && last && !lastMsg.Service
 		showSender := !m.Out && first && !m.Service && h.Peer != nil && h.Peer.IsGroup
+		selected := h.Selecting
+		if selected {
+			for _, candidate := range unit {
+				if candidate == nil || !h.Selected[candidate.ID] {
+					selected = false
+					break
+				}
+			}
+		}
+		key := "msg:" + fmt.Sprint(m.ID)
+		var album []*Message
+		if len(unit) > 1 {
+			key = "album:" + fmt.Sprint(m.ID)
+			album = unit
+		}
 		rows = append(rows, ChatRow{
 			Kind:       RowMessage,
-			Key:        "msg:" + fmt.Sprint(m.ID),
+			Key:        key,
 			Msg:        m,
+			Album:      album,
 			Group:      group,
 			ShowAvatar: showAvatar,
 			ShowSender: showSender,
 			Selecting:  h.Selecting,
-			Selected:   h.Selected[m.ID],
+			Selected:   selected,
 			Peer:       h.Peer,
 		})
 	}
 	return rows
+}
+
+func buildUnits(messages []*Message) [][]*Message {
+	units := make([][]*Message, 0, len(messages))
+	for i := 0; i < len(messages); {
+		m := messages[i]
+		if m == nil {
+			i++
+			continue
+		}
+		if albumable(m) {
+			end := i + 1
+			for end < len(messages) {
+				next := messages[end]
+				if next == nil || !albumable(next) || next.GroupedID != m.GroupedID {
+					break
+				}
+				end++
+			}
+			if end-i > 1 {
+				units = append(units, append([]*Message(nil), messages[i:end]...))
+				i = end
+				continue
+			}
+		}
+		units = append(units, []*Message{m})
+		i++
+	}
+	return units
+}
+
+func albumable(m *Message) bool {
+	return m != nil && !m.Service && m.GroupedID != 0 &&
+		m.Media.Kind == MediaPhoto && m.Media.Location.Kind != LocationNone
 }
 
 func PreviewText(m *Message) string {
