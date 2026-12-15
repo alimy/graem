@@ -42,10 +42,51 @@ func (c *Client) searchMessages(ctx context.Context, query string) {
 		return
 	}
 
+	msgs, done := c.parseSearchMessages(res)
+	c.handler.OnSearchResults(query, msgs, done)
+}
+
+func (c *Client) SearchChat(peer *model.Peer, query string) {
+	query = strings.TrimSpace(query)
+	if query == "" || peer == nil {
+		return
+	}
+	if !c.ready.Load() {
+		c.handler.OnChatSearchFailed(peer.Key, query, errString("not connected"))
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		c.searchChat(ctx, peer, query)
+	}()
+}
+
+func (c *Client) searchChat(ctx context.Context, peer *model.Peer, query string) {
+	input, err := inputPeer(peer)
+	if err != nil {
+		c.handler.OnChatSearchFailed(peer.Key, query, err)
+		return
+	}
+	res, err := c.api.MessagesSearch(ctx, &tg.MessagesSearchRequest{
+		Peer:   input,
+		Q:      query,
+		Filter: &tg.InputMessagesFilterEmpty{},
+		Limit:  searchLimit,
+	})
+	if err != nil {
+		c.log.Zap.Warn("search chat", zapString("peer", string(peer.Key)), zapString("query", query), zapErr(err))
+		c.handler.OnChatSearchFailed(peer.Key, query, err)
+		return
+	}
+	msgs, done := c.parseSearchMessages(res)
+	c.handler.OnChatSearchResults(peer.Key, query, msgs, done)
+}
+
+func (c *Client) parseSearchMessages(res tg.MessagesMessagesClass) ([]*model.Message, bool) {
 	raw, es, peers, notModified := c.collectMessages(res)
 	if notModified {
-		c.handler.OnSearchResults(query, nil, true)
-		return
+		return nil, true
 	}
 	if len(peers) > 0 {
 		c.handler.OnPeers(peers)
@@ -62,7 +103,7 @@ func (c *Client) searchMessages(ctx context.Context, query string) {
 		}
 		return msgs[i].ID > msgs[j].ID
 	})
-	c.handler.OnSearchResults(query, msgs, len(raw) < searchLimit)
+	return msgs, len(raw) < searchLimit
 }
 
 func (c *Client) LoadHistoryAt(peer *model.Peer, targetID int) {

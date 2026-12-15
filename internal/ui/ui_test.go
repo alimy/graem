@@ -20,6 +20,11 @@ type searchTarget struct {
 	id   int
 }
 
+type chatSearch struct {
+	peer  model.PeerKey
+	query string
+}
+
 type fakeService struct {
 	ready        bool
 	self         *model.Peer
@@ -34,6 +39,7 @@ type fakeService struct {
 	historyLoads []model.PeerKey
 	historyAt    []searchTarget
 	searches     []string
+	chatSearches []chatSearch
 	proxyMode    string
 	manualScheme string
 	manualHost   string
@@ -66,6 +72,12 @@ func (f *fakeService) LoadHistoryAt(p *model.Peer, targetID int) {
 
 func (f *fakeService) SearchMessages(query string) {
 	f.searches = append(f.searches, query)
+}
+
+func (f *fakeService) SearchChat(p *model.Peer, query string) {
+	if p != nil {
+		f.chatSearches = append(f.chatSearches, chatSearch{peer: p.Key, query: query})
+	}
 }
 
 func (f *fakeService) SendText(_ *model.Peer, text string, _ int) int64 {
@@ -668,5 +680,61 @@ func TestGlobalSearchOpensResultAtMessage(t *testing.T) {
 	}
 	if h.Primed {
 		t.Fatal("jumped history must reload latest on next open")
+	}
+}
+
+func TestChatSearchScopesToSelectedChat(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	a.narrowChat.Set(true)
+	tt := ui.NewTester(a.View, 900, 640)
+	a.openChatSearch()
+	tt.Frame()
+	if a.searchScope.Peek() != "chat" || a.searchPeer != alice.Key {
+		t.Fatalf("scope = %q peer = %q", a.searchScope.Peek(), a.searchPeer)
+	}
+	if !tt.HasText("This chat") || !tt.HasText("Global") {
+		t.Fatalf("scope chips missing: %v", tt.Texts())
+	}
+	a.searchQuery.Set("hello")
+	a.searchChanged("hello")
+	tt.Advance(400 * time.Millisecond)
+	if len(svc.chatSearches) != 1 || svc.chatSearches[0] != (chatSearch{peer: alice.Key, query: "hello"}) {
+		t.Fatalf("chat searches = %+v", svc.chatSearches)
+	}
+	if len(svc.searches) != 0 {
+		t.Fatalf("unexpected global searches: %v", svc.searches)
+	}
+	m := model.NewMessage()
+	m.ID = 7
+	m.Peer = alice.Key
+	m.From = alice.Key
+	m.Date = time.Now()
+	m.Text = "hello from this chat"
+	a.OnChatSearchResults(alice.Key, "hello", []*model.Message{m}, true)
+	tt.Frame()
+	if !tt.HasText("hello from this chat") {
+		t.Fatalf("chat result missing: %v", tt.Texts())
+	}
+	other := model.NewMessage()
+	other.ID = 9
+	other.Peer = alice.Key
+	other.From = alice.Key
+	other.Date = time.Now()
+	other.Text = "stale global result"
+	a.OnSearchResults("hello", []*model.Message{other}, true)
+	tt.Frame()
+	if tt.HasText("stale global result") {
+		t.Fatal("global response replaced chat-scoped results")
 	}
 }

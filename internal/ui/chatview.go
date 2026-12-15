@@ -125,7 +125,7 @@ func (a *App) chatHeaderView(key model.PeerKey, peer *model.Peer, dialog *model.
 				return a.statusText(peer, dialog)
 			}).Style(chatStatus)
 		})
-		a.iconButton(iconSearch, 36, a.openGlobalSearch)
+		a.iconButton(iconSearch, 36, a.openChatSearch)
 		a.iconButton(iconInfo, 36, func() {
 			a.infoOpen.Update(func(open bool) bool { return !open })
 		})

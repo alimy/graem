@@ -304,4 +304,16 @@ func TestCaptureGlobalSearch(t *testing.T) {
 	a.OnSearchResults("hello", results, true)
 	tt.Frame()
 	saveImage(t, dir, "search.png", tt)
+
+	a.searchOpen.Set(false)
+	tt.Frame()
+	a.selected.Set(string(alice.Key))
+	a.narrowChat.Set(true)
+	a.openChatSearch()
+	a.searchQuery.Set("hello")
+	a.searchChanged("hello")
+	tt.Advance(400 * time.Millisecond)
+	a.OnChatSearchResults(alice.Key, "hello", results[1:], true)
+	tt.Frame()
+	saveImage(t, dir, "search-chat.png", tt)
 }

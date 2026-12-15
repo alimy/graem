@@ -41,6 +41,7 @@ type Service interface {
 	LoadHistory(peer *model.Peer, offsetID, limit int)
 	LoadHistoryAt(peer *model.Peer, targetID int)
 	SearchMessages(query string)
+	SearchChat(peer *model.Peer, query string)
 	SendText(peer *model.Peer, text string, replyTo int) int64
 	SendFile(peer *model.Peer, path, caption string, replyTo int)
 	EditMessage(peer *model.Peer, id int, text string)
@@ -137,6 +138,7 @@ type App struct {
 	viewerPhotos   []*model.Message
 	viewerScroll   *ui.ScrollState
 	searchOpen     *ui.Signal[bool]
+	searchScope    *ui.Signal[string]
 	searchQuery    *ui.Signal[string]
 	searchResults  *ui.Signal[[]*model.Message]
 	searchLoading  *ui.Signal[bool]
@@ -157,6 +159,7 @@ type App struct {
 	msgList        *ui.ListElement[model.ChatRow, string]
 
 	searchSeq   int
+	searchPeer  model.PeerKey
 	jumpID      int
 	jumpPeer    model.PeerKey
 	jumpContext model.PeerKey
@@ -210,6 +213,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		viewerZoom:     ui.NewSignal(float32(1)),
 		viewerScroll:   ui.NewScrollState(),
 		searchOpen:     ui.NewSignal(false),
+		searchScope:    ui.NewSignal("global"),
 		searchQuery:    ui.NewSignal(""),
 		searchResults:  ui.NewSignalFunc[[]*model.Message](nil, nil),
 		searchLoading:  ui.NewSignal(false),
@@ -1096,7 +1100,9 @@ func (a *App) OnLoggedOut() {
 	a.viewerPhotos = nil
 	a.viewerMsg.Set(nil)
 	a.searchOpen.Set(false)
+	a.searchScope.Set("global")
 	a.searchQuery.Set("")
+	a.searchPeer = ""
 	a.searchResults.Set(nil)
 	a.searchLoading.Set(false)
 	a.searchError.Set("")

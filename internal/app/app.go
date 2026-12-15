@@ -393,6 +393,12 @@ func (a *App) SearchMessages(query string) {
 	}
 }
 
+func (a *App) SearchChat(peer *model.Peer, query string) {
+	if c := a.tgClient(); c != nil {
+		c.SearchChat(peer, query)
+	}
+}
+
 func (a *App) SendText(peer *model.Peer, text string, replyTo int) int64 {
 	if c := a.tgClient(); c != nil {
 		return c.SendText(peer, text, replyTo)
@@ -635,6 +641,18 @@ func (a *App) OnSearchResults(query string, messages []*model.Message, done bool
 func (a *App) OnSearchFailed(query string, err error) {
 	a.post(func() {
 		a.ui.OnSearchFailed(query, err)
+	})
+}
+
+func (a *App) OnChatSearchResults(peer model.PeerKey, query string, messages []*model.Message, done bool) {
+	a.post(func() {
+		a.ui.OnChatSearchResults(peer, query, messages, done)
+	})
+}
+
+func (a *App) OnChatSearchFailed(peer model.PeerKey, query string, err error) {
+	a.post(func() {
+		a.ui.OnChatSearchFailed(peer, query, err)
 	})
 }
 

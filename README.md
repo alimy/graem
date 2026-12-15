@@ -21,8 +21,9 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   messages, replies, editing, deleting, copying and pinning messages.
 - Real-time updates: new/edit/delete, read receipts, typing and online status,
   dialog pinning.
-- Global message search through `messages.searchGlobal`, with debounced input,
-  chat/sender/date previews and jump-to-message context loading.
+- Global and in-chat message search through `messages.searchGlobal` and
+  `messages.search`, with a scope switch, debounced input, chat/sender/date
+  previews and jump-to-message context loading.
 - SQLite cache for peers, contacts, dialogs, messages, entities, media and
   drafts, so the chat list and opened chats survive a restart. With a stored
   session it also starts straight from the cache while the network reconnects.
@@ -158,10 +159,9 @@ goroutines and posts results back with `Window.Update`. See
 ## Known limitations
 
 - M1 targets one account and a core chat experience. Folders, forums/topics,
-  in-chat search, contact editing, voice/video calls, stories, polls, bots,
-  mini apps, payments, animated stickers and many menus are not implemented
-  yet.
-- Global search loads one page of recent results; pagination, media/folder
+  contact editing, voice/video calls, stories, polls, bots, mini apps, payments,
+  animated stickers and many menus are not implemented yet.
+- Search loads one page of recent results; pagination, media/sender/date/folder
   filters and query highlighting are not implemented yet.
 - The SQLite cache stores the subset of tdesktop's cache needed by M1 (no
   stickers, folders, trusted peers, search suggestions or file locations). It

@@ -10,6 +10,7 @@ import (
 
 	"github.com/alimy/graem/internal/i18n"
 	"github.com/alimy/graem/internal/model"
+	"github.com/alimy/graem/internal/theme"
 )
 
 var (
@@ -17,6 +18,10 @@ var (
 		s.Width(s.Fill), s.Height(38), s.PaddingX(12), s.FontSize(13), s.Radius(8),
 		s.Background(s.Palette.Surface),
 		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+	)
+	searchScopeChipStyle = s.Of(
+		s.Height(28), s.PaddingX(12), s.Radius(14),
+		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
 	)
 	searchResultRow = s.Of(
 		s.Width(s.Fill), s.Height(62), s.Padding(9, 12),
@@ -31,6 +36,31 @@ var (
 )
 
 func (a *App) openGlobalSearch() {
+	a.searchPeer = ""
+	a.searchScope.Set("global")
+	a.openSearchDialog()
+}
+
+func (a *App) openGlobalSearchFor(query string) {
+	a.searchQuery.Set(query)
+	a.openGlobalSearch()
+}
+
+func (a *App) openChatSearch() {
+	peer := a.selectedPeer()
+	if peer == nil {
+		a.openGlobalSearch()
+		return
+	}
+	a.searchPeer = peer.Key
+	a.searchScope.Set("chat")
+	a.searchQuery.Set("")
+	a.searchResults.Set(nil)
+	a.searchDone.Set(true)
+	a.openSearchDialog()
+}
+
+func (a *App) openSearchDialog() {
 	if !a.ready.Get() {
 		return
 	}
@@ -50,13 +80,24 @@ func (a *App) openGlobalSearch() {
 	}
 }
 
-func (a *App) openGlobalSearchFor(query string) {
-	a.searchQuery.Set(query)
-	a.openGlobalSearch()
-}
-
 func (a *App) closeGlobalSearch() {
 	a.searchOpen.Set(false)
+}
+
+func (a *App) searchScopeChanged(scope string) {
+	if scope != "chat" && scope != "global" {
+		return
+	}
+	if scope == "chat" && a.searchPeer == "" {
+		return
+	}
+	a.searchScope.Set(scope)
+	a.searchSeq++
+	a.searchResults.Set(nil)
+	a.searchError.Set("")
+	a.searchLoading.Set(false)
+	a.searchDone.Set(true)
+	a.scheduleSearch(a.searchQuery.Peek())
 }
 
 func (a *App) searchChanged(query string) {
@@ -83,7 +124,7 @@ func (a *App) scheduleSearch(query string) {
 		if seq != a.searchSeq || !a.searchOpen.Get() {
 			return
 		}
-		a.service.SearchMessages(query)
+		a.runSearch(query)
 	})
 }
 
@@ -96,26 +137,71 @@ func (a *App) submitSearch() {
 	a.searchLoading.Set(true)
 	a.searchError.Set("")
 	a.searchResults.Set(nil)
+	a.runSearch(query)
+}
+
+func (a *App) runSearch(query string) {
+	if a.searchScope.Peek() == "chat" && a.searchPeer != "" {
+		peer := a.reg.Peer(a.searchPeer)
+		if peer == nil {
+			a.OnChatSearchFailed(a.searchPeer, query, nil)
+			return
+		}
+		a.service.SearchChat(peer, query)
+		return
+	}
 	a.service.SearchMessages(query)
 }
 
 func (a *App) OnSearchResults(query string, messages []*model.Message, done bool) {
+	if a.searchScope.Peek() != "global" {
+		return
+	}
 	if strings.TrimSpace(query) != strings.TrimSpace(a.searchQuery.Peek()) {
 		return
 	}
-	a.searchResults.Set(messages)
-	a.searchLoading.Set(false)
-	a.searchError.Set("")
-	a.searchDone.Set(done)
+	a.applySearchResults(messages, done)
 }
 
 func (a *App) OnSearchFailed(query string, _ error) {
+	if a.searchScope.Peek() != "global" {
+		return
+	}
 	if strings.TrimSpace(query) != strings.TrimSpace(a.searchQuery.Peek()) {
 		return
 	}
 	a.searchLoading.Set(false)
 	a.searchResults.Set(nil)
 	a.searchError.Set(i18n.T("search.failed"))
+}
+
+func (a *App) OnChatSearchResults(peer model.PeerKey, query string, messages []*model.Message, done bool) {
+	if a.searchScope.Peek() != "chat" || peer != a.searchPeer {
+		return
+	}
+	if strings.TrimSpace(query) != strings.TrimSpace(a.searchQuery.Peek()) {
+		return
+	}
+	a.applySearchResults(messages, done)
+}
+
+func (a *App) OnChatSearchFailed(peer model.PeerKey, query string, _ error) {
+	if a.searchScope.Peek() != "chat" || peer != a.searchPeer {
+		return
+	}
+	if strings.TrimSpace(query) != strings.TrimSpace(a.searchQuery.Peek()) {
+		return
+	}
+	a.searchLoading.Set(false)
+	a.searchResults.Set(nil)
+	a.searchError.Set(i18n.T("search.failed"))
+}
+
+func (a *App) applySearchResults(messages []*model.Message, done bool) {
+	a.searchResults.Set(messages)
+	a.searchLoading.Set(false)
+	a.searchError.Set("")
+	a.searchDone.Set(done)
 }
 
 func (a *App) searchDialog() {
@@ -132,8 +218,19 @@ func (a *App) searchDialog() {
 			)
 			a.iconButton(iconClose, 32, a.closeGlobalSearch)
 		})
+		ui.Show(func() bool { return a.searchPeer != "" }, func() {
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(6)).Children(func() {
+				a.searchScopeChip("chat", i18n.T("search.thisChat"))
+				a.searchScopeChip("global", i18n.T("search.global"))
+			})
+		})
 		ui.TextInput(a.searchQuery).
-			Placeholder(i18n.T("search.placeholder")).
+			Placeholder(func() string {
+				if a.searchScope.Get() == "chat" {
+					return i18n.T("search.chatPlaceholder")
+				}
+				return i18n.T("search.placeholder")
+			}).
 			OnChange(func() { a.searchChanged(a.searchQuery.Peek()) }).
 			OnSubmit(a.submitSearch).
 			Style(searchDialogField).
@@ -159,6 +256,28 @@ func (a *App) searchDialog() {
 			})
 		})
 	})
+}
+
+func (a *App) searchScopeChip(scope, label string) {
+	ui.Box().Style(
+		searchScopeChipStyle,
+		s.Background(func() s.Color {
+			if a.searchScope.Get() == scope {
+				return theme.Accent
+			}
+			return s.Palette.Surface
+		}),
+	).Children(func() {
+		ui.Text(label).Style(
+			s.FontSize(12), s.FontWeight(s.Semibold),
+			s.TextColor(func() s.Color {
+				if a.searchScope.Get() == scope {
+					return theme.ServiceFG
+				}
+				return s.Palette.TextMuted
+			}),
+		)
+	}).OnClick(func() { a.searchScopeChanged(scope) })
 }
 
 func (a *App) searchResultsView() {
@@ -213,6 +332,11 @@ func (a *App) searchResultRow(m *model.Message) {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(6)).Children(func() {
 				ui.Text(func() string {
+					if a.searchScope.Peek() == "chat" {
+						if name := a.searchSenderName(m); name != "" {
+							return name
+						}
+					}
 					if peer == nil {
 						return string(m.Peer)
 					}
@@ -226,11 +350,28 @@ func (a *App) searchResultRow(m *model.Message) {
 	}).OnClick(func() { a.openSearchResult(m) })
 }
 
+func (a *App) searchSenderName(m *model.Message) string {
+	from := a.reg.Peer(m.From)
+	if from == nil {
+		return ""
+	}
+	if a.reg.Self != nil && from.Key == a.reg.Self.Key {
+		return i18n.T("search.you")
+	}
+	if from.Key == m.Peer {
+		return ""
+	}
+	from.Sig.Get()
+	return from.DisplayName()
+}
+
 func (a *App) searchResultText(m *model.Message) string {
 	text := model.PreviewText(m)
-	from := a.reg.Peer(m.From)
-	if from != nil && from.Key != m.Peer && (a.reg.Self == nil || from.Key != a.reg.Self.Key) {
-		text = from.DisplayName() + ": " + text
+	if a.searchScope.Peek() == "global" {
+		from := a.reg.Peer(m.From)
+		if from != nil && from.Key != m.Peer && (a.reg.Self == nil || from.Key != a.reg.Self.Key) {
+			text = from.DisplayName() + ": " + text
+		}
 	}
 	return model.FirstLine(text, 160)
 }

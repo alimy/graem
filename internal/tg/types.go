@@ -47,6 +47,8 @@ type Handler interface {
 	OnHistoryAt(peer model.PeerKey, messages []*model.Message, targetID int)
 	OnSearchResults(query string, messages []*model.Message, done bool)
 	OnSearchFailed(query string, err error)
+	OnChatSearchResults(peer model.PeerKey, query string, messages []*model.Message, done bool)
+	OnChatSearchFailed(peer model.PeerKey, query string, err error)
 	OnNewMessage(msg *model.Message)
 	OnEditMessage(msg *model.Message)
 	OnDeleteMessages(peer model.PeerKey, ids []int)
