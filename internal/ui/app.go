@@ -112,6 +112,7 @@ type App struct {
 	qrError    *ui.Signal[string]
 
 	selected          *ui.Signal[string]
+	archive           *ui.Signal[bool]
 	query             *ui.Signal[string]
 	draft             *ui.Signal[string]
 	replyTo           *ui.Signal[*model.Message]
@@ -209,6 +210,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		qrExpires:         ui.NewSignal(time.Time{}),
 		qrError:           ui.NewSignal(""),
 		selected:          ui.NewSignal(""),
+		archive:           ui.NewSignal(false),
 		query:             ui.NewSignal(""),
 		draft:             ui.NewSignal(""),
 		replyTo:           ui.NewSignalFunc[*model.Message](nil, nil),
@@ -546,7 +548,7 @@ func (a *App) toggleInfoPanel() {
 }
 
 func (a *App) switchChat(delta int) {
-	dialogs := a.reg.Dialogs
+	dialogs := a.folderDialogs()
 	if len(dialogs) == 0 {
 		return
 	}
@@ -1011,8 +1013,21 @@ func (a *App) deleteChat(d *model.Dialog) {
 	})
 }
 
-func (a *App) searchDialogs() []*model.Dialog {
+func (a *App) folderDialogs() []*model.Dialog {
 	dialogs := a.reg.DialogsSig.Get()
+	archive := a.archive.Get()
+	out := make([]*model.Dialog, 0, len(dialogs))
+	for _, d := range dialogs {
+		if d == nil || (d.FolderID == 1) != archive {
+			continue
+		}
+		out = append(out, d)
+	}
+	return out
+}
+
+func (a *App) searchDialogs() []*model.Dialog {
+	dialogs := a.folderDialogs()
 	query := strings.ToLower(strings.TrimSpace(a.query.Get()))
 	if query == "" {
 		return dialogs
@@ -1028,6 +1043,23 @@ func (a *App) searchDialogs() []*model.Dialog {
 		}
 	}
 	return out
+}
+
+func (a *App) setFolder(archive bool) {
+	if a.archive.Peek() == archive {
+		return
+	}
+	a.archive.Set(archive)
+	key := model.PeerKey(a.selected.Peek())
+	if key == "" {
+		return
+	}
+	d := a.reg.Dialog(key)
+	if d == nil || (d.FolderID == 1) != archive {
+		a.selected.Set("")
+		a.narrowChat.Set(false)
+		a.infoOpen.Set(false)
+	}
 }
 
 func (a *App) rememberMessagePeer(m *model.Message) {
@@ -1150,6 +1182,7 @@ func (a *App) OnLoggedOut() {
 	a.msgPeer = map[int]model.PeerKey{}
 	a.drafts = map[model.PeerKey]string{}
 	a.selected.Set("")
+	a.archive.Set(false)
 	a.draft.Set("")
 	a.replyTo.Set(nil)
 	a.editing.Set(nil)

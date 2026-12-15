@@ -13,7 +13,7 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
 - QR login (scan with a phone) and phone login with code, two-step password and
   sign-up; the session is reused on the next launch.
 - Chat list with avatars, unread counters, pinning, mute, online dots, local
-  search, context menus and selection.
+  search, Chats/Archive tabs, context menus and selection.
 - Chat view with date separators, unread divider, message grouping, incoming and
   outgoing bubbles, sender names in groups, reply headers, service messages,
   timestamps and read ticks.
@@ -163,9 +163,10 @@ goroutines and posts results back with `Window.Update`. See
 
 ## Known limitations
 
-- M1 targets one account and a core chat experience. Folders, forums/topics,
-  contact renaming/notes, voice/video calls, stories, polls, bots, mini apps,
-  payments, animated stickers and many menus are not implemented yet.
+- M1 targets one account and a core chat experience. Custom folders,
+  forums/topics, contact renaming/notes, voice/video calls, stories, polls,
+  bots, mini apps, payments, animated stickers and many menus are not
+  implemented yet.
 - Search supports paging and media-type filters with query highlighting, but
   not sender/date/folder filters yet.
 - Multi-select covers batch forwarding, copying and deleting; Saved Messages is

@@ -1239,3 +1239,47 @@ func TestAlbumSelectionTogglesAllMessages(t *testing.T) {
 		t.Fatal("album selection did not clear")
 	}
 }
+
+func TestArchiveFolderSwitchesChatList(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	bob := &model.Peer{Key: model.UserKey(9), Kind: model.PeerUser, ID: 9, Title: "Bob"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.UpsertPeer(bob)
+	a.reg.Self = self
+	mainDialog := model.NewDialog(alice)
+	archiveDialog := model.NewDialog(bob)
+	archiveDialog.FolderID = 1
+	a.reg.Dialogs = []*model.Dialog{mainDialog, archiveDialog}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	if !tt.HasText("Alice") || tt.HasText("Bob") {
+		t.Fatalf("main folder = %v", tt.Texts())
+	}
+	if err := tt.Click("Archive"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.selected.Peek() != "" {
+		t.Fatalf("selection survived folder switch: %q", a.selected.Peek())
+	}
+	if !tt.HasText("Bob") || tt.HasText("Alice") {
+		t.Fatalf("archive folder = %v", tt.Texts())
+	}
+	if err := tt.Click("Chats"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("Alice") || tt.HasText("Bob") {
+		t.Fatalf("main folder after return = %v", tt.Texts())
+	}
+}

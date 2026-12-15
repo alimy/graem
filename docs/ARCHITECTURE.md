@@ -86,8 +86,8 @@ After success:
 2. The UI receives `OnReady`, switches to the main screen and marks the
    connection ready.
 3. `updates.Manager.Run` starts with a persistent state file.
-4. `messages.getDialogs` loads the first 100 conversations and replaces the
-   cached list.
+4. `messages.getDialogs` loads the first 100 conversations for the main folder
+   and for Archive (folder id 1), merges them and replaces the cached list.
 5. The account cache is opened (or reused), its snapshot is posted to the UI if
    it was not already shown, then `contacts.getContacts` refreshes contact flags
    in the background.
@@ -168,6 +168,8 @@ Views are written once and follow signals.
   panel as a third column on wide windows and as a replacement on narrow ones.
 - The chat list is a fixed-height `ui.List` (62 DIP rows), with the selection
   bound to `App.Selected`. A `ui.Watch` opens the selected conversation.
+  **Chats/Archive** chips filter `Dialog.FolderID`; switching folders clears a
+  selection that belongs to the other list.
 - The message list is a variable-height `ui.List` over `History.RowsSig`, with
   `FollowEnd`. Only visible rows are built; rows read peer/message signals so
   avatars and ticks update without rebuilding the list.
@@ -325,7 +327,7 @@ auth keys.
   account preview, settings, manual proxy entry, theme persistence, photo
   viewer albums, grouped album bubbles, paged and filtered global/chat search
   with jump-to-message, the forward picker, multi-select batch actions, profile
-  editing and contact add/delete.
+  editing, contact add/delete and Archive filtering.
 - `internal/app` tests cover the account metadata file (round trip, `0600`) and
   the fallback self peer used for offline startup.
 - `internal/store` tests round-trip peers, contacts, dialogs, drafts, messages,

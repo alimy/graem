@@ -22,15 +22,40 @@ func (c *Client) LoadDialogs() {
 }
 
 func (c *Client) loadDialogs(ctx context.Context) {
-	res, err := c.api.MessagesGetDialogs(ctx, &tg.MessagesGetDialogsRequest{
-		Limit:      100,
-		OffsetPeer: &tg.InputPeerEmpty{},
-		Hash:       0,
-	})
+	dialogs, peers, err := c.fetchDialogs(ctx, 0)
 	if err != nil {
 		c.log.Zap.Warn("load dialogs", zapErr(err))
 		c.handler.OnError(err)
 		return
+	}
+	archived, archivedPeers, archiveErr := c.fetchDialogs(ctx, 1)
+	if archiveErr != nil {
+		c.log.Zap.Debug("load archived dialogs", zapErr(archiveErr))
+	} else {
+		dialogs = append(dialogs, archived...)
+		peers = append(peers, archivedPeers...)
+	}
+	sort.SliceStable(dialogs, func(i, j int) bool {
+		if dialogs[i].Pinned != dialogs[j].Pinned {
+			return dialogs[i].Pinned
+		}
+		return dialogs[i].LastDate.After(dialogs[j].LastDate)
+	})
+	c.handler.OnDialogs(dialogs, peers)
+}
+
+func (c *Client) fetchDialogs(ctx context.Context, folderID int) ([]*model.Dialog, []*model.Peer, error) {
+	req := &tg.MessagesGetDialogsRequest{
+		Limit:      100,
+		OffsetPeer: &tg.InputPeerEmpty{},
+		Hash:       0,
+	}
+	if folderID > 0 {
+		req.SetFolderID(folderID)
+	}
+	res, err := c.api.MessagesGetDialogs(ctx, req)
+	if err != nil {
+		return nil, nil, err
 	}
 
 	var (
@@ -45,7 +70,7 @@ func (c *Client) loadDialogs(ctx context.Context) {
 	case *tg.MessagesDialogsSlice:
 		dialogs, users, chats, messages = v.Dialogs, v.Users, v.Chats, v.Messages
 	default:
-		return
+		return nil, nil, nil
 	}
 
 	es := newEntitySet(0).absorb(users, chats)
@@ -148,7 +173,7 @@ func (c *Client) loadDialogs(ctx context.Context) {
 		}
 		return out[i].LastDate.After(out[j].LastDate)
 	})
-	c.handler.OnDialogs(out, peers)
+	return out, peers, nil
 }
 
 func messageKind(m *model.Message) string {

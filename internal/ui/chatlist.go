@@ -22,7 +22,12 @@ var (
 		s.BorderWidth(0, 0, 0, 1),
 		s.BorderColor(theme.DialogBorder),
 	)
-	searchWrap    = s.Of(s.Padding(4, 12, 6, 12))
+	searchWrap = s.Of(s.Padding(4, 12, 6, 12))
+	folderRow  = s.Of(s.Width(s.Fill), s.Height(38), s.PaddingX(12), s.Gap(6), s.Align(s.Center))
+	folderTab  = s.Of(
+		s.Height(28), s.PaddingX(12), s.Radius(14),
+		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+	)
 	connectionBar = s.Of(
 		s.Width(s.Fill), s.Height(24), s.PaddingX(12), s.Gap(6),
 		s.Align(s.Center), s.Background(s.Palette.Surface),
@@ -62,6 +67,10 @@ func (a *App) sidebar() {
 				Style(searchStyle).
 				Ref(&a.searchEl)
 		})
+		ui.Row().Style(folderRow).Children(func() {
+			a.folderChip(false, i18n.T("chats.title"))
+			a.folderChip(true, i18n.T("chats.archive"))
+		})
 		ui.Show(func() bool { return a.ready.Get() && !a.connected.Get() }, func() {
 			ui.Row().Style(connectionBar).Children(func() {
 				ui.Box().Style(s.Width(6), s.Height(6), s.Radius(3), s.Background(theme.Accent))
@@ -99,7 +108,12 @@ func (a *App) sidebar() {
 				return d.Peer.DisplayName()
 			}).
 			Style(s.Grow(1), s.MinHeight(0)).
-			Label(i18n.T("chats.title")).
+			Label(func() string {
+				if a.archive.Get() {
+					return i18n.T("chats.archive")
+				}
+				return i18n.T("chats.title")
+			}).
 			Children(func() {
 				ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(6)).Children(func() {
 					ui.Show(func() bool { return a.dialogsLoading.Get() }, func() {
@@ -112,6 +126,9 @@ func (a *App) sidebar() {
 						ui.Text(func() string {
 							if strings.TrimSpace(a.query.Get()) != "" {
 								return i18n.T("chats.noResults")
+							}
+							if a.archive.Get() {
+								return i18n.T("chats.noArchive")
 							}
 							return i18n.T("chats.empty")
 						}).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
@@ -295,4 +312,26 @@ func (a *App) avatarBitmap(p *model.Peer, maxSide int) *ui.Bitmap {
 		return nil
 	}
 	return a.media.Get(loc, maxSide).Get()
+}
+
+func (a *App) folderChip(archive bool, label string) {
+	ui.Box().Style(
+		folderTab,
+		s.Background(func() s.Color {
+			if a.archive.Get() == archive {
+				return s.Palette.SurfacePressed
+			}
+			return s.Transparent
+		}),
+	).Children(func() {
+		ui.Text(label).Style(
+			s.FontSize(12), s.FontWeight(s.Semibold),
+			s.TextColor(func() s.Color {
+				if a.archive.Get() == archive {
+					return s.Palette.Text
+				}
+				return s.Palette.TextMuted
+			}),
+		)
+	}).OnClick(func() { a.setFolder(archive) })
 }
