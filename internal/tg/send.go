@@ -117,6 +117,26 @@ func (c *Client) UpdateProfile(first, last, bio string) {
 			return
 		}
 		if user, ok := res.(*tg.User); ok {
+			c.handler.OnUsername(user.Username)
+			if p := peerFromUser(user); p != nil {
+				c.rememberPeer(p)
+				c.handler.OnPeers([]*model.Peer{p})
+			}
+		}
+	}()
+}
+
+func (c *Client) UpdateUsername(username string) {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		res, err := c.api.AccountUpdateUsername(ctx, strings.TrimSpace(username))
+		if err != nil {
+			c.log.Zap.Warn("update username", zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		if user, ok := res.(*tg.User); ok {
 			if p := peerFromUser(user); p != nil {
 				c.rememberPeer(p)
 				c.handler.OnPeers([]*model.Peer{p})

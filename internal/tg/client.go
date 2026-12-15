@@ -578,6 +578,10 @@ func friendlyError(err error) string {
 			return "The phone number is invalid."
 		case strings.Contains(e.Type, "PHONE_NUMBER_BANNED"):
 			return "This phone number is banned."
+		case strings.Contains(e.Type, "USERNAME_OCCUPIED"):
+			return "That username is already taken."
+		case strings.Contains(e.Type, "USERNAME_INVALID"):
+			return "That username is invalid."
 		case strings.Contains(e.Type, "PASSWORD_HASH_INVALID"):
 			return "The password is invalid."
 		case strings.Contains(e.Type, "SESSION_PASSWORD_NEEDED"):

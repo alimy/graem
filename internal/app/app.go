@@ -442,6 +442,12 @@ func (a *App) UpdateProfile(first, last, bio string) {
 	}
 }
 
+func (a *App) UpdateUsername(username string) {
+	if c := a.tgClient(); c != nil {
+		c.UpdateUsername(username)
+	}
+}
+
 func (a *App) AddContact(phone, first, last string) {
 	if c := a.tgClient(); c != nil {
 		c.AddContact(phone, first, last)
@@ -707,6 +713,12 @@ func (a *App) OnSearchResults(query string, filter model.SearchFilter, messages 
 func (a *App) OnArchived(peer model.PeerKey, archived bool) {
 	a.post(func() {
 		a.ui.OnArchived(peer, archived)
+	})
+}
+
+func (a *App) OnUsername(username string) {
+	a.post(func() {
+		a.ui.OnUsername(username)
 	})
 }
 

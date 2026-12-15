@@ -49,6 +49,7 @@ type Service interface {
 	SendFile(peer *model.Peer, path, caption string, replyTo int)
 	EditMessage(peer *model.Peer, id int, text string)
 	UpdateProfile(first, last, bio string)
+	UpdateUsername(username string)
 	AddContact(phone, first, last string)
 	SaveContact(peer *model.Peer, phone, first, last string)
 	DeleteContact(peer *model.Peer)
@@ -166,6 +167,7 @@ type App struct {
 	profileFirst      *ui.Signal[string]
 	profileLast       *ui.Signal[string]
 	profileBio        *ui.Signal[string]
+	profileUsername   *ui.Signal[string]
 	profileErr        *ui.Signal[string]
 	contactOpen       *ui.Signal[bool]
 	contactPhone      *ui.Signal[string]
@@ -268,6 +270,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		profileFirst:      ui.NewSignal(""),
 		profileLast:       ui.NewSignal(""),
 		profileBio:        ui.NewSignal(""),
+		profileUsername:   ui.NewSignal(""),
 		profileErr:        ui.NewSignal(""),
 		contactOpen:       ui.NewSignal(false),
 		contactPhone:      ui.NewSignal(""),
@@ -1319,6 +1322,7 @@ func (a *App) OnLoggedOut() {
 	a.profileFirst.Set("")
 	a.profileLast.Set("")
 	a.profileBio.Set("")
+	a.profileUsername.Set("")
 	a.profileErr.Set("")
 	a.contactOpen.Set(false)
 	a.contactPhone.Set("")
@@ -1400,6 +1404,18 @@ func (a *App) saveDialog(d *model.Dialog) {
 func (a *App) saveMessages(peer model.PeerKey, messages []*model.Message) {
 	if a.hooks.Store != nil {
 		a.hooks.Store.PersistMessages(peer, messages)
+	}
+}
+
+func (a *App) OnUsername(username string) {
+	self := a.reg.Self
+	if self == nil {
+		return
+	}
+	self.Username = username
+	self.Touch()
+	if a.hooks.Store != nil {
+		a.hooks.Store.PersistPeers([]*model.Peer{self})
 	}
 }
 

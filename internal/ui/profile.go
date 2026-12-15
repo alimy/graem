@@ -32,6 +32,7 @@ func (a *App) openProfileEditor() {
 	a.profileFirst.Set(self.FirstName)
 	a.profileLast.Set(self.LastName)
 	a.profileBio.Set(self.Bio)
+	a.profileUsername.Set(self.Username)
 	a.profileErr.Set("")
 	a.profileOpen.Set(true)
 	if a.ctx != nil {
@@ -53,12 +54,39 @@ func (a *App) saveProfile() {
 		a.profileErr.Set(i18n.T("profile.required"))
 		return
 	}
+	username := strings.TrimPrefix(strings.TrimSpace(a.profileUsername.Peek()), "@")
+	if username != "" && !validUsername(username) {
+		a.profileErr.Set(i18n.T("profile.invalidUsername"))
+		return
+	}
 	if !a.service.IsReady() {
 		a.toast(i18n.T("auth.connecting"))
 		return
 	}
 	a.service.UpdateProfile(first, a.profileLast.Peek(), a.profileBio.Peek())
+	current := ""
+	if self := a.reg.Self; self != nil {
+		current = self.Username
+	}
+	if username != current {
+		a.service.UpdateUsername(username)
+	}
 	a.profileOpen.Set(false)
+}
+
+func validUsername(username string) bool {
+	if len(username) < 5 || len(username) > 32 {
+		return false
+	}
+	for i, r := range username {
+		switch {
+		case i == 0 && ((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')):
+		case i > 0 && ((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_'):
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 func (a *App) profileDialog() {
@@ -71,12 +99,6 @@ func (a *App) profileDialog() {
 			)
 			a.iconButton(iconClose, 32, a.closeProfileEditor)
 		})
-		ui.Text(func() string {
-			if self := a.reg.Self; self != nil && self.Username != "" {
-				return "@" + self.Username
-			}
-			return ""
-		}).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 		ui.Row().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
 				ui.Text(i18n.T("profile.first")).Style(profileLabel)
@@ -95,6 +117,14 @@ func (a *App) profileDialog() {
 					Style(profileField).
 					Label(i18n.T("profile.last"))
 			})
+		})
+		ui.Column().Style(s.Width(s.Fill), s.Gap(3)).Children(func() {
+			ui.Text(i18n.T("profile.username")).Style(profileLabel)
+			ui.TextInput(a.profileUsername).
+				Placeholder(i18n.T("profile.username")).
+				MaxLength(32).
+				Style(profileField).
+				Label(i18n.T("profile.username"))
 		})
 		ui.Column().Style(s.Width(s.Fill), s.Gap(3)).Children(func() {
 			ui.Text(i18n.T("profile.bio")).Style(profileLabel)

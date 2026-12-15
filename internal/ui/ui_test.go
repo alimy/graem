@@ -53,6 +53,7 @@ type fakeService struct {
 	profileFirst     string
 	profileLast      string
 	profileBio       string
+	profileUsername  string
 	contactPhone     string
 	contactFirst     string
 	contactLast      string
@@ -121,6 +122,10 @@ func (f *fakeService) SendFile(*model.Peer, string, string, int) { f.files = app
 func (f *fakeService) EditMessage(*model.Peer, int, string)      {}
 func (f *fakeService) UpdateProfile(first, last, bio string) {
 	f.profileFirst, f.profileLast, f.profileBio = first, last, bio
+}
+
+func (f *fakeService) UpdateUsername(username string) {
+	f.profileUsername = username
 }
 
 func (f *fakeService) AddContact(phone, first, last string) {
@@ -1045,6 +1050,7 @@ func TestProfileEditorSavesNameAndBio(t *testing.T) {
 	a.profileFirst.Set("New")
 	a.profileLast.Set("Person")
 	a.profileBio.Set("new bio")
+	a.profileUsername.Set("new_handle")
 	a.saveProfile()
 	tt.Frame()
 	if a.profileOpen.Peek() {
@@ -1052,6 +1058,9 @@ func TestProfileEditorSavesNameAndBio(t *testing.T) {
 	}
 	if svc.profileFirst != "New" || svc.profileLast != "Person" || svc.profileBio != "new bio" {
 		t.Fatalf("saved profile = %q %q %q", svc.profileFirst, svc.profileLast, svc.profileBio)
+	}
+	if svc.profileUsername != "new_handle" {
+		t.Fatalf("saved username = %q", svc.profileUsername)
 	}
 	a.openProfileEditor()
 	a.profileFirst.Set("   ")
