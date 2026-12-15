@@ -14,8 +14,7 @@ close the gap with tdesktop in layers, without changing the architecture:
 - Search filters (media, sender, date, folder) for global and in-chat search.
 - Chat folders/Archive and the folder rail.
 - Forums/topics, topic creation and topic tabs.
-- Save selected messages to Saved Messages, scheduled messages and message
-  links.
+- Scheduled messages and message links.
 - Full offline cache parity with tdesktop: sticker/folder/trusted-peer sets, search suggestions and file locations (the M1 cache already supports startup when the last account's session is stored).
 - Album grouping in the chat list and message view, video/voice playback with seek.
 - Animated stickers, GIFs and emoji panel categories.
@@ -48,5 +47,5 @@ close the gap with tdesktop in layers, without changing the architecture:
 - The cache covers peers, contacts, dialogs, opened-chat messages, media references and drafts, and can show the last account before the network connects. It does not yet mirror tdesktop's sticker, folder, trusted-peer or file-location stores.
 - Search does not yet highlight the query or jump back to the newest messages
   from a context window.
-- Multi-select supports forward/copy/delete; a dedicated Saved Messages
-  shortcut and scheduled messages are left for M2.
+- Multi-select supports forward/copy/delete, including forwarding to Saved
+  Messages from the picker; scheduled messages are left for M2.

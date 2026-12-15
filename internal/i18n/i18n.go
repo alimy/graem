@@ -57,6 +57,7 @@ var en = map[string]string{
 	"config.needed": "Add your own api_id and api_hash from my.telegram.org. Græm never embeds official client credentials.",
 
 	"chats.search":        "Search",
+	"chats.savedMessages": "Saved Messages",
 	"chats.title":         "Chats",
 	"chats.empty":         "No chats yet",
 	"chats.loading":       "Loading chats…",
@@ -305,6 +306,7 @@ var zh = map[string]string{
 	"config.needed": "请到 my.telegram.org 申请自己的 api_id 与 api_hash。Græm 不内置任何官方客户端凭据。",
 
 	"chats.search":        "搜索",
+	"chats.savedMessages": "收藏",
 	"chats.title":         "会话",
 	"chats.empty":         "还没有会话",
 	"chats.loading":       "正在加载会话…",

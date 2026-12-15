@@ -164,8 +164,8 @@ goroutines and posts results back with `Window.Update`. See
   animated stickers and many menus are not implemented yet.
 - Search supports paging but not media/sender/date/folder filters or query
   highlighting yet.
-- Multi-select covers batch forwarding, copying and deleting; a dedicated
-  Saved Messages shortcut and scheduled messages are not implemented yet.
+- Multi-select covers batch forwarding, copying and deleting; Saved Messages is
+  available from the forward picker, but scheduled messages are not implemented.
 - The SQLite cache stores the subset of tdesktop's cache needed by M1 (no
   stickers, folders, trusted peers, search suggestions or file locations). It
   is not encrypted, unlike tdesktop's local storage.

@@ -170,6 +170,7 @@ type App struct {
 	profileEl      ui.Element
 	forwardMsgs    []*model.Message
 	forwardFrom    model.PeerKey
+	savedDialog    *model.Dialog
 	composer       ui.Element
 	composerArea   *ui.TextAreaElement
 	msgList        *ui.ListElement[model.ChatRow, string]
@@ -1061,6 +1062,7 @@ func (a *App) OnCached(self *model.Peer, peers []*model.Peer, dialogs []*model.D
 	if self != nil {
 		self = a.reg.UpsertPeer(self)
 		a.reg.Self = self
+		a.savedDialog = nil
 	}
 	a.ready.Set(true)
 	a.connected.Set(false)
@@ -1077,6 +1079,7 @@ func (a *App) OnReady(self *model.Peer) {
 	if self != nil {
 		self = a.reg.UpsertPeer(self)
 		a.reg.Self = self
+		a.savedDialog = nil
 	}
 	a.ready.Set(true)
 	a.connected.Set(true)
@@ -1142,6 +1145,7 @@ func (a *App) OnLoggedOut() {
 	a.forwardQuery.Set("")
 	a.forwardMsgs = nil
 	a.forwardFrom = ""
+	a.savedDialog = nil
 	a.profileOpen.Set(false)
 	a.profileFirst.Set("")
 	a.profileLast.Set("")

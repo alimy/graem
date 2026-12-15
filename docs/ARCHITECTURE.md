@@ -122,6 +122,10 @@ IDs. `consumeUpdates` applies the returned
 `updateNewMessage`/`updateNewChannelMessage`, and a success toast confirms the
 forwarded message; failures go through the usual error toast.
 
+The picker always prepends a synthetic **Saved Messages** entry for the current
+self peer; forwarding to it uses `InputPeerSelf` and reloads dialogs so the saved
+chat appears in the sidebar.
+
 Selection is part of `model.History`: `Selecting` and `Selected` feed
 `ChatRow.Selecting`/`Selected`, so toggling one message rebuilds the visible
 rows and the flattened list. Every bubble gets a check circle and a transparent

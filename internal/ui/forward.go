@@ -86,20 +86,51 @@ func (a *App) closeForward() {
 func (a *App) forwardDialogs() []*model.Dialog {
 	dialogs := a.reg.DialogsSig.Get()
 	query := strings.ToLower(strings.TrimSpace(a.forwardQuery.Get()))
-	if query == "" {
-		return dialogs
+	out := make([]*model.Dialog, 0, len(dialogs)+1)
+	saved := a.savedMessagesDialog()
+	if saved != nil && queryMatches(saved.Peer, query) {
+		out = append(out, saved)
 	}
-	out := make([]*model.Dialog, 0, len(dialogs))
 	for _, d := range dialogs {
 		if d.Peer == nil {
 			continue
 		}
-		if strings.Contains(strings.ToLower(d.Peer.DisplayName()), query) ||
-			strings.Contains(strings.ToLower(d.Peer.Username), query) {
+		if self := a.reg.Self; self != nil && d.Peer.Key == self.Key {
+			continue
+		}
+		if queryMatches(d.Peer, query) {
 			out = append(out, d)
 		}
 	}
 	return out
+}
+
+func queryMatches(peer *model.Peer, query string) bool {
+	if peer == nil {
+		return false
+	}
+	if query == "" {
+		return true
+	}
+	return strings.Contains(strings.ToLower(peer.DisplayName()), query) ||
+		strings.Contains(strings.ToLower(peer.Username), query)
+}
+
+func (a *App) savedMessagesDialog() *model.Dialog {
+	self := a.reg.Self
+	if self == nil {
+		return nil
+	}
+	if a.savedDialog == nil || a.savedDialog.Peer == nil || a.savedDialog.Peer.ID != self.ID {
+		peer := &model.Peer{
+			Key: self.Key, Kind: model.PeerSelf, ID: self.ID,
+			Title: i18n.T("chats.savedMessages"), IsSelf: true, Sig: self.Sig,
+		}
+		d := model.NewDialog(peer)
+		d.Sig = self.Sig
+		a.savedDialog = d
+	}
+	return a.savedDialog
 }
 
 func (a *App) forwardTo(peer *model.Peer) {
@@ -124,12 +155,15 @@ func (a *App) forwardTo(peer *model.Peer) {
 	a.service.ForwardMessages(peer, from, ids)
 }
 
-func (a *App) OnForwarded(_ model.PeerKey) {
+func (a *App) OnForwarded(peer model.PeerKey) {
 	if h := a.reg.Histories[a.forwardFrom]; h != nil && h.Selecting {
 		h.ClearSelection()
 	}
 	a.forwardMsgs = nil
 	a.forwardFrom = ""
+	if self := a.reg.Self; self != nil && peer == self.Key {
+		a.service.LoadDialogs()
+	}
 	a.toast(i18n.T("forward.done"))
 }
 

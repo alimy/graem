@@ -1026,3 +1026,41 @@ func TestProfileEditorSavesNameAndBio(t *testing.T) {
 		t.Fatalf("empty first name accepted: open=%v err=%q", a.profileOpen.Peek(), a.profileErr.Peek())
 	}
 }
+
+func TestForwardToSavedMessages(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	m := model.NewMessage()
+	m.ID = 3
+	m.Peer = alice.Key
+	m.From = alice.Key
+	m.Date = time.Now()
+	m.Text = "save this"
+	tt := ui.NewTester(a.View, 900, 640)
+	a.openForward(m)
+	tt.Advance(60 * time.Millisecond)
+	if !tt.HasText("Saved Messages") {
+		t.Fatalf("saved messages target missing: %v", tt.Texts())
+	}
+	if err := tt.Click("Saved Messages"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if len(svc.forwards) != 1 {
+		t.Fatalf("forwards = %+v", svc.forwards)
+	}
+	if got := svc.forwards[0]; got.to != self.Key || got.from != alice.Key || len(got.ids) != 1 || got.ids[0] != 3 {
+		t.Fatalf("saved forward = %+v", got)
+	}
+}
