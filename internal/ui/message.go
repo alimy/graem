@@ -79,6 +79,9 @@ func (a *App) messageBubble(row model.ChatRow) {
 			}
 			menu.Item(i18n.T("chat.copy")).Disabled(m.Text == "").OnClick(func() { a.copyMessage(m) })
 			menu.Item(i18n.T("chat.reply")).OnClick(func() { a.replyToMessage(m) })
+			if !m.Service && m.ID > 0 {
+				menu.Item(i18n.T("chat.forward")).OnClick(func() { a.openForward(m) })
+			}
 			if m.Out && m.ID > 0 {
 				menu.Item(i18n.T("chat.edit")).OnClick(func() { a.editMessage(m) })
 			}

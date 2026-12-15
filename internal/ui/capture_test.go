@@ -317,3 +317,38 @@ func TestCaptureGlobalSearch(t *testing.T) {
 	tt.Frame()
 	saveImage(t, dir, "search-chat.png", tt)
 }
+
+func TestCaptureForwardPicker(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true, Sig: ui.NewSignal(0)}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice", Sig: ui.NewSignal(0)}
+	team := &model.Peer{Key: model.ChannelKey(9), Kind: model.PeerChannel, ID: 9, Title: "Go Team", IsGroup: true, Sig: ui.NewSignal(0)}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.UpsertPeer(team)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice), model.NewDialog(team)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	m := model.NewMessage()
+	m.ID = 5
+	m.Peer = alice.Key
+	m.From = alice.Key
+	m.Date = time.Now()
+	m.Text = "the design is ready, can you send it to the team?"
+	tt := ui.NewTester(a.View, 1000, 700)
+	a.openForward(m)
+	tt.Advance(100 * time.Millisecond)
+	saveImage(t, dir, "forward.png", tt)
+}

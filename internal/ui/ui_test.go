@@ -25,6 +25,12 @@ type chatSearch struct {
 	query string
 }
 
+type forwardedMessage struct {
+	to   model.PeerKey
+	from model.PeerKey
+	ids  []int
+}
+
 type fakeService struct {
 	ready        bool
 	self         *model.Peer
@@ -40,6 +46,7 @@ type fakeService struct {
 	historyAt    []searchTarget
 	searches     []string
 	chatSearches []chatSearch
+	forwards     []forwardedMessage
 	proxyMode    string
 	manualScheme string
 	manualHost   string
@@ -87,15 +94,21 @@ func (f *fakeService) SendText(_ *model.Peer, text string, _ int) int64 {
 
 func (f *fakeService) SendFile(*model.Peer, string, string, int) { f.files = append(f.files, "file") }
 func (f *fakeService) EditMessage(*model.Peer, int, string)      {}
-func (f *fakeService) DeleteMessages(*model.Peer, []int)         {}
-func (f *fakeService) PinMessage(*model.Peer, int, bool)         {}
-func (f *fakeService) ReadHistory(*model.Peer, int)              {}
-func (f *fakeService) SetTyping(*model.Peer)                     {}
-func (f *fakeService) SetMuted(*model.Peer, bool)                {}
-func (f *fakeService) PinDialog(*model.Peer, bool)               {}
-func (f *fakeService) DeleteChat(*model.Peer, bool)              {}
-func (f *fakeService) ClearHistory(*model.Peer)                  {}
-func (f *fakeService) GetFullPeer(*model.Peer)                   {}
+func (f *fakeService) ForwardMessages(to, from *model.Peer, ids []int) {
+	if to == nil || from == nil {
+		return
+	}
+	f.forwards = append(f.forwards, forwardedMessage{to: to.Key, from: from.Key, ids: append([]int(nil), ids...)})
+}
+func (f *fakeService) DeleteMessages(*model.Peer, []int) {}
+func (f *fakeService) PinMessage(*model.Peer, int, bool) {}
+func (f *fakeService) ReadHistory(*model.Peer, int)      {}
+func (f *fakeService) SetTyping(*model.Peer)             {}
+func (f *fakeService) SetMuted(*model.Peer, bool)        {}
+func (f *fakeService) PinDialog(*model.Peer, bool)       {}
+func (f *fakeService) DeleteChat(*model.Peer, bool)      {}
+func (f *fakeService) ClearHistory(*model.Peer)          {}
+func (f *fakeService) GetFullPeer(*model.Peer)           {}
 func (f *fakeService) Download(context.Context, model.MediaLocation) ([]byte, error) {
 	if f.download == nil {
 		return nil, errors.New("no media in test")
@@ -736,5 +749,59 @@ func TestChatSearchScopesToSelectedChat(t *testing.T) {
 	tt.Frame()
 	if tt.HasText("stale global result") {
 		t.Fatal("global response replaced chat-scoped results")
+	}
+}
+
+func TestForwardMessagePicker(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	bob := &model.Peer{Key: model.UserKey(9), Kind: model.PeerUser, ID: 9, Title: "Bob"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.UpsertPeer(bob)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice), model.NewDialog(bob)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	m := model.NewMessage()
+	m.ID = 5
+	m.Peer = alice.Key
+	m.From = alice.Key
+	m.Date = time.Now()
+	m.Text = "forward this"
+	tt := ui.NewTester(a.View, 900, 640)
+	a.openForward(m)
+	tt.Advance(60 * time.Millisecond)
+	if !a.forwardOpen.Peek() || !tt.HasText("Forward message") || !tt.HasText("forward this") || !tt.HasText("Bob") {
+		t.Fatalf("forward dialog missing: open=%v texts=%v", a.forwardOpen.Peek(), tt.Texts())
+	}
+	a.query.Set("zzz")
+	a.forwardQuery.Set("bo")
+	tt.Frame()
+	filtered := a.forwardDialogs()
+	if len(filtered) != 1 || filtered[0].Peer != bob {
+		t.Fatalf("forward filter = %+v", filtered)
+	}
+	if !tt.HasText("Bob") || tt.HasText("Alice") {
+		t.Fatalf("forward filter failed: %v", tt.Texts())
+	}
+	if err := tt.Click("Bob"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.forwardOpen.Peek() {
+		t.Fatal("forward dialog did not close")
+	}
+	if len(svc.forwards) != 1 {
+		t.Fatalf("forwards = %+v", svc.forwards)
+	}
+	got := svc.forwards[0]
+	if got.to != bob.Key || got.from != alice.Key || len(got.ids) != 1 || got.ids[0] != 5 {
+		t.Fatalf("forward = %+v", got)
 	}
 }

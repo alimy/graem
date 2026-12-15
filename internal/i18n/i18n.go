@@ -94,6 +94,7 @@ var en = map[string]string{
 	"chat.jumpLatest":          "Jump to latest",
 	"chat.edited":              "edited",
 	"chat.forwarded":           "Forwarded from",
+	"chat.forward":             "Forward",
 	"chat.reply":               "Reply",
 	"chat.edit":                "Edit",
 	"chat.delete":              "Delete",
@@ -224,6 +225,12 @@ var en = map[string]string{
 	"menu.info":     "Toggle Info Panel",
 	"menu.about":    "About Græm",
 
+	"forward.title":       "Forward message",
+	"forward.placeholder": "Search chats",
+	"forward.empty":       "No chats found.",
+	"forward.done":        "Message forwarded",
+	"forward.failed":      "Could not forward this message.",
+
 	"search.title":           "Search messages",
 	"search.placeholder":     "Search messages",
 	"search.hint":            "Type at least 2 characters.",
@@ -318,6 +325,7 @@ var zh = map[string]string{
 	"chat.jumpLatest":          "跳到最新",
 	"chat.edited":              "已编辑",
 	"chat.forwarded":           "转发自",
+	"chat.forward":             "转发",
 	"chat.reply":               "回复",
 	"chat.edit":                "编辑",
 	"chat.delete":              "删除",
@@ -447,6 +455,12 @@ var zh = map[string]string{
 	"menu.theme":    "主题",
 	"menu.info":     "切换信息面板",
 	"menu.about":    "关于 Græm",
+
+	"forward.title":       "转发消息",
+	"forward.placeholder": "搜索聊天",
+	"forward.empty":       "未找到聊天。",
+	"forward.done":        "消息已转发",
+	"forward.failed":      "无法转发这条消息。",
 
 	"search.title":           "搜索消息",
 	"search.placeholder":     "搜索消息",

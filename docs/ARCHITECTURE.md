@@ -116,6 +116,11 @@ the pending ID with the server ID; the server message update then fills in the
 real date/media. If a server message arrives before the ID mapping, the pending
 message with the same text and reply is removed to avoid a duplicate.
 
+Forwarding is not optimistic: the message menu opens a filtered dialog picker,
+then `messages.forwardMessages` runs with fresh random IDs. `consumeUpdates`
+applies the returned `updateNewMessage`/`updateNewChannelMessage`, and a success
+toast confirms the forwarded message; failures go through the usual error toast.
+
 ## Model and chat rows
 
 `model.Registry` owns:
@@ -287,7 +292,7 @@ auth keys.
 - `ui.NewTester` headless tests cover the config page, phone flow, QR screen,
   main chat rendering, Enter-to-send, cached-message load, offline cached
   account preview, settings, manual proxy entry, theme persistence, photo
-  viewer albums and global/chat search with jump-to-message.
+  viewer albums, global/chat search with jump-to-message and the forward picker.
 - `internal/app` tests cover the account metadata file (round trip, `0600`) and
   the fallback self peer used for offline startup.
 - `internal/store` tests round-trip peers, contacts, dialogs, drafts, messages,

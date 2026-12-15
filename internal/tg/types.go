@@ -61,6 +61,7 @@ type Handler interface {
 	OnChatDeleted(peer model.PeerKey)
 	OnMessageID(randomID int64, id int)
 	OnSendFailed(randomID int64, err error)
+	OnForwarded(peer model.PeerKey)
 	OnError(err error)
 }
 

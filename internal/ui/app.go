@@ -45,6 +45,7 @@ type Service interface {
 	SendText(peer *model.Peer, text string, replyTo int) int64
 	SendFile(peer *model.Peer, path, caption string, replyTo int)
 	EditMessage(peer *model.Peer, id int, text string)
+	ForwardMessages(to, from *model.Peer, ids []int)
 	DeleteMessages(peer *model.Peer, ids []int)
 	PinMessage(peer *model.Peer, id int, unpin bool)
 	ReadHistory(peer *model.Peer, maxID int)
@@ -144,6 +145,8 @@ type App struct {
 	searchLoading  *ui.Signal[bool]
 	searchError    *ui.Signal[string]
 	searchDone     *ui.Signal[bool]
+	forwardOpen    *ui.Signal[bool]
+	forwardQuery   *ui.Signal[string]
 	proxyDetail    *ui.Signal[string]
 	proxyDetected  *ui.Signal[bool]
 
@@ -154,6 +157,8 @@ type App struct {
 
 	searchEl       ui.Element
 	searchDialogEl ui.Element
+	forwardEl      ui.Element
+	forwardMsg     *model.Message
 	composer       ui.Element
 	composerArea   *ui.TextAreaElement
 	msgList        *ui.ListElement[model.ChatRow, string]
@@ -219,6 +224,8 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		searchLoading:  ui.NewSignal(false),
 		searchError:    ui.NewSignal(""),
 		searchDone:     ui.NewSignal(true),
+		forwardOpen:    ui.NewSignal(false),
+		forwardQuery:   ui.NewSignal(""),
 		proxyDetail:    ui.NewSignal(""),
 		proxyDetected:  ui.NewSignal(false),
 		themeMode:      ui.NewSignal(cfg.Theme),
@@ -265,6 +272,7 @@ func (a *App) View() {
 	a.proxyDialog()
 	a.viewer()
 	a.searchDialog()
+	a.forwardDialog()
 }
 
 func (a *App) titleBarBottom() float32 {
@@ -1110,6 +1118,9 @@ func (a *App) OnLoggedOut() {
 	a.jumpID = 0
 	a.jumpPeer = ""
 	a.jumpContext = ""
+	a.forwardOpen.Set(false)
+	a.forwardQuery.Set("")
+	a.forwardMsg = nil
 	a.qrImage.Set(nil)
 	a.ready.Set(false)
 	a.connected.Set(true)

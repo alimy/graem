@@ -418,6 +418,12 @@ func (a *App) EditMessage(peer *model.Peer, id int, text string) {
 	}
 }
 
+func (a *App) ForwardMessages(to, from *model.Peer, ids []int) {
+	if c := a.tgClient(); c != nil {
+		c.ForwardMessages(to, from, ids)
+	}
+}
+
 func (a *App) DeleteMessages(peer *model.Peer, ids []int) {
 	if c := a.tgClient(); c != nil {
 		c.DeleteMessages(peer, ids)
@@ -635,6 +641,12 @@ func (a *App) OnHistoryAt(peer model.PeerKey, messages []*model.Message, targetI
 func (a *App) OnSearchResults(query string, messages []*model.Message, done bool) {
 	a.post(func() {
 		a.ui.OnSearchResults(query, messages, done)
+	})
+}
+
+func (a *App) OnForwarded(peer model.PeerKey) {
+	a.post(func() {
+		a.ui.OnForwarded(peer)
 	})
 }
 

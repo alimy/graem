@@ -98,6 +98,52 @@ func (c *Client) SendFile(peer *model.Peer, path, caption string, replyTo int) {
 	}()
 }
 
+func (c *Client) ForwardMessages(to, from *model.Peer, ids []int) {
+	if to == nil || from == nil || len(ids) == 0 {
+		return
+	}
+	valid := make([]int, 0, len(ids))
+	for _, id := range ids {
+		if id > 0 {
+			valid = append(valid, id)
+		}
+	}
+	if len(valid) == 0 {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		toInput, err := inputPeer(to)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		fromInput, err := inputPeer(from)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		randomIDs := make([]int64, len(valid))
+		for i := range randomIDs {
+			randomIDs[i] = randomID()
+		}
+		res, err := c.api.MessagesForwardMessages(ctx, &tg.MessagesForwardMessagesRequest{
+			FromPeer: fromInput,
+			ToPeer:   toInput,
+			ID:       valid,
+			RandomID: randomIDs,
+		})
+		if err != nil {
+			c.log.Zap.Warn("forward messages", zapString("from", string(from.Key)), zapString("to", string(to.Key)), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		c.consumeUpdates(res)
+		c.handler.OnForwarded(to.Key)
+	}()
+}
+
 func (c *Client) EditMessage(peer *model.Peer, id int, text string) {
 	if peer == nil || id <= 0 {
 		return
