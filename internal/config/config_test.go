@@ -1,0 +1,106 @@
+package config
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestNormalizeAndConfigured(t *testing.T) {
+	cfg := Config{Theme: "sepia", Language: "xx", LogLevel: "LOUD", ProxyMode: "nope", APIID: 1, APIHash: " hash "}
+	cfg.normalize()
+	if cfg.Theme != "system" || cfg.Language != "" || cfg.LogLevel != "info" || cfg.ProxyMode != "system" {
+		t.Fatalf("normalized = %+v", cfg)
+	}
+	if cfg.APIHash != "hash" || !cfg.Configured() {
+		t.Fatalf("api = %d %q", cfg.APIID, cfg.APIHash)
+	}
+	cfg.APIID = 0
+	if cfg.Configured() {
+		t.Fatal("configured without api id")
+	}
+}
+
+func TestSaveAndResolvePaths(t *testing.T) {
+	dir := t.TempDir()
+	paths := Paths{
+		ConfigDir:  dir,
+		DataDir:    dir,
+		CacheDir:   dir,
+		ConfigFile: filepath.Join(dir, "config.json"),
+		LogDir:     filepath.Join(dir, "logs"),
+		MediaDir:   filepath.Join(dir, "media"),
+	}
+	cfg := Default()
+	cfg.APIID = 42
+	cfg.APIHash = "secret"
+	if err := cfg.Save(paths); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(paths.ConfigFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("mode = %v", info.Mode().Perm())
+	}
+	data, err := os.ReadFile(paths.ConfigFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got Config
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.APIID != 42 || got.APIHash != "secret" {
+		t.Fatalf("saved = %+v", got)
+	}
+}
+
+func TestEnvOverride(t *testing.T) {
+	t.Setenv("GRAEM_API_ID", "12345")
+	t.Setenv("GRAEM_API_HASH", "hash")
+	t.Setenv("GRAEM_LOG_LEVEL", "debug")
+	cfg := Default()
+	applyEnv(&cfg)
+	if cfg.APIID != 12345 || cfg.APIHash != "hash" || cfg.LogLevel != "debug" {
+		t.Fatalf("env = %+v", cfg)
+	}
+}
+
+func TestEnvSecretsNotPersisted(t *testing.T) {
+	dir := t.TempDir()
+	paths := Paths{ConfigDir: dir, DataDir: dir, CacheDir: dir, ConfigFile: filepath.Join(dir, "config.json")}
+	old := Default()
+	old.APIID = 7
+	old.APIHash = "file-hash"
+	if err := old.Save(paths); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GRAEM_API_ID", "99")
+	t.Setenv("GRAEM_API_HASH", "env-hash")
+	cfg := Default()
+	data, err := os.ReadFile(paths.ConfigFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	applyEnv(&cfg)
+	if err := cfg.Save(paths); err != nil {
+		t.Fatal(err)
+	}
+	data, err = os.ReadFile(paths.ConfigFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved Config
+	if err := json.Unmarshal(data, &saved); err != nil {
+		t.Fatal(err)
+	}
+	if saved.APIID != 7 || saved.APIHash != "file-hash" {
+		t.Fatalf("saved env secrets: %+v", saved)
+	}
+}

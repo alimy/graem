@@ -1,0 +1,466 @@
+package appui
+
+import (
+	"strings"
+	"time"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/alimy/graem/internal/i18n"
+	"github.com/alimy/graem/internal/model"
+	"github.com/alimy/graem/internal/theme"
+)
+
+var (
+	chatPage   = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background))
+	chatHeader = s.Of(
+		s.Height(theme.HeaderHeight), s.PaddingX(12),
+		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10),
+		s.Background(s.Palette.Background),
+	)
+	chatName   = s.Of(s.FontSize(13), s.FontWeight(s.Semibold), s.SingleLine(true))
+	chatStatus = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+	headerRule = s.Of(s.Height(1), s.Background(s.Palette.Border))
+	iconBtn    = s.Of(
+		s.Width(36), s.Height(36), s.Radius(18), s.Align(s.Center), s.Justify(s.Center),
+		s.Cursor(s.CursorPointer), s.Background(s.Transparent),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	)
+	composerBar = s.Of(
+		s.Width(s.Fill), s.Padding(6, 8, 8, 8),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(1, 0, 0, 0), s.BorderColor(s.Palette.Border),
+	)
+	composerField = s.Of(
+		s.Width(s.Fill), s.MinHeight(0), s.MaxHeight(theme.ComposerMaxHeight),
+		s.Padding(9, 12), s.FontSize(13), s.Radius(9),
+		s.Background(s.Palette.Surface), s.BorderWidth(0),
+	)
+	sendButton = s.Of(
+		s.Width(theme.ComposerButton), s.Height(theme.ComposerButton),
+		s.Radius(theme.ComposerButton/2),
+		s.Background(theme.Accent), s.BorderWidth(0),
+		s.Align(s.Center), s.Justify(s.Center),
+		s.Hover(s.Background(theme.AccentHover)),
+		s.Pressed(s.Background(theme.AccentPressed)),
+	)
+	replyBar = s.Of(
+		s.Width(s.Fill), s.Height(49), s.Padding(6, 10),
+		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8),
+		s.Background(s.Palette.Surface),
+		s.BorderWidth(1, 0, 0, 0), s.BorderColor(s.Palette.Border),
+	)
+	datePill = s.Of(
+		s.Padding(theme.DatePillPadY, theme.DatePillPadX),
+		s.Radius(6), s.Background(theme.ServiceBG),
+		s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(theme.ServiceFG),
+		s.Align(s.Center),
+	)
+	unreadLine = s.Of(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Accent))
+	emptyTitle = s.Of(s.FontSize(20), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text))
+)
+
+func (a *App) chatArea() {
+	ui.Box().Style(chatPage).Children(func() {
+		ui.DynamicOn(func() string { return a.selected.Get() }, func(key string) {
+			if key == "" {
+				a.emptyChat()
+				return
+			}
+			a.chatWithPeer(model.PeerKey(key))
+		})
+	})
+}
+
+func (a *App) emptyChat() {
+	ui.Column().Style(chatPage, ui.GradientFill(theme.ChatGradient()), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
+		ui.Box().Style(s.Width(84), s.Height(84), s.Radius(42), s.Background(s.Palette.Background.Alpha(0.7)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			ui.Text("G").Style(s.FontSize(40), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Accent))
+		})
+		ui.Text(i18n.T("chat.empty.title")).Style(emptyTitle)
+		ui.Text(i18n.T("chat.empty.subtitle")).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
+	})
+}
+
+func (a *App) chatWithPeer(key model.PeerKey) {
+	peer := a.reg.Peer(key)
+	if peer == nil {
+		a.emptyChat()
+		return
+	}
+	dialog := a.reg.Dialog(key)
+	ui.Column().Style(chatPage).Children(func() {
+		a.chatHeaderView(key, peer, dialog)
+		ui.Box().Style(headerRule)
+		a.pinnedBar(key)
+		ui.Box().Style(s.Grow(1), s.MinHeight(0), ui.GradientFill(theme.ChatGradient())).Children(func() {
+			a.messageListView(key)
+		})
+		a.composerView(key, peer)
+	})
+}
+
+func (a *App) chatHeaderView(key model.PeerKey, peer *model.Peer, dialog *model.Dialog) {
+	ui.Row().Style(chatHeader).Children(func() {
+		ui.Show(func() bool { return a.isNarrow() }, func() {
+			a.iconButton(iconBack, 36, a.closeChat)
+		})
+		ui.Box().Style(s.Width(theme.AvatarHeader), s.Height(theme.AvatarHeader)).Children(func() {
+			a.avatarView(peer, theme.AvatarHeader)
+		}).OnClick(func() {
+			a.infoOpen.Set(true)
+		})
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+			ui.Text(func() string {
+				peer.Sig.Get()
+				return peer.DisplayName()
+			}).Style(chatName)
+			ui.Text(func() string {
+				a.tick.Get()
+				peer.Sig.Get()
+				if dialog != nil {
+					dialog.Sig.Get()
+				}
+				return a.statusText(peer, dialog)
+			}).Style(chatStatus)
+		})
+		a.iconButton(iconSearch, 36, func() {
+			a.toast(i18n.T("chat.searchSoon"))
+		})
+		a.iconButton(iconInfo, 36, func() {
+			a.infoOpen.Update(func(open bool) bool { return !open })
+		})
+		a.menuIconButton(iconMenu, 36, func(m *ui.Menu) {
+			m.Item(i18n.T("chat.info")).OnClick(func() { a.infoOpen.Set(true) })
+			if dialog != nil {
+				if dialog.Muted {
+					m.Item(i18n.T("chats.unmute")).OnClick(func() { a.muteDialog(dialog) })
+				} else {
+					m.Item(i18n.T("chats.mute")).OnClick(func() { a.muteDialog(dialog) })
+				}
+				m.Separator()
+				m.Item(i18n.T("chats.clearHistory")).OnClick(func() { a.clearHistory(dialog) })
+				m.Item(i18n.T("chats.deleteChat")).Danger().OnClick(func() { a.deleteChat(dialog) })
+			}
+		})
+	})
+}
+
+func (a *App) pinnedMessage(key model.PeerKey) *model.Message {
+	h := a.reg.Histories[key]
+	if h == nil {
+		return nil
+	}
+	for i := len(h.Messages) - 1; i >= 0; i-- {
+		if h.Messages[i].Pinned {
+			return h.Messages[i]
+		}
+	}
+	return nil
+}
+
+func (a *App) pinnedBar(key model.PeerKey) {
+	ui.Show(func() bool {
+		if h := a.reg.Histories[key]; h != nil {
+			h.RowsSig.Get()
+		}
+		return a.pinnedMessage(key) != nil
+	}, func() {
+		ui.Row().Style(
+			s.Width(s.Fill), s.Height(40), s.PaddingX(12), s.Gap(8), s.Align(s.Center),
+			s.Background(s.Palette.Surface),
+			s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
+		).Children(func() {
+			ui.Icon(iconPin).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Accent))
+			ui.Text(func() string {
+				m := a.pinnedMessage(key)
+				if m == nil {
+					return ""
+				}
+				m.Rev.Get()
+				return model.FirstLine(model.PreviewText(m), 120)
+			}).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Grow(1))
+			a.iconButton(iconClose, 28, func() {
+				if m := a.pinnedMessage(key); m != nil {
+					a.pinMessage(m)
+					if h := a.reg.Histories[key]; h != nil {
+						h.Rebuild()
+					}
+				}
+			})
+		}).OnClick(func() {
+			if m := a.pinnedMessage(key); m != nil {
+				a.scrollToMessage(m.ID)
+			}
+		})
+	})
+}
+
+func (a *App) statusText(peer *model.Peer, dialog *model.Dialog) string {
+	if typing := a.reg.TypingText(peer.Key, time.Now()); typing != "" {
+		if peer.IsGroup || peer.IsChannel {
+			return typing + " " + i18n.T("chat.typing")
+		}
+		return i18n.T("chat.typing")
+	}
+	switch {
+	case peer.IsGroup:
+		if peer.Members > 0 {
+			return i18n.Tf("chat.members", peer.Members)
+		}
+		return ""
+	case peer.IsChannel:
+		if peer.Members > 0 {
+			return i18n.Tf("chat.subscribers", peer.Members)
+		}
+		return ""
+	case peer.Online:
+		return i18n.T("chat.online")
+	case !peer.LastSeen.IsZero():
+		return i18n.T("chat.lastSeenRecently")
+	case !peer.IsBot:
+		return i18n.T("chat.lastSeenRecently")
+	default:
+		return ""
+	}
+}
+
+func (a *App) messageListView(key model.PeerKey) {
+	h := a.reg.EnsureHistory(key)
+	if h == nil {
+		return
+	}
+	if a.reg.Histories[key] == nil {
+		a.reg.Histories[key] = h
+	}
+	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		list := ui.List(h.RowsSig, func(row model.ChatRow) string { return row.Key }, func(row model.ChatRow, r ui.ListRow) {
+			a.messageRow(h, row, r)
+		}).
+			EstimatedRowHeight(58).
+			Overscan(10).
+			FollowEnd().
+			RowStyle(s.Of(s.Width(s.Fill))).
+			Style(s.Width(s.Fill), s.Height(s.Fill))
+		a.msgList = list
+		ui.Show(func() bool {
+			return list.Valid() && !list.AtEnd()
+		}, func() {
+			ui.Box().Style(
+				s.Position(s.Absolute), s.Right(18), s.Bottom(18),
+				s.Width(44), s.Height(44), s.Radius(22),
+				s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+				s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+				s.Hover(s.Background(s.Palette.SurfaceHover)),
+			).Children(func() {
+				ui.Icon(iconDown).Style(s.Width(20), s.Height(20), s.TextColor(s.Palette.TextMuted))
+			}).OnClick(func() {
+				list.ScrollToEnd()
+			})
+		})
+	})
+}
+
+func (a *App) messageRow(h *model.History, row model.ChatRow, r ui.ListRow) {
+	switch row.Kind {
+	case model.RowTop:
+		a.topLoaderRow(h)
+	case model.RowDate:
+		ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Padding(10, 0, 4, 0)).Children(func() {
+			ui.Text(model.DateLabel(row.Date, time.Now())).Style(datePill)
+		})
+	case model.RowUnread:
+		ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Padding(8)).Children(func() {
+			ui.Text(i18n.T("chat.unread")).Style(unreadLine)
+		})
+	case model.RowMessage:
+		a.messageBubble(row)
+	}
+}
+
+func (a *App) topLoaderRow(h *model.History) {
+	if len(h.Messages) == 0 {
+		ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Padding(16)).Children(func() {
+			ui.Show(func() bool { return h.Loading }, func() {
+				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+					ui.Spinner()
+					ui.Text(i18n.T("chat.loadingOlder")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+				})
+			}, func() {
+				ui.Text(i18n.T("chat.empty.title")).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
+			})
+		})
+		return
+	}
+	ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Padding(8)).Children(func() {
+		ui.Show(func() bool { return h.Loading }, func() {
+			ui.Text(i18n.T("chat.loadingOlder")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+		}, func() {
+			ui.Show(func() bool { return !h.LoadedAll }, func() {
+				ui.Text(i18n.T("chat.loadEarlier")).Style(s.FontSize(12), s.TextColor(s.Palette.Accent), s.Cursor(s.CursorPointer)).OnClick(a.loadOlder)
+			}, func() {
+				ui.Text(i18n.T("chat.noOlder")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+			})
+		})
+	})
+}
+
+func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
+	ui.Column().Style(s.Width(s.Fill)).Children(func() {
+		ui.Show(func() bool { return a.replyTo.Get() != nil || a.editing.Get() != nil }, func() {
+			a.composerModeBar()
+		})
+		ui.Show(func() bool { return a.uploading.Get() }, func() {
+			ui.Row().Style(s.Padding(2, 14), s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Spinner()
+				ui.Text(i18n.T("chat.uploading")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+			})
+		})
+		ui.Row().Style(composerBar, s.Align(s.End), s.Gap(6)).Children(func() {
+			a.iconButton(iconAttach, theme.ComposerButton, a.attach)
+			area := ui.TextArea(a.draft).
+				Placeholder(i18n.T("chat.placeholder")).
+				Lines(1, 8).
+				OnChange(func() {
+					a.service.SetTyping(peer)
+					text := a.draft.Peek()
+					a.drafts[key] = text
+					if d := a.reg.Dialog(key); d != nil {
+						d.Draft = text
+						d.Touch()
+					}
+				}).
+				OnSubmit(a.send)
+			area.Label("Message field")
+			area.OnTextKey(func(ev ui.TextKey) bool {
+				if ev.Key == ui.KeyEscape && (a.replyTo.Peek() != nil || a.editing.Peek() != nil) {
+					a.cancelComposerMode()
+					return true
+				}
+				if ev.Key == ui.KeyEnter && ev.Mods&ui.Shift == 0 {
+					if a.sendOnEnter.Get() {
+						a.send()
+						return true
+					}
+				}
+				return false
+			})
+			a.composerArea = area
+			area.Style(composerField)
+			area.Ref(&a.composer)
+			emoji := a.iconButtonElement(iconEmoji, theme.ComposerButton, func() {
+				a.emojiOpen.Update(func(open bool) bool { return !open })
+			})
+			ui.Popover(emoji, a.emojiOpen, func(panel ui.Element) {
+				a.emojiPanel(panel)
+			})
+			send := ui.Button("").Style(sendButton).
+				Disabled(func() bool {
+					return strings.TrimSpace(a.draft.Get()) == "" && a.editing.Get() == nil
+				})
+			send.Children(func() {
+				ui.Icon(iconSend).Style(s.Width(21), s.Height(21), s.TextColor(theme.ServiceFG))
+			})
+			send.OnClick(a.send)
+		})
+	})
+}
+
+func (a *App) composerModeBar() {
+	ui.Row().Style(replyBar).Children(func() {
+		ui.Box().Style(s.Width(2), s.Height(32), s.Radius(1), s.Background(theme.Accent))
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			ui.Text(func() string {
+				if a.editing.Get() != nil {
+					return i18n.T("chat.editMessage")
+				}
+				if m := a.replyTo.Get(); m != nil {
+					if from := a.reg.Peer(m.From); from != nil {
+						return i18n.T("chat.replyTo") + " " + from.DisplayName()
+					}
+				}
+				return i18n.T("chat.reply")
+			}).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Accent), s.SingleLine(true))
+			ui.Text(func() string {
+				if m := a.editing.Get(); m != nil {
+					return model.FirstLine(m.Text, 120)
+				}
+				if m := a.replyTo.Get(); m != nil {
+					return model.FirstLine(model.PreviewText(m), 120)
+				}
+				return ""
+			}).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+		})
+		a.iconButton(iconClose, 32, a.cancelComposerMode)
+	})
+}
+
+func (a *App) iconButton(icon *ui.SVG, size float32, onClick func()) {
+	a.iconButtonElement(icon, size, onClick)
+}
+
+func (a *App) menuIconButton(icon *ui.SVG, size float32, build func(*ui.Menu)) ui.Element {
+	el := ui.Box().Style(
+		s.Width(size), s.Height(size), s.Radius(size/2),
+		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+		s.Background(s.Transparent), s.Hover(s.Background(s.Palette.SurfaceHover)),
+	).Children(func() {
+		ui.Icon(icon).Style(s.Width(19), s.Height(19), s.TextColor(s.Palette.TextMuted))
+	})
+	el.Menu(build)
+	return el
+}
+
+func (a *App) iconButtonElement(icon *ui.SVG, size float32, onClick func()) ui.Element {
+	return ui.Box().Style(
+		s.Width(size), s.Height(size), s.Radius(size/2),
+		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+		s.Background(s.Transparent), s.Hover(s.Background(s.Palette.SurfaceHover)),
+	).Children(func() {
+		ui.Icon(icon).Style(s.Width(20), s.Height(20), s.TextColor(s.Palette.TextMuted))
+	}).OnClick(onClick)
+}
+
+var emojis = []string{
+	"😀", "😁", "😂", "🤣", "😊", "😍", "😘", "😎",
+	"🤔", "😅", "😭", "😡", "👍", "👎", "👏", "🙏",
+	"❤️", "🔥", "🎉", "✨", "💯", "👌", "🤝", "💪",
+	"☕", "🍕", "🌹", "🌙", "☀️", "⭐", "🚀", "🎁",
+	"😉", "😋", "🤗", "🤩", "🥳", "😴", "🤯", "😱",
+	"🙌", "👋", "💬", "📎", "📷", "🎵", "🏆", "✅",
+}
+
+func (a *App) emojiPanel(panel ui.Element) {
+	panel.Style(
+		s.Width(292), s.Padding(8), s.Gap(2), s.Radius(10),
+		s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+	)
+	ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+		for i := 0; i < len(emojis); i += 8 {
+			ui.Row().Style(s.Width(s.Fill)).Children(func() {
+				for _, emoji := range emojis[i:min(i+8, len(emojis))] {
+					e := emoji
+					ui.Box().Style(
+						s.Width(33), s.Height(33), s.Radius(6),
+						s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+						s.Hover(s.Background(s.Palette.SurfaceHover)),
+					).Children(func() {
+						ui.Text(e).Style(s.FontSize(20))
+					}).OnClick(func() {
+						a.insertEmoji(e)
+					})
+				}
+			})
+		}
+	})
+}
+
+func (a *App) insertEmoji(emoji string) {
+	a.emojiOpen.Set(false)
+	if a.composerArea != nil && a.composerArea.Valid() {
+		start, end := a.composerArea.TextSelection()
+		a.composerArea.ReplaceText(start, end, emoji)
+	}
+	a.focusComposer()
+}

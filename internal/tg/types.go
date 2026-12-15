@@ -1,0 +1,99 @@
+package tg
+
+import (
+	"image"
+	"time"
+
+	"github.com/gotd/td/tg"
+
+	"github.com/alimy/graem/internal/model"
+)
+
+type AuthStep uint8
+
+const (
+	StepWelcome AuthStep = iota
+	StepQR
+	StepPhone
+	StepCode
+	StepPassword
+	StepSignUp
+	StepConnecting
+)
+
+type AuthState struct {
+	Step            AuthStep
+	Phone           string
+	Error           string
+	PasswordAfterQR bool
+}
+
+type QRToken struct {
+	Image   image.Image
+	Expires time.Time
+	URL     string
+}
+
+type Handler interface {
+	OnAuth(AuthState)
+	OnQRToken(QRToken)
+	OnReady(self *model.Peer)
+	OnLoggedOut()
+	OnPeers(peers []*model.Peer)
+	OnDialogs(dialogs []*model.Dialog, peers []*model.Peer)
+	OnHistory(peer model.PeerKey, messages []*model.Message, done bool, older bool)
+	OnHistoryFailed(peer model.PeerKey, older bool)
+	OnNewMessage(msg *model.Message)
+	OnEditMessage(msg *model.Message)
+	OnDeleteMessages(peer model.PeerKey, ids []int)
+	OnReadInbox(peer model.PeerKey, maxID, stillUnread int)
+	OnReadOutbox(peer model.PeerKey, maxID int)
+	OnTyping(peer, from model.PeerKey, until time.Time, name string)
+	OnUserStatus(peer model.PeerKey, online bool, seen time.Time)
+	OnDialogPinned(peer model.PeerKey, pinned bool)
+	OnPinnedMessages(peer model.PeerKey, ids []int, pinned bool)
+	OnChatDeleted(peer model.PeerKey)
+	OnMessageID(randomID int64, id int)
+	OnSendFailed(randomID int64, err error)
+	OnError(err error)
+}
+
+type authCmdKind uint8
+
+const (
+	cmdStartQR authCmdKind = iota
+	cmdUsePhone
+	cmdSendCode
+	cmdSubmitCode
+	cmdSubmitPassword
+	cmdSignUp
+)
+
+type authCommand struct {
+	kind     authCmdKind
+	phone    string
+	code     string
+	password string
+	first    string
+	last     string
+}
+
+type qrEventKind uint8
+
+const (
+	qrTokenEvent qrEventKind = iota
+	qrResultEvent
+)
+
+type qrEvent struct {
+	kind  qrEventKind
+	token QRToken
+	auth  *tg.AuthAuthorization
+	err   error
+}
+
+var errLoggedOut = errString("logged out")
+
+type errString string
+
+func (e errString) Error() string { return string(e) }

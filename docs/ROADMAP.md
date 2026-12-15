@@ -1,0 +1,46 @@
+# Graem roadmap
+
+M1 is the usable core client described in the README. The following milestones
+close the gap with tdesktop in layers, without changing the architecture:
+`tg` (network) → `model` (registry) → `ui` (views).
+
+## M2 — chat completeness
+
+- Encrypted session storage and an optional local passcode.
+- Multiple accounts and a saved-session account switcher.
+- QR/Passkey login refinements, login email handling and code resend timers.
+- Contacts, user/group/channel profiles and editing your own profile.
+- Global and in-chat search over cached and server messages.
+- Chat folders/Archive and the folder rail.
+- Forums/topics, topic creation and topic tabs.
+- Forward picker, multi-select, save to Saved Messages, scheduled messages and
+  message links.
+- Draft persistence per conversation and local message cache for offline start.
+- Media viewer: photo zoom, album swiping, video/voice playback with seek.
+- Animated stickers, GIFs and emoji panel categories.
+- Wallpapers and cloud themes; font-size and density settings.
+- Manual proxy entries, PAC/auto-config scripts, MTProto proxies and connection diagnostics.
+- Complete English and Simplified Chinese strings; time/date localization.
+
+## M3 — communication and platform
+
+- One-to-one voice/video calls, group calls and screen sharing.
+- Stories: viewer, posting, reactions and archives.
+- Polls, checklists, locations, contacts and maps in messages.
+- Bot inline results, mini apps/web views, payments and Stars.
+- Premium, gifts, TON, Business pages and giveaways.
+- Export, auto-download rules, download manager and file archive support.
+- Notification sounds, per-chat notification rules, tray integration.
+- Packaging for Linux/macOS/Windows, code signing and auto-update.
+- Full tdesktop context menus, keyboard map and accessibility polish.
+
+## Known M1 simplifications
+
+- Message tails and sticky date headers are approximated with rounded bubbles
+  and centered date pills.
+- Voice/audio messages are displayed as cards; playback is M2.
+- Info panel is a third column/overlay rather than the full tdesktop
+  section-stack implementation.
+- Settings cover the core account/notification/chat/advanced pages, not every
+  tdesktop section.
+- The session file is plain 0600 JSON; encryption is M2.

@@ -1,0 +1,75 @@
+package media
+
+import (
+	"bytes"
+	"context"
+	"image"
+	"image/color"
+	"image/png"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/alimy/graem/internal/model"
+)
+
+type fakeFetcher struct {
+	mu    sync.Mutex
+	calls int
+	data  []byte
+}
+
+func (f *fakeFetcher) Download(context.Context, model.MediaLocation) ([]byte, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls++
+	return f.data, nil
+}
+
+func pngBytes(t *testing.T) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 4, 4))
+	for y := 0; y < 4; y++ {
+		for x := 0; x < 4; x++ {
+			img.Set(x, y, color.RGBA{R: 20, G: 120, B: 220, A: 255})
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func TestStoreFetchesAndCaches(t *testing.T) {
+	dir := t.TempDir()
+	fetcher := &fakeFetcher{data: pngBytes(t)}
+	done := make(chan struct{}, 1)
+	store := New(dir, fetcher, func(fn func()) {
+		fn()
+		select {
+		case done <- struct{}{}:
+		default:
+		}
+	})
+	loc := model.MediaLocation{Kind: model.LocationPhoto, PhotoID: 1, AccessHash: 2}
+	sig := store.Get(loc, 32)
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for bitmap")
+	}
+	if sig.Peek() == nil {
+		t.Fatal("bitmap not set")
+	}
+	again := store.Get(loc, 32)
+	if again != sig {
+		t.Fatal("second Get made another signal")
+	}
+	fetcher.mu.Lock()
+	calls := fetcher.calls
+	fetcher.mu.Unlock()
+	if calls != 1 {
+		t.Fatalf("downloads = %d, want 1", calls)
+	}
+}

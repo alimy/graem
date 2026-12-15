@@ -26,9 +26,22 @@ profile.cov
 go.work
 go.work.sum
 
+# MyGo files
+/bin
+/build
+/dist
+/release
+/graem
+/graem.exe
+
 # env file
 .env
+.envrc
 
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# etc files
+/SECRETS.md
+/.envrc

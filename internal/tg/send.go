@@ -1,0 +1,361 @@
+package tg
+
+import (
+	"context"
+	"mime"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/gotd/td/telegram/message"
+	"github.com/gotd/td/telegram/message/styling"
+	"github.com/gotd/td/telegram/uploader"
+	"github.com/gotd/td/tg"
+
+	"github.com/alimy/graem/internal/model"
+)
+
+func (c *Client) SendText(peer *model.Peer, text string, replyTo int) int64 {
+	id := randomID()
+	if peer == nil || strings.TrimSpace(text) == "" {
+		return id
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		input, err := inputPeer(peer)
+		if err != nil {
+			c.handler.OnSendFailed(id, err)
+			return
+		}
+		req := &tg.MessagesSendMessageRequest{
+			Peer:     input,
+			Message:  text,
+			RandomID: id,
+		}
+		if replyTo > 0 {
+			req.ReplyTo = &tg.InputReplyToMessage{ReplyToMsgID: replyTo}
+		}
+		res, err := c.api.MessagesSendMessage(ctx, req)
+		if err != nil {
+			c.log.Zap.Warn("send message", zapString("peer", string(peer.Key)), zapErr(err))
+			c.handler.OnSendFailed(id, err)
+			c.handler.OnError(err)
+			return
+		}
+		c.consumeUpdates(res)
+	}()
+	return id
+}
+
+func (c *Client) SendFile(peer *model.Peer, path, caption string, replyTo int) {
+	if peer == nil || path == "" {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		defer cancel()
+		input, err := inputPeer(peer)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		u := uploader.NewUploader(c.api).WithThreads(4)
+		file, err := u.FromPath(ctx, path)
+		if err != nil {
+			c.log.Zap.Warn("upload file", zapString("path", path), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		sender := message.NewSender(c.api).WithUploader(u)
+		req := sender.To(input)
+		builder := &req.Builder
+		if replyTo > 0 {
+			builder = builder.Reply(replyTo)
+		}
+		var opts []message.StyledTextOption
+		if strings.TrimSpace(caption) != "" {
+			opts = append(opts, styling.Plain(caption))
+		}
+		ext := strings.ToLower(filepath.Ext(path))
+		var res tg.UpdatesClass
+		switch ext {
+		case ".jpg", ".jpeg", ".png", ".webp":
+			res, err = builder.UploadedPhoto(ctx, file, opts...)
+		default:
+			doc := message.File(file, opts...).Filename(filepath.Base(path))
+			if typ := mime.TypeByExtension(ext); typ != "" {
+				doc = doc.MIME(typ)
+			}
+			res, err = builder.Media(ctx, doc)
+		}
+		if err != nil {
+			c.log.Zap.Warn("send file", zapString("path", path), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		c.consumeUpdates(res)
+	}()
+}
+
+func (c *Client) EditMessage(peer *model.Peer, id int, text string) {
+	if peer == nil || id <= 0 {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		input, err := inputPeer(peer)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		_, err = c.api.MessagesEditMessage(ctx, &tg.MessagesEditMessageRequest{
+			Peer:      input,
+			ID:        id,
+			Message:   text,
+			NoWebpage: true,
+		})
+		if err != nil {
+			c.handler.OnError(err)
+		}
+	}()
+}
+
+func (c *Client) DeleteMessages(peer *model.Peer, ids []int) {
+	if peer == nil || len(ids) == 0 {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		if peer.Kind == model.PeerChannel {
+			input, err := inputChannel(peer)
+			if err != nil {
+				c.handler.OnError(err)
+				return
+			}
+			_, err = c.api.ChannelsDeleteMessages(ctx, &tg.ChannelsDeleteMessagesRequest{
+				Channel: input,
+				ID:      ids,
+			})
+			if err != nil {
+				c.handler.OnError(err)
+			}
+			return
+		}
+		_, err := c.api.MessagesDeleteMessages(ctx, &tg.MessagesDeleteMessagesRequest{
+			Revoke: true,
+			ID:     ids,
+		})
+		if err != nil {
+			c.handler.OnError(err)
+		}
+	}()
+}
+
+func (c *Client) PinMessage(peer *model.Peer, id int, unpin bool) {
+	if peer == nil || id <= 0 {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		input, err := inputPeer(peer)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		_, err = c.api.MessagesUpdatePinnedMessage(ctx, &tg.MessagesUpdatePinnedMessageRequest{
+			Peer:  input,
+			ID:    id,
+			Unpin: unpin,
+		})
+		if err != nil {
+			c.handler.OnError(err)
+		}
+	}()
+}
+
+func (c *Client) ReadHistory(peer *model.Peer, maxID int) {
+	if peer == nil || maxID <= 0 {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		if peer.Kind == model.PeerChannel {
+			input, err := inputChannel(peer)
+			if err != nil {
+				return
+			}
+			_, _ = c.api.ChannelsReadHistory(ctx, &tg.ChannelsReadHistoryRequest{
+				Channel: input,
+				MaxID:   maxID,
+			})
+			return
+		}
+		input, err := inputPeer(peer)
+		if err != nil {
+			return
+		}
+		_, _ = c.api.MessagesReadHistory(ctx, &tg.MessagesReadHistoryRequest{
+			Peer:  input,
+			MaxID: maxID,
+		})
+	}()
+}
+
+func (c *Client) SetTyping(peer *model.Peer) {
+	if peer == nil || !c.ready.Load() || !c.typingDue() {
+		return
+	}
+	c.setTypingSent()
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		input, err := inputPeer(peer)
+		if err != nil {
+			return
+		}
+		_, _ = c.api.MessagesSetTyping(ctx, &tg.MessagesSetTypingRequest{
+			Peer:   input,
+			Action: &tg.SendMessageTypingAction{},
+		})
+	}()
+}
+
+func (c *Client) SetMuted(peer *model.Peer, muted bool) {
+	if peer == nil {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		input, err := inputPeer(peer)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		until := 0
+		if muted {
+			until = int(time.Now().AddDate(10, 0, 0).Unix())
+		}
+		_, err = c.api.AccountUpdateNotifySettings(ctx, &tg.AccountUpdateNotifySettingsRequest{
+			Peer: &tg.InputNotifyPeer{Peer: input},
+			Settings: tg.InputPeerNotifySettings{
+				MuteUntil: until,
+			},
+		})
+		if err != nil {
+			c.handler.OnError(err)
+		}
+	}()
+}
+
+func (c *Client) DeleteChat(peer *model.Peer, clear bool) {
+	if peer == nil {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		switch peer.Kind {
+		case model.PeerChannel:
+			input, err := inputChannel(peer)
+			if err != nil {
+				c.handler.OnError(err)
+				return
+			}
+			if clear {
+				ip, err := inputPeer(peer)
+				if err != nil {
+					c.handler.OnError(err)
+					return
+				}
+				_, err = c.api.MessagesDeleteHistory(ctx, &tg.MessagesDeleteHistoryRequest{
+					Peer:      ip,
+					JustClear: true,
+					Revoke:    true,
+				})
+				if err != nil {
+					c.handler.OnError(err)
+					return
+				}
+			} else {
+				_, err = c.api.ChannelsLeaveChannel(ctx, input)
+				if err != nil {
+					c.handler.OnError(err)
+					return
+				}
+			}
+		case model.PeerChat:
+			_, err := c.api.MessagesDeleteChat(ctx, peer.ID)
+			if err != nil {
+				c.handler.OnError(err)
+				return
+			}
+		default:
+			ip, err := inputPeer(peer)
+			if err != nil {
+				c.handler.OnError(err)
+				return
+			}
+			_, err = c.api.MessagesDeleteHistory(ctx, &tg.MessagesDeleteHistoryRequest{
+				Peer:      ip,
+				JustClear: clear,
+				Revoke:    true,
+			})
+			if err != nil {
+				c.handler.OnError(err)
+				return
+			}
+		}
+		c.handler.OnChatDeleted(peer.Key)
+	}()
+}
+
+func (c *Client) PinDialog(peer *model.Peer, pinned bool) {
+	if peer == nil {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		input, err := inputPeer(peer)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		_, err = c.api.MessagesToggleDialogPin(ctx, &tg.MessagesToggleDialogPinRequest{
+			Pinned: pinned,
+			Peer:   &tg.InputDialogPeer{Peer: input},
+		})
+		if err != nil {
+			c.handler.OnError(err)
+		}
+	}()
+}
+
+func (c *Client) ClearHistory(peer *model.Peer) {
+	if peer == nil {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		input, err := inputPeer(peer)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		_, err = c.api.MessagesDeleteHistory(ctx, &tg.MessagesDeleteHistoryRequest{
+			Peer:      input,
+			JustClear: true,
+			Revoke:    true,
+		})
+		if err != nil {
+			c.handler.OnError(err)
+		}
+	}()
+}

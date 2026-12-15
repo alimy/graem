@@ -1,0 +1,675 @@
+package tg
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/gotd/td/tg"
+
+	"github.com/alimy/graem/internal/model"
+)
+
+type entitySet struct {
+	users    map[int64]*tg.User
+	chats    map[int64]*tg.Chat
+	channels map[int64]*tg.Channel
+}
+
+func newEntitySet(count int) entitySet {
+	return entitySet{
+		users:    make(map[int64]*tg.User, count),
+		chats:    make(map[int64]*tg.Chat, count),
+		channels: make(map[int64]*tg.Channel, count),
+	}
+}
+
+func (e entitySet) absorb(classes ...any) entitySet {
+	for _, class := range classes {
+		switch v := class.(type) {
+		case []tg.UserClass:
+			for _, u := range v {
+				if user, ok := u.(*tg.User); ok {
+					e.users[user.ID] = user
+				}
+			}
+		case []tg.ChatClass:
+			for _, c := range v {
+				switch chat := c.(type) {
+				case *tg.Chat:
+					e.chats[chat.ID] = chat
+				case *tg.Channel:
+					e.channels[chat.ID] = chat
+				}
+			}
+		case tg.Entities:
+			for _, u := range v.Users {
+				e.users[u.ID] = u
+			}
+			for _, ch := range v.Chats {
+				e.chats[ch.ID] = ch
+			}
+			for _, ch := range v.Channels {
+				e.channels[ch.ID] = ch
+			}
+		}
+	}
+	return e
+}
+
+func keyFromPeer(p tg.PeerClass) model.PeerKey {
+	switch v := p.(type) {
+	case *tg.PeerUser:
+		return model.UserKey(v.UserID)
+	case *tg.PeerChat:
+		return model.ChatKey(v.ChatID)
+	case *tg.PeerChannel:
+		return model.ChannelKey(v.ChannelID)
+	default:
+		return ""
+	}
+}
+
+func keyFromDialogPeer(p tg.DialogPeerClass) model.PeerKey {
+	switch v := p.(type) {
+	case *tg.DialogPeer:
+		return keyFromPeer(v.Peer)
+	default:
+		return ""
+	}
+}
+
+func peerFromUser(u *tg.User) *model.Peer {
+	if u == nil {
+		return nil
+	}
+	name := strings.TrimSpace(strings.TrimSpace(u.FirstName) + " " + strings.TrimSpace(u.LastName))
+	if name == "" {
+		name = u.Username
+	}
+	if name == "" {
+		name = "Deleted account"
+	}
+	p := &model.Peer{
+		Key:        model.UserKey(u.ID),
+		Kind:       model.PeerUser,
+		ID:         u.ID,
+		AccessHash: u.AccessHash,
+		Title:      name,
+		Username:   u.Username,
+		Phone:      u.Phone,
+		IsBot:      u.Bot,
+		IsSelf:     u.Self,
+		IsVerified: u.Verified,
+		IsDeleted:  u.Deleted,
+	}
+	switch photo := u.Photo.(type) {
+	case *tg.UserProfilePhoto:
+		p.PhotoID = photo.PhotoID
+		p.PhotoDCID = photo.DCID
+		p.PhotoStripped = append([]byte(nil), photo.StrippedThumb...)
+	case *tg.UserProfilePhotoEmpty:
+	}
+	applyUserStatus(p, u.Status)
+	return p
+}
+
+func applyUserStatus(p *model.Peer, status tg.UserStatusClass) {
+	switch v := status.(type) {
+	case *tg.UserStatusOnline:
+		p.Online = true
+		p.LastSeen = time.Unix(int64(v.Expires), 0)
+	case *tg.UserStatusOffline:
+		p.Online = false
+		p.LastSeen = time.Unix(int64(v.WasOnline), 0)
+	case *tg.UserStatusRecently:
+		p.Online = false
+	case *tg.UserStatusLastWeek:
+		p.Online = false
+	case *tg.UserStatusLastMonth:
+		p.Online = false
+	}
+}
+
+func peerFromChat(ch *tg.Chat) *model.Peer {
+	if ch == nil {
+		return nil
+	}
+	p := &model.Peer{
+		Key:       model.ChatKey(ch.ID),
+		Kind:      model.PeerChat,
+		ID:        ch.ID,
+		Title:     ch.Title,
+		Members:   ch.ParticipantsCount,
+		IsGroup:   true,
+		IsDeleted: ch.Deactivated,
+	}
+	switch photo := ch.Photo.(type) {
+	case *tg.ChatPhoto:
+		p.PhotoID = photo.PhotoID
+		p.PhotoDCID = photo.DCID
+		p.PhotoStripped = append([]byte(nil), photo.StrippedThumb...)
+	case *tg.ChatPhotoEmpty:
+	}
+	return p
+}
+
+func peerFromChannel(ch *tg.Channel) *model.Peer {
+	if ch == nil {
+		return nil
+	}
+	p := &model.Peer{
+		Key:        model.ChannelKey(ch.ID),
+		Kind:       model.PeerChannel,
+		ID:         ch.ID,
+		AccessHash: ch.AccessHash,
+		Title:      ch.Title,
+		Username:   ch.Username,
+		Members:    ch.ParticipantsCount,
+		IsVerified: ch.Verified,
+		IsGroup:    ch.Megagroup,
+		IsChannel:  ch.Broadcast,
+		IsDeleted:  ch.Left,
+	}
+	switch photo := ch.Photo.(type) {
+	case *tg.ChatPhoto:
+		p.PhotoID = photo.PhotoID
+		p.PhotoDCID = photo.DCID
+		p.PhotoStripped = append([]byte(nil), photo.StrippedThumb...)
+	case *tg.ChatPhotoEmpty:
+	}
+	return p
+}
+
+func (c *Client) rememberPeer(p *model.Peer) {
+	if p == nil || p.Key == "" {
+		return
+	}
+	c.peerMu.Lock()
+	c.peers[p.Key] = p
+	c.peerMu.Unlock()
+}
+
+func (c *Client) cachedPeer(key model.PeerKey) *model.Peer {
+	c.peerMu.RLock()
+	defer c.peerMu.RUnlock()
+	return c.peers[key]
+}
+
+func (c *Client) peersFromEntities(e tg.Entities) []*model.Peer {
+	es := newEntitySet(0).absorb(e)
+	var out []*model.Peer
+	for _, u := range es.users {
+		p := peerFromUser(u)
+		c.rememberPeer(p)
+		out = append(out, p)
+	}
+	for _, ch := range es.chats {
+		p := peerFromChat(ch)
+		c.rememberPeer(p)
+		out = append(out, p)
+	}
+	for _, ch := range es.channels {
+		p := peerFromChannel(ch)
+		c.rememberPeer(p)
+		out = append(out, p)
+	}
+	return out
+}
+
+func (c *Client) peerRef(key model.PeerKey, es entitySet) *model.Peer {
+	if key == "" {
+		return nil
+	}
+	switch key.Kind() {
+	case model.PeerUser:
+		if u, ok := es.users[key.ID()]; ok {
+			p := peerFromUser(u)
+			c.rememberPeer(p)
+			return p
+		}
+	case model.PeerChat:
+		if ch, ok := es.chats[key.ID()]; ok {
+			p := peerFromChat(ch)
+			c.rememberPeer(p)
+			return p
+		}
+	case model.PeerChannel:
+		if ch, ok := es.channels[key.ID()]; ok {
+			p := peerFromChannel(ch)
+			c.rememberPeer(p)
+			return p
+		}
+	}
+	if p := c.cachedPeer(key); p != nil {
+		return p
+	}
+	p := &model.Peer{Key: key, Kind: key.Kind(), ID: key.ID()}
+	c.rememberPeer(p)
+	return p
+}
+
+func (c *Client) peerFromClass(p tg.PeerClass, es entitySet) *model.Peer {
+	return c.peerRef(keyFromPeer(p), es)
+}
+
+func inputPeer(p *model.Peer) (tg.InputPeerClass, error) {
+	if p == nil {
+		return nil, fmt.Errorf("no peer")
+	}
+	switch p.Kind {
+	case model.PeerSelf:
+		return &tg.InputPeerSelf{}, nil
+	case model.PeerUser:
+		if p.IsSelf {
+			return &tg.InputPeerSelf{}, nil
+		}
+		if p.AccessHash == 0 {
+			return nil, fmt.Errorf("user %d has no access hash", p.ID)
+		}
+		return &tg.InputPeerUser{UserID: p.ID, AccessHash: p.AccessHash}, nil
+	case model.PeerChat:
+		return &tg.InputPeerChat{ChatID: p.ID}, nil
+	case model.PeerChannel:
+		if p.AccessHash == 0 {
+			return nil, fmt.Errorf("channel %d has no access hash", p.ID)
+		}
+		return &tg.InputPeerChannel{ChannelID: p.ID, AccessHash: p.AccessHash}, nil
+	default:
+		return nil, fmt.Errorf("unknown peer kind %d", p.Kind)
+	}
+}
+
+func inputChannel(p *model.Peer) (tg.InputChannelClass, error) {
+	if p == nil || p.Kind != model.PeerChannel {
+		return nil, fmt.Errorf("peer is not a channel")
+	}
+	return &tg.InputChannel{ChannelID: p.ID, AccessHash: p.AccessHash}, nil
+}
+
+func inputUser(p *model.Peer) (tg.InputUserClass, error) {
+	if p == nil || p.Kind != model.PeerUser {
+		return nil, fmt.Errorf("peer is not a user")
+	}
+	if p.IsSelf {
+		return &tg.InputUserSelf{}, nil
+	}
+	return &tg.InputUser{UserID: p.ID, AccessHash: p.AccessHash}, nil
+}
+
+func (c *Client) parseMessage(mc tg.MessageClass, es entitySet) *model.Message {
+	switch v := mc.(type) {
+	case *tg.Message:
+		return c.parseUserMessage(v, es)
+	case *tg.MessageService:
+		return c.parseServiceMessage(v, es)
+	default:
+		return nil
+	}
+}
+
+func (c *Client) parseUserMessage(m *tg.Message, es entitySet) *model.Message {
+	if m == nil {
+		return nil
+	}
+	peerKey := keyFromPeer(m.PeerID)
+	if peerKey == "" {
+		return nil
+	}
+	fromKey := keyFromPeer(m.FromID)
+	if fromKey == "" && m.Post {
+		fromKey = peerKey
+	}
+	msg := model.NewMessage()
+	msg.ID = m.ID
+	msg.Peer = peerKey
+	msg.From = fromKey
+	msg.Date = time.Unix(int64(m.Date), 0)
+	msg.Text = m.Message
+	msg.Out = m.Out
+	msg.Pinned = m.Pinned
+	msg.GroupedID = m.GroupedID
+	msg.State = model.StateSent
+	if m.Out {
+		msg.State = model.StateSent
+	}
+	msg.Entities = parseEntities(m.Entities)
+	if header, ok := m.ReplyTo.(*tg.MessageReplyHeader); ok {
+		msg.ReplyToID = header.ReplyToMsgID
+	}
+	if m.EditDate > 0 {
+		msg.EditDate = time.Unix(int64(m.EditDate), 0)
+	}
+	msg.Views = m.Views
+	if m.FwdFrom.FromID != nil || m.FwdFrom.FromName != "" || m.FwdFrom.SavedFromPeer != nil {
+		msg.FwdFrom = forwardName(m.FwdFrom, c, es)
+	}
+	if m.PostAuthor != "" {
+		msg.PostAuthor = m.PostAuthor
+	}
+	if m.Media != nil {
+		msg.Media = c.parseMedia(m.Media, es)
+	}
+	return msg
+}
+
+func forwardName(f tg.MessageFwdHeader, c *Client, es entitySet) string {
+	if f.FromName != "" {
+		return f.FromName
+	}
+	if f.FromID != nil {
+		if p := c.peerFromClass(f.FromID, es); p != nil {
+			return p.DisplayName()
+		}
+	}
+	if f.SavedFromName != "" {
+		return f.SavedFromName
+	}
+	return ""
+}
+
+func parseEntities(entities []tg.MessageEntityClass) []model.Entity {
+	out := make([]model.Entity, 0, len(entities))
+	for _, raw := range entities {
+		if raw == nil {
+			continue
+		}
+		offset, length := raw.GetOffset(), raw.GetLength()
+		entity := model.Entity{Offset: offset, Length: length}
+		switch v := raw.(type) {
+		case *tg.MessageEntityBold:
+			entity.Kind = model.EntityBold
+		case *tg.MessageEntityItalic:
+			entity.Kind = model.EntityItalic
+		case *tg.MessageEntityUnderline:
+			entity.Kind = model.EntityUnderline
+		case *tg.MessageEntityStrike:
+			entity.Kind = model.EntityStrike
+		case *tg.MessageEntityCode:
+			entity.Kind = model.EntityCode
+		case *tg.MessageEntityPre:
+			entity.Kind = model.EntityPre
+		case *tg.MessageEntityBlockquote:
+			entity.Kind = model.EntityBlockquote
+		case *tg.MessageEntitySpoiler:
+			entity.Kind = model.EntitySpoiler
+		case *tg.MessageEntityTextURL:
+			entity.Kind = model.EntityLink
+			entity.URL = v.URL
+		case *tg.MessageEntityURL:
+			entity.Kind = model.EntityLink
+		case *tg.MessageEntityMention:
+			entity.Kind = model.EntityMention
+		case *tg.MessageEntityHashtag:
+			entity.Kind = model.EntityHashtag
+		case *tg.MessageEntityEmail:
+			entity.Kind = model.EntityEmail
+		case *tg.MessageEntityPhone:
+			entity.Kind = model.EntityPhone
+		case *tg.MessageEntityMentionName:
+			entity.Kind = model.EntityMention
+			entity.UserID = v.UserID
+		case *tg.MessageEntityCustomEmoji:
+			entity.Kind = model.EntityCustomEmoji
+			entity.UserID = v.DocumentID
+		default:
+			continue
+		}
+		out = append(out, entity)
+	}
+	return out
+}
+
+func (c *Client) parseServiceMessage(m *tg.MessageService, es entitySet) *model.Message {
+	if m == nil {
+		return nil
+	}
+	peerKey := keyFromPeer(m.PeerID)
+	if peerKey == "" {
+		return nil
+	}
+	msg := model.NewMessage()
+	msg.ID = m.ID
+	msg.Peer = peerKey
+	msg.From = keyFromPeer(m.FromID)
+	msg.Date = time.Unix(int64(m.Date), 0)
+	msg.Out = m.Out
+	msg.Service = true
+	msg.State = model.StateSent
+	msg.ServiceText = serviceText(m.Action, c, es)
+	return msg
+}
+
+func serviceText(action tg.MessageActionClass, c *Client, es entitySet) string {
+	name := func(id int64) string {
+		if p := c.peerRef(model.UserKey(id), es); p != nil && p.Title != "" {
+			return p.Title
+		}
+		return "a user"
+	}
+	switch v := action.(type) {
+	case *tg.MessageActionChatCreate:
+		return "created the group " + v.Title
+	case *tg.MessageActionChannelCreate:
+		return "created the channel " + v.Title
+	case *tg.MessageActionChatEditTitle:
+		return "changed the group name to " + v.Title
+	case *tg.MessageActionChatAddUser:
+		if len(v.Users) == 1 {
+			return "added " + name(v.Users[0])
+		}
+		return "added members"
+	case *tg.MessageActionChatDeleteUser:
+		return "removed " + name(v.UserID)
+	case *tg.MessageActionChatJoinedByLink:
+		return "joined the group"
+	case *tg.MessageActionPinMessage:
+		return "pinned a message"
+	case *tg.MessageActionHistoryClear:
+		return "cleared the history"
+	case *tg.MessageActionSetMessagesTTL:
+		return fmt.Sprintf("set messages to auto-delete after %d seconds", v.Period)
+	case *tg.MessageActionChatEditPhoto, *tg.MessageActionChatDeletePhoto:
+		return "changed the group photo"
+	case *tg.MessageActionPhoneCall:
+		return "phone call"
+	case *tg.MessageActionGroupCall:
+		return "started a group call"
+	case *tg.MessageActionGroupCallScheduled:
+		return "scheduled a group call"
+	default:
+		return "Service message"
+	}
+}
+
+func (c *Client) parseMedia(media tg.MessageMediaClass, es entitySet) model.Media {
+	switch v := media.(type) {
+	case *tg.MessageMediaPhoto:
+		photo, ok := v.Photo.AsNotEmpty()
+		if !ok {
+			return model.Media{Kind: model.MediaPhoto}
+		}
+		w, h, thumb := photoSize(photo.Sizes)
+		loc := model.MediaLocation{
+			Kind:          model.LocationPhoto,
+			PhotoID:       photo.ID,
+			AccessHash:    photo.AccessHash,
+			FileReference: append([]byte(nil), photo.FileReference...),
+			ThumbSize:     thumb,
+			DCID:          photo.DCID,
+		}
+		return model.Media{Kind: model.MediaPhoto, Location: loc, Width: w, Height: h}
+	case *tg.MessageMediaDocument:
+		doc, ok := v.Document.AsNotEmpty()
+		if !ok {
+			return model.Media{Kind: model.MediaFile}
+		}
+		m := model.Media{
+			Kind:     mediaKind(doc, v),
+			FileName: fileName(doc),
+			MimeType: doc.MimeType,
+			Size:     doc.Size,
+			Location: model.MediaLocation{
+				Kind:          model.LocationDocument,
+				AccessHash:    doc.AccessHash,
+				FileReference: append([]byte(nil), doc.FileReference...),
+				DCID:          doc.DCID,
+			},
+		}
+		m.Location.PhotoID = doc.ID
+		if w, h, thumb := documentThumb(doc.Thumbs); thumb != "" {
+			m.Thumb = model.MediaLocation{
+				Kind:          model.LocationDocument,
+				PhotoID:       doc.ID,
+				AccessHash:    doc.AccessHash,
+				FileReference: append([]byte(nil), doc.FileReference...),
+				ThumbSize:     thumb,
+				DCID:          doc.DCID,
+			}
+			m.Width, m.Height = w, h
+		}
+		for _, attr := range doc.Attributes {
+			switch a := attr.(type) {
+			case *tg.DocumentAttributeFilename:
+				m.FileName = a.FileName
+			case *tg.DocumentAttributeImageSize:
+				if m.Width == 0 {
+					m.Width, m.Height = a.W, a.H
+				}
+			case *tg.DocumentAttributeVideo:
+				m.Duration = int(a.Duration)
+				if m.Width == 0 {
+					m.Width, m.Height = a.W, a.H
+				}
+			case *tg.DocumentAttributeAudio:
+				m.Duration = a.Duration
+				m.Title = a.Title
+				if a.Performer != "" {
+					m.Title = strings.TrimSpace(a.Title + " — " + a.Performer)
+				}
+			case *tg.DocumentAttributeSticker:
+				m.Kind = model.MediaSticker
+			}
+		}
+		return m
+	case *tg.MessageMediaWebPage:
+		page, ok := v.Webpage.(*tg.WebPage)
+		if !ok {
+			return model.Media{Kind: model.MediaWebPage}
+		}
+		return model.Media{
+			Kind:        model.MediaWebPage,
+			Title:       page.Title,
+			Description: page.Description,
+			SiteName:    page.SiteName,
+		}
+	case *tg.MessageMediaEmpty:
+		return model.Media{}
+	case *tg.MessageMediaUnsupported:
+		return model.Media{Kind: model.MediaUnsupported}
+	case *tg.MessageMediaGeo, *tg.MessageMediaVenue, *tg.MessageMediaContact, *tg.MessageMediaPoll:
+		return model.Media{Kind: model.MediaUnsupported}
+	default:
+		return model.Media{Kind: model.MediaUnsupported}
+	}
+}
+
+func mediaKind(doc *tg.Document, media *tg.MessageMediaDocument) model.MediaKind {
+	if media != nil {
+		if media.Voice {
+			return model.MediaVoice
+		}
+		if media.Video || media.Round {
+			return model.MediaVideo
+		}
+	}
+	for _, attr := range doc.Attributes {
+		switch a := attr.(type) {
+		case *tg.DocumentAttributeSticker:
+			return model.MediaSticker
+		case *tg.DocumentAttributeVideo:
+			return model.MediaVideo
+		case *tg.DocumentAttributeAudio:
+			if a.Voice {
+				return model.MediaVoice
+			}
+			return model.MediaAudio
+		}
+	}
+	if strings.HasPrefix(doc.MimeType, "image/") {
+		return model.MediaFile
+	}
+	if strings.HasPrefix(doc.MimeType, "audio/") {
+		return model.MediaAudio
+	}
+	if strings.HasPrefix(doc.MimeType, "video/") {
+		return model.MediaVideo
+	}
+	return model.MediaFile
+}
+
+func fileName(doc *tg.Document) string {
+	for _, attr := range doc.Attributes {
+		if a, ok := attr.(*tg.DocumentAttributeFilename); ok {
+			return a.FileName
+		}
+	}
+	return ""
+}
+
+func photoSize(sizes []tg.PhotoSizeClass) (w, h int, thumb string) {
+	best := -1
+	for _, size := range sizes {
+		var sw, sh int
+		var st string
+		switch v := size.(type) {
+		case *tg.PhotoSize:
+			sw, sh, st = v.W, v.H, v.Type
+		case *tg.PhotoSizeProgressive:
+			sw, sh, st = v.W, v.H, v.Type
+		case *tg.PhotoCachedSize:
+			sw, sh, st = v.W, v.H, v.Type
+		case *tg.PhotoStrippedSize:
+			continue
+		default:
+			continue
+		}
+		area := sw * sh
+		if area > best && sw <= 1280 && sh <= 1280 {
+			best, w, h, thumb = area, sw, sh, st
+		}
+	}
+	if best < 0 {
+		for _, size := range sizes {
+			if v, ok := size.(*tg.PhotoSize); ok {
+				return v.W, v.H, v.Type
+			}
+		}
+	}
+	return w, h, thumb
+}
+
+func documentThumb(thumbs []tg.PhotoSizeClass) (w, h int, size string) {
+	best := -1
+	for _, thumb := range thumbs {
+		var sw, sh int
+		var st string
+		switch v := thumb.(type) {
+		case *tg.PhotoSize:
+			sw, sh, st = v.W, v.H, v.Type
+		case *tg.PhotoSizeProgressive:
+			sw, sh, st = v.W, v.H, v.Type
+		case *tg.PhotoCachedSize:
+			sw, sh, st = v.W, v.H, v.Type
+		case *tg.PhotoStrippedSize:
+			continue
+		default:
+			continue
+		}
+		area := sw * sh
+		if area > best && sw <= 800 && sh <= 800 {
+			best, w, h, size = area, sw, sh, st
+		}
+	}
+	return w, h, size
+}

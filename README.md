@@ -1,2 +1,152 @@
-# graem
-Telegram desktop implement by MyGo.
+# Graem
+
+**Græm** is a Telegram desktop client written in Go, with a native UI drawn by
+[MyGo](https://github.com/egoist/mygo) and the Telegram API implemented by
+[gotd/td](https://github.com/gotd/td). Its layout, palette and interaction
+follow Telegram Desktop (`tdesktop`) as a reference; no tdesktop source or assets
+are copied.
+
+This is milestone **M1**: a usable core client, not a full tdesktop replacement.
+
+## What works in M1
+
+- QR login (scan with a phone) and phone login with code, two-step password and
+  sign-up; the session is reused on the next launch.
+- Chat list with avatars, unread counters, pinning, mute, online dots, local
+  search, context menus and selection.
+- Chat view with date separators, unread divider, message grouping, incoming and
+  outgoing bubbles, sender names in groups, reply headers, service messages,
+  timestamps and read ticks.
+- Sending text (Enter sends, Shift+Enter adds a line), optimistic pending
+  messages, replies, editing, deleting, copying and pinning messages.
+- Real-time updates: new/edit/delete, read receipts, typing and online status,
+  dialog pinning.
+- Media: profile photos, photo messages, file cards, static sticker thumbnails,
+  file downloads and attachment uploads.
+- Automatic system proxy detection (environment, GNOME, macOS and Windows
+  settings; SOCKS5, HTTP and HTTPS proxies), with a tdesktop-style connection
+  type dialog in Settings > Advanced.
+- Light, dark and system themes using the classic tdesktop palette.
+- Info panel, settings (account, notifications, theme, language, data paths,
+  about, logout), desktop notifications and unread badge.
+- Custom transparent title bar with a compact app menu on the left, keyboard shortcuts and remembered window geometry.
+- zap logging to a rotating file and the console.
+
+Everything else is deliberately left for later milestones; see
+[docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Requirements
+
+- Go **1.27.3** or newer (MyGo 1.0.0-beta.13 requires it).
+- [just](https://github.com/casey/just).
+- A display with GPU support for the native UI (Linux, macOS or Windows).
+- Your own Telegram `api_id` and `api_hash` from
+  [my.telegram.org/apps](https://my.telegram.org/apps). Graem never embeds
+  official client credentials.
+
+## Configure
+
+Credentials are read from the environment or from
+`$XDG_CONFIG_HOME/graem/config.json` (default `~/.config/graem/config.json`):
+
+```json
+{
+  "api_id": 123456,
+  "api_hash": "0123456789abcdef0123456789abcdef",
+  "theme": "system",
+  "language": "",
+  "notifications": true,
+  "send_on_enter": true,
+  "proxy_mode": "system",
+  "log_level": "info"
+}
+```
+
+Environment variables override the file:
+
+```sh
+export GRAEM_API_ID=123456
+export GRAEM_API_HASH=0123456789abcdef0123456789abcdef
+```
+
+Other variables: `GRAEM_DATA_DIR`, `GRAEM_CACHE_DIR`, `GRAEM_SESSION`
+(session file path), `GRAEM_PROXY_MODE` (`system` or `disabled`) and
+`GRAEM_LOG_LEVEL`.
+
+The API values supplied through the environment are not written back when
+settings are saved.
+
+## Build and run
+
+```sh
+just build            # bin/graem
+just run              # go run .
+just check            # gofmt check + vet + tests + build
+just logs             # tail the log file
+```
+
+If no credentials are configured, Graem opens a page explaining where to put
+them; fix the environment or the config file and press **Retry**.
+
+## Files
+
+- Session: `~/.config/graem/session.json` (mode `0600`; contains the Telegram
+  auth key).
+- Updates state: `~/.config/graem/updates.json`.
+- Logs: `~/.config/graem/logs/graem.log` (rotated, 10 MB × 5, 14 days).
+- Media cache: `~/.cache/graem/media`.
+- Downloads: `~/.config/graem/downloads`.
+
+`GRAEM_DATA_DIR` and `GRAEM_CACHE_DIR` move the first four groups.
+
+## Shortcuts
+
+| Shortcut | Action |
+|---|---|
+| Enter / Shift+Enter | Send / new line |
+| Ctrl+F | Focus search |
+| Ctrl+, | Settings |
+| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous chat |
+| Ctrl+Q | Quit |
+| Esc | Close info/settings or leave a narrow chat |
+
+## Architecture
+
+- `internal/tg` — gotd client, QR and phone authentication state machine,
+  updates manager, dialogs/history/send/media RPCs.
+- `internal/model` — the main-thread session registry: peers, dialogs,
+  histories, messages, message grouping and date/unread rows.
+- `internal/ui` — the MyGo native views: root, auth, chat list, chat, message
+  bubbles, composer, info panel and settings.
+- `internal/media` — disk cache and bitmap loading for avatars, photos and file
+  thumbnails.
+- `internal/app` — window, menu, notifications, badge and wiring of the UI to
+  the Telegram client.
+- `internal/theme`, `internal/i18n`, `internal/config`, `internal/logging` —
+  tdesktop palette/metrics, English/Chinese strings, settings and zap.
+
+All UI and model mutation runs on the main thread; network work runs in gotd
+goroutines and posts results back with `Window.Update`. See
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the details.
+
+## Known limitations
+
+- M1 targets one account and a core chat experience. Folders, forums/topics,
+  global search, contacts management, voice/video calls, stories, polls, bots,
+  mini apps, payments, animated stickers, media viewer and many menus are not
+  implemented yet.
+- The session file is not encrypted; protect the account's config directory.
+- System proxy detection covers environment variables and the GNOME, macOS and
+  Windows settings; PAC/automatic configuration scripts and manually entered
+  proxies are not implemented yet. A network that cannot reach Telegram keeps
+  Graem on the connecting screen.
+- Message tails and some fine tdesktop layout details are simplified in M1.
+- Attachments are uploaded as photos or plain documents; captions are supported,
+  but albums and media editing are not.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).
+
+Telegram Desktop and gotd are separate projects under their own licenses. Graem
+uses tdesktop only as a behavioral and visual reference.

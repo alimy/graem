@@ -1,0 +1,1373 @@
+package appui
+
+import (
+	"context"
+	"fmt"
+	"image"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	xdraw "golang.org/x/image/draw"
+
+	"github.com/alimy/graem/internal/config"
+	"github.com/alimy/graem/internal/i18n"
+	"github.com/alimy/graem/internal/media"
+	"github.com/alimy/graem/internal/model"
+	graemtg "github.com/alimy/graem/internal/tg"
+	"github.com/alimy/graem/internal/theme"
+)
+
+type Screen uint8
+
+const (
+	ScreenAuth Screen = iota
+	ScreenMain
+)
+
+type Service interface {
+	StartQR()
+	UsePhone()
+	SendCode(phone string)
+	SubmitCode(code string)
+	SubmitPassword(password string)
+	SubmitSignUp(first, last string)
+	Logout()
+
+	LoadDialogs()
+	LoadHistory(peer *model.Peer, offsetID, limit int)
+	SendText(peer *model.Peer, text string, replyTo int) int64
+	SendFile(peer *model.Peer, path, caption string, replyTo int)
+	EditMessage(peer *model.Peer, id int, text string)
+	DeleteMessages(peer *model.Peer, ids []int)
+	PinMessage(peer *model.Peer, id int, unpin bool)
+	ReadHistory(peer *model.Peer, maxID int)
+	SetTyping(peer *model.Peer)
+	SetMuted(peer *model.Peer, muted bool)
+	PinDialog(peer *model.Peer, pinned bool)
+	DeleteChat(peer *model.Peer, clear bool)
+	ClearHistory(peer *model.Peer)
+	GetFullPeer(peer *model.Peer)
+
+	Download(ctx context.Context, loc model.MediaLocation) ([]byte, error)
+	AvatarLocation(peer *model.Peer) (model.MediaLocation, bool)
+	SetProxyMode(mode string)
+	ProxyStatus() (mode, detail string, detected bool)
+	DetectSystemProxy() (detail string, detected bool)
+	IsReady() bool
+	Self() *model.Peer
+}
+
+type Hooks struct {
+	Notify       func(peer *model.Peer, text string)
+	Badge        func(unread int)
+	ReloadConfig func() error
+	SaveConfig   func() error
+	IsActive     func() bool
+}
+
+type App struct {
+	cfg     *config.Config
+	paths   config.Paths
+	service Service
+	hooks   Hooks
+
+	reg   *model.Registry
+	media *media.Store
+	ctx   *ui.Context
+	bar   ui.Reader[ui.TitleBar]
+
+	screen     *ui.Signal[Screen]
+	configured *ui.Signal[bool]
+	auth       *ui.Signal[graemtg.AuthState]
+	qrImage    *ui.Signal[*ui.Bitmap]
+	qrExpires  *ui.Signal[time.Time]
+	qrError    *ui.Signal[string]
+
+	selected       *ui.Signal[string]
+	query          *ui.Signal[string]
+	draft          *ui.Signal[string]
+	replyTo        *ui.Signal[*model.Message]
+	editing        *ui.Signal[*model.Message]
+	infoOpen       *ui.Signal[bool]
+	settingsOpen   *ui.Signal[bool]
+	settingsPage   *ui.Signal[string]
+	narrowChat     *ui.Signal[bool]
+	tick           *ui.Signal[int]
+	uploading      *ui.Signal[bool]
+	ready          *ui.Signal[bool]
+	emojiOpen      *ui.Signal[bool]
+	dialogsLoading *ui.Signal[bool]
+	connectSlow    *ui.Signal[bool]
+	proxyOpen      *ui.Signal[bool]
+	proxyMode      *ui.Signal[string]
+	proxyDetail    *ui.Signal[string]
+	proxyDetected  *ui.Signal[bool]
+
+	themeMode     *ui.Signal[string]
+	language      *ui.Signal[string]
+	notifications *ui.Signal[bool]
+	sendOnEnter   *ui.Signal[bool]
+
+	searchEl     ui.Element
+	composer     ui.Element
+	composerArea *ui.TextAreaElement
+	msgList      *ui.ListElement[model.ChatRow, string]
+
+	drafts   map[model.PeerKey]string
+	msgPeer  map[int]model.PeerKey
+	authForm *authForm
+}
+
+func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *App {
+	return &App{
+		cfg:            cfg,
+		paths:          paths,
+		service:        service,
+		hooks:          hooks,
+		reg:            model.NewRegistry(),
+		screen:         ui.NewSignal(ScreenAuth),
+		configured:     ui.NewSignal(cfg.Configured()),
+		auth:           ui.NewSignal(graemtg.AuthState{Step: graemtg.StepWelcome}),
+		qrImage:        ui.NewSignalFunc[*ui.Bitmap](nil, nil),
+		qrExpires:      ui.NewSignal(time.Time{}),
+		qrError:        ui.NewSignal(""),
+		selected:       ui.NewSignal(""),
+		query:          ui.NewSignal(""),
+		draft:          ui.NewSignal(""),
+		replyTo:        ui.NewSignalFunc[*model.Message](nil, nil),
+		editing:        ui.NewSignalFunc[*model.Message](nil, nil),
+		infoOpen:       ui.NewSignal(false),
+		settingsOpen:   ui.NewSignal(false),
+		settingsPage:   ui.NewSignal("account"),
+		narrowChat:     ui.NewSignal(false),
+		tick:           ui.NewSignal(0),
+		uploading:      ui.NewSignal(false),
+		ready:          ui.NewSignal(false),
+		emojiOpen:      ui.NewSignal(false),
+		dialogsLoading: ui.NewSignal(true),
+		connectSlow:    ui.NewSignal(false),
+		proxyOpen:      ui.NewSignal(false),
+		proxyMode:      ui.NewSignal(cfg.ProxyMode),
+		proxyDetail:    ui.NewSignal(""),
+		proxyDetected:  ui.NewSignal(false),
+		themeMode:      ui.NewSignal(cfg.Theme),
+		language:       ui.NewSignal(string(i18n.Resolve(cfg.Language))),
+		notifications:  ui.NewSignal(cfg.Notifications),
+		sendOnEnter:    ui.NewSignal(cfg.SendOnEnter),
+		drafts:         map[model.PeerKey]string{},
+		msgPeer:        map[int]model.PeerKey{},
+		authForm:       newAuthForm(),
+	}
+}
+
+func (a *App) View() {
+	c := ui.Current()
+	a.ctx = c
+	i18n.SetLang(i18n.Resolve(a.cfg.Language))
+	theme.Apply(c, a.cfg.Theme)
+	if a.media == nil {
+		a.media = media.New(a.paths.MediaDir, a.service, c.Post)
+	}
+	c.Root().Style(s.Background(theme.WindowBG))
+	a.bar = c.TitleBar()
+	a.refreshProxyInfo()
+	a.startTicker()
+	a.registerShortcuts()
+	active := c.WindowActive()
+	ui.Watch(func() bool { return active.Get() }, func(on, prev bool) {
+		if on && !prev {
+			a.markActiveChatRead()
+		}
+	})
+	c.After(12*time.Second, func() {
+		if !a.ready.Get() {
+			a.connectSlow.Set(true)
+		}
+	})
+
+	ui.ZStack().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		ui.Show(func() bool { return !a.configured.Get() }, a.configView, func() {
+			ui.Show(func() bool { return a.screen.Get() == ScreenMain }, a.mainView, a.authView)
+		})
+		a.titleBar()
+	})
+	a.proxyDialog()
+}
+
+func (a *App) titleBarBottom() float32 {
+	if a.bar == nil {
+		return 38
+	}
+	if b := a.bar.Get(); b.Bottom > 0 {
+		return b.Bottom
+	}
+	return 38
+}
+
+func (a *App) titleBar() {
+	bar := a.bar
+	ui.Row().DragWindow().Style(s.Dynamic(func() s.Attr {
+		b := bar.Get()
+		h := b.Height
+		if h <= 0 {
+			h = 38
+		}
+		right := b.Right
+		if b.ControlsRight > right {
+			right = b.ControlsRight
+		}
+		return s.Of(
+			s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0),
+			s.Height(h),
+			s.Padding(0, right+8, 0, b.Left+12),
+			s.Align(s.Center), s.Gap(6),
+			s.Background(s.Transparent),
+		)
+	})).Children(func() {
+		a.menuIconButton(iconMenu, 28, func(m *ui.Menu) {
+			a.buildMainMenu(m)
+		})
+		ui.Text("Græm").Style(
+			s.FontSize(12),
+			s.FontWeight(s.Semibold),
+			s.TextColor(theme.TextMuted),
+		)
+		ui.Box().Style(s.Grow(1))
+	})
+}
+
+func (a *App) buildMainMenu(m *ui.Menu) {
+	m.Item(i18n.T("proxy.settings")).OnClick(a.openProxySettings)
+	if a.ready.Get() {
+		m.Item(i18n.T("menu.settings")).OnClick(a.openSettings)
+		m.Item(i18n.T("menu.info")).OnClick(a.toggleInfoPanel)
+	}
+	m.Submenu(i18n.T("menu.theme"), func(m *ui.Menu) {
+		m.Item(i18n.T("settings.theme.system")).Radio(a.cfg.Theme == "system").OnClick(func() { a.setTheme("system") })
+		m.Item(i18n.T("settings.theme.light")).Radio(a.cfg.Theme == "light").OnClick(func() { a.setTheme("light") })
+		m.Item(i18n.T("settings.theme.dark")).Radio(a.cfg.Theme == "dark").OnClick(func() { a.setTheme("dark") })
+	})
+	m.Separator()
+	m.Item(i18n.T("menu.about")).OnClick(func() {
+		a.toast("Graem " + config.Version)
+	})
+	if a.ready.Get() {
+		m.Item(i18n.T("menu.logout")).OnClick(a.logout)
+	}
+	m.Item(i18n.T("menu.quit")).OnClick(func() { mygo.App.Quit() })
+}
+
+func (a *App) startTicker() {
+	var tick func()
+	tick = func() {
+		a.ctx.After(5*time.Second, func() {
+			a.tick.Update(func(v int) int { return v + 1 })
+			tick()
+		})
+	}
+	tick()
+}
+
+func (a *App) registerShortcuts() {
+	ui.Shortcut(ui.Ctrl, ui.KeyF, a.focusSearch)
+	ui.Shortcut(ui.Ctrl, ui.KeyComma, a.openSettings)
+	ui.Shortcut(ui.Ctrl, ui.KeyTab, func() { a.switchChat(1) })
+	ui.Shortcut(ui.Ctrl|ui.Shift, ui.KeyTab, func() { a.switchChat(-1) })
+	ui.Shortcut(ui.Ctrl, ui.KeyQ, func() { mygo.App.Quit() })
+	ui.Shortcut(0, ui.KeyEscape, func() {
+		switch {
+		case a.infoOpen.Get():
+			a.infoOpen.Set(false)
+		case a.settingsOpen.Get():
+			a.closeSettings()
+		case a.isNarrow() && a.narrowChat.Get():
+			a.closeChat()
+		}
+	})
+}
+
+func (a *App) mainView() {
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
+		ui.Show(func() bool {
+			return !a.settingsOpen.Get() && (!a.isNarrow() || !a.narrowChat.Get())
+		}, func() {
+			a.sidebar()
+		})
+		ui.Show(func() bool { return !a.isNarrow() || a.narrowChat.Get() }, func() {
+			ui.Box().Style(
+				s.Grow(1), s.Height(s.Fill), s.MinWidth(0),
+				s.PaddingTop(func() float32 { return a.titleBarBottom() }),
+			).Children(func() {
+				ui.Show(func() bool { return a.settingsOpen.Get() }, func() {
+					a.settingsView()
+				}, func() {
+					a.chatWithInfo()
+				})
+			})
+		})
+	})
+}
+
+func (a *App) wideInfo() bool {
+	return a.ctx.Size().Get().Width >= 1000
+}
+
+func (a *App) chatWithInfo() {
+	ui.Show(func() bool { return a.infoOpen.Get() && !a.wideInfo() }, func() {
+		a.infoView()
+	}, func() {
+		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
+			ui.Box().Style(s.Grow(1), s.Height(s.Fill), s.MinWidth(0)).Children(func() {
+				a.chatArea()
+			})
+			ui.Show(func() bool { return a.infoOpen.Get() && a.wideInfo() }, func() {
+				ui.Box().Style(s.Width(theme.InfoWidth), s.Height(s.Fill), s.NoShrink(true)).Children(func() {
+					a.infoView()
+				})
+			})
+		})
+	})
+}
+
+func (a *App) isNarrow() bool {
+	return a.ctx.Size().Get().Width < 640
+}
+
+func (a *App) openChat(key model.PeerKey) {
+	if key == "" {
+		return
+	}
+	peer := a.reg.Peer(key)
+	if peer == nil {
+		return
+	}
+	prev := a.selected.Peek()
+	if prev != "" && prev != string(key) {
+		a.drafts[model.PeerKey(prev)] = a.draft.Peek()
+	}
+	a.selected.Set(string(key))
+	a.narrowChat.Set(true)
+	a.replyTo.Set(nil)
+	a.editing.Set(nil)
+	a.draft.Set(a.drafts[key])
+	if d := a.reg.Dialog(key); d != nil {
+		d.Draft = a.drafts[key]
+		d.Touch()
+	}
+	h := a.reg.EnsureHistory(key)
+	if h != nil && !h.Loading && !h.Primed {
+		h.Loading = true
+		h.Rebuild()
+		a.service.LoadHistory(peer, 0, 50)
+	}
+	a.service.GetFullPeer(peer)
+	if d := a.reg.Dialog(key); d != nil && d.TopMessageID > 0 {
+		a.reg.MarkReadInbox(key, d.TopMessageID, 0)
+		a.service.ReadHistory(peer, d.TopMessageID)
+		a.updateBadge()
+	}
+	if a.ctx != nil {
+		a.ctx.After(60*time.Millisecond, a.focusComposer)
+	}
+}
+
+func (a *App) closeChat() {
+	a.narrowChat.Set(false)
+}
+
+func (a *App) focusComposer() {
+	if a.composer.Valid() {
+		a.composer.Focus()
+	}
+}
+
+func (a *App) focusSearch() {
+	if a.searchEl.Valid() {
+		a.searchEl.Focus()
+	}
+}
+
+func (a *App) openSettings() {
+	if !a.ready.Get() {
+		return
+	}
+	a.settingsOpen.Set(true)
+	a.infoOpen.Set(false)
+	a.narrowChat.Set(true)
+}
+
+func (a *App) closeSettings() {
+	a.settingsOpen.Set(false)
+}
+
+func (a *App) toggleInfoPanel() {
+	if a.selected.Peek() == "" {
+		return
+	}
+	a.infoOpen.Update(func(open bool) bool { return !open })
+}
+
+func (a *App) switchChat(delta int) {
+	dialogs := a.reg.Dialogs
+	if len(dialogs) == 0 {
+		return
+	}
+	cur := -1
+	key := a.selected.Peek()
+	for i, d := range dialogs {
+		if string(d.Peer.Key) == key {
+			cur = i
+			break
+		}
+	}
+	next := 0
+	if cur >= 0 {
+		next = (cur + delta + len(dialogs)) % len(dialogs)
+	}
+	a.openChat(dialogs[next].Peer.Key)
+}
+
+func (a *App) selectedPeer() *model.Peer {
+	key := a.selected.Peek()
+	if key == "" {
+		return nil
+	}
+	return a.reg.Peer(model.PeerKey(key))
+}
+
+func (a *App) selectedDialog() *model.Dialog {
+	key := a.selected.Peek()
+	if key == "" {
+		return nil
+	}
+	return a.reg.Dialog(model.PeerKey(key))
+}
+
+func (a *App) currentHistory() *model.History {
+	key := a.selected.Peek()
+	if key == "" {
+		return nil
+	}
+	return a.reg.Histories[model.PeerKey(key)]
+}
+
+func (a *App) scrollToEnd() {
+	list := a.msgList
+	if list == nil {
+		return
+	}
+	if a.ctx == nil {
+		return
+	}
+	a.ctx.After(30*time.Millisecond, func() {
+		if list.Valid() {
+			list.ScrollToEnd()
+		}
+	})
+}
+
+func (a *App) loadOlder() {
+	peer := a.selectedPeer()
+	h := a.currentHistory()
+	if peer == nil || h == nil || h.Loading || h.LoadedAll || len(h.Messages) == 0 {
+		return
+	}
+	offset := 0
+	for _, m := range h.Messages {
+		if m.ID > 0 {
+			offset = m.ID
+			break
+		}
+	}
+	if offset == 0 {
+		return
+	}
+	h.Loading = true
+	h.Rebuild()
+	a.service.LoadHistory(peer, offset, 50)
+}
+
+func (a *App) send() {
+	peer := a.selectedPeer()
+	if peer == nil {
+		return
+	}
+	if !a.service.IsReady() {
+		a.toast(i18n.T("auth.connecting"))
+		return
+	}
+	text := strings.TrimSpace(a.draft.Peek())
+	if text == "" {
+		return
+	}
+	if m := a.editing.Peek(); m != nil {
+		a.service.EditMessage(peer, m.ID, text)
+		m.Text = text
+		m.EditDate = time.Now()
+		m.Touch()
+		if h := a.currentHistory(); h != nil {
+			h.Rebuild()
+		}
+		a.editing.Set(nil)
+		a.draft.Set("")
+		delete(a.drafts, peer.Key)
+		return
+	}
+	reply := 0
+	if m := a.replyTo.Peek(); m != nil {
+		reply = m.ID
+	}
+	id := a.service.SendText(peer, text, reply)
+	pending := model.NewMessage()
+	pending.ID = -int(id)
+	pending.RandomID = id
+	pending.Peer = peer.Key
+	if self := a.self(); self != nil {
+		pending.From = self.Key
+	}
+	pending.Date = time.Now()
+	pending.Text = text
+	pending.Out = true
+	pending.ReplyToID = reply
+	pending.State = model.StatePending
+	a.reg.AddMessage(pending, true)
+	a.msgPeer[pending.ID] = peer.Key
+	a.draft.Set("")
+	a.replyTo.Set(nil)
+	delete(a.drafts, peer.Key)
+	if d := a.reg.Dialog(peer.Key); d != nil {
+		d.Draft = ""
+		d.Touch()
+	}
+	a.scrollToEnd()
+	a.updateBadge()
+}
+
+func (a *App) self() *model.Peer {
+	if a.reg.Self != nil {
+		return a.reg.Self
+	}
+	return a.service.Self()
+}
+
+func (a *App) replyToMessage(m *model.Message) {
+	if m == nil {
+		return
+	}
+	a.replyTo.Set(m)
+	a.editing.Set(nil)
+	a.focusComposer()
+}
+
+func (a *App) editMessage(m *model.Message) {
+	if m == nil || !m.Out || m.State == model.StatePending || m.State == model.StateFailed {
+		return
+	}
+	a.editing.Set(m)
+	a.replyTo.Set(nil)
+	a.draft.Set(m.Text)
+	a.focusComposer()
+}
+
+func (a *App) cancelComposerMode() {
+	a.replyTo.Set(nil)
+	a.editing.Set(nil)
+}
+
+func (a *App) copyMessage(m *model.Message) {
+	if m == nil || m.Text == "" {
+		return
+	}
+	a.ctx.WriteClipboard(m.Text)
+	a.toast(i18n.T("chat.copied"))
+}
+
+func (a *App) deleteMessage(m *model.Message) {
+	peer := a.selectedPeer()
+	if peer == nil || m == nil {
+		return
+	}
+	if m.ID < 0 {
+		a.reg.RemoveMessages(peer.Key, []int{m.ID})
+		delete(a.msgPeer, m.ID)
+		a.updateBadge()
+		return
+	}
+	a.confirm(i18n.T("chat.confirmDelete"), i18n.T("chat.confirmDeleteDetail"), func() {
+		a.service.DeleteMessages(peer, []int{m.ID})
+		a.reg.RemoveMessages(peer.Key, []int{m.ID})
+		delete(a.msgPeer, m.ID)
+		a.updateBadge()
+	})
+}
+
+func (a *App) pinMessage(m *model.Message) {
+	peer := a.selectedPeer()
+	if peer == nil || m == nil || m.ID <= 0 {
+		return
+	}
+	unpin := m.Pinned
+	a.service.PinMessage(peer, m.ID, unpin)
+	m.Pinned = !unpin
+	m.Touch()
+	if h := a.reg.Histories[m.Peer]; h != nil {
+		h.Rebuild()
+	}
+}
+
+func (a *App) attach() {
+	peer := a.selectedPeer()
+	if peer == nil {
+		return
+	}
+	ctx := a.ctx
+	caption := strings.TrimSpace(a.draft.Peek())
+	reply := 0
+	if m := a.replyTo.Peek(); m != nil {
+		reply = m.ID
+	}
+	go func() {
+		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+			Title:    i18n.T("chat.attach"),
+			Multiple: true,
+		})
+		if err != nil || len(paths) == 0 {
+			return
+		}
+		ctx.Post(func() {
+			current := a.selectedPeer()
+			if current == nil {
+				return
+			}
+			for _, path := range paths {
+				a.service.SendFile(current, path, caption, reply)
+			}
+			a.uploading.Set(true)
+			a.toast(i18n.T("chat.uploading"))
+			a.draft.Set("")
+			a.replyTo.Set(nil)
+			if d := a.reg.Dialog(current.Key); d != nil {
+				d.Draft = ""
+				d.Touch()
+			}
+			a.ctx.After(2*time.Second, func() { a.uploading.Set(false) })
+		})
+	}()
+}
+
+func (a *App) confirm(title, detail string, action func()) {
+	a.confirmAction(title, detail, i18n.T("common.delete"), action)
+}
+
+func (a *App) confirmAction(title, detail, label string, action func()) {
+	ctx := a.ctx
+	go func() {
+		res, err := mygo.Dialog.Message(mygo.MessageOptions{
+			Type:               mygo.MessageWarning,
+			Message:            title,
+			Detail:             detail,
+			Buttons:            []string{i18n.T("common.cancel"), label},
+			DefaultButton:      0,
+			CancelButton:       0,
+			DestructiveButtons: []int{1},
+		})
+		if err == nil && res.Button == 1 {
+			ctx.Post(action)
+		}
+	}()
+}
+
+func (a *App) toast(msg string) {
+	if a.ctx != nil && msg != "" {
+		a.ctx.Toast(msg)
+	}
+}
+
+func (a *App) updateBadge() {
+	a.reg.SortDialogs()
+	if a.hooks.Badge != nil {
+		a.hooks.Badge(a.reg.Unread)
+	}
+}
+
+func (a *App) setTheme(mode string) {
+	switch mode {
+	case "light", "dark", "system":
+	default:
+		mode = "system"
+	}
+	a.cfg.Theme = mode
+	a.themeMode.Set(mode)
+	if a.ctx != nil {
+		theme.Apply(a.ctx, mode)
+	}
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+}
+
+func (a *App) setLanguage(lang string) {
+	a.cfg.Language = lang
+	a.language.Set(lang)
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+	a.toast("Language changed. Restart Græm to apply.")
+}
+
+func (a *App) setNotifications(on bool) {
+	a.cfg.Notifications = on
+	a.notifications.Set(on)
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+}
+
+func (a *App) setSendOnEnter(on bool) {
+	a.cfg.SendOnEnter = on
+	a.sendOnEnter.Set(on)
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+}
+
+func (a *App) logout() {
+	a.confirmAction(i18n.T("settings.logoutConfirm"), i18n.T("settings.logoutDetail"), i18n.T("settings.logout"), func() {
+		a.service.Logout()
+	})
+}
+
+func (a *App) retryConfig() {
+	if a.hooks.ReloadConfig == nil {
+		return
+	}
+	if err := a.hooks.ReloadConfig(); err != nil {
+		a.toast(err.Error())
+		return
+	}
+	a.configured.Set(a.cfg.Configured())
+	a.themeMode.Set(a.cfg.Theme)
+	if a.cfg.Configured() {
+		a.screen.Set(ScreenAuth)
+	}
+}
+
+func (a *App) muteDialog(d *model.Dialog) {
+	if d == nil || d.Peer == nil {
+		return
+	}
+	muted := !d.Muted
+	a.service.SetMuted(d.Peer, muted)
+	a.reg.SetMuted(d.Peer.Key, muted)
+	a.updateBadge()
+}
+
+func (a *App) pinDialog(d *model.Dialog) {
+	if d == nil || d.Peer == nil {
+		return
+	}
+	pinned := !d.Pinned
+	a.service.PinDialog(d.Peer, pinned)
+	a.reg.SetPinned(d.Peer.Key, pinned)
+}
+
+func (a *App) markActiveChatRead() {
+	d := a.selectedDialog()
+	if d == nil || d.Peer == nil || d.Unread == 0 || d.TopMessageID == 0 {
+		return
+	}
+	if a.msgList != nil && a.msgList.Valid() && !a.msgList.AtEnd() {
+		return
+	}
+	a.service.ReadHistory(d.Peer, d.TopMessageID)
+	a.reg.MarkReadInbox(d.Peer.Key, d.TopMessageID, 0)
+	a.updateBadge()
+}
+
+func (a *App) markDialogRead(d *model.Dialog) {
+	if d == nil || d.Peer == nil {
+		return
+	}
+	maxID := d.TopMessageID
+	if maxID <= 0 {
+		return
+	}
+	a.service.ReadHistory(d.Peer, maxID)
+	a.reg.MarkReadInbox(d.Peer.Key, maxID, 0)
+	a.updateBadge()
+}
+
+func (a *App) clearHistory(d *model.Dialog) {
+	if d == nil || d.Peer == nil {
+		return
+	}
+	peer := d.Peer
+	a.confirmAction(i18n.T("chats.clearConfirm"), i18n.T("chats.clearDetail"), i18n.T("common.clear"), func() {
+		a.service.ClearHistory(peer)
+		if h := a.reg.Histories[peer.Key]; h != nil {
+			h.Messages = nil
+			h.LoadedAll = false
+			h.Rebuild()
+		}
+		if dialog := a.reg.Dialog(peer.Key); dialog != nil {
+			dialog.Unread = 0
+			dialog.TopMessageID = 0
+			dialog.LastText = ""
+			dialog.LastDate = time.Time{}
+			dialog.LastKind = ""
+			dialog.Touch()
+		}
+		a.updateBadge()
+	})
+}
+
+func (a *App) deleteChat(d *model.Dialog) {
+	if d == nil || d.Peer == nil {
+		return
+	}
+	peer := d.Peer
+	a.confirm(i18n.T("chats.deleteConfirm"), i18n.T("chats.deleteDetail"), func() {
+		a.service.DeleteChat(peer, false)
+	})
+}
+
+func (a *App) searchDialogs() []*model.Dialog {
+	dialogs := a.reg.DialogsSig.Get()
+	query := strings.ToLower(strings.TrimSpace(a.query.Get()))
+	if query == "" {
+		return dialogs
+	}
+	out := make([]*model.Dialog, 0, len(dialogs))
+	for _, d := range dialogs {
+		if d.Peer == nil {
+			continue
+		}
+		if strings.Contains(strings.ToLower(d.Peer.DisplayName()), query) ||
+			strings.Contains(strings.ToLower(d.Peer.Username), query) {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+func (a *App) rememberMessagePeer(m *model.Message) {
+	if m == nil || m.ID == 0 {
+		return
+	}
+	a.msgPeer[m.ID] = m.Peer
+}
+
+func (a *App) removePeer(peer model.PeerKey) {
+	dialogs := a.reg.Dialogs[:0]
+	for _, d := range a.reg.Dialogs {
+		if d.Peer == nil || d.Peer.Key != peer {
+			dialogs = append(dialogs, d)
+		}
+	}
+	a.reg.Dialogs = dialogs
+	delete(a.reg.Histories, peer)
+	delete(a.reg.Peers, peer)
+	delete(a.drafts, peer)
+	for id, key := range a.msgPeer {
+		if key == peer {
+			delete(a.msgPeer, id)
+		}
+	}
+	if a.selected.Peek() == string(peer) {
+		a.selected.Set("")
+		a.narrowChat.Set(false)
+		a.infoOpen.Set(false)
+	}
+	a.reg.SortDialogs()
+	a.updateBadge()
+}
+
+func (a *App) OnAuth(state graemtg.AuthState) {
+	if a.authForm != nil && a.auth.Peek().Step != state.Step {
+		a.authForm.err.Set("")
+	}
+	a.auth.Set(state)
+	if !a.ready.Get() {
+		a.screen.Set(ScreenAuth)
+	}
+}
+
+func (a *App) OnQRToken(token graemtg.QRToken) {
+	a.qrError.Set("")
+	if token.Image == nil {
+		a.qrImage.Set(nil)
+		a.qrError.Set(i18n.T("auth.qr.error"))
+		return
+	}
+	img := token.Image
+	side := int(theme.QRSize - 24)
+	scaled := image.NewRGBA(image.Rect(0, 0, side, side))
+	xdraw.NearestNeighbor.Scale(scaled, scaled.Bounds(), img, img.Bounds(), xdraw.Over, nil)
+	bitmap := ui.NewBitmap(scaled).Pixelated()
+	a.qrImage.Set(bitmap)
+	a.qrExpires.Set(token.Expires)
+}
+
+func (a *App) OnReady(self *model.Peer) {
+	if self != nil {
+		self = a.reg.UpsertPeer(self)
+		a.reg.Self = self
+	}
+	a.ready.Set(true)
+	a.connectSlow.Set(false)
+	a.configured.Set(true)
+	a.dialogsLoading.Set(true)
+	a.screen.Set(ScreenMain)
+	a.updateBadge()
+}
+
+func (a *App) OnLoggedOut() {
+	a.reg.Peers = map[model.PeerKey]*model.Peer{}
+	a.reg.Histories = map[model.PeerKey]*model.History{}
+	a.reg.Dialogs = nil
+	a.reg.Self = nil
+	a.reg.Unread = 0
+	a.reg.DialogsSig.Set(nil)
+	a.reg.DialogsSig.Set([]*model.Dialog{})
+	a.msgPeer = map[int]model.PeerKey{}
+	a.drafts = map[model.PeerKey]string{}
+	a.selected.Set("")
+	a.draft.Set("")
+	a.replyTo.Set(nil)
+	a.editing.Set(nil)
+	a.settingsOpen.Set(false)
+	a.infoOpen.Set(false)
+	a.narrowChat.Set(false)
+	a.qrImage.Set(nil)
+	a.ready.Set(false)
+	a.auth.Set(graemtg.AuthState{Step: graemtg.StepWelcome})
+	a.screen.Set(ScreenAuth)
+	a.authForm.reset()
+	a.updateBadge()
+}
+
+func (a *App) OnPeers(peers []*model.Peer) {
+	for _, p := range peers {
+		if p == nil {
+			continue
+		}
+		merged := a.reg.UpsertPeer(p)
+		if merged != nil && merged.IsSelf {
+			a.reg.Self = merged
+		}
+		if merged != nil {
+			if d := a.reg.Dialog(merged.Key); d != nil {
+				d.Touch()
+			}
+		}
+	}
+}
+
+func (a *App) OnDialogs(dialogs []*model.Dialog, peers []*model.Peer) {
+	a.OnPeers(peers)
+	out := make([]*model.Dialog, 0, len(dialogs))
+	for _, d := range dialogs {
+		if d == nil || d.Peer == nil {
+			continue
+		}
+		d.Peer = a.reg.UpsertPeer(d.Peer)
+		if d.Peer == nil {
+			continue
+		}
+		if h := a.reg.Histories[d.Peer.Key]; h != nil {
+			h.Peer = d.Peer
+		}
+		if d.Draft != "" {
+			if _, ok := a.drafts[d.Peer.Key]; !ok {
+				a.drafts[d.Peer.Key] = d.Draft
+			}
+		}
+		if old := a.reg.Dialog(d.Peer.Key); old != nil {
+			sig := old.Sig
+			*old = *d
+			old.Sig = sig
+			old.Touch()
+			out = append(out, old)
+		} else {
+			if d.Sig == nil {
+				d.Sig = ui.NewSignal(0)
+			}
+			out = append(out, d)
+		}
+	}
+	a.reg.Dialogs = out
+	a.dialogsLoading.Set(false)
+	a.reg.SortDialogs()
+	if key := a.selected.Peek(); key != "" {
+		found := false
+		for _, d := range out {
+			if string(d.Peer.Key) == key {
+				found = true
+				break
+			}
+		}
+		if !found {
+			a.selected.Set("")
+			a.narrowChat.Set(false)
+			a.infoOpen.Set(false)
+		}
+	}
+	a.updateBadge()
+}
+
+func (a *App) OnHistory(peer model.PeerKey, messages []*model.Message, done bool, older bool) {
+	h := a.reg.Histories[peer]
+	if h == nil {
+		h = a.reg.EnsureHistory(peer)
+	}
+	if h == nil {
+		return
+	}
+	if p := a.reg.Peer(peer); p != nil {
+		h.Peer = p
+	}
+	if older {
+		existing := map[int]bool{}
+		for _, m := range h.Messages {
+			existing[m.ID] = true
+		}
+		var add []*model.Message
+		for _, m := range messages {
+			if m == nil || existing[m.ID] {
+				continue
+			}
+			add = append(add, m)
+			a.rememberMessagePeer(m)
+		}
+		h.Messages = append(add, h.Messages...)
+		sort.SliceStable(h.Messages, func(i, j int) bool {
+			return model.LessMessage(h.Messages[i], h.Messages[j])
+		})
+	} else {
+		for id, key := range a.msgPeer {
+			if key == peer {
+				delete(a.msgPeer, id)
+			}
+		}
+		var pending []*model.Message
+		for _, m := range h.Messages {
+			if m.State == model.StatePending || m.State == model.StateFailed {
+				pending = append(pending, m)
+				a.rememberMessagePeer(m)
+			}
+		}
+		h.Messages = nil
+		for _, m := range messages {
+			if m == nil {
+				continue
+			}
+			if d := a.reg.Dialog(peer); d != nil && m.Out && m.ID <= d.ReadOutboxMaxID {
+				m.State = model.StateRead
+			}
+			h.Messages = append(h.Messages, m)
+			a.rememberMessagePeer(m)
+		}
+		h.Messages = append(h.Messages, pending...)
+		sort.SliceStable(h.Messages, func(i, j int) bool {
+			return h.Messages[i].ID < h.Messages[j].ID
+		})
+	}
+	h.Loading = false
+	h.LoadedAll = done
+	if !older {
+		h.Primed = true
+	}
+	if len(h.Messages) > 0 {
+		h.TopID = h.Messages[len(h.Messages)-1].ID
+	}
+	if d := a.reg.Dialog(peer); d != nil {
+		h.ReadInboxMaxID = d.ReadInboxMaxID
+	}
+	h.Rebuild()
+	if a.selected.Peek() == string(peer) {
+		if d := a.reg.Dialog(peer); d != nil && d.TopMessageID > 0 {
+			a.reg.MarkReadInbox(peer, d.TopMessageID, 0)
+			a.service.ReadHistory(h.Peer, d.TopMessageID)
+			a.updateBadge()
+		}
+		if !older {
+			a.scrollToEnd()
+		}
+	}
+}
+
+func (a *App) OnHistoryFailed(peer model.PeerKey, older bool) {
+	if h := a.reg.Histories[peer]; h != nil {
+		h.Loading = false
+		h.Rebuild()
+	}
+}
+
+func (a *App) OnNewMessage(m *model.Message) {
+	if m == nil {
+		return
+	}
+	if from := a.reg.Peer(m.From); from == nil && m.From != "" {
+		a.reg.UpsertPeer(&model.Peer{Key: m.From, Kind: m.From.Kind(), ID: m.From.ID()})
+	}
+	if d := a.reg.Dialog(m.Peer); d != nil && m.Out && m.ID <= d.ReadOutboxMaxID {
+		m.State = model.StateRead
+	}
+	a.rememberMessagePeer(m)
+	h := a.reg.EnsureHistory(m.Peer)
+	if m.Out {
+		for i, pending := range h.Messages {
+			if pending.State == model.StatePending && pending.Text == m.Text && pending.ReplyToID == m.ReplyToID {
+				delete(a.msgPeer, pending.ID)
+				h.Messages = append(h.Messages[:i], h.Messages[i+1:]...)
+				break
+			}
+		}
+	}
+	if existing := h.MessageByID(m.ID); existing != nil {
+		existing.Date = m.Date
+		existing.Out = m.Out
+		existing.State = m.State
+		existing.Text = m.Text
+		existing.Entities = m.Entities
+		existing.Media = m.Media
+		existing.EditDate = m.EditDate
+		existing.Pinned = m.Pinned
+		existing.Touch()
+		if d := a.reg.Dialog(m.Peer); d != nil && d.TopMessageID == m.ID {
+			d.LastText = model.PreviewText(existing)
+			d.LastDate = existing.Date
+			d.LastKind = messageKind(existing)
+			d.Touch()
+		}
+		h.Rebuild()
+	} else {
+		a.reg.AddMessage(m, true)
+	}
+	a.reg.SetTyping(m.Peer, m.From, time.Time{}, "")
+	active := a.hooks.IsActive == nil || a.hooks.IsActive()
+	atEnd := a.msgList == nil || !a.msgList.Valid() || a.msgList.AtEnd()
+	if a.selected.Peek() == string(m.Peer) && !m.Out && !m.Service && active && atEnd {
+		a.reg.MarkReadInbox(m.Peer, m.ID, 0)
+		if peer := a.reg.Peer(m.Peer); peer != nil {
+			a.service.ReadHistory(peer, m.ID)
+		}
+	}
+	a.updateBadge()
+	if !m.Out && !m.Service && (a.selected.Peek() != string(m.Peer) || !active) && a.hooks.Notify != nil {
+		if d := a.reg.Dialog(m.Peer); d == nil || !d.Muted {
+			if peer := a.reg.Peer(m.Peer); peer != nil {
+				a.hooks.Notify(peer, model.PreviewText(m))
+			}
+		}
+	}
+}
+
+func (a *App) OnEditMessage(m *model.Message) {
+	if m == nil {
+		return
+	}
+	h := a.reg.Histories[m.Peer]
+	if h == nil {
+		if d := a.reg.Dialog(m.Peer); d != nil && d.TopMessageID == m.ID {
+			d.LastText = model.PreviewText(m)
+			d.LastDate = m.Date
+			d.LastKind = messageKind(m)
+			d.Touch()
+		}
+		return
+	}
+	existing := h.MessageByID(m.ID)
+	if existing == nil {
+		if d := a.reg.Dialog(m.Peer); d != nil && d.TopMessageID == m.ID {
+			d.LastText = model.PreviewText(m)
+			d.LastDate = m.Date
+			d.LastKind = messageKind(m)
+			d.Touch()
+		}
+		return
+	}
+	existing.Text = m.Text
+	existing.Entities = m.Entities
+	existing.Media = m.Media
+	existing.EditDate = m.EditDate
+	existing.Pinned = m.Pinned
+	existing.Touch()
+	if d := a.reg.Dialog(m.Peer); d != nil && d.TopMessageID == m.ID {
+		d.LastText = model.PreviewText(existing)
+		d.LastDate = existing.Date
+		d.Touch()
+	}
+	h.Rebuild()
+}
+
+func (a *App) OnDeleteMessages(peer model.PeerKey, ids []int) {
+	if len(ids) == 0 {
+		return
+	}
+	if peer == "" {
+		byPeer := map[model.PeerKey][]int{}
+		for _, id := range ids {
+			if key, ok := a.msgPeer[id]; ok {
+				byPeer[key] = append(byPeer[key], id)
+			}
+		}
+		for key, list := range byPeer {
+			a.reg.RemoveMessages(key, list)
+			for _, id := range list {
+				delete(a.msgPeer, id)
+			}
+		}
+	} else {
+		a.reg.RemoveMessages(peer, ids)
+		for _, id := range ids {
+			delete(a.msgPeer, id)
+		}
+	}
+	a.updateBadge()
+}
+
+func (a *App) OnReadInbox(peer model.PeerKey, maxID, stillUnread int) {
+	a.reg.MarkReadInbox(peer, maxID, stillUnread)
+	a.updateBadge()
+}
+
+func (a *App) OnReadOutbox(peer model.PeerKey, maxID int) {
+	a.reg.MarkReadOutbox(peer, maxID)
+}
+
+func (a *App) OnTyping(peer, from model.PeerKey, until time.Time, name string) {
+	a.reg.SetTyping(peer, from, until, name)
+	a.tick.Update(func(v int) int { return v + 1 })
+}
+
+func (a *App) OnUserStatus(peer model.PeerKey, online bool, seen time.Time) {
+	a.reg.SetPeerStatus(peer, online, seen)
+}
+
+func (a *App) OnPinnedMessages(peer model.PeerKey, ids []int, pinned bool) {
+	h := a.reg.Histories[peer]
+	if h == nil {
+		return
+	}
+	changed := false
+	for _, id := range ids {
+		if m := h.MessageByID(id); m != nil {
+			m.Pinned = pinned
+			m.Touch()
+			changed = true
+		}
+	}
+	if changed {
+		h.Rebuild()
+	}
+}
+
+func (a *App) OnDialogPinned(peer model.PeerKey, pinned bool) {
+	a.reg.SetPinned(peer, pinned)
+	a.updateBadge()
+}
+
+func (a *App) OnChatDeleted(peer model.PeerKey) {
+	a.removePeer(peer)
+}
+
+func (a *App) OnMessageID(randomID int64, id int) {
+	for _, h := range a.reg.Histories {
+		for i, m := range h.Messages {
+			if m.State != model.StatePending || m.RandomID != randomID {
+				continue
+			}
+			delete(a.msgPeer, m.ID)
+			if existing := h.MessageByID(id); existing != nil && existing != m {
+				h.Messages = append(h.Messages[:i], h.Messages[i+1:]...)
+			} else {
+				m.ID = id
+				m.State = model.StateSent
+				a.msgPeer[id] = m.Peer
+			}
+			sort.SliceStable(h.Messages, func(i, j int) bool {
+				return model.LessMessage(h.Messages[i], h.Messages[j])
+			})
+			h.Rebuild()
+			if d := a.reg.Dialog(h.Peer.Key); d != nil {
+				d.TopMessageID = maxInt(d.TopMessageID, id)
+				d.LastDate = m.Date
+				d.LastOut = m.Out
+				d.LastText = model.PreviewText(m)
+				d.Touch()
+			}
+			a.reg.SortDialogs()
+			return
+		}
+	}
+}
+
+func (a *App) OnSendFailed(randomID int64, err error) {
+	for _, h := range a.reg.Histories {
+		for _, m := range h.Messages {
+			if m.RandomID == randomID && m.State == model.StatePending {
+				m.State = model.StateFailed
+				m.Touch()
+				h.Rebuild()
+				a.toast(fmt.Sprintf("%s: %s", i18n.T("chat.sendFailed"), graemtg.FriendlyError(err)))
+				return
+			}
+		}
+	}
+}
+
+func (a *App) OnError(err error) {
+	if err == nil {
+		return
+	}
+	if a.dialogsLoading.Get() {
+		a.dialogsLoading.Set(false)
+	}
+	a.toast(graemtg.FriendlyError(err))
+}
+
+func maxInt(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
+}
+
+func (a *App) OpenSettings()            { a.openSettings() }
+func (a *App) ToggleInfoPanel()         { a.toggleInfoPanel() }
+func (a *App) OpenSearch()              { a.focusSearch() }
+func (a *App) Logout()                  { a.logout() }
+func (a *App) SetThemeMode(mode string) { a.setTheme(mode) }
+func (a *App) OpenChatKey(key model.PeerKey) {
+	a.settingsOpen.Set(false)
+	a.openChat(key)
+}
+func (a *App) ShowToast(msg string) { a.toast(msg) }
+
+func messageKind(m *model.Message) string {
+	if m == nil {
+		return ""
+	}
+	switch m.Media.Kind {
+	case model.MediaPhoto:
+		return "photo"
+	case model.MediaVideo:
+		return "video"
+	case model.MediaVoice:
+		return "voice"
+	case model.MediaAudio:
+		return "audio"
+	case model.MediaSticker:
+		return "sticker"
+	case model.MediaFile:
+		return "file"
+	case model.MediaWebPage:
+		return "webpage"
+	}
+	return ""
+}

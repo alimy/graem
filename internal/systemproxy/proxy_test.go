@@ -1,0 +1,134 @@
+package systemproxy
+
+import (
+	"bufio"
+	"context"
+	"io"
+	"net"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestFromEnvironment(t *testing.T) {
+	env := map[string]string{
+		"ALL_PROXY": "socks5://user:secret@127.0.0.1:1080",
+		"NO_PROXY":  "localhost, .local",
+	}
+	p := fromEnvironment(func(key string) string { return env[key] })
+	if p == nil || p.URL.Scheme != "socks5" || p.URL.Host != "127.0.0.1:1080" {
+		t.Fatalf("proxy = %+v", p)
+	}
+	if strings.Contains(p.Display(), "secret") {
+		t.Fatalf("display leaks password: %s", p.Display())
+	}
+	if !p.bypass("localhost:443") || !p.bypass("host.local:443") || p.bypass("telegram.org:443") {
+		t.Fatal("NO_PROXY matching is wrong")
+	}
+}
+
+func TestFromEnvironmentFallsBack(t *testing.T) {
+	env := map[string]string{
+		"HTTPS_PROXY": "http://127.0.0.1:7890",
+	}
+	p := fromEnvironment(func(key string) string { return env[key] })
+	if p == nil || p.URL.Scheme != "http" || p.URL.Host != "127.0.0.1:7890" {
+		t.Fatalf("proxy = %+v", p)
+	}
+}
+
+func TestParseProxyURL(t *testing.T) {
+	cases := []struct {
+		raw    string
+		scheme string
+		host   string
+	}{
+		{"socks5://127.0.0.1:7899", "socks5", "127.0.0.1:7899"},
+		{"socks5h://127.0.0.1:7899", "socks5", "127.0.0.1:7899"},
+		{"http://proxy.example:8080", "http", "proxy.example:8080"},
+		{"127.0.0.1:7890", "http", "127.0.0.1:7890"},
+	}
+	for _, c := range cases {
+		u, err := parseProxyURL(c.raw)
+		if err != nil {
+			t.Fatalf("parseProxyURL(%q): %v", c.raw, err)
+		}
+		if u.Scheme != c.scheme || u.Host != c.host {
+			t.Fatalf("parseProxyURL(%q) = %s %s", c.raw, u.Scheme, u.Host)
+		}
+	}
+}
+
+func TestParseWindowsProxyServer(t *testing.T) {
+	u, ok := parseWindowsProxyServer("http=127.0.0.1:8080;https=127.0.0.1:8443")
+	if !ok || u.Scheme != "http" || u.Host != "127.0.0.1:8443" {
+		t.Fatalf("https server = %+v %v", u, ok)
+	}
+	u, ok = parseWindowsProxyServer("socks=127.0.0.1:1080;http=127.0.0.1:8080")
+	if !ok || u.Scheme != "socks5" || u.Host != "127.0.0.1:1080" {
+		t.Fatalf("socks server = %+v %v", u, ok)
+	}
+}
+
+func TestHTTPConnectDialer(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		conn, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		br := bufio.NewReader(conn)
+		line, _ := br.ReadString('\n')
+		if !strings.HasPrefix(line, "CONNECT telegram.example:443 ") {
+			return
+		}
+		for {
+			line, err := br.ReadString('\n')
+			if err != nil || strings.TrimSpace(line) == "" {
+				break
+			}
+		}
+		_, _ = io.WriteString(conn, "HTTP/1.1 200 Connection Established\r\n\r\n")
+		buf := make([]byte, 4)
+		if _, err := io.ReadFull(br, buf); err != nil {
+			return
+		}
+		_, _ = conn.Write(buf)
+	}()
+	p := &Proxy{URL: mustURL(t, "http://"+ln.Addr().String())}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	conn, err := p.DialContext(ctx, "tcp", "telegram.example:443")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if _, err := conn.Write([]byte("ping")); err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, 4)
+	if _, err := io.ReadFull(conn, buf); err != nil {
+		t.Fatal(err)
+	}
+	if string(buf) != "ping" {
+		t.Fatalf("echo = %q", buf)
+	}
+	<-done
+}
+
+func mustURL(t *testing.T, raw string) *url.URL {
+	t.Helper()
+	u, err := parseProxyURL(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return u
+}

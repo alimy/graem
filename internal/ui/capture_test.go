@@ -1,0 +1,175 @@
+package appui
+
+import (
+	"image/png"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/gotd/td/telegram/auth/qrlogin"
+
+	"github.com/alimy/graem/internal/config"
+	"github.com/alimy/graem/internal/model"
+	graemtg "github.com/alimy/graem/internal/tg"
+)
+
+func TestCaptureScreens(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	save := func(name string, tt *ui.Tester) {
+		img := tt.Image()
+		if img == nil {
+			t.Fatalf("%s: no image", name)
+		}
+		f, err := os.Create(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if err := png.Encode(f, img); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	qrToken := qrlogin.NewToken([]byte("graem-capture-token"), int(time.Now().Add(time.Minute).Unix()))
+	qrImage, err := graemtg.QRImage(qrToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f, err := os.Create(filepath.Join(dir, "qr-src.png")); err == nil {
+		_ = png.Encode(f, qrImage)
+		_ = f.Close()
+	}
+	t.Logf("qr source bounds: %v", qrImage.Bounds())
+
+	authApp := newTestApp(&cfg, &fakeService{ready: true}, Hooks{})
+	authApp.OnQRToken(graemtg.QRToken{Image: qrImage, Expires: time.Now().Add(time.Minute)})
+	authApp.OnAuth(graemtg.AuthState{Step: graemtg.StepQR})
+	authTester := ui.NewTester(authApp.View, 900, 640)
+	if bm := authApp.qrImage.Peek(); bm != nil {
+		w, h := bm.Size()
+		t.Logf("qr bitmap: %dx%d", w, h)
+	}
+	if r, ok := authTester.Find("QR code"); ok {
+		t.Logf("qr rect: %+v", r)
+	}
+	save("qr.png", authTester)
+
+	missing := config.Default()
+	configApp := newTestApp(&missing, &fakeService{}, Hooks{})
+	configTester := ui.NewTester(configApp.View, 900, 640)
+	save("config.png", configTester)
+
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true, Sig: ui.NewSignal(0)}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice", Username: "alice", Sig: ui.NewSignal(0)}
+	bob := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Bob", Sig: ui.NewSignal(0)}
+	dialog := model.NewDialog(alice)
+	dialog.LastText = "See you at noon"
+	dialog.LastDate = time.Now()
+	dialog.TopMessageID = 2
+	dialog.Unread = 2
+	bob.Online = true
+	bobDialog := model.NewDialog(bob)
+	bobDialog.LastText = "Photo"
+	bobDialog.Unread = 3
+	bobDialog.LastKind = "photo"
+	bobDialog.LastDate = time.Now().Add(-time.Hour)
+	svc := &fakeService{ready: true, self: self}
+	mainApp := newTestApp(&cfg, svc, Hooks{})
+	mainApp.reg.UpsertPeer(self)
+	mainApp.reg.UpsertPeer(alice)
+	mainApp.reg.UpsertPeer(bob)
+	mainApp.reg.Self = self
+	mainApp.reg.Dialogs = []*model.Dialog{dialog, bobDialog}
+	mainApp.reg.DialogsSig.Set(mainApp.reg.Dialogs)
+	mainApp.OnReady(self)
+	mainApp.selected.Set(string(alice.Key))
+	m1 := model.NewMessage()
+	m1.ID = 1
+	m1.Peer = alice.Key
+	m1.From = alice.Key
+	m1.Date = time.Now().Add(-3 * time.Minute)
+	m1.Text = "Hello there! How are you?"
+	m2 := model.NewMessage()
+	m2.ID = 2
+	m2.Peer = alice.Key
+	m2.From = self.Key
+	m2.Out = true
+	m2.State = model.StateRead
+	m2.Date = time.Now().Add(-2 * time.Minute)
+	m2.Text = "I'm fine, thanks. See you at noon."
+	mainApp.OnHistory(alice.Key, []*model.Message{m1, m2}, true, false)
+	mainTester := ui.NewTester(mainApp.View, 800, 600)
+	save("main.png", mainTester)
+	mainApp.SetThemeMode("dark")
+	mainTester.Frame()
+	save("main-dark.png", mainTester)
+	mainApp.SetThemeMode("light")
+	mainTester.Frame()
+	mainApp.infoOpen.Set(true)
+	mainTester.Frame()
+	save("info.png", mainTester)
+	mainApp.infoOpen.Set(false)
+	mainApp.OpenSettings()
+	mainTester.Frame()
+	save("settings.png", mainTester)
+	mainApp.settingsPage.Set("advanced")
+	mainTester.Frame()
+	save("advanced.png", mainTester)
+	mainApp.openProxySettings()
+	mainTester.Frame()
+	save("proxy.png", mainTester)
+}
+
+func TestCaptureAuthScreens(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	app := newTestApp(&cfg, &fakeService{ready: true}, Hooks{})
+	app.authForm.phone.Set("+15551234567")
+	app.authForm.code.Set("12345")
+	app.OnAuth(graemtg.AuthState{Step: graemtg.StepPhone})
+	tt := ui.NewTester(app.View, 900, 640)
+	saveImage(t, dir, "phone.png", tt)
+	narrow := ui.NewTester(app.View, 380, 640)
+	saveImage(t, dir, "phone-narrow.png", narrow)
+	app.OnAuth(graemtg.AuthState{Step: graemtg.StepCode, Phone: "+15551234567"})
+	tt.Frame()
+	saveImage(t, dir, "code.png", tt)
+	app.OnAuth(graemtg.AuthState{Step: graemtg.StepPassword})
+	tt.Frame()
+	saveImage(t, dir, "password.png", tt)
+	app.OnAuth(graemtg.AuthState{Step: graemtg.StepSignUp})
+	tt.Frame()
+	saveImage(t, dir, "signup.png", tt)
+}
+
+func saveImage(t *testing.T, dir, name string, tt *ui.Tester) {
+	t.Helper()
+	img := tt.Image()
+	if img == nil {
+		t.Fatalf("%s: no image", name)
+	}
+	f, err := os.Create(filepath.Join(dir, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := png.Encode(f, img); err != nil {
+		t.Fatal(err)
+	}
+}

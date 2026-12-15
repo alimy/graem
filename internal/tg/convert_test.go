@@ -1,0 +1,99 @@
+package tg
+
+import (
+	"testing"
+
+	"github.com/gotd/td/tg"
+
+	"github.com/alimy/graem/internal/model"
+)
+
+func testClient() *Client {
+	return &Client{peers: map[model.PeerKey]*model.Peer{}}
+}
+
+func TestParseUserMessage(t *testing.T) {
+	alice := &tg.User{ID: 8, AccessHash: 99, FirstName: "Alice"}
+	es := newEntitySet(1)
+	es.users[alice.ID] = alice
+	c := testClient()
+	msg := &tg.Message{
+		ID:       5,
+		PeerID:   &tg.PeerUser{UserID: 7},
+		FromID:   &tg.PeerUser{UserID: 8},
+		Date:     1700000000,
+		Message:  "hello",
+		Entities: []tg.MessageEntityClass{&tg.MessageEntityBold{Offset: 0, Length: 2}},
+		ReplyTo:  &tg.MessageReplyHeader{ReplyToMsgID: 3},
+		Media: &tg.MessageMediaPhoto{Photo: &tg.Photo{
+			ID:            1,
+			AccessHash:    2,
+			FileReference: []byte{1},
+			Sizes:         []tg.PhotoSizeClass{&tg.PhotoSize{Type: "m", W: 320, H: 240, Size: 1000}},
+		}},
+	}
+	got := c.parseUserMessage(msg, es)
+	if got == nil {
+		t.Fatal("nil message")
+	}
+	if got.ID != 5 || got.Peer != model.UserKey(7) || got.From != model.UserKey(8) {
+		t.Fatalf("ids = %d %s %s", got.ID, got.Peer, got.From)
+	}
+	if got.ReplyToID != 3 {
+		t.Fatalf("reply = %d", got.ReplyToID)
+	}
+	if len(got.Entities) != 1 || got.Entities[0].Kind != model.EntityBold {
+		t.Fatalf("entities = %+v", got.Entities)
+	}
+	if got.Media.Kind != model.MediaPhoto || got.Media.Location.PhotoID != 1 || got.Media.Width != 320 {
+		t.Fatalf("media = %+v", got.Media)
+	}
+}
+
+func TestParseDocumentAndService(t *testing.T) {
+	es := newEntitySet(0)
+	c := testClient()
+	doc := &tg.Document{
+		ID:         10,
+		AccessHash: 11,
+		MimeType:   "application/pdf",
+		Size:       2048,
+		Attributes: []tg.DocumentAttributeClass{
+			&tg.DocumentAttributeFilename{FileName: "report.pdf"},
+		},
+	}
+	msg := &tg.Message{
+		ID:      6,
+		PeerID:  &tg.PeerChannel{ChannelID: 20},
+		Date:    1700000000,
+		Message: "",
+		Media:   &tg.MessageMediaDocument{Document: doc},
+	}
+	got := c.parseUserMessage(msg, es)
+	if got == nil || got.Media.Kind != model.MediaFile || got.Media.FileName != "report.pdf" || got.Media.Size != 2048 {
+		t.Fatalf("document = %+v", got)
+	}
+
+	service := &tg.MessageService{
+		ID:     7,
+		PeerID: &tg.PeerChannel{ChannelID: 20},
+		Date:   1700000000,
+		Action: &tg.MessageActionChatEditTitle{Title: "Renamed"},
+	}
+	gotService := c.parseServiceMessage(service, es)
+	if gotService == nil || !gotService.Service || gotService.ServiceText == "" {
+		t.Fatalf("service = %+v", gotService)
+	}
+}
+
+func TestKeyFromPeer(t *testing.T) {
+	if keyFromPeer(&tg.PeerUser{UserID: 3}) != model.UserKey(3) {
+		t.Fatal("user key")
+	}
+	if keyFromPeer(&tg.PeerChat{ChatID: 4}) != model.ChatKey(4) {
+		t.Fatal("chat key")
+	}
+	if keyFromPeer(&tg.PeerChannel{ChannelID: 5}) != model.ChannelKey(5) {
+		t.Fatal("channel key")
+	}
+}

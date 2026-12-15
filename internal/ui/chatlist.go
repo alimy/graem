@@ -1,0 +1,287 @@
+package appui
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/alimy/graem/internal/i18n"
+	"github.com/alimy/graem/internal/model"
+	"github.com/alimy/graem/internal/theme"
+)
+
+var (
+	sidebarStyle = s.Of(
+		s.Width(theme.SidebarWidth),
+		s.Height(s.Fill),
+		s.NoShrink(true),
+		s.Background(theme.DialogBG),
+		s.BorderWidth(0, 0, 0, 1),
+		s.BorderColor(theme.DialogBorder),
+	)
+	searchWrap  = s.Of(s.Padding(4, 12, 6, 12))
+	searchStyle = s.Of(
+		s.Width(s.Fill), s.Height(theme.SearchHeight),
+		s.PaddingX(12), s.FontSize(13), s.Radius(theme.SearchHeight/2),
+		s.Background(s.Palette.Surface), s.BorderWidth(0),
+	)
+	dialogRowStyle = s.Of(
+		s.Width(s.Fill), s.Height(theme.DialogRowHeight),
+		s.Padding(8, 10, 8, 10),
+		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10),
+		s.Hover(s.Background(theme.DialogHover)),
+	)
+	dialogName = s.Of(s.FontSize(13), s.FontWeight(s.Semibold), s.SingleLine(true), s.Grow(1))
+	dialogPrev = s.Of(s.FontSize(13), s.SingleLine(true), s.Grow(1))
+	dialogTime = s.Of(s.FontSize(12), s.SingleLine(true))
+	unreadText = s.Of(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(s.RGB(255, 255, 255)))
+	unreadPill = s.Of(s.Height(theme.UnreadBadge), s.MinWidth(theme.UnreadBadge), s.PaddingX(5), s.Radius(theme.UnreadBadge/2), s.Align(s.Center), s.Justify(s.Center))
+	onlineDot  = s.Of(
+		s.Width(10), s.Height(10), s.Radius(5),
+		s.Position(s.Absolute), s.Right(0), s.Bottom(0),
+		s.Background(theme.Online), s.BorderWidth(2), s.BorderColor(theme.DialogBG),
+	)
+)
+
+func (a *App) sidebar() {
+	ui.Column().Style(
+		sidebarStyle,
+		s.PaddingTop(func() float32 { return a.titleBarBottom() + 4 }),
+	).Children(func() {
+		ui.Box().Style(searchWrap).Children(func() {
+			ui.TextInput(a.query).
+				Placeholder(i18n.T("chats.search")).
+				Style(searchStyle).
+				Ref(&a.searchEl)
+		})
+		ui.Watch(func() string { return a.selected.Get() }, func(key, prev string) {
+			if key == "" {
+				return
+			}
+			if prev != "" && prev != key {
+				a.drafts[model.PeerKey(prev)] = a.draft.Peek()
+			}
+			a.openChat(model.PeerKey(key))
+		})
+		ui.List(func() []*model.Dialog { return a.searchDialogs() },
+			func(d *model.Dialog) string {
+				if d == nil || d.Peer == nil {
+					return ""
+				}
+				return string(d.Peer.Key)
+			},
+			func(d *model.Dialog, r ui.ListRow) {
+				a.dialogRow(d, r)
+			}).
+			RowHeight(theme.DialogRowHeight).
+			RowStyle(s.Of(s.Width(s.Fill), s.Height(theme.DialogRowHeight))).
+			Select(a.selected).
+			SelectionColor(theme.DialogActive).
+			SelectionTextColor(theme.SelectedText).
+			RowLabel(func(d *model.Dialog) string {
+				if d == nil || d.Peer == nil {
+					return ""
+				}
+				return d.Peer.DisplayName()
+			}).
+			Style(s.Grow(1), s.MinHeight(0)).
+			Label(i18n.T("chats.title")).
+			Children(func() {
+				ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(6)).Children(func() {
+					ui.Show(func() bool { return a.dialogsLoading.Get() }, func() {
+						ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+							ui.Spinner()
+							ui.Text(i18n.T("chats.loading")).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
+						})
+					}, func() {
+						ui.Icon(iconSearch).Style(s.Width(28), s.Height(28), s.TextColor(s.Palette.TextMuted))
+						ui.Text(func() string {
+							if strings.TrimSpace(a.query.Get()) != "" {
+								return i18n.T("chats.noResults")
+							}
+							return i18n.T("chats.empty")
+						}).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
+					})
+				})
+			})
+	})
+}
+
+func (a *App) dialogRow(d *model.Dialog, r ui.ListRow) {
+	if d == nil || d.Peer == nil {
+		return
+	}
+	ink := func(normal s.Color) func() s.Color {
+		return func() s.Color {
+			if r.Selected() {
+				return s.Palette.AccentText
+			}
+			return normal
+		}
+	}
+	ui.Row().Style(dialogRowStyle).Children(func() {
+		ui.Box().Style(s.Width(theme.AvatarList), s.Height(theme.AvatarList)).Children(func() {
+			a.avatarView(d.Peer, theme.AvatarList)
+			ui.Show(func() bool {
+				d.Peer.Sig.Get()
+				return d.Peer.Online && !d.Peer.IsGroup
+			}, func() {
+				ui.Box().Style(onlineDot)
+			})
+		})
+		ui.Column().Style(s.Grow(1), s.Gap(2), s.MinWidth(0)).Children(func() {
+			ui.Row().Style(s.Align(s.Center), s.Gap(4)).Children(func() {
+				ui.Text(func() string {
+					d.Sig.Get()
+					return d.Peer.DisplayName()
+				}).Style(dialogName, s.TextColor(ink(theme.NameText)))
+				ui.Show(func() bool {
+					d.Sig.Get()
+					return d.Pinned
+				}, func() {
+					ui.Icon(iconPin).Style(s.Width(12), s.Height(12), s.TextColor(ink(theme.PreviewText)))
+				})
+				ui.Show(func() bool {
+					d.Sig.Get()
+					return d.Muted
+				}, func() {
+					ui.Icon(iconMute).Style(s.Width(13), s.Height(13), s.TextColor(ink(theme.PreviewText)))
+				})
+				ui.Text(func() string {
+					a.tick.Get()
+					d.Sig.Get()
+					return d.TimeLabel(time.Now())
+				}).Style(dialogTime, s.TextColor(ink(theme.DateText)))
+			})
+			ui.Row().Style(s.Align(s.Center), s.Gap(6)).Children(func() {
+				ui.Text(func() string {
+					a.tick.Get()
+					d.Sig.Get()
+					return a.previewText(d)
+				}).Style(dialogPrev, s.TextColor(ink(theme.PreviewText)))
+				ui.Show(func() bool {
+					d.Sig.Get()
+					return d.Unread > 0
+				}, func() {
+					ui.Box().Style(unreadPill, s.Background(func() s.Color {
+						if d.Muted {
+							return theme.UnreadMutedBG
+						}
+						return theme.UnreadBG
+					})).Children(func() {
+						ui.Text(func() string {
+							d.Sig.Get()
+							if d.Unread > 99 {
+								return "99+"
+							}
+							return fmt.Sprint(d.Unread)
+						}).Style(unreadText)
+					})
+				})
+			})
+		})
+	}).ContextMenu(func(m *ui.Menu) {
+		m.Item(i18n.T("chats.markRead")).OnClick(func() { a.markDialogRead(d) })
+		if d.Pinned {
+			m.Item(i18n.T("chats.unpin")).OnClick(func() { a.pinDialog(d) })
+		} else {
+			m.Item(i18n.T("chats.pin")).OnClick(func() { a.pinDialog(d) })
+		}
+		if d.Muted {
+			m.Item(i18n.T("chats.unmute")).OnClick(func() { a.muteDialog(d) })
+		} else {
+			m.Item(i18n.T("chats.mute")).OnClick(func() { a.muteDialog(d) })
+		}
+		m.Separator()
+		m.Item(i18n.T("chats.clearHistory")).OnClick(func() { a.clearHistory(d) })
+		m.Item(i18n.T("chats.deleteChat")).Danger().OnClick(func() { a.deleteChat(d) })
+	})
+}
+
+func (a *App) previewText(d *model.Dialog) string {
+	if d == nil {
+		return ""
+	}
+	if d.Draft != "" {
+		return i18n.T("chats.draft") + model.FirstLine(d.Draft, 80)
+	}
+	if text := a.reg.TypingText(d.Peer.Key, time.Now()); text != "" {
+		return text + " " + i18n.T("chat.typing")
+	}
+	text := d.LastText
+	if text == "" {
+		switch d.LastKind {
+		case "photo":
+			text = i18n.T("chat.photo")
+		case "video":
+			text = i18n.T("chat.video")
+		case "voice":
+			text = i18n.T("chat.voice")
+		case "audio":
+			text = i18n.T("chat.audio")
+		case "sticker":
+			text = i18n.T("chat.sticker")
+		case "file":
+			text = i18n.T("chat.file")
+		case "service":
+			text = ""
+		}
+	}
+	text = strings.Join(strings.Fields(text), " ")
+	if d.LastSender != "" && text != "" {
+		text = d.LastSender + ": " + text
+	} else if d.LastOut && text != "" {
+		text = i18n.T("chats.you") + text
+	}
+	return model.FirstLine(text, 90)
+}
+
+func (a *App) avatarView(p *model.Peer, size float32) ui.Element {
+	el := ui.Box().Style(
+		s.Width(size), s.Height(size), s.Radius(size/2),
+		s.Overflow(s.Clip), s.Align(s.Center), s.Justify(s.Center),
+		s.Background(theme.PeerColor(string(peerKey(p)))),
+	)
+	el.Children(func() {
+		if p == nil {
+			return
+		}
+		ui.Dynamic(func() {
+			p.Sig.Get()
+			if bm := a.avatarBitmap(p, int(size*2)); bm != nil {
+				ui.Image(bm).Fit(ui.Cover).Style(s.Width(s.Fill), s.Height(s.Fill))
+				return
+			}
+			ui.Text(p.Initials()).Style(
+				s.FontSize(size*0.4),
+				s.FontWeight(s.Semibold),
+				s.TextColor(s.RGB(255, 255, 255)),
+			)
+		})
+	})
+	return el
+}
+
+func peerKey(p *model.Peer) model.PeerKey {
+	if p == nil {
+		return ""
+	}
+	return p.Key
+}
+
+func (a *App) avatarBitmap(p *model.Peer, maxSide int) *ui.Bitmap {
+	if p == nil {
+		return nil
+	}
+	loc, ok := a.service.AvatarLocation(p)
+	if !ok {
+		return nil
+	}
+	if a.media == nil {
+		return nil
+	}
+	return a.media.Get(loc, maxSide).Get()
+}

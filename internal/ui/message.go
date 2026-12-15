@@ -1,0 +1,530 @@
+package appui
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"sort"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/alimy/graem/internal/i18n"
+	"github.com/alimy/graem/internal/model"
+	graemtg "github.com/alimy/graem/internal/tg"
+	"github.com/alimy/graem/internal/theme"
+)
+
+func (a *App) messageBubble(row model.ChatRow) {
+	m := row.Msg
+	if m == nil {
+		return
+	}
+	if m.Service {
+		ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Padding(8, 16)).Children(func() {
+			ui.Text(m.ServiceText).Style(datePill)
+		})
+		return
+	}
+
+	out := m.Out
+	bg, ink, link, date := bubbleColors(out)
+	outer := s.Of(
+		s.Width(s.Fill),
+		s.Padding(bubbleTop(row.Group), 16, 6, 16),
+	)
+	justify := s.Start
+	if out {
+		justify = s.End
+	}
+	ui.Row().Style(outer, s.Justify(justify), s.Align(s.End), s.Gap(7)).Children(func() {
+		if !out {
+			if row.ShowAvatar {
+				ui.Dynamic(func() {
+					var from *model.Peer
+					if from = a.reg.Peer(m.From); from == nil {
+						from = a.reg.Peer(m.Peer)
+					}
+					if from != nil {
+						a.avatarView(from, theme.AvatarMsg)
+					} else {
+						ui.Box().Style(s.Width(theme.AvatarMsg), s.Height(theme.AvatarMsg))
+					}
+				})
+			} else {
+				ui.Box().Style(s.Width(theme.AvatarMsg), s.Height(theme.AvatarMsg))
+			}
+		}
+		bubble := ui.Column().Style(
+			s.MaxWidth(theme.BubbleMaxWidth),
+			s.MinWidth(theme.BubbleMinWidth),
+			s.Padding(theme.BubblePadY, theme.BubblePadX),
+			s.Radius(bubbleCorners(row.Group, out)),
+			s.Background(bg),
+		)
+		if m.Media.Kind == model.MediaSticker {
+			bubble.Style(s.Background(s.Transparent), s.Padding(0), s.MinWidth(0))
+		}
+		bubble.Children(func() {
+			ui.Dynamic(func() {
+				m.Rev.Get()
+				a.messageBody(m, row, ink, link, date)
+			})
+		})
+		bubble.ContextMenu(func(menu *ui.Menu) {
+			menu.Item(i18n.T("chat.copy")).Disabled(m.Text == "").OnClick(func() { a.copyMessage(m) })
+			menu.Item(i18n.T("chat.reply")).OnClick(func() { a.replyToMessage(m) })
+			if m.Out && m.ID > 0 {
+				menu.Item(i18n.T("chat.edit")).OnClick(func() { a.editMessage(m) })
+			}
+			if m.Pinned {
+				menu.Item(i18n.T("chat.unpin")).OnClick(func() { a.pinMessage(m) })
+			} else {
+				menu.Item(i18n.T("chat.pin")).OnClick(func() { a.pinMessage(m) })
+			}
+			menu.Separator()
+			menu.Item(i18n.T("chat.delete")).Danger().OnClick(func() { a.deleteMessage(m) })
+		})
+	})
+}
+
+func (a *App) messageBody(m *model.Message, row model.ChatRow, ink, link, date s.Color) {
+	if row.ShowSender && !m.Out {
+		from := a.reg.Peer(m.From)
+		name := ""
+		color := link
+		if from != nil {
+			from.Sig.Get()
+			name = from.DisplayName()
+			color = theme.PeerColor(string(from.Key))
+		}
+		if m.PostAuthor != "" {
+			name = m.PostAuthor
+		}
+		if name != "" {
+			ui.Text(name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(color), s.SingleLine(true))
+		}
+	}
+	if m.FwdFrom != "" {
+		ui.Text(i18n.T("chat.forwarded")+" "+m.FwdFrom).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(date), s.SingleLine(true))
+	}
+	if m.ReplyToID > 0 {
+		a.replyHeader(m, ink, link, date)
+	}
+	if m.Media.Kind != model.MediaNone && m.Media.Kind != model.MediaWebPage {
+		a.messageMedia(m)
+	}
+	if m.Text != "" {
+		a.messageText(m, ink, link)
+	}
+	if m.Media.Kind == model.MediaWebPage {
+		a.webPageCard(m, ink, date)
+	}
+	a.messageFooter(m, date)
+}
+
+func (a *App) replyHeader(m *model.Message, ink, link, date s.Color) {
+	h := a.reg.Histories[m.Peer]
+	var replied *model.Message
+	if h != nil {
+		replied = h.MessageByID(m.ReplyToID)
+	}
+	name := ""
+	text := i18n.T("chat.messageDeleted")
+	if replied != nil {
+		if from := a.reg.Peer(replied.From); from != nil {
+			name = from.DisplayName()
+		}
+		text = model.FirstLine(model.PreviewText(replied), 100)
+	}
+	if name == "" {
+		name = a.peerName(m.Peer)
+	}
+	ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Padding(2, 0, 6, 0), s.Align(s.Center)).Children(func() {
+		ui.Box().Style(s.Width(2), s.Height(30), s.Radius(1), s.Background(link))
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+			ui.Text(name).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(link), s.SingleLine(true))
+			ui.Text(text).Style(s.FontSize(12), s.TextColor(date), s.SingleLine(true))
+		})
+	}).OnClick(func() {
+		a.scrollToMessage(m.ReplyToID)
+	})
+}
+
+func (a *App) scrollToMessage(id int) {
+	if a.msgList == nil || id <= 0 {
+		return
+	}
+	h := a.currentHistory()
+	if h == nil {
+		return
+	}
+	for i, row := range h.Rows {
+		if row.Msg != nil && row.Msg.ID == id {
+			a.msgList.ScrollTo(i, s.Center)
+			return
+		}
+	}
+}
+
+func (a *App) peerName(key model.PeerKey) string {
+	if p := a.reg.Peer(key); p != nil {
+		return p.DisplayName()
+	}
+	return ""
+}
+
+func (a *App) messageFooter(m *model.Message, date s.Color) {
+	ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Align(s.Center), s.Gap(3), s.PaddingTop(2)).Children(func() {
+		if m.Pinned {
+			ui.Icon(iconPin).Style(s.Width(12), s.Height(12), s.TextColor(date))
+		}
+		if !m.EditDate.IsZero() {
+			ui.Text(i18n.T("chat.edited")).Style(s.FontSize(11), s.TextColor(date))
+		}
+		ui.Text(model.ClockLabel(m.Date)).Style(s.FontSize(11), s.TextColor(date))
+		if m.Out {
+			switch m.State {
+			case model.StatePending:
+				ui.Icon(iconClock).Style(s.Width(13), s.Height(13), s.TextColor(date))
+			case model.StateFailed:
+				ui.Text("!").Style(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(s.Palette.Danger))
+			case model.StateRead:
+				ui.Icon(iconChecks).Style(s.Width(15), s.Height(13), s.TextColor(theme.Tick))
+			default:
+				ui.Icon(iconCheck).Style(s.Width(13), s.Height(13), s.TextColor(date))
+			}
+		}
+	})
+}
+
+func (a *App) messageMedia(m *model.Message) {
+	media := m.Media
+	switch media.Kind {
+	case model.MediaPhoto:
+		a.photoView(media, 430, 430)
+	case model.MediaSticker:
+		a.stickerView(media)
+	case model.MediaVideo, model.MediaVoice, model.MediaAudio, model.MediaFile:
+		a.documentView(m)
+	case model.MediaUnsupported:
+		ui.Text(i18n.T("chat.unsupported")).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
+	}
+}
+
+func (a *App) photoView(media model.Media, maxW, maxH float32) {
+	if media.Location.Kind == model.LocationNone {
+		ui.Text(i18n.T("chat.photo")).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
+		return
+	}
+	w, h := media.Width, media.Height
+	if w <= 0 || h <= 0 {
+		w, h = 320, 220
+	}
+	fw, fh := float32(w), float32(h)
+	if fw > maxW {
+		fh = fh * maxW / fw
+		fw = maxW
+	}
+	if fh > maxH {
+		fw = fw * maxH / fh
+		fh = maxH
+	}
+	if fw < 120 {
+		fw, fh = 220, 160
+	}
+	ui.Box().Style(s.Width(fw), s.Height(fh), s.Radius(12), s.Overflow(s.Clip), s.Background(s.Palette.Surface)).Children(func() {
+		ui.Dynamic(func() {
+			if a.media == nil {
+				return
+			}
+			sig := a.media.Get(media.Location, 900)
+			if bitmap := sig.Get(); bitmap != nil {
+				ui.Image(bitmap).Fit(ui.Cover).Style(s.Width(s.Fill), s.Height(s.Fill))
+			} else {
+				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					ui.Spinner()
+				})
+			}
+		})
+	})
+}
+
+func (a *App) stickerView(media model.Media) {
+	ui.Box().Style(s.Width(180), s.Height(180)).Children(func() {
+		ui.Dynamic(func() {
+			if a.media == nil {
+				ui.Text(i18n.T("chat.sticker")).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
+				return
+			}
+			if media.Thumb.Kind == model.LocationNone {
+				ui.Text(i18n.T("chat.sticker")).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
+				return
+			}
+			sig := a.media.Get(media.Thumb, 320)
+			if bitmap := sig.Get(); bitmap != nil {
+				ui.Image(bitmap).Fit(ui.Contain).Style(s.Width(180), s.Height(180))
+			} else {
+				ui.Column().Style(s.Width(180), s.Height(180), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					ui.Spinner()
+				})
+			}
+		})
+	})
+}
+
+func (a *App) documentView(m *model.Message) {
+	media := m.Media
+	if media.Thumb.Kind != model.LocationNone && (media.Kind == model.MediaVideo || media.Kind == model.MediaFile) && media.Width > 0 && media.Height > 0 {
+		ui.Box().Style(s.Width(300), s.Height(200)).Children(func() {
+			a.photoView(model.Media{Location: media.Thumb, Width: media.Width, Height: media.Height}, 300, 200)
+			ui.Row().Style(
+				s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0),
+				s.Height(28), s.PaddingX(8), s.Align(s.Center), s.Gap(4),
+				s.Background(s.RGBA(0, 0, 0, 0.45)),
+			).Children(func() {
+				ui.Icon(iconPlay).Style(s.Width(14), s.Height(14), s.TextColor(s.RGB(255, 255, 255)))
+				if media.Duration > 0 {
+					ui.Text(model.DurationLabel(media.Duration)).Style(s.FontSize(12), s.TextColor(s.RGB(255, 255, 255)))
+				}
+			})
+		})
+		return
+	}
+	icon := iconFile
+	name := media.FileName
+	if name == "" {
+		name = i18n.T("chat.file")
+	}
+	sub := model.SizeLabel(media.Size)
+	switch media.Kind {
+	case model.MediaVoice:
+		icon = iconVolume
+		name = i18n.T("chat.voice")
+		sub = model.DurationLabel(media.Duration)
+	case model.MediaAudio:
+		icon = iconVolume
+		if media.Title != "" {
+			name = media.Title
+		}
+		sub = model.DurationLabel(media.Duration)
+	case model.MediaVideo:
+		icon = iconPlay
+		name = i18n.T("chat.video")
+		sub = model.DurationLabel(media.Duration)
+	}
+	ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Padding(2, 0, 4, 0), s.MaxWidth(360)).Children(func() {
+		ui.Box().Style(s.Width(38), s.Height(38), s.Radius(19), s.Background(s.Palette.Accent.Alpha(0.14)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			ui.Icon(icon).Style(s.Width(19), s.Height(19), s.TextColor(s.Palette.Accent))
+		})
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+			ui.Text(name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.SingleLine(true))
+			ui.Text(sub).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+		})
+		a.iconButton(iconDownload, 32, func() { a.downloadMedia(m) })
+	})
+}
+
+func (a *App) webPageCard(m *model.Message, ink, date s.Color) {
+	media := m.Media
+	ui.Box().Style(s.Width(s.Fill), s.Padding(8), s.Gap(3), s.Radius(8), s.Background(s.Palette.Background.Alpha(0.45))).Children(func() {
+		if media.SiteName != "" {
+			ui.Text(media.SiteName).Style(s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Accent), s.SingleLine(true))
+		}
+		if media.Title != "" {
+			ui.Text(media.Title).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(ink), s.MaxLines(2))
+		}
+		if media.Description != "" {
+			ui.Text(media.Description).Style(s.FontSize(12), s.TextColor(date), s.MaxLines(3))
+		}
+	})
+}
+
+func (a *App) downloadMedia(m *model.Message) {
+	if a.media == nil || m == nil {
+		return
+	}
+	loc := m.Media.Location
+	if loc.Kind == model.LocationNone {
+		return
+	}
+	ctx := a.ctx
+	name := m.Media.FileName
+	if name == "" {
+		name = "telegram-file"
+	}
+	name = filepath.Base(name)
+	go func() {
+		data, err := a.service.Download(context.Background(), loc)
+		if err != nil {
+			ctx.Post(func() { a.toast(graemtg.FriendlyError(err)) })
+			return
+		}
+		dir := filepath.Join(a.paths.DataDir, "downloads")
+		_ = os.MkdirAll(dir, 0o700)
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, data, 0o600); err != nil {
+			ctx.Post(func() { a.toast(err.Error()) })
+			return
+		}
+		ctx.Post(func() {
+			a.toast(i18n.T("chat.downloaded") + ": " + path)
+		})
+	}()
+}
+
+func bubbleColors(out bool) (bg, ink, link, date s.Color) {
+	if out {
+		return theme.OutBubble, theme.OutText, theme.OutLink, theme.OutDate
+	}
+	return theme.InBubble, theme.InText, theme.InLink, theme.InDate
+}
+
+func bubbleTop(group model.GroupPosition) float32 {
+	switch group {
+	case model.GroupMiddle, model.GroupLast:
+		return 0
+	default:
+		return 2
+	}
+}
+
+func bubbleCorners(group model.GroupPosition, out bool) (float32, float32, float32, float32) {
+	const big, small float32 = 16, 6
+	tl, tr, br, bl := big, big, big, big
+	attachedTop := group == model.GroupMiddle || group == model.GroupLast
+	attachedBottom := group == model.GroupFirst || group == model.GroupMiddle
+	if attachedTop {
+		if out {
+			tr = small
+		} else {
+			tl = small
+		}
+	}
+	if attachedBottom {
+		if out {
+			br = small
+		} else {
+			bl = small
+		}
+	}
+	return tl, tr, br, bl
+}
+
+func (a *App) messageText(m *model.Message, ink, link s.Color) {
+	ui.RichText(func() {
+		a.textRuns(m.Text, m.Entities, ink, link)
+	}).Selectable().Style(s.FontSize(13), s.LineHeight(1.32), s.TextColor(ink))
+}
+
+func (a *App) textRuns(text string, entities []model.Entity, ink, link s.Color) {
+	if text == "" {
+		return
+	}
+	if len(entities) == 0 {
+		ui.Text(text)
+		return
+	}
+	type boundary struct {
+		at int
+	}
+	bounds := []int{0, len(text)}
+	converted := make([]model.Entity, 0, len(entities))
+	for _, e := range entities {
+		start := utf16ToByte(text, e.Offset)
+		end := utf16ToByte(text, e.Offset+e.Length)
+		if start < 0 || end <= start || end > len(text) {
+			continue
+		}
+		e.Offset, e.Length = start, end
+		converted = append(converted, e)
+		bounds = append(bounds, start, end)
+	}
+	sort.Ints(bounds)
+	uniq := bounds[:0]
+	for _, b := range bounds {
+		if len(uniq) == 0 || uniq[len(uniq)-1] != b {
+			uniq = append(uniq, b)
+		}
+	}
+	for i := 0; i+1 < len(uniq); i++ {
+		start, end := uniq[i], uniq[i+1]
+		if start >= end {
+			continue
+		}
+		chunk := text[start:end]
+		var (
+			bold, italic, underline, strike, code, spoiler bool
+			linkURL                                        string
+			mention                                        bool
+		)
+		for _, e := range converted {
+			if e.Offset <= start && e.Length >= end {
+				switch e.Kind {
+				case model.EntityBold:
+					bold = true
+				case model.EntityItalic:
+					italic = true
+				case model.EntityUnderline:
+					underline = true
+				case model.EntityStrike:
+					strike = true
+				case model.EntityCode, model.EntityPre:
+					code = true
+				case model.EntityBlockquote:
+					italic = true
+				case model.EntitySpoiler:
+					spoiler = true
+				case model.EntityLink:
+					linkURL = e.URL
+				case model.EntityMention, model.EntityHashtag:
+					mention = true
+				}
+			}
+		}
+		st := s.Of()
+		if bold {
+			st = s.Of(st, s.FontWeight(s.Bold))
+		}
+		if italic {
+			st = s.Of(st, s.Italic(true))
+		}
+		if underline {
+			st = s.Of(st, s.Underline(true))
+		}
+		if strike {
+			st = s.Of(st, s.Strikethrough(true))
+		}
+		if code {
+			st = s.Of(st, s.Font("monospace"), s.TextBackground(s.Palette.Surface), s.FontSize(12))
+		}
+		if spoiler {
+			st = s.Of(st, s.TextColor(s.Palette.TextMuted), s.TextBackground(s.Palette.Surface))
+		}
+		if linkURL != "" {
+			ui.Link(chunk, linkURL).Style(st, s.TextColor(link), s.Underline(true))
+		} else if mention {
+			ui.Text(chunk).Style(st, s.TextColor(link))
+		} else {
+			ui.Text(chunk).Style(st)
+		}
+	}
+}
+
+func utf16ToByte(s string, u16 int) int {
+	if u16 <= 0 {
+		return 0
+	}
+	units := 0
+	for i, r := range s {
+		if units >= u16 {
+			return i
+		}
+		if r > 0xFFFF {
+			units += 2
+		} else {
+			units++
+		}
+	}
+	return len(s)
+}

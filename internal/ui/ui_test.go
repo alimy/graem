@@ -1,0 +1,293 @@
+package appui
+
+import (
+	"context"
+	"image"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/alimy/graem/internal/config"
+	"github.com/alimy/graem/internal/model"
+	graemtg "github.com/alimy/graem/internal/tg"
+)
+
+type fakeService struct {
+	ready        bool
+	self         *model.Peer
+	qrStarted    bool
+	phone        string
+	code         string
+	password     string
+	first        string
+	last         string
+	sent         []string
+	files        []string
+	historyLoads []model.PeerKey
+	proxyMode    string
+}
+
+func (f *fakeService) StartQR()                        { f.qrStarted = true }
+func (f *fakeService) UsePhone()                       {}
+func (f *fakeService) SendCode(phone string)           { f.phone = phone }
+func (f *fakeService) SubmitCode(code string)          { f.code = code }
+func (f *fakeService) SubmitPassword(password string)  { f.password = password }
+func (f *fakeService) SubmitSignUp(first, last string) { f.first, f.last = first, last }
+func (f *fakeService) Logout()                         {}
+func (f *fakeService) LoadDialogs()                    {}
+func (f *fakeService) LoadHistory(p *model.Peer, _, _ int) {
+	if p != nil {
+		f.historyLoads = append(f.historyLoads, p.Key)
+	}
+}
+
+func (f *fakeService) SendText(_ *model.Peer, text string, _ int) int64 {
+	f.sent = append(f.sent, text)
+	return int64(len(f.sent) + 100)
+}
+
+func (f *fakeService) SendFile(*model.Peer, string, string, int) { f.files = append(f.files, "file") }
+func (f *fakeService) EditMessage(*model.Peer, int, string)      {}
+func (f *fakeService) DeleteMessages(*model.Peer, []int)         {}
+func (f *fakeService) PinMessage(*model.Peer, int, bool)         {}
+func (f *fakeService) ReadHistory(*model.Peer, int)              {}
+func (f *fakeService) SetTyping(*model.Peer)                     {}
+func (f *fakeService) SetMuted(*model.Peer, bool)                {}
+func (f *fakeService) PinDialog(*model.Peer, bool)               {}
+func (f *fakeService) DeleteChat(*model.Peer, bool)              {}
+func (f *fakeService) ClearHistory(*model.Peer)                  {}
+func (f *fakeService) GetFullPeer(*model.Peer)                   {}
+func (f *fakeService) Download(context.Context, model.MediaLocation) ([]byte, error) {
+	return nil, nil
+}
+
+func (f *fakeService) AvatarLocation(*model.Peer) (model.MediaLocation, bool) {
+	return model.MediaLocation{}, false
+}
+func (f *fakeService) SetProxyMode(mode string) { f.proxyMode = mode }
+func (f *fakeService) ProxyStatus() (string, string, bool) {
+	return f.proxyMode, "", false
+}
+
+func (f *fakeService) DetectSystemProxy() (string, bool) {
+	return "socks5://127.0.0.1:7899", true
+}
+func (f *fakeService) IsReady() bool { return f.ready }
+func (f *fakeService) Self() *model.Peer {
+	return f.self
+}
+
+func testPaths() config.Paths {
+	return config.Paths{
+		ConfigDir:   "/tmp/graem-test",
+		DataDir:     "/tmp/graem-test",
+		CacheDir:    "/tmp/graem-test-cache",
+		ConfigFile:  "/tmp/graem-test/config.json",
+		SessionFile: "/tmp/graem-test/session.json",
+		LogDir:      "/tmp/graem-test/logs",
+		LogFile:     "/tmp/graem-test/logs/graem.log",
+		MediaDir:    "/tmp/graem-test-cache/media",
+	}
+}
+
+func newTestApp(cfg *config.Config, svc *fakeService, hooks Hooks) *App {
+	return New(cfg, testPaths(), svc, hooks)
+}
+
+func TestConfigPageAndRetry(t *testing.T) {
+	cfg := config.Default()
+	svc := &fakeService{ready: true}
+	reloaded := false
+	a := newTestApp(&cfg, svc, Hooks{
+		ReloadConfig: func() error {
+			reloaded = true
+			cfg.APIID = 123
+			cfg.APIHash = "hash"
+			return nil
+		},
+	})
+	tt := ui.NewTester(a.View, 900, 600)
+	if !tt.HasText("Telegram API credentials required") {
+		t.Fatalf("config page not shown: %v", tt.Texts())
+	}
+	if err := tt.Click("Retry"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !reloaded {
+		t.Fatal("reload hook not called")
+	}
+	if !tt.HasText("Welcome to Græm") {
+		t.Fatalf("welcome not shown after retry: %v", tt.Texts())
+	}
+}
+
+func TestAuthPhoneAndQR(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.authForm.phone.Set("+15551234567")
+	a.OnAuth(graemtg.AuthState{Step: graemtg.StepPhone})
+	tt := ui.NewTester(a.View, 900, 600)
+	if !tt.HasText("Your phone") {
+		t.Fatalf("phone step not shown: %v", tt.Texts())
+	}
+	if err := tt.Click("Next"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if svc.phone != "+15551234567" {
+		t.Fatalf("phone sent = %q", svc.phone)
+	}
+
+	img := image.NewRGBA(image.Rect(0, 0, 32, 32))
+	a.OnQRToken(graemtg.QRToken{Image: img, Expires: time.Now().Add(time.Minute)})
+	a.OnAuth(graemtg.AuthState{Step: graemtg.StepQR})
+	tt.Frame()
+	if !tt.HasText("Log in to Telegram by QR Code") {
+		t.Fatalf("QR step not shown: %v", tt.Texts())
+	}
+	if tt.Image() == nil {
+		t.Fatal("no rendered image")
+	}
+}
+
+func TestMainChatRendersMessages(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true, Sig: ui.NewSignal(0)}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice", Sig: ui.NewSignal(0)}
+	dialog := model.NewDialog(alice)
+	dialog.LastText = "Hello there"
+	dialog.LastDate = time.Now()
+	dialog.TopMessageID = 2
+	dialog.ReadInboxMaxID = 2
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{dialog}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	m1 := model.NewMessage()
+	m1.ID = 1
+	m1.Peer = alice.Key
+	m1.From = alice.Key
+	m1.Date = time.Now().Add(-time.Minute)
+	m1.Text = "Hello there"
+	m2 := model.NewMessage()
+	m2.ID = 2
+	m2.Peer = alice.Key
+	m2.From = self.Key
+	m2.Out = true
+	m2.State = model.StateRead
+	m2.Date = time.Now()
+	m2.Text = "Hi Alice"
+	a.OnHistory(alice.Key, []*model.Message{m1, m2}, true, false)
+	tt := ui.NewTester(a.View, 1000, 700)
+	if !tt.HasText("Alice") {
+		t.Fatalf("chat list row missing: %v", tt.Texts())
+	}
+	if !tt.HasText("Hello there") || !tt.HasText("Hi Alice") {
+		t.Fatalf("messages missing: %v", tt.Texts())
+	}
+	if err := tt.Focus("Message field"); err != nil {
+		t.Fatalf("focus composer: %v", err)
+	}
+	tt.Type("New message")
+	t.Logf("draft after type = %q focused=%v", a.draft.Peek(), tt.Focused("Message field"))
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	t.Logf("draft after enter = %q sent=%v", a.draft.Peek(), svc.sent)
+	if len(svc.sent) != 1 || svc.sent[0] != "New message" {
+		t.Fatalf("sent = %v", svc.sent)
+	}
+}
+
+func TestThemeAndSettings(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true}
+	saved := 0
+	a := newTestApp(&cfg, svc, Hooks{SaveConfig: func() error { saved++; return nil }})
+	tt := ui.NewTester(a.View, 1000, 700)
+	a.screen.Set(ScreenMain)
+	a.ready.Set(true)
+	a.OpenSettings()
+	tt.Frame()
+	if !tt.HasText("Settings") {
+		t.Fatalf("settings not shown: %v", tt.Texts())
+	}
+	a.SetThemeMode("dark")
+	tt.Frame()
+	if cfg.Theme != "dark" || saved == 0 {
+		t.Fatalf("theme = %q saved = %d", cfg.Theme, saved)
+	}
+}
+
+func TestChatSelectionLoadsHistory(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice", Sig: ui.NewSignal(0)}
+	d := model.NewDialog(alice)
+	d.LastText = "Hello"
+	d.LastDate = time.Now()
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(alice)
+	a.reg.Dialogs = []*model.Dialog{d}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.ready.Set(true)
+	a.screen.Set(ScreenMain)
+	tt := ui.NewTester(a.View, 800, 600)
+	if err := tt.Click("Alice"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Frame()
+	if a.selected.Peek() != string(alice.Key) {
+		t.Fatalf("selected = %q", a.selected.Peek())
+	}
+	if len(svc.historyLoads) == 0 || svc.historyLoads[0] != alice.Key {
+		t.Fatalf("history loads = %v", svc.historyLoads)
+	}
+}
+
+func TestProxySettingsDialog(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true, proxyMode: "system"}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.screen.Set(ScreenMain)
+	a.ready.Set(true)
+	a.settingsPage.Set("advanced")
+	a.OpenSettings()
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	if !tt.HasText("Connection type") {
+		t.Fatalf("connection type row missing: %v", tt.Texts())
+	}
+	if err := tt.Click("Connection type"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("Proxy settings") {
+		t.Fatalf("proxy dialog missing: %v", tt.Texts())
+	}
+	if err := tt.Click("Disable proxy"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if svc.proxyMode != "disabled" {
+		t.Fatalf("service proxy mode = %q", svc.proxyMode)
+	}
+}

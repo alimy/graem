@@ -1,0 +1,102 @@
+package tg
+
+import (
+	"context"
+	"sort"
+	"time"
+
+	"github.com/gotd/td/tg"
+
+	"github.com/alimy/graem/internal/model"
+)
+
+func (c *Client) LoadHistory(peer *model.Peer, offsetID int, limit int) {
+	if !c.ready.Load() || peer == nil {
+		return
+	}
+	if limit <= 0 {
+		limit = 50
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		c.loadHistory(ctx, peer, offsetID, limit)
+	}()
+}
+
+func (c *Client) loadHistory(ctx context.Context, peer *model.Peer, offsetID, limit int) {
+	input, err := inputPeer(peer)
+	if err != nil {
+		c.handler.OnHistoryFailed(peer.Key, offsetID != 0)
+		return
+	}
+	res, err := c.api.MessagesGetHistory(ctx, &tg.MessagesGetHistoryRequest{
+		Peer:     input,
+		OffsetID: offsetID,
+		Limit:    limit,
+		Hash:     0,
+	})
+	if err != nil {
+		c.log.Zap.Warn("load history", zapString("peer", string(peer.Key)), zapErr(err))
+		c.handler.OnHistoryFailed(peer.Key, offsetID != 0)
+		c.handler.OnError(err)
+		return
+	}
+
+	var (
+		raw    []tg.MessageClass
+		users  []tg.UserClass
+		chats  []tg.ChatClass
+		notMod bool
+	)
+	switch v := res.(type) {
+	case *tg.MessagesMessages:
+		raw, users, chats = v.Messages, v.Users, v.Chats
+	case *tg.MessagesMessagesSlice:
+		raw, users, chats = v.Messages, v.Users, v.Chats
+	case *tg.MessagesChannelMessages:
+		raw, users, chats = v.Messages, v.Users, v.Chats
+	case *tg.MessagesMessagesNotModified:
+		notMod = true
+	}
+	if notMod {
+		c.handler.OnHistory(peer.Key, nil, true, offsetID != 0)
+		return
+	}
+
+	es := newEntitySet(0).absorb(users, chats)
+	peers := make([]*model.Peer, 0, len(users)+len(chats))
+	for _, u := range es.users {
+		p := peerFromUser(u)
+		c.rememberPeer(p)
+		peers = append(peers, p)
+	}
+	for _, ch := range es.chats {
+		p := peerFromChat(ch)
+		c.rememberPeer(p)
+		peers = append(peers, p)
+	}
+	for _, ch := range es.channels {
+		p := peerFromChannel(ch)
+		c.rememberPeer(p)
+		peers = append(peers, p)
+	}
+	if len(peers) > 0 {
+		c.handler.OnPeers(peers)
+	}
+
+	msgs := make([]*model.Message, 0, len(raw))
+	for _, mc := range raw {
+		if msg := c.parseMessage(mc, es); msg != nil {
+			msgs = append(msgs, msg)
+		}
+	}
+	sort.SliceStable(msgs, func(i, j int) bool {
+		if msgs[i].ID != msgs[j].ID {
+			return msgs[i].ID < msgs[j].ID
+		}
+		return msgs[i].Date.Before(msgs[j].Date)
+	})
+	done := len(raw) < limit
+	c.handler.OnHistory(peer.Key, msgs, done, offsetID != 0)
+}

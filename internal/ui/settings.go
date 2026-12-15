@@ -1,0 +1,338 @@
+package appui
+
+import (
+	"fmt"
+
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/alimy/graem/internal/config"
+	"github.com/alimy/graem/internal/i18n"
+	"github.com/alimy/graem/internal/model"
+	"github.com/alimy/graem/internal/theme"
+)
+
+var (
+	settingsPageStyle = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background))
+	settingsNavStyle  = s.Of(
+		s.Width(theme.SettingsNavWidth), s.Height(s.Fill), s.NoShrink(true),
+		s.Background(s.Palette.Surface),
+		s.BorderWidth(0, 0, 0, 1), s.BorderColor(s.Palette.Border),
+	)
+	settingsHeader   = s.Of(s.Height(theme.HeaderHeight), s.PaddingX(12), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8))
+	settingsContent  = s.Of(s.Grow(1), s.Height(s.Fill), s.Padding(24), s.Gap(6))
+	settingsTitle    = s.Of(s.FontSize(20), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.PaddingBottom(10))
+	settingsRowStyle = s.Of(
+		s.Width(s.Fill), s.MinHeight(54), s.Padding(8, 12),
+		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(12),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
+	)
+	settingsLabel        = s.Of(s.FontSize(14), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1))
+	settingsValue        = s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))
+	settingsSectionTitle = s.Of(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted), s.Padding(12, 0, 4, 0))
+	navRowStyle          = s.Of(
+		s.Width(s.Fill), s.Height(42), s.PaddingX(14),
+		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10),
+		s.BorderWidth(0), s.Radius(0),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	)
+)
+
+func (a *App) settingsView() {
+	ui.Row().Style(settingsPageStyle).Children(func() {
+		ui.Column().Style(settingsNavStyle).Children(func() {
+			ui.Row().Style(settingsHeader).Children(func() {
+				a.iconButton(iconBack, 34, a.closeSettings)
+				ui.Text(i18n.T("settings.title")).Style(s.FontSize(16), s.FontWeight(s.Semibold), s.Grow(1))
+			})
+			a.settingsNavItem("account", i18n.T("settings.account"))
+			a.settingsNavItem("notifications", i18n.T("settings.notifications"))
+			a.settingsNavItem("chat", i18n.T("settings.chat"))
+			a.settingsNavItem("advanced", i18n.T("settings.advanced"))
+			a.settingsNavItem("about", i18n.T("settings.about"))
+		})
+		ui.ScrollView().Style(s.Grow(1), s.Height(s.Fill)).Children(func() {
+			ui.Column().Style(settingsContent).Children(func() {
+				ui.DynamicOn(func() string { return a.settingsPage.Get() }, func(page string) {
+					switch page {
+					case "notifications":
+						a.settingsNotifications()
+					case "chat":
+						a.settingsChat()
+					case "advanced":
+						a.settingsAdvanced()
+					case "about":
+						a.settingsAbout()
+					default:
+						a.settingsAccount()
+					}
+				})
+			})
+		})
+	})
+}
+
+func (a *App) settingsNavItem(id, label string) {
+	ui.Row().Style(navRowStyle,
+		s.Background(func() s.Color {
+			if a.settingsPage.Get() == id {
+				return s.Palette.SurfacePressed
+			}
+			return s.Transparent
+		}),
+	).Children(func() {
+		ui.Text(label).Style(settingsLabel, s.TextColor(func() s.Color {
+			if a.settingsPage.Get() == id {
+				return s.Palette.Text
+			}
+			return s.Palette.TextMuted
+		}))
+	}).OnClick(func() {
+		a.settingsPage.Set(id)
+	})
+}
+
+func (a *App) settingsAccount() {
+	ui.Text(i18n.T("settings.account")).Style(settingsTitle)
+	ui.Row().Style(s.Align(s.Center), s.Gap(14), s.PaddingBottom(12)).Children(func() {
+		ui.Dynamic(func() {
+			self := a.reg.Self
+			if self == nil {
+				return
+			}
+			a.avatarView(self, 72)
+		})
+		ui.Column().Style(s.Gap(3)).Children(func() {
+			if self := a.reg.Self; self != nil {
+				ui.Text(func() string { self.Sig.Get(); return self.DisplayName() }).Style(s.FontSize(18), s.FontWeight(s.Semibold))
+				ui.Text(func() string {
+					self.Sig.Get()
+					if self.Username != "" {
+						return "@" + self.Username
+					}
+					return self.Phone
+				}).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
+			}
+		})
+	})
+	a.settingsValueRow(i18n.T("settings.name"), a.selfName())
+	a.settingsValueRow(i18n.T("settings.username"), a.selfUsername())
+	a.settingsValueRow(i18n.T("settings.phone"), a.selfPhone())
+	a.settingsValueRow(i18n.T("settings.bio"), a.selfBio())
+}
+
+func (a *App) selfName() string {
+	if self := a.reg.Self; self != nil {
+		return self.DisplayName()
+	}
+	return ""
+}
+
+func (a *App) selfUsername() string {
+	if self := a.reg.Self; self != nil && self.Username != "" {
+		return "@" + self.Username
+	}
+	return ""
+}
+
+func (a *App) selfPhone() string {
+	if self := a.reg.Self; self != nil {
+		return self.Phone
+	}
+	return ""
+}
+
+func (a *App) selfBio() string {
+	if self := a.reg.Self; self != nil {
+		return self.Bio
+	}
+	return ""
+}
+
+func (a *App) settingsNotifications() {
+	ui.Text(i18n.T("settings.notifications")).Style(settingsTitle)
+	ui.Watch(func() bool { return a.notifications.Get() }, func(v, prev bool) {
+		if v != prev {
+			a.setNotifications(v)
+		}
+	})
+	ui.Row().Style(settingsRowStyle).Children(func() {
+		ui.Text(i18n.T("settings.notifications.desktop")).Style(settingsLabel)
+		ui.Switch(a.notifications, "")
+	})
+	ui.Text("Notifications appear when a new message arrives while Græm is in the background.").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(8))
+}
+
+func (a *App) settingsChat() {
+	ui.Text(i18n.T("settings.chat")).Style(settingsTitle)
+	ui.Text(i18n.T("settings.theme")).Style(settingsSectionTitle)
+	a.themeRow("system", i18n.T("settings.theme.system"))
+	a.themeRow("light", i18n.T("settings.theme.light"))
+	a.themeRow("dark", i18n.T("settings.theme.dark"))
+	ui.Text(i18n.T("settings.language")).Style(settingsSectionTitle)
+	a.languageRow("en", "English")
+	a.languageRow("zh", "中文")
+	ui.Watch(func() bool { return a.sendOnEnter.Get() }, func(v, prev bool) {
+		if v != prev {
+			a.setSendOnEnter(v)
+		}
+	})
+	ui.Row().Style(settingsRowStyle).Children(func() {
+		ui.Text(i18n.T("settings.sendOnEnter")).Style(settingsLabel)
+		ui.Switch(a.sendOnEnter, "")
+	})
+}
+
+func (a *App) themeRow(mode, label string) {
+	ui.Row().Style(settingsRowStyle).Children(func() {
+		ui.Text(label).Style(settingsLabel)
+		ui.Show(func() bool { return a.themeMode.Get() == mode }, func() {
+			ui.Icon(iconCheck).Style(s.Width(17), s.Height(17), s.TextColor(s.Palette.Accent))
+		})
+	}).OnClick(func() {
+		a.setTheme(mode)
+	})
+}
+
+func (a *App) languageRow(lang, label string) {
+	ui.Row().Style(settingsRowStyle).Children(func() {
+		ui.Text(label).Style(settingsLabel)
+		ui.Show(func() bool { return a.language.Get() == lang }, func() {
+			ui.Icon(iconCheck).Style(s.Width(17), s.Height(17), s.TextColor(s.Palette.Accent))
+		})
+	}).OnClick(func() {
+		a.setLanguage(lang)
+	})
+}
+
+func (a *App) settingsAdvanced() {
+	ui.Text(i18n.T("settings.advanced")).Style(settingsTitle)
+	ui.Text(i18n.T("settings.connection")).Style(settingsSectionTitle)
+	a.settingsActionRow(iconNetwork, i18n.T("settings.connectionType"), a.proxyLabel, a.openProxySettings)
+	ui.Text(i18n.T("proxy.aboutShort")).Style(
+		s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(4, 12, 10, 12),
+	)
+	a.settingsValueRow(i18n.T("settings.dataPath"), a.paths.DataDir)
+	a.settingsValueRow(i18n.T("settings.logPath"), a.paths.LogFile)
+	a.settingsValueRow(i18n.T("settings.sessionPath"), a.paths.SessionFile)
+	a.settingsValueRow(i18n.T("settings.apiId"), fmt.Sprint(a.cfg.APIID))
+	a.settingsValueRow(i18n.T("settings.logLevel"), a.cfg.LogLevel)
+}
+
+func (a *App) settingsAbout() {
+	ui.Text(i18n.T("settings.about")).Style(settingsTitle)
+	ui.Text("Græm").Style(s.FontSize(28), s.FontWeight(s.Semibold))
+	ui.Text(i18n.T("settings.version")+" "+config.Version).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
+	ui.Text(i18n.T("settings.about.text")).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.MaxWidth(520), s.Padding(8, 0))
+	ui.Text("MyGo v1.0.0-beta.13 · gotd/td v0.180.0 · zap").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Font("monospace"))
+	ui.Row().Style(s.PaddingTop(18)).Children(func() {
+		ui.Button(i18n.T("settings.logout")).Style(s.Width(160), s.Height(38)).OnClick(a.logout)
+		ui.Button(i18n.T("menu.quit")).Style(s.Width(110), s.Height(38), s.MarginLeft(10)).OnClick(func() { mygo.App.Quit() })
+	})
+}
+
+func (a *App) settingsActionRow(icon *ui.SVG, title string, value func() string, onClick func()) {
+	ui.Row().Style(settingsRowStyle, s.Cursor(s.CursorPointer), s.Hover(s.Background(s.Palette.SurfaceHover))).Children(func() {
+		ui.Icon(icon).Style(s.Width(20), s.Height(20), s.TextColor(s.Palette.TextMuted))
+		ui.Column().Style(s.Grow(1), s.Gap(2), s.MinWidth(0)).Children(func() {
+			ui.Text(title).Style(s.FontSize(14), s.TextColor(s.Palette.Text), s.SingleLine(true))
+			ui.Text(value).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+		})
+		ui.Icon(iconDown).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.TextMuted))
+	}).OnClick(onClick)
+}
+
+func (a *App) settingsValueRow(label, value string) {
+	ui.Row().Style(settingsRowStyle).Children(func() {
+		ui.Text(label).Style(settingsLabel)
+		ui.Text(value).Selectable().Style(settingsValue)
+	})
+}
+
+func (a *App) infoView() {
+	peer := a.selectedPeer()
+	if peer == nil {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background))
+		return
+	}
+	dialog := a.selectedDialog()
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background)).Children(func() {
+		ui.Row().Style(settingsHeader, s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border)).Children(func() {
+			a.iconButton(iconBack, 34, func() { a.infoOpen.Set(false) })
+			ui.Text(i18n.T("chat.info")).Style(s.FontSize(16), s.FontWeight(s.Semibold), s.Grow(1))
+		})
+		ui.ScrollView().Style(s.Grow(1)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Padding(20), s.Gap(8)).Children(func() {
+				a.avatarView(peer, theme.AvatarInfo)
+				ui.Text(func() string { peer.Sig.Get(); return peer.DisplayName() }).Style(s.FontSize(19), s.FontWeight(s.Semibold), s.TextAlign(s.Center))
+				ui.Text(func() string {
+					a.tick.Get()
+					peer.Sig.Get()
+					if d := a.reg.Dialog(peer.Key); d != nil {
+						d.Sig.Get()
+					}
+					return a.statusText(peer, a.reg.Dialog(peer.Key))
+				}).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center))
+				ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Gap(10), s.Padding(12, 0)).Children(func() {
+					a.infoAction(iconMute, func() {
+						if dialog != nil {
+							a.muteDialog(dialog)
+						}
+					})
+					a.infoAction(iconSearch, func() { a.toast(i18n.T("chat.searchSoon")) })
+					a.infoAction(iconDelete, func() {
+						if dialog != nil {
+							a.deleteChat(dialog)
+						}
+					})
+				})
+				ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(s.Palette.Border), s.MarginY(10))
+				ui.Dynamic(func() {
+					peer.Sig.Get()
+					if peer.Phone != "" {
+						a.infoRow(i18n.T("settings.phone"), peer.Phone)
+					}
+					if peer.Username != "" {
+						a.infoRow(i18n.T("settings.username"), "@"+peer.Username)
+					}
+					if peer.Bio != "" {
+						a.infoRow(i18n.T("settings.bio"), peer.Bio)
+					}
+					if peer.Members > 0 {
+						a.infoRow(i18n.T("chat.members"), fmt.Sprint(peer.Members))
+					}
+					if dialog != nil {
+						dialog.Sig.Get()
+						a.infoRow("Messages", fmt.Sprint(len(a.historyMessages(peer.Key))))
+						a.infoRow("Unread", fmt.Sprint(dialog.Unread))
+					}
+				})
+			})
+		})
+	})
+}
+
+func (a *App) historyMessages(key model.PeerKey) []*model.Message {
+	if h := a.reg.Histories[key]; h != nil {
+		return h.Messages
+	}
+	return nil
+}
+
+func (a *App) infoAction(icon *ui.SVG, onClick func()) {
+	ui.Box().Style(
+		s.Width(58), s.Height(52), s.Radius(10), s.Gap(2),
+		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+		s.Background(s.Palette.Surface), s.Hover(s.Background(s.Palette.SurfaceHover)),
+	).Children(func() {
+		ui.Icon(icon).Style(s.Width(20), s.Height(20), s.TextColor(s.Palette.TextMuted))
+	}).OnClick(onClick)
+}
+
+func (a *App) infoRow(label, value string) {
+	ui.Column().Style(s.Width(s.Fill), s.Padding(8, 4), s.Gap(2)).Children(func() {
+		ui.Text(label).Style(s.FontSize(12), s.TextColor(s.Palette.Accent))
+		ui.Text(value).Selectable().Style(s.FontSize(14), s.TextColor(s.Palette.Text))
+	})
+}

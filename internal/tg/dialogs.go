@@ -1,0 +1,163 @@
+package tg
+
+import (
+	"context"
+	"sort"
+	"time"
+
+	"github.com/gotd/td/tg"
+
+	"github.com/alimy/graem/internal/model"
+)
+
+func (c *Client) LoadDialogs() {
+	if !c.ready.Load() {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+		defer cancel()
+		c.loadDialogs(ctx)
+	}()
+}
+
+func (c *Client) loadDialogs(ctx context.Context) {
+	res, err := c.api.MessagesGetDialogs(ctx, &tg.MessagesGetDialogsRequest{
+		Limit:      100,
+		OffsetPeer: &tg.InputPeerEmpty{},
+		Hash:       0,
+	})
+	if err != nil {
+		c.log.Zap.Warn("load dialogs", zapErr(err))
+		c.handler.OnError(err)
+		return
+	}
+
+	var (
+		dialogs  []tg.DialogClass
+		users    []tg.UserClass
+		chats    []tg.ChatClass
+		messages []tg.MessageClass
+	)
+	switch v := res.(type) {
+	case *tg.MessagesDialogs:
+		dialogs, users, chats, messages = v.Dialogs, v.Users, v.Chats, v.Messages
+	case *tg.MessagesDialogsSlice:
+		dialogs, users, chats, messages = v.Dialogs, v.Users, v.Chats, v.Messages
+	default:
+		return
+	}
+
+	es := newEntitySet(0).absorb(users, chats)
+	peers := make([]*model.Peer, 0, len(users)+len(chats))
+	for _, u := range es.users {
+		p := peerFromUser(u)
+		c.rememberPeer(p)
+		peers = append(peers, p)
+	}
+	for _, ch := range es.chats {
+		p := peerFromChat(ch)
+		c.rememberPeer(p)
+		peers = append(peers, p)
+	}
+	for _, ch := range es.channels {
+		p := peerFromChannel(ch)
+		c.rememberPeer(p)
+		peers = append(peers, p)
+	}
+
+	lastByPeer := map[model.PeerKey]tg.MessageClass{}
+	for _, mc := range messages {
+		switch m := mc.(type) {
+		case *tg.Message:
+			key := keyFromPeer(m.PeerID)
+			if key != "" {
+				lastByPeer[key] = m
+			}
+		case *tg.MessageService:
+			key := keyFromPeer(m.PeerID)
+			if key != "" {
+				lastByPeer[key] = m
+			}
+		}
+	}
+
+	out := make([]*model.Dialog, 0, len(dialogs))
+	for _, dc := range dialogs {
+		d, ok := dc.(*tg.Dialog)
+		if !ok {
+			continue
+		}
+		key := keyFromPeer(d.Peer)
+		if key == "" {
+			continue
+		}
+		peer := c.peerRef(key, es)
+		if peer == nil {
+			continue
+		}
+		dialog := model.NewDialog(peer)
+		dialog.Pinned = d.Pinned
+		dialog.Unread = d.UnreadCount
+		dialog.Mentions = d.UnreadMentionsCount
+		dialog.ReadInboxMaxID = d.ReadInboxMaxID
+		dialog.ReadOutboxMaxID = d.ReadOutboxMaxID
+		dialog.TopMessageID = d.TopMessage
+		dialog.Muted = d.NotifySettings.MuteUntil > int(time.Now().Unix())
+		if draft, ok := d.GetDraft(); ok {
+			if dm, ok := draft.(*tg.DraftMessage); ok {
+				dialog.Draft = dm.Message
+			}
+		}
+		if last := lastByPeer[key]; last != nil {
+			if msg := c.parseMessage(last, es); msg != nil && msg.ID == d.TopMessage {
+				dialog.LastText = model.PreviewText(msg)
+				dialog.LastDate = msg.Date
+				dialog.LastOut = msg.Out
+				dialog.LastKind = messageKind(msg)
+				if msg.Service {
+					dialog.LastKind = "service"
+				}
+				if !msg.Out && !msg.Service && peer.IsGroup {
+					if from := c.peerRef(msg.From, es); from != nil {
+						dialog.LastSender = from.DisplayName()
+					}
+				}
+			}
+		}
+		out = append(out, dialog)
+	}
+
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Pinned != out[j].Pinned {
+			return out[i].Pinned
+		}
+		return out[i].LastDate.After(out[j].LastDate)
+	})
+	c.handler.OnDialogs(out, peers)
+}
+
+func messageKind(m *model.Message) string {
+	if m == nil {
+		return ""
+	}
+	if m.Media.Kind != model.MediaNone {
+		switch m.Media.Kind {
+		case model.MediaPhoto:
+			return "photo"
+		case model.MediaVideo:
+			return "video"
+		case model.MediaVoice:
+			return "voice"
+		case model.MediaAudio:
+			return "audio"
+		case model.MediaSticker:
+			return "sticker"
+		case model.MediaFile:
+			return "file"
+		case model.MediaWebPage:
+			return "webpage"
+		}
+	}
+	return ""
+}

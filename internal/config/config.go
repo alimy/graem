@@ -1,0 +1,210 @@
+package config
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+const (
+	AppName    = "Graem"
+	AppDisplay = "Græm"
+	Version    = "0.1.0"
+)
+
+type Config struct {
+	APIID         int    `json:"api_id"`
+	APIHash       string `json:"api_hash"`
+	Theme         string `json:"theme"`
+	Language      string `json:"language"`
+	Notifications bool   `json:"notifications"`
+	SendOnEnter   bool   `json:"send_on_enter"`
+	ProxyMode     string `json:"proxy_mode"`
+	LogLevel      string `json:"log_level"`
+
+	apiIDFromEnv   bool
+	apiHashFromEnv bool
+}
+
+type Paths struct {
+	ConfigDir   string
+	DataDir     string
+	CacheDir    string
+	ConfigFile  string
+	SessionFile string
+	UpdatesFile string
+	LogDir      string
+	LogFile     string
+	MediaDir    string
+}
+
+func Default() Config {
+	return Config{
+		Theme:         "system",
+		Language:      "",
+		Notifications: true,
+		SendOnEnter:   true,
+		ProxyMode:     "system",
+		LogLevel:      "info",
+	}
+}
+
+func Load() (*Config, Paths, error) {
+	paths, err := ResolvePaths()
+	if err != nil {
+		return nil, paths, err
+	}
+	if err := os.MkdirAll(paths.ConfigDir, 0o700); err != nil {
+		return nil, paths, fmt.Errorf("create config dir: %w", err)
+	}
+	if err := os.MkdirAll(paths.DataDir, 0o700); err != nil {
+		return nil, paths, fmt.Errorf("create data dir: %w", err)
+	}
+	if err := os.MkdirAll(paths.LogDir, 0o700); err != nil {
+		return nil, paths, fmt.Errorf("create log dir: %w", err)
+	}
+	if err := os.MkdirAll(paths.MediaDir, 0o700); err != nil {
+		return nil, paths, fmt.Errorf("create media dir: %w", err)
+	}
+
+	cfg := Default()
+	data, err := os.ReadFile(paths.ConfigFile)
+	switch {
+	case err == nil:
+		if err := json.Unmarshal(data, &cfg); err != nil {
+			return nil, paths, fmt.Errorf("parse %s: %w", paths.ConfigFile, err)
+		}
+	case errors.Is(err, os.ErrNotExist):
+	default:
+		return nil, paths, fmt.Errorf("read %s: %w", paths.ConfigFile, err)
+	}
+	applyEnv(&cfg)
+	cfg.normalize()
+	return &cfg, paths, nil
+}
+
+func ResolvePaths() (Paths, error) {
+	configDir, err := os.UserConfigDir()
+	if err != nil {
+		return Paths{}, fmt.Errorf("resolve config dir: %w", err)
+	}
+	cacheDir, err := os.UserCacheDir()
+	if err != nil {
+		return Paths{}, fmt.Errorf("resolve cache dir: %w", err)
+	}
+
+	base := filepath.Join(configDir, "graem")
+	dataDir := envOr("GRAEM_DATA_DIR", base)
+	cache := envOr("GRAEM_CACHE_DIR", filepath.Join(cacheDir, "graem"))
+
+	paths := Paths{
+		ConfigDir:   base,
+		DataDir:     dataDir,
+		CacheDir:    cache,
+		ConfigFile:  filepath.Join(base, "config.json"),
+		SessionFile: envOr("GRAEM_SESSION", filepath.Join(dataDir, "session.json")),
+		UpdatesFile: filepath.Join(dataDir, "updates.json"),
+		LogDir:      filepath.Join(dataDir, "logs"),
+		MediaDir:    filepath.Join(cache, "media"),
+	}
+	paths.LogFile = filepath.Join(paths.LogDir, "graem.log")
+	return paths, nil
+}
+
+func (c *Config) normalize() {
+	switch c.Theme {
+	case "light", "dark", "system":
+	default:
+		c.Theme = "system"
+	}
+	switch c.Language {
+	case "en", "zh", "":
+	default:
+		c.Language = ""
+	}
+	switch c.ProxyMode {
+	case "system", "disabled":
+	default:
+		c.ProxyMode = "system"
+	}
+	switch strings.ToLower(c.LogLevel) {
+	case "debug", "info", "warn", "error":
+		c.LogLevel = strings.ToLower(c.LogLevel)
+	default:
+		c.LogLevel = "info"
+	}
+	c.APIHash = strings.TrimSpace(c.APIHash)
+	if c.APIID < 0 {
+		c.APIID = 0
+	}
+	if c.LogLevel == "" {
+		c.LogLevel = "info"
+	}
+}
+
+func (c Config) Configured() bool {
+	return c.APIID > 0 && c.APIHash != ""
+}
+
+func (c *Config) Save(paths Paths) error {
+	c.normalize()
+	out := *c
+	if c.apiIDFromEnv || c.apiHashFromEnv {
+		var old Config
+		if data, err := os.ReadFile(paths.ConfigFile); err == nil {
+			_ = json.Unmarshal(data, &old)
+		}
+		if c.apiIDFromEnv {
+			out.APIID = old.APIID
+		}
+		if c.apiHashFromEnv {
+			out.APIHash = old.APIHash
+		}
+	}
+	data, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encode config: %w", err)
+	}
+	data = append(data, '\n')
+	if err := os.MkdirAll(filepath.Dir(paths.ConfigFile), 0o700); err != nil {
+		return err
+	}
+	tmp := paths.ConfigFile + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return fmt.Errorf("write config: %w", err)
+	}
+	if err := os.Rename(tmp, paths.ConfigFile); err != nil {
+		return fmt.Errorf("replace config: %w", err)
+	}
+	return nil
+}
+
+func applyEnv(c *Config) {
+	if v := strings.TrimSpace(os.Getenv("GRAEM_API_ID")); v != "" {
+		if id, err := strconv.Atoi(v); err == nil && id > 0 {
+			c.APIID = id
+			c.apiIDFromEnv = true
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("GRAEM_API_HASH")); v != "" {
+		c.APIHash = v
+		c.apiHashFromEnv = true
+	}
+	if v := strings.TrimSpace(os.Getenv("GRAEM_LOG_LEVEL")); v != "" {
+		c.LogLevel = v
+	}
+	if v := strings.TrimSpace(os.Getenv("GRAEM_PROXY_MODE")); v != "" {
+		c.ProxyMode = v
+	}
+}
+
+func envOr(key, fallback string) string {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		return v
+	}
+	return fallback
+}

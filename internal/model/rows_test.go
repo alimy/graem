@@ -1,0 +1,111 @@
+package model
+
+import (
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+)
+
+func newSignal() *ui.Signal[int] { return ui.NewSignal(0) }
+
+func msg(id int, from PeerKey, at time.Time, out bool) *Message {
+	m := NewMessage()
+	m.ID = id
+	m.Peer = ChannelKey(42)
+	m.From = from
+	m.Date = at
+	m.Out = out
+	m.Text = "hello"
+	return m
+}
+
+func TestBuildRowsGroupsAndDays(t *testing.T) {
+	peer := &Peer{
+		Key: ChannelKey(42), Kind: PeerChannel, ID: 42, Title: "Group", IsGroup: true,
+		Sig: ui.NewSignal(0),
+	}
+	h := NewHistory(peer)
+	day := time.Date(2026, 12, 15, 12, 0, 0, 0, time.Local)
+	h.Messages = []*Message{
+		msg(1, UserKey(7), day, false),
+		msg(2, UserKey(7), day.Add(5*time.Minute), false),
+		msg(3, UserKey(8), day.Add(6*time.Minute), false),
+		msg(4, UserKey(8), day.Add(20*time.Minute), false),
+		msg(5, UserKey(8), day.AddDate(0, 0, 1), false),
+	}
+	h.ReadInboxMaxID = 0
+	rows := BuildRows(h)
+
+	if rows[0].Kind != RowTop {
+		t.Fatalf("first row = %v, want top", rows[0].Kind)
+	}
+	var groups []GroupPosition
+	var dates int
+	for _, row := range rows {
+		switch row.Kind {
+		case RowDate:
+			dates++
+		case RowMessage:
+			groups = append(groups, row.Group)
+		}
+	}
+	if dates != 2 {
+		t.Fatalf("date rows = %d, want 2", dates)
+	}
+	want := []GroupPosition{GroupFirst, GroupLast, GroupFirst, GroupLast, GroupSingle}
+	if len(groups) != len(want) {
+		t.Fatalf("groups = %v, want %v", groups, want)
+	}
+	for i := range want {
+		if groups[i] != want[i] {
+			t.Fatalf("group %d = %v, want %v", i, groups[i], want[i])
+		}
+	}
+}
+
+func TestBuildRowsUnreadDivider(t *testing.T) {
+	peer := &Peer{Key: UserKey(7), Kind: PeerUser, ID: 7, Title: "Alice", Sig: ui.NewSignal(0)}
+	h := NewHistory(peer)
+	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.Local)
+	h.Messages = []*Message{msg(1, UserKey(7), now, false), msg(2, UserKey(7), now.Add(time.Minute), false)}
+	h.ReadInboxMaxID = 1
+	rows := BuildRows(h)
+	seenUnread := false
+	var afterUnread *Message
+	for i, row := range rows {
+		if row.Kind == RowUnread {
+			seenUnread = true
+			if i+1 < len(rows) && rows[i+1].Msg != nil {
+				afterUnread = rows[i+1].Msg
+			}
+		}
+	}
+	if !seenUnread {
+		t.Fatal("no unread divider")
+	}
+	if afterUnread == nil || afterUnread.ID != 2 {
+		t.Fatalf("unread divider before %v, want message 2", afterUnread)
+	}
+}
+
+func TestDialogSortAndLessMessage(t *testing.T) {
+	now := time.Now()
+	a := &Dialog{Peer: &Peer{Key: UserKey(1), Title: "A"}, LastDate: now.Add(-time.Hour), Sig: ui.NewSignal(0)}
+	b := &Dialog{Peer: &Peer{Key: UserKey(2), Title: "B"}, LastDate: now, Sig: ui.NewSignal(0)}
+	c := &Dialog{Peer: &Peer{Key: UserKey(3), Title: "C"}, Pinned: true, LastDate: now.Add(-2 * time.Hour), Sig: ui.NewSignal(0)}
+	r := NewRegistry()
+	r.Dialogs = []*Dialog{a, b, c}
+	r.SortDialogs()
+	if r.Dialogs[0] != c || r.Dialogs[1] != b || r.Dialogs[2] != a {
+		t.Fatalf("dialog order = %v %v %v", r.Dialogs[0].Peer.Title, r.Dialogs[1].Peer.Title, r.Dialogs[2].Peer.Title)
+	}
+	pending := &Message{ID: -1, Date: now}
+	real := &Message{ID: 10, Date: now.Add(-time.Minute)}
+	if LessMessage(pending, real) {
+		t.Fatal("pending message sorted before a real one")
+	}
+	if !LessMessage(real, pending) {
+		t.Fatal("real message sorted after a pending one")
+	}
+}

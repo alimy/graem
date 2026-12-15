@@ -1,0 +1,225 @@
+package model
+
+import (
+	"fmt"
+	"strings"
+	"time"
+)
+
+const groupWindow = 15 * time.Minute
+
+func sameDay(a, b time.Time) bool {
+	ay, am, ad := a.Date()
+	by, bm, bd := b.Date()
+	return ay == by && am == bm && ad == bd
+}
+
+func attached(prev, cur *Message) bool {
+	if prev == nil || cur == nil {
+		return false
+	}
+	if prev.Service || cur.Service {
+		return false
+	}
+	if prev.From != cur.From {
+		return false
+	}
+	if !sameDay(prev.Date, cur.Date) {
+		return false
+	}
+	delta := cur.Date.Sub(prev.Date)
+	if delta < 0 {
+		delta = -delta
+	}
+	return delta < groupWindow
+}
+
+func BuildRows(h *History) []ChatRow {
+	if h == nil {
+		return nil
+	}
+	rows := make([]ChatRow, 0, len(h.Messages)+4)
+	if !h.LoadedAll || len(h.Messages) == 0 {
+		rows = append(rows, ChatRow{Kind: RowTop, Key: "top", Peer: h.Peer})
+	}
+	unreadShown := false
+	for i, m := range h.Messages {
+		if m == nil {
+			continue
+		}
+		if i == 0 || !sameDay(h.Messages[i-1].Date, m.Date) {
+			day := time.Date(m.Date.Year(), m.Date.Month(), m.Date.Day(), 0, 0, 0, 0, m.Date.Location())
+			rows = append(rows, ChatRow{
+				Kind: RowDate,
+				Key:  "date:" + day.Format("2006-01-02"),
+				Date: day,
+				Peer: h.Peer,
+			})
+		}
+		if !unreadShown && !m.Out && !m.Service && m.ID > h.ReadInboxMaxID && m.ID > 0 {
+			rows = append(rows, ChatRow{Kind: RowUnread, Key: "unread", Peer: h.Peer})
+			unreadShown = true
+		}
+
+		var prev, next *Message
+		if i > 0 {
+			prev = h.Messages[i-1]
+		}
+		if i+1 < len(h.Messages) {
+			next = h.Messages[i+1]
+		}
+		first := !attached(prev, m)
+		last := !attached(m, next)
+		group := GroupSingle
+		switch {
+		case first && last:
+			group = GroupSingle
+		case first:
+			group = GroupFirst
+		case last:
+			group = GroupLast
+		default:
+			group = GroupMiddle
+		}
+		showAvatar := !m.Out && last && !m.Service
+		showSender := !m.Out && first && !m.Service && h.Peer != nil && h.Peer.IsGroup
+		rows = append(rows, ChatRow{
+			Kind:       RowMessage,
+			Key:        "msg:" + fmt.Sprint(m.ID),
+			Msg:        m,
+			Group:      group,
+			ShowAvatar: showAvatar,
+			ShowSender: showSender,
+			Peer:       h.Peer,
+		})
+	}
+	return rows
+}
+
+func PreviewText(m *Message) string {
+	if m == nil {
+		return ""
+	}
+	if m.Service {
+		if m.ServiceText != "" {
+			return m.ServiceText
+		}
+		return "Service message"
+	}
+	if m.Text != "" {
+		return strings.Join(strings.Fields(m.Text), " ")
+	}
+	switch m.Media.Kind {
+	case MediaPhoto:
+		return "Photo"
+	case MediaVideo:
+		return "Video"
+	case MediaVoice:
+		return "Voice message"
+	case MediaAudio:
+		if m.Media.Title != "" {
+			return m.Media.Title
+		}
+		return "Audio"
+	case MediaSticker:
+		return "Sticker"
+	case MediaFile:
+		if m.Media.FileName != "" {
+			return m.Media.FileName
+		}
+		return "File"
+	case MediaWebPage:
+		if m.Media.Title != "" {
+			return m.Media.Title
+		}
+		return "Web page"
+	default:
+		return "Message"
+	}
+}
+
+func FirstLine(s string, max int) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if max > 0 && len([]rune(s)) > max {
+		r := []rune(s)
+		return string(r[:max-1]) + "…"
+	}
+	return s
+}
+
+func TimeLabel(t, now time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	if sameDay(t, now) {
+		return t.Format("15:04")
+	}
+	y, m, d := now.Date()
+	yesterday := time.Date(y, m, d, 0, 0, 0, 0, now.Location()).AddDate(0, 0, -1)
+	if sameDay(t, yesterday) {
+		return "Yesterday"
+	}
+	if now.Sub(t) < 7*24*time.Hour {
+		return t.Format("Mon")
+	}
+	if t.Year() == now.Year() {
+		return t.Format("2 Jan")
+	}
+	return t.Format("02.01.06")
+}
+
+func DateLabel(t, now time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	if sameDay(t, now) {
+		return "Today"
+	}
+	y, m, d := now.Date()
+	yesterday := time.Date(y, m, d, 0, 0, 0, 0, now.Location()).AddDate(0, 0, -1)
+	if sameDay(t, yesterday) {
+		return "Yesterday"
+	}
+	if t.Year() == now.Year() {
+		return t.Format("2 January")
+	}
+	return t.Format("2 January 2006")
+}
+
+func ClockLabel(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.Format("15:04")
+}
+
+func DurationLabel(seconds int) string {
+	if seconds <= 0 {
+		return ""
+	}
+	h := seconds / 3600
+	m := (seconds % 3600) / 60
+	s := seconds % 60
+	if h > 0 {
+		return fmt.Sprintf("%d:%02d:%02d", h, m, s)
+	}
+	return fmt.Sprintf("%d:%02d", m, s)
+}
+
+func SizeLabel(bytes int64) string {
+	const (
+		KB = 1024
+		MB = 1024 * KB
+		GB = 1024 * MB
+	)
+	switch {
+	case bytes >= GB:
+		return fmt.Sprintf("%.1f GB", float64(bytes)/GB)
+	case bytes >= MB:
+		return fmt.Sprintf("%.1f MB", float64(bytes)/MB)
+	case bytes >= KB:
+		return fmt.Sprintf("%.1f KB", float64(bytes)/KB)
+	default:
+		return fmt.Sprintf("%d B", bytes)
+	}
+}
