@@ -165,8 +165,8 @@ goroutines and posts results back with `Window.Update`. See
 - M1 targets one account and a core chat experience. Folders, forums/topics,
   contact renaming/notes, voice/video calls, stories, polls, bots, mini apps,
   payments, animated stickers and many menus are not implemented yet.
-- Search supports paging and media-type filters, but not sender/date/folder
-  filters or query highlighting yet.
+- Search supports paging and media-type filters with query highlighting, but
+  not sender/date/folder filters yet.
 - Multi-select covers batch forwarding, copying and deleting; Saved Messages is
   available from the forward picker, but scheduled messages are not implemented.
 - The SQLite cache stores the subset of tdesktop's cache needed by M1 (no

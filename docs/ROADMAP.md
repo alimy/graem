@@ -11,7 +11,7 @@ close the gap with tdesktop in layers, without changing the architecture:
 - QR/Passkey login refinements, login email handling and code resend timers.
 - Contact renaming/notes, bulk import/export and user/group/channel profiles;
   profile photo/username editing.
-- Sender/date/folder search filters and query highlighting.
+- Sender/date/folder search filters.
 - Chat folders/Archive and the folder rail.
 - Forums/topics, topic creation and topic tabs.
 - Scheduled messages and opening t.me message links in-app.

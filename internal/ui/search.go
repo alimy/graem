@@ -453,7 +453,7 @@ func (a *App) searchResultRow(m *model.Message) {
 				}).Style(searchResultName)
 				ui.Text(model.TimeLabel(m.Date, time.Now())).Style(searchResultDate)
 			})
-			ui.Text(func() string { return a.searchResultText(m) }).Style(searchResultText)
+			a.searchResultTextView(m)
 		})
 	}).OnClick(func() { a.openSearchResult(m) })
 }
@@ -482,6 +482,42 @@ func (a *App) searchResultText(m *model.Message) string {
 		}
 	}
 	return model.FirstLine(text, 160)
+}
+
+func (a *App) searchResultTextView(m *model.Message) {
+	text := a.searchResultText(m)
+	query := strings.TrimSpace(a.searchQuery.Get())
+	if query == "" {
+		ui.Text(text).Style(searchResultText)
+		return
+	}
+	lowerText, lowerQuery := strings.ToLower(text), strings.ToLower(query)
+	if !strings.Contains(lowerText, lowerQuery) {
+		ui.Text(text).Style(searchResultText)
+		return
+	}
+	ui.RichText(func() {
+		for len(text) > 0 {
+			i := strings.Index(lowerText, lowerQuery)
+			if i < 0 {
+				ui.Text(text)
+				return
+			}
+			if i > 0 {
+				ui.Text(text[:i])
+			}
+			end := i + len(lowerQuery)
+			if end > len(text) {
+				ui.Text(text)
+				return
+			}
+			ui.Text(text[i:end]).Style(
+				s.TextColor(s.Palette.Accent), s.FontWeight(s.Semibold),
+			)
+			text = text[end:]
+			lowerText = lowerText[end:]
+		}
+	}).Style(searchResultText)
 }
 
 func (a *App) openSearchResult(m *model.Message) {

@@ -204,7 +204,8 @@ each result already carries its peer and sender keys. `tg.SearchChat` uses
 `messages.search` with the selected peer and the same parsing path. The UI
 debounces the query by 350 ms, ignores responses whose query or scope is no
 longer current, and renders one signal-backed result list.
-Filters map to `InputMessagesFilterEmpty/Photos/Video/Document/URL`. Paging
+Result previews use `ui.RichText` to highlight query matches in the accent
+color. Filters map to `InputMessagesFilterEmpty/Photos/Video/Document/URL`. Paging
 keeps a cursor per scope: the `messagesSlice.next_rate`, the last message's peer
 (`offset_peer`) and ID, or the last date when no rate is given. New searches
 bump a sequence so late responses cannot overwrite a newer query or filter; the
