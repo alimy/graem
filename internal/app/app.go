@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
+	"strconv"
 	"sync"
 	"time"
 
@@ -13,6 +15,7 @@ import (
 	"github.com/alimy/graem/internal/config"
 	"github.com/alimy/graem/internal/logging"
 	"github.com/alimy/graem/internal/model"
+	"github.com/alimy/graem/internal/store"
 	"github.com/alimy/graem/internal/systemproxy"
 	graemtg "github.com/alimy/graem/internal/tg"
 	"github.com/alimy/graem/internal/theme"
@@ -33,6 +36,9 @@ type App struct {
 
 	mu            sync.Mutex
 	restartMu     sync.Mutex
+	storeMu       sync.Mutex
+	dataStore     *store.Store
+	storeUser     int64
 	proxy         *systemproxy.Proxy
 	proxyDetail   string
 	proxyDetected bool
@@ -58,7 +64,9 @@ func Run() error {
 	})
 	mygo.App.OnDidBecomeActive(a.checkSystemProxy)
 	mygo.App.WhenReady(a.start)
-	return mygo.App.Run()
+	err = mygo.App.Run()
+	a.closeStore()
+	return err
 }
 
 func (a *App) start() {
@@ -70,6 +78,7 @@ func (a *App) start() {
 		IsActive: func() bool {
 			return a.win != nil && a.win.IsFocused()
 		},
+		Store: a,
 	})
 
 	a.win = mygo.NewWindow(mygo.WindowOptions{
@@ -500,16 +509,30 @@ func (a *App) OnQRToken(token graemtg.QRToken) {
 
 func (a *App) OnReady(self *model.Peer) {
 	a.log.Zap.Info("Telegram session ready")
+	var snapshot *store.Snapshot
+	if self != nil {
+		snapshot = a.openStore(self.ID)
+	}
 	a.post(func() {
 		a.ui.OnReady(self)
+		if snapshot != nil {
+			a.ui.OnCache(snapshot.Peers, snapshot.Dialogs)
+		}
 	})
 }
 
 func (a *App) OnLoggedOut() {
 	a.log.Zap.Info("Telegram session logged out")
+	a.closeStore()
 	a.post(func() {
 		mygo.App.SetBadgeCount(0)
 		a.ui.OnLoggedOut()
+	})
+}
+
+func (a *App) OnContacts(peers []*model.Peer) {
+	a.post(func() {
+		a.ui.OnContacts(peers)
 	})
 }
 
@@ -618,4 +641,127 @@ func (a *App) OnError(err error) {
 	a.post(func() {
 		a.ui.OnError(err)
 	})
+}
+
+func (a *App) openStore(selfID int64) *store.Snapshot {
+	a.storeMu.Lock()
+	if a.dataStore != nil && a.storeUser == selfID {
+		a.storeMu.Unlock()
+		return nil
+	}
+	old := a.dataStore
+	a.dataStore = nil
+	a.storeUser = 0
+	a.storeMu.Unlock()
+	if old != nil {
+		_ = old.Close()
+	}
+	path := filepath.Join(a.paths.DataDir, "accounts", strconv.FormatInt(selfID, 10), "cache.db")
+	dataStore, err := store.Open(path, func(err error) {
+		a.log.Zap.Warn("message store", zapErr(err))
+	})
+	if err != nil {
+		a.log.Zap.Warn("open message store", zapErr(err))
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(a.ctx, 5*time.Second)
+	snapshot, err := dataStore.LoadSnapshot(ctx)
+	cancel()
+	if err != nil {
+		a.log.Zap.Warn("load message cache", zapErr(err))
+	}
+	a.storeMu.Lock()
+	a.dataStore = dataStore
+	a.storeUser = selfID
+	a.storeMu.Unlock()
+	if err != nil {
+		return nil
+	}
+	return &snapshot
+}
+
+func (a *App) closeStore() {
+	a.storeMu.Lock()
+	dataStore := a.dataStore
+	a.dataStore = nil
+	a.storeUser = 0
+	a.storeMu.Unlock()
+	if dataStore != nil {
+		_ = dataStore.Close()
+	}
+}
+
+func (a *App) currentStore() *store.Store {
+	a.storeMu.Lock()
+	defer a.storeMu.Unlock()
+	return a.dataStore
+}
+
+func (a *App) PersistPeers(peers []*model.Peer) {
+	if s := a.currentStore(); s != nil {
+		s.SavePeers(peers)
+	}
+}
+
+func (a *App) PersistContacts(peers []*model.Peer, replace bool) {
+	if s := a.currentStore(); s != nil {
+		s.SaveContacts(peers, replace)
+	}
+}
+
+func (a *App) PersistDialogs(dialogs []*model.Dialog) {
+	if s := a.currentStore(); s != nil {
+		s.SaveDialogs(dialogs)
+	}
+}
+
+func (a *App) PersistDialog(dialog *model.Dialog) {
+	if s := a.currentStore(); s != nil {
+		s.SaveDialog(dialog)
+	}
+}
+
+func (a *App) PersistDraft(peer model.PeerKey, text string, entities []model.Entity, replyTo int) {
+	if s := a.currentStore(); s != nil {
+		s.SaveDraft(peer, text, entities, replyTo)
+	}
+}
+
+func (a *App) PersistMessages(peer model.PeerKey, messages []*model.Message) {
+	if s := a.currentStore(); s != nil {
+		s.SaveMessages(peer, messages)
+	}
+}
+
+func (a *App) PersistDeleteMessages(peer model.PeerKey, ids []int) {
+	if s := a.currentStore(); s != nil {
+		s.DeleteMessages(peer, ids)
+	}
+}
+
+func (a *App) PersistClearHistory(peer model.PeerKey) {
+	if s := a.currentStore(); s != nil {
+		s.ClearHistory(peer)
+	}
+}
+
+func (a *App) PersistDeleteChat(peer model.PeerKey) {
+	if s := a.currentStore(); s != nil {
+		s.DeleteChat(peer)
+	}
+}
+
+func (a *App) CachedMessages(peer model.PeerKey, limit int) ([]*model.Message, bool) {
+	s := a.currentStore()
+	if s == nil {
+		return nil, false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	messages, err := s.LoadMessages(ctx, peer, limit)
+	if err != nil {
+		a.log.Zap.Warn("load cached messages", zapErr(err))
+		return nil, false
+	}
+	return messages, true
 }

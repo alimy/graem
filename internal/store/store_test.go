@@ -1,0 +1,183 @@
+package store
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/alimy/graem/internal/model"
+)
+
+func testStore(t *testing.T) *Store {
+	t.Helper()
+	s, err := Open(filepath.Join(t.TempDir(), "cache.db"), func(err error) { t.Log(err) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	return s
+}
+
+func TestPeersDialogsDraftsAndContacts(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Truncate(time.Second)
+	self := &model.Peer{
+		Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, AccessHash: 11,
+		Title: "Me", FirstName: "Me", Username: "me", IsSelf: true,
+		Sig: ui.NewSignal(0),
+	}
+	alice := &model.Peer{
+		Key: model.UserKey(2), Kind: model.PeerUser, ID: 2, AccessHash: 22,
+		Title: "Alice", FirstName: "Alice", LastName: "A", Username: "alice",
+		Phone: "123", PhotoID: 99, PhotoDCID: 2, IsContact: true, MutualContact: true,
+		LastSeen: now, Usernames: []string{"alice", "alice2"}, Sig: ui.NewSignal(0),
+	}
+	dialog := model.NewDialog(alice)
+	dialog.Pinned = true
+	dialog.Unread = 3
+	dialog.Mentions = 1
+	dialog.ReadInboxMaxID = 10
+	dialog.ReadOutboxMaxID = 9
+	dialog.TopMessageID = 10
+	dialog.LastDate = now
+	dialog.LastText = "hello"
+	dialog.Muted = true
+	dialog.MuteUntil = now.Add(time.Hour)
+	dialog.TTLPeriod = 60
+	dialog.Draft = "draft"
+	dialog.DraftReplyTo = 4
+	dialog.DraftEntities = []model.Entity{{Kind: model.EntityBold, Offset: 0, Length: 2}}
+
+	s.SavePeers([]*model.Peer{self, alice})
+	s.SaveContacts([]*model.Peer{alice}, true)
+	s.SaveDialogs([]*model.Dialog{dialog})
+	s.SaveDraft(alice.Key, dialog.Draft, dialog.DraftEntities, dialog.DraftReplyTo)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := s.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := s.LoadSnapshot(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snapshot.Peers) != 2 || len(snapshot.Dialogs) != 1 {
+		t.Fatalf("snapshot = %d peers, %d dialogs", len(snapshot.Peers), len(snapshot.Dialogs))
+	}
+	var got *model.Peer
+	for _, p := range snapshot.Peers {
+		if p.ID == 2 {
+			got = p
+		}
+	}
+	if got == nil || !got.IsContact || !got.MutualContact || got.Phone != "123" {
+		t.Fatalf("contact peer = %+v", got)
+	}
+	if len(got.Usernames) != 2 {
+		t.Fatalf("usernames = %v", got.Usernames)
+	}
+	d := snapshot.Dialogs[0]
+	if !d.Pinned || d.Unread != 3 || d.LastText != "hello" || !d.Muted || d.TTLPeriod != 60 {
+		t.Fatalf("dialog = %+v", d)
+	}
+	if d.Draft != "draft" || d.DraftReplyTo != 4 || len(d.DraftEntities) != 1 {
+		t.Fatalf("draft = %+v", d)
+	}
+}
+
+func TestMessagesMediaAndDelete(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Truncate(time.Second)
+	peer := &model.Peer{
+		Key: model.ChatKey(5), Kind: model.PeerChat, ID: 5, Title: "Group",
+		Sig: ui.NewSignal(0),
+	}
+	photo := model.NewMessage()
+	photo.ID = 10
+	photo.Peer = peer.Key
+	photo.From = model.UserKey(2)
+	photo.Date = now
+	photo.Text = "photo 😀"
+	photo.Entities = []model.Entity{{Kind: model.EntityBold, Offset: 0, Length: 5}}
+	photo.Media = model.Media{
+		Kind: model.MediaPhoto, Width: 640, Height: 480,
+		Location: model.MediaLocation{
+			Kind: model.LocationPhoto, PhotoID: 77, AccessHash: 88,
+			FileReference: []byte{1, 2, 3}, ThumbSize: "x", DCID: 4,
+		},
+	}
+	doc := model.NewMessage()
+	doc.ID = 11
+	doc.Peer = peer.Key
+	doc.From = model.UserKey(3)
+	doc.Date = now.Add(time.Second)
+	doc.Out = true
+	doc.State = model.StateRead
+	doc.ReplyToID = 10
+	doc.Media = model.Media{
+		Kind: model.MediaFile, FileName: "report.pdf", MimeType: "application/pdf",
+		Size: 4096, Width: 0, Height: 0,
+		Location: model.MediaLocation{
+			Kind: model.LocationDocument, PhotoID: 55, AccessHash: 66,
+			FileReference: []byte{4, 5}, DCID: 2,
+		},
+		Thumb: model.MediaLocation{
+			Kind: model.LocationDocument, PhotoID: 55, AccessHash: 66,
+			FileReference: []byte{4, 5}, ThumbSize: "m", DCID: 2,
+		},
+	}
+	dialog := model.NewDialog(peer)
+	dialog.ReadOutboxMaxID = 11
+	dialog.TopMessageID = 11
+	dialog.LastDate = doc.Date
+	s.SavePeers([]*model.Peer{peer})
+	s.SaveDialogs([]*model.Dialog{dialog})
+	s.SaveMessages(peer.Key, []*model.Message{photo, doc})
+	ctx := context.Background()
+	flushCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	if err := s.Flush(flushCtx); err != nil {
+		t.Fatal(err)
+	}
+	msgs, err := s.LoadMessages(ctx, peer.Key, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(msgs) != 2 {
+		t.Fatalf("messages = %d", len(msgs))
+	}
+	if msgs[0].ID != 10 || msgs[0].Media.Kind != model.MediaPhoto ||
+		msgs[0].Media.Location.PhotoID != 77 || len(msgs[0].Entities) != 1 {
+		t.Fatalf("photo = %+v", msgs[0])
+	}
+	if msgs[1].ID != 11 || msgs[1].Media.Kind != model.MediaFile ||
+		msgs[1].Media.FileName != "report.pdf" || msgs[1].Media.Thumb.ThumbSize != "m" ||
+		msgs[1].State != model.StateRead {
+		t.Fatalf("doc = %+v", msgs[1])
+	}
+	s.DeleteMessages(peer.Key, []int{10})
+	if err := s.Flush(flushCtx); err != nil {
+		t.Fatal(err)
+	}
+	msgs, err = s.LoadMessages(ctx, peer.Key, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(msgs) != 1 || msgs[0].ID != 11 {
+		t.Fatalf("after delete = %+v", msgs)
+	}
+	s.DeleteChat(peer.Key)
+	if err := s.Flush(flushCtx); err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := s.LoadSnapshot(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snapshot.Peers) != 0 || len(snapshot.Dialogs) != 0 {
+		t.Fatalf("after delete chat: %+v", snapshot)
+	}
+}

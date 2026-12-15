@@ -291,3 +291,57 @@ func TestProxySettingsDialog(t *testing.T) {
 		t.Fatalf("service proxy mode = %q", svc.proxyMode)
 	}
 }
+
+type fakeStore struct {
+	cached  map[model.PeerKey][]*model.Message
+	loaded  []model.PeerKey
+	saved   int
+	deleted int
+}
+
+func (f *fakeStore) PersistPeers([]*model.Peer)                              {}
+func (f *fakeStore) PersistContacts([]*model.Peer, bool)                     {}
+func (f *fakeStore) PersistDialogs([]*model.Dialog)                          { f.saved++ }
+func (f *fakeStore) PersistDialog(*model.Dialog)                             { f.saved++ }
+func (f *fakeStore) PersistDraft(model.PeerKey, string, []model.Entity, int) {}
+func (f *fakeStore) PersistMessages(model.PeerKey, []*model.Message)         { f.saved++ }
+func (f *fakeStore) PersistDeleteMessages(model.PeerKey, []int)              { f.deleted++ }
+func (f *fakeStore) PersistClearHistory(model.PeerKey)                       {}
+func (f *fakeStore) PersistDeleteChat(model.PeerKey)                         {}
+func (f *fakeStore) CachedMessages(peer model.PeerKey, limit int) ([]*model.Message, bool) {
+	f.loaded = append(f.loaded, peer)
+	msgs, ok := f.cached[peer]
+	return msgs, ok
+}
+
+func TestCachedMessagesShownWhenOpeningChat(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice", Sig: ui.NewSignal(0)}
+	d := model.NewDialog(alice)
+	d.LastText = "cached"
+	d.LastDate = time.Now()
+	m := model.NewMessage()
+	m.ID = 5
+	m.Peer = alice.Key
+	m.From = alice.Key
+	m.Date = time.Now()
+	m.Text = "cached message"
+	st := &fakeStore{cached: map[model.PeerKey][]*model.Message{alice.Key: {m}}}
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{Store: st})
+	a.reg.UpsertPeer(alice)
+	a.reg.Dialogs = []*model.Dialog{d}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(alice)
+	a.selected.Set(string(alice.Key))
+	tt := ui.NewTester(a.View, 800, 600)
+	tt.Frame()
+	if len(st.loaded) == 0 || st.loaded[0] != alice.Key {
+		t.Fatalf("cached load = %v", st.loaded)
+	}
+	if !tt.HasText("cached message") {
+		t.Fatalf("cached message missing: %v", tt.Texts())
+	}
+}

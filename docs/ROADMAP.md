@@ -6,16 +6,16 @@ close the gap with tdesktop in layers, without changing the architecture:
 
 ## M2 — chat completeness
 
-- Encrypted session storage and an optional local passcode.
+- Encrypted session and SQLite cache, plus an optional local passcode.
 - Multiple accounts and a saved-session account switcher.
 - QR/Passkey login refinements, login email handling and code resend timers.
-- Contacts, user/group/channel profiles and editing your own profile.
+- Contact management (add/edit/delete), user/group/channel profiles and editing your own profile.
 - Global and in-chat search over cached and server messages.
 - Chat folders/Archive and the folder rail.
 - Forums/topics, topic creation and topic tabs.
 - Forward picker, multi-select, save to Saved Messages, scheduled messages and
   message links.
-- Draft persistence per conversation and local message cache for offline start.
+- Full offline cache parity with tdesktop: sticker/folder/trusted-peer sets, search suggestions and file locations.
 - Media viewer: photo zoom, album swiping, video/voice playback with seek.
 - Animated stickers, GIFs and emoji panel categories.
 - Wallpapers and cloud themes; font-size and density settings.
@@ -43,4 +43,5 @@ close the gap with tdesktop in layers, without changing the architecture:
   section-stack implementation.
 - Settings cover the core account/notification/chat/advanced pages, not every
   tdesktop section.
-- The session file is plain 0600 JSON; encryption is M2.
+- The session file is plain 0600 JSON and the SQLite cache is unencrypted; encryption is M2.
+- The cache covers peers, contacts, dialogs, opened-chat messages, media references and drafts. It does not yet mirror tdesktop's sticker, folder, trusted-peer or file-location stores.

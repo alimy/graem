@@ -1,0 +1,196 @@
+PRAGMA user_version = 1;
+
+CREATE TABLE IF NOT EXISTS meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS peers (
+    peer_kind         INTEGER NOT NULL,
+    peer_id           INTEGER NOT NULL,
+    access_hash       INTEGER NOT NULL DEFAULT 0,
+    title             TEXT    NOT NULL DEFAULT '',
+    first_name        TEXT    NOT NULL DEFAULT '',
+    last_name         TEXT    NOT NULL DEFAULT '',
+    username          TEXT    NOT NULL DEFAULT '',
+    phone             TEXT    NOT NULL DEFAULT '',
+    about             TEXT    NOT NULL DEFAULT '',
+    lang_code         TEXT    NOT NULL DEFAULT '',
+    invite_link       TEXT    NOT NULL DEFAULT '',
+    date              INTEGER NOT NULL DEFAULT 0,
+    version           INTEGER NOT NULL DEFAULT 0,
+    members           INTEGER NOT NULL DEFAULT 0,
+    last_seen         INTEGER NOT NULL DEFAULT 0,
+    photo_id          INTEGER NOT NULL DEFAULT 0,
+    photo_dc_id       INTEGER NOT NULL DEFAULT 0,
+    photo_stripped    BLOB,
+    photo_has_video   INTEGER NOT NULL DEFAULT 0,
+    online            INTEGER NOT NULL DEFAULT 0,
+    is_self           INTEGER NOT NULL DEFAULT 0,
+    is_contact        INTEGER NOT NULL DEFAULT 0,
+    mutual_contact    INTEGER NOT NULL DEFAULT 0,
+    is_bot            INTEGER NOT NULL DEFAULT 0,
+    is_verified       INTEGER NOT NULL DEFAULT 0,
+    is_deleted        INTEGER NOT NULL DEFAULT 0,
+    is_group          INTEGER NOT NULL DEFAULT 0,
+    is_channel        INTEGER NOT NULL DEFAULT 0,
+    is_forum          INTEGER NOT NULL DEFAULT 0,
+    is_support        INTEGER NOT NULL DEFAULT 0,
+    is_premium        INTEGER NOT NULL DEFAULT 0,
+    is_scam           INTEGER NOT NULL DEFAULT 0,
+    is_fake           INTEGER NOT NULL DEFAULT 0,
+    updated_at        INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (peer_kind, peer_id)
+);
+CREATE INDEX IF NOT EXISTS peers_username ON peers(username);
+
+CREATE TABLE IF NOT EXISTS peer_usernames (
+    peer_kind INTEGER NOT NULL,
+    peer_id   INTEGER NOT NULL,
+    username  TEXT    NOT NULL,
+    PRIMARY KEY (peer_kind, peer_id, username),
+    FOREIGN KEY (peer_kind, peer_id) REFERENCES peers(peer_kind, peer_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS contacts (
+    user_id    INTEGER PRIMARY KEY,
+    contact    INTEGER NOT NULL DEFAULT 1,
+    mutual     INTEGER NOT NULL DEFAULT 0,
+    first_name TEXT    NOT NULL DEFAULT '',
+    last_name  TEXT    NOT NULL DEFAULT '',
+    phone      TEXT    NOT NULL DEFAULT '',
+    updated_at INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS dialogs (
+    peer_kind          INTEGER NOT NULL,
+    peer_id            INTEGER NOT NULL,
+    folder_id          INTEGER NOT NULL DEFAULT 0,
+    pinned             INTEGER NOT NULL DEFAULT 0,
+    unread_count       INTEGER NOT NULL DEFAULT 0,
+    unread_mentions    INTEGER NOT NULL DEFAULT 0,
+    unread_reactions   INTEGER NOT NULL DEFAULT 0,
+    unread_poll_votes  INTEGER NOT NULL DEFAULT 0,
+    read_inbox_max_id  INTEGER NOT NULL DEFAULT 0,
+    read_outbox_max_id INTEGER NOT NULL DEFAULT 0,
+    top_message_id     INTEGER NOT NULL DEFAULT 0,
+    last_message_date  INTEGER NOT NULL DEFAULT 0,
+    last_message_text  TEXT    NOT NULL DEFAULT '',
+    last_message_sender TEXT   NOT NULL DEFAULT '',
+    last_message_out   INTEGER NOT NULL DEFAULT 0,
+    last_message_kind  TEXT    NOT NULL DEFAULT '',
+    muted_until        INTEGER NOT NULL DEFAULT 0,
+    notify_silent      INTEGER NOT NULL DEFAULT 0,
+    notify_previews    INTEGER NOT NULL DEFAULT 1,
+    ttl_period         INTEGER NOT NULL DEFAULT 0,
+    updated_at         INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (peer_kind, peer_id),
+    FOREIGN KEY (peer_kind, peer_id) REFERENCES peers(peer_kind, peer_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS dialogs_sort ON dialogs(pinned DESC, last_message_date DESC, top_message_id DESC);
+
+CREATE TABLE IF NOT EXISTS drafts (
+    peer_kind     INTEGER NOT NULL,
+    peer_id       INTEGER NOT NULL,
+    text          TEXT    NOT NULL DEFAULT '',
+    entities_json TEXT    NOT NULL DEFAULT '[]',
+    reply_to_id   INTEGER NOT NULL DEFAULT 0,
+    updated_at    INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (peer_kind, peer_id),
+    FOREIGN KEY (peer_kind, peer_id) REFERENCES peers(peer_kind, peer_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS photos (
+    photo_id       INTEGER PRIMARY KEY,
+    access_hash    INTEGER NOT NULL DEFAULT 0,
+    file_reference BLOB,
+    dc_id          INTEGER NOT NULL DEFAULT 0,
+    date           INTEGER NOT NULL DEFAULT 0,
+    width          INTEGER NOT NULL DEFAULT 0,
+    height         INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS documents (
+    document_id    INTEGER PRIMARY KEY,
+    access_hash    INTEGER NOT NULL DEFAULT 0,
+    file_reference BLOB,
+    dc_id          INTEGER NOT NULL DEFAULT 0,
+    date           INTEGER NOT NULL DEFAULT 0,
+    mime_type      TEXT    NOT NULL DEFAULT '',
+    size           INTEGER NOT NULL DEFAULT 0,
+    file_name      TEXT    NOT NULL DEFAULT '',
+    duration       INTEGER NOT NULL DEFAULT 0,
+    width          INTEGER NOT NULL DEFAULT 0,
+    height         INTEGER NOT NULL DEFAULT 0,
+    is_voice       INTEGER NOT NULL DEFAULT 0,
+    is_video       INTEGER NOT NULL DEFAULT 0,
+    is_audio       INTEGER NOT NULL DEFAULT 0,
+    is_sticker     INTEGER NOT NULL DEFAULT 0,
+    is_round       INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS messages (
+    peer_kind      INTEGER NOT NULL,
+    peer_id        INTEGER NOT NULL,
+    msg_id         INTEGER NOT NULL,
+    from_kind      INTEGER NOT NULL DEFAULT 0,
+    from_id        INTEGER NOT NULL DEFAULT 0,
+    date           INTEGER NOT NULL DEFAULT 0,
+    text           TEXT    NOT NULL DEFAULT '',
+    is_out         INTEGER NOT NULL DEFAULT 0,
+    reply_to_msg_id INTEGER NOT NULL DEFAULT 0,
+    edit_date      INTEGER NOT NULL DEFAULT 0,
+    pinned         INTEGER NOT NULL DEFAULT 0,
+    views          INTEGER NOT NULL DEFAULT 0,
+    forwards       INTEGER NOT NULL DEFAULT 0,
+    fwd_from       TEXT    NOT NULL DEFAULT '',
+    post_author    TEXT    NOT NULL DEFAULT '',
+    grouped_id     INTEGER NOT NULL DEFAULT 0,
+    service        INTEGER NOT NULL DEFAULT 0,
+    service_kind   TEXT    NOT NULL DEFAULT '',
+    service_text   TEXT    NOT NULL DEFAULT '',
+    ttl_period     INTEGER NOT NULL DEFAULT 0,
+    state          INTEGER NOT NULL DEFAULT 0,
+    random_id      INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (peer_kind, peer_id, msg_id),
+    FOREIGN KEY (peer_kind, peer_id) REFERENCES peers(peer_kind, peer_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS messages_order ON messages(peer_kind, peer_id, date, msg_id);
+
+CREATE TABLE IF NOT EXISTS message_entities (
+    peer_kind   INTEGER NOT NULL,
+    peer_id     INTEGER NOT NULL,
+    msg_id      INTEGER NOT NULL,
+    entity_index INTEGER NOT NULL,
+    entity_kind INTEGER NOT NULL,
+    offset      INTEGER NOT NULL DEFAULT 0,
+    length      INTEGER NOT NULL DEFAULT 0,
+    url         TEXT    NOT NULL DEFAULT '',
+    user_id     INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (peer_kind, peer_id, msg_id, entity_index),
+    FOREIGN KEY (peer_kind, peer_id, msg_id) REFERENCES messages(peer_kind, peer_id, msg_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS message_media (
+    peer_kind          INTEGER NOT NULL,
+    peer_id            INTEGER NOT NULL,
+    msg_id             INTEGER NOT NULL,
+    media_kind         INTEGER NOT NULL,
+    photo_id           INTEGER NOT NULL DEFAULT 0,
+    document_id        INTEGER NOT NULL DEFAULT 0,
+    location_thumb_size TEXT   NOT NULL DEFAULT '',
+    thumb_size         TEXT    NOT NULL DEFAULT '',
+    thumb_width        INTEGER NOT NULL DEFAULT 0,
+    thumb_height       INTEGER NOT NULL DEFAULT 0,
+    width              INTEGER NOT NULL DEFAULT 0,
+    height             INTEGER NOT NULL DEFAULT 0,
+    duration           INTEGER NOT NULL DEFAULT 0,
+    file_name          TEXT    NOT NULL DEFAULT '',
+    mime_type          TEXT    NOT NULL DEFAULT '',
+    size               INTEGER NOT NULL DEFAULT 0,
+    title              TEXT    NOT NULL DEFAULT '',
+    description        TEXT    NOT NULL DEFAULT '',
+    site_name          TEXT    NOT NULL DEFAULT '',
+    PRIMARY KEY (peer_kind, peer_id, msg_id),
+    FOREIGN KEY (peer_kind, peer_id, msg_id) REFERENCES messages(peer_kind, peer_id, msg_id) ON DELETE CASCADE
+);

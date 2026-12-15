@@ -96,6 +96,8 @@ func (c *Client) registerUpdates(d *tg.UpdateDispatcher) {
 			cp := *p
 			p = &cp
 		}
+		p.FirstName = u.FirstName
+		p.LastName = u.LastName
 		p.Title = strings.TrimSpace(strings.TrimSpace(u.FirstName) + " " + strings.TrimSpace(u.LastName))
 		if p.Title == "" {
 			p.Title = p.Username

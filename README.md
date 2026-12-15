@@ -21,6 +21,10 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   messages, replies, editing, deleting, copying and pinning messages.
 - Real-time updates: new/edit/delete, read receipts, typing and online status,
   dialog pinning.
+- SQLite cache for peers, contacts, dialogs, messages, entities, media and
+  drafts, so the chat list and opened chats survive a restart. The schema
+  mirrors tdesktop's data model (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+- Read-only contacts from `contacts.getContacts`, merged into peers and cached.
 - Media: profile photos, photo messages, file cards, static sticker thumbnails,
   file downloads and attachment uploads.
 - Automatic system proxy detection (environment, GNOME, macOS and Windows
@@ -81,7 +85,7 @@ settings are saved.
 ```sh
 just build            # bin/graem
 just run              # go run .
-just check            # gofmt check + vet + tests + build
+just check            # gofumpt check + vet + tests + build
 just logs             # tail the log file
 ```
 
@@ -92,12 +96,15 @@ them; fix the environment or the config file and press **Retry**.
 
 - Session: `~/.config/graem/session.json` (mode `0600`; contains the Telegram
   auth key).
+- Per-account cache: `~/.config/graem/accounts/<user_id>/cache.db` (SQLite,
+  mode `0600`, WAL).
 - Updates state: `~/.config/graem/updates.json`.
 - Logs: `~/.config/graem/logs/graem.log` (rotated, 10 MB × 5, 14 days).
 - Media cache: `~/.cache/graem/media`.
 - Downloads: `~/.config/graem/downloads`.
 
-`GRAEM_DATA_DIR` and `GRAEM_CACHE_DIR` move the first four groups.
+`GRAEM_DATA_DIR` and `GRAEM_CACHE_DIR` move the data files, cache database
+and media cache respectively.
 
 ## Shortcuts
 
@@ -116,6 +123,9 @@ them; fix the environment or the config file and press **Retry**.
   updates manager, dialogs/history/send/media RPCs.
 - `internal/model` — the main-thread session registry: peers, dialogs,
   histories, messages, message grouping and date/unread rows.
+- `internal/store` — SQLite cache (pure-Go `modernc.org/sqlite`): schema,
+  asynchronous single-writer queue, save/load of peers, contacts, dialogs,
+  drafts and messages.
 - `internal/ui` — the MyGo native views: root, auth, chat list, chat, message
   bubbles, composer, info panel and settings.
 - `internal/media` — disk cache and bitmap loading for avatars, photos and file
@@ -132,9 +142,12 @@ goroutines and posts results back with `Window.Update`. See
 ## Known limitations
 
 - M1 targets one account and a core chat experience. Folders, forums/topics,
-  global search, contacts management, voice/video calls, stories, polls, bots,
+  global search, contact editing, voice/video calls, stories, polls, bots,
   mini apps, payments, animated stickers, media viewer and many menus are not
   implemented yet.
+- The SQLite cache stores the subset of tdesktop's cache needed by M1 (no
+  stickers, folders, trusted peers, search suggestions or file locations). It
+  is not encrypted, unlike tdesktop's local storage.
 - The session file is not encrypted; protect the account's config directory.
 - System proxy detection covers environment variables and the GNOME, macOS and
   Windows settings; PAC/automatic configuration scripts and manually entered

@@ -56,6 +56,8 @@ type Peer struct {
 	ID            int64
 	AccessHash    int64
 	Title         string
+	FirstName     string
+	LastName      string
 	Username      string
 	Phone         string
 	Bio           string
@@ -71,6 +73,19 @@ type Peer struct {
 	IsDeleted     bool
 	IsChannel     bool
 	IsGroup       bool
+	IsContact     bool
+	MutualContact bool
+	IsForum       bool
+	IsSupport     bool
+	IsPremium     bool
+	IsScam        bool
+	IsFake        bool
+	PhotoHasVideo bool
+	LangCode      string
+	InviteLink    string
+	Date          int
+	Version       int
+	Usernames     []string
 	Sig           *ui.Signal[int]
 }
 
@@ -118,6 +133,8 @@ type Dialog struct {
 	Muted           bool
 	Unread          int
 	Mentions        int
+	UnreadReactions int
+	UnreadPollVotes int
 	ReadInboxMaxID  int
 	ReadOutboxMaxID int
 	TopMessageID    int
@@ -126,12 +143,19 @@ type Dialog struct {
 	LastDate        time.Time
 	LastOut         bool
 	LastKind        string
+	FolderID        int
+	TTLPeriod       int
+	MuteUntil       time.Time
+	NotifySilent    bool
+	ShowPreviews    bool
 	Draft           string
+	DraftReplyTo    int
+	DraftEntities   []Entity
 	Sig             *ui.Signal[int]
 }
 
 func NewDialog(p *Peer) *Dialog {
-	return &Dialog{Peer: p, Sig: ui.NewSignal(0)}
+	return &Dialog{Peer: p, ShowPreviews: true, Sig: ui.NewSignal(0)}
 }
 
 func (d *Dialog) Touch() {
@@ -270,7 +294,9 @@ type Message struct {
 	GroupedID   int64
 	Media       Media
 	Service     bool
+	ServiceKind string
 	ServiceText string
+	TTLPeriod   int
 	State       MessageState
 	RandomID    int64
 	Rev         *ui.Signal[int]
@@ -422,6 +448,12 @@ func mergePeer(dst, src *Peer) {
 	if src.Title != "" {
 		dst.Title = src.Title
 	}
+	if src.FirstName != "" {
+		dst.FirstName = src.FirstName
+	}
+	if src.LastName != "" {
+		dst.LastName = src.LastName
+	}
 	if src.Username != "" {
 		dst.Username = src.Username
 	}
@@ -466,6 +498,45 @@ func mergePeer(dst, src *Peer) {
 	}
 	if src.IsGroup {
 		dst.IsGroup = true
+	}
+	if src.IsContact {
+		dst.IsContact = true
+	}
+	if src.MutualContact {
+		dst.MutualContact = true
+	}
+	if src.IsForum {
+		dst.IsForum = true
+	}
+	if src.IsSupport {
+		dst.IsSupport = true
+	}
+	if src.IsPremium {
+		dst.IsPremium = true
+	}
+	if src.IsScam {
+		dst.IsScam = true
+	}
+	if src.IsFake {
+		dst.IsFake = true
+	}
+	if src.PhotoHasVideo {
+		dst.PhotoHasVideo = true
+	}
+	if src.LangCode != "" {
+		dst.LangCode = src.LangCode
+	}
+	if src.InviteLink != "" {
+		dst.InviteLink = src.InviteLink
+	}
+	if src.Date != 0 {
+		dst.Date = src.Date
+	}
+	if src.Version != 0 {
+		dst.Version = src.Version
+	}
+	if len(src.Usernames) > 0 {
+		dst.Usernames = append([]string(nil), src.Usernames...)
 	}
 }
 

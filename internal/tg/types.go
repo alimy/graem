@@ -40,6 +40,7 @@ type Handler interface {
 	OnReady(self *model.Peer)
 	OnLoggedOut()
 	OnPeers(peers []*model.Peer)
+	OnContacts(peers []*model.Peer)
 	OnDialogs(dialogs []*model.Dialog, peers []*model.Peer)
 	OnHistory(peer model.PeerKey, messages []*model.Message, done bool, older bool)
 	OnHistoryFailed(peer model.PeerKey, older bool)

@@ -8,6 +8,7 @@ main.go
   internal/ui        MyGo native views (main-thread only)
   internal/model     session registry and chat-row model (main-thread only)
   internal/media     media disk cache and bitmap signals
+  internal/store     SQLite cache for peers, dialogs, messages and drafts
   internal/systemproxy system proxy detection and SOCKS/HTTP tunnels
   internal/tg        gotd client, auth, updates and RPC
   internal/theme     tdesktop palette, metrics, colors
@@ -16,10 +17,10 @@ main.go
   internal/logging   zap + lumberjack + gotd logzap bridge
 ```
 
-The dependency direction is `ui -> model`, `ui -> media`, `app -> ui/tg`, and
-`tg -> model` (it builds model data; it never imports the UI). `model` does not
-know about gotd. This keeps the network layer replaceable and the views
-testable with a fake service.
+The dependency direction is `ui -> model`, `ui -> media`, `app -> ui/tg/store`,
+`store -> model`, and `tg -> model` (it builds model data; it never imports the
+UI). `model` does not know about gotd or SQLite. This keeps the network layer
+replaceable and the views testable with a fake service and a fake store.
 
 ## Threading
 
@@ -34,6 +35,10 @@ testable with a fake service.
 - **Media goroutines**: download and decode off the main thread; the resulting
   `image.Image` is posted to the main thread, where `ui.NewBitmap` creates the
   GPU-backed bitmap and a signal wakes the rows that show it.
+- **Store writer**: `internal/store` owns one writer goroutine. UI calls only
+  enqueue values (never touch `*sql.DB`), the writer coalesces them into
+  transactions. Reads for cache warm-up and `CachedMessages` use the same
+  handle under WAL, so they do not block on the writer.
 
 `App.post` is `Window.Update`, so any goroutine can safely hand work back to the
 UI. `mygo.Dialog.*` is blocking and is always called from a goroutine, with the
@@ -69,6 +74,8 @@ After success:
 2. The UI receives `OnReady` and switches to the main screen.
 3. `updates.Manager.Run` starts with a persistent state file.
 4. `messages.getDialogs` loads the first 100 conversations.
+5. The account cache is opened, its snapshot is loaded and posted to the UI,
+   then `contacts.getContacts` refreshes the contact flags in the background.
 
 Logout calls `telegram.Client.LogOut`, clears the update state, cancels the
 session context and returns to the welcome screen; the client itself keeps
@@ -85,7 +92,8 @@ Each handler:
 3. calls the matching `Handler` method.
 
 `app` posts each event to the main thread, where `ui.App` applies it to
-`model.Registry` and wakes fine-grained signals.
+`model.Registry`, wakes fine-grained signals and enqueues the changed values
+into the SQLite store.
 
 Sending is optimistic: the UI appends a message with `StatePending` and a
 negative ID, then `SendText` sends with a random ID. `updateMessageID` replaces
@@ -146,6 +154,50 @@ Views are written once and follow signals.
 `InputPeerPhotoFileLocation` and streams it with gotd's downloader. Attachments
 use gotd's uploader and `message.Sender` (`UploadedPhoto` / `File`).
 
+## Storage
+
+Each authorized account gets `data/accounts/<self_id>/cache.db`. The file is
+created with mode `0600`, uses WAL, and starts with `PRAGMA user_version = 1`
+(the schema version in `meta`). It is a pure-Go SQLite database
+(`modernc.org/sqlite`), so Linux, macOS and Windows builds need no cgo.
+
+The relational schema is a projection of tdesktop's in-memory data model. It
+is not binary-compatible with tdesktop's encrypted `tdata` binlog; the goal is
+the same entities and fields, not the same file format.
+
+| Tables | tdesktop counterpart |
+|---|---|
+| `peers`, `peer_usernames` | `PeerData`, `UserData`, `ChatData`, `ChannelData` (id, access hash, names, phone, photo, last seen, flags, usernames) |
+| `contacts` | `UserData::isContact` / `mutualContact` and the contact list |
+| `dialogs` | `Dialogs::Entry` / `History` (unread/read inbox, top message, pin, mute, TTL, folder, notification settings) |
+| `messages`, `message_entities` | `HistoryItem` and `TextWithEntities` (text, date, edit date, reply, forward, state, TTL, service flag, formatted ranges) |
+| `photos`, `documents`, `message_media` | `PhotoData`, `DocumentData`, `Media` (file references, dimensions, mime, size, spoiler, thumb) |
+| `drafts` | `Data::Draft` (text, entities, reply, edit target) |
+| `meta` | local schema/account metadata |
+
+Write path:
+
+- `Open` prepares the schema and starts one writer. The UI's `Store` interface
+  (`PersistPeers`, `PersistDialogs`, `PersistMessages`, ... ) enqueues clones or
+  values; it never blocks the main thread on disk I/O.
+- The writer drains a 256-entry queue every 5 seconds or when full, wrapping
+  each batch in one transaction. `Close` drains pending jobs.
+- Messages are keyed by `(peer_kind, peer_id, msg_id)`; peers are upserted
+  before messages so foreign keys cascade. Deleting a chat removes its peer and
+  all dependent rows; clearing history keeps the peer and dialog.
+
+Read path:
+
+- `LoadSnapshot` returns peers, dialogs and drafts after login. The UI merges
+  it with the network dialogs, keeping cached `LastText`/`LastDate` when they
+  are newer than the dialogs just fetched, without overwriting live unread
+  counters or signals.
+- `CachedMessages` runs in `openChat` before `messages.getHistory`, so the last
+  conversation renders immediately; the latest server page then replaces the
+  cache. Only opened chats have messages cached, matching a lazy cache.
+- Media rows are joined back into `model.MediaLocation`, so cached photo and
+  file cards can redraw (and download) without a round trip.
+
 ## Settings and proxy UI
 
 Settings > Advanced has a tdesktop-style **Connection** section. Its
@@ -173,7 +225,11 @@ auth keys.
 - TL conversion tests cover messages, entities, replies, documents and services.
 - QR image tests check the non-broken PNG encoder.
 - `ui.NewTester` headless tests cover the config page, phone flow, QR screen,
-  main chat rendering, Enter-to-send, settings and theme persistence.
+  main chat rendering, Enter-to-send, cached-message load, settings and theme
+  persistence.
+- `internal/store` tests round-trip peers, contacts, dialogs, drafts, messages,
+  entities, media and deletes through a temporary SQLite database, including
+  cache warm-up.
 - `just check` runs formatting, vet, all tests and a production build.
 
 The environment used for development may not reach Telegram; real login is a

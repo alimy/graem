@@ -91,22 +91,35 @@ func peerFromUser(u *tg.User) *model.Peer {
 		name = "Deleted account"
 	}
 	p := &model.Peer{
-		Key:        model.UserKey(u.ID),
-		Kind:       model.PeerUser,
-		ID:         u.ID,
-		AccessHash: u.AccessHash,
-		Title:      name,
-		Username:   u.Username,
-		Phone:      u.Phone,
-		IsBot:      u.Bot,
-		IsSelf:     u.Self,
-		IsVerified: u.Verified,
-		IsDeleted:  u.Deleted,
+		Key:           model.UserKey(u.ID),
+		Kind:          model.PeerUser,
+		ID:            u.ID,
+		AccessHash:    u.AccessHash,
+		Title:         name,
+		Username:      u.Username,
+		Phone:         u.Phone,
+		IsBot:         u.Bot,
+		IsSelf:        u.Self,
+		IsVerified:    u.Verified,
+		IsDeleted:     u.Deleted,
+		IsContact:     u.Contact,
+		MutualContact: u.MutualContact,
+		IsSupport:     u.Support,
+		IsPremium:     u.Premium,
+		IsScam:        u.Scam,
+		IsFake:        u.Fake,
+		LangCode:      u.LangCode,
+	}
+	for _, username := range u.Usernames {
+		if username.Username != "" {
+			p.Usernames = append(p.Usernames, username.Username)
+		}
 	}
 	switch photo := u.Photo.(type) {
 	case *tg.UserProfilePhoto:
 		p.PhotoID = photo.PhotoID
 		p.PhotoDCID = photo.DCID
+		p.PhotoHasVideo = photo.HasVideo
 		p.PhotoStripped = append([]byte(nil), photo.StrippedThumb...)
 	case *tg.UserProfilePhotoEmpty:
 	}
@@ -143,11 +156,14 @@ func peerFromChat(ch *tg.Chat) *model.Peer {
 		Members:   ch.ParticipantsCount,
 		IsGroup:   true,
 		IsDeleted: ch.Deactivated,
+		Date:      ch.Date,
+		Version:   ch.Version,
 	}
 	switch photo := ch.Photo.(type) {
 	case *tg.ChatPhoto:
 		p.PhotoID = photo.PhotoID
 		p.PhotoDCID = photo.DCID
+		p.PhotoHasVideo = photo.HasVideo
 		p.PhotoStripped = append([]byte(nil), photo.StrippedThumb...)
 	case *tg.ChatPhotoEmpty:
 	}
@@ -170,11 +186,19 @@ func peerFromChannel(ch *tg.Channel) *model.Peer {
 		IsGroup:    ch.Megagroup,
 		IsChannel:  ch.Broadcast,
 		IsDeleted:  ch.Left,
+		IsForum:    ch.Forum,
+		Date:       ch.Date,
+	}
+	for _, username := range ch.Usernames {
+		if username.Username != "" {
+			p.Usernames = append(p.Usernames, username.Username)
+		}
 	}
 	switch photo := ch.Photo.(type) {
 	case *tg.ChatPhoto:
 		p.PhotoID = photo.PhotoID
 		p.PhotoDCID = photo.DCID
+		p.PhotoHasVideo = photo.HasVideo
 		p.PhotoStripped = append([]byte(nil), photo.StrippedThumb...)
 	case *tg.ChatPhotoEmpty:
 	}
@@ -329,6 +353,7 @@ func (c *Client) parseUserMessage(m *tg.Message, es entitySet) *model.Message {
 	msg.Out = m.Out
 	msg.Pinned = m.Pinned
 	msg.GroupedID = m.GroupedID
+	msg.TTLPeriod = m.TTLPeriod
 	msg.State = model.StateSent
 	if m.Out {
 		msg.State = model.StateSent
@@ -436,7 +461,9 @@ func (c *Client) parseServiceMessage(m *tg.MessageService, es entitySet) *model.
 	msg.Out = m.Out
 	msg.Service = true
 	msg.State = model.StateSent
+	msg.ServiceKind = fmt.Sprintf("%T", m.Action)
 	msg.ServiceText = serviceText(m.Action, c, es)
+	msg.TTLPeriod = m.TTLPeriod
 	return msg
 }
 

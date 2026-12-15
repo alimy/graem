@@ -61,12 +61,26 @@ type Service interface {
 	Self() *model.Peer
 }
 
+type Store interface {
+	PersistPeers(peers []*model.Peer)
+	PersistContacts(peers []*model.Peer, replace bool)
+	PersistDialogs(dialogs []*model.Dialog)
+	PersistDialog(dialog *model.Dialog)
+	PersistDraft(peer model.PeerKey, text string, entities []model.Entity, replyTo int)
+	PersistMessages(peer model.PeerKey, messages []*model.Message)
+	PersistDeleteMessages(peer model.PeerKey, ids []int)
+	PersistClearHistory(peer model.PeerKey)
+	PersistDeleteChat(peer model.PeerKey)
+	CachedMessages(peer model.PeerKey, limit int) ([]*model.Message, bool)
+}
+
 type Hooks struct {
 	Notify       func(peer *model.Peer, text string)
 	Badge        func(unread int)
 	ReloadConfig func() error
 	SaveConfig   func() error
 	IsActive     func() bool
+	Store        Store
 }
 
 type App struct {
@@ -360,6 +374,15 @@ func (a *App) openChat(key model.PeerKey) {
 	}
 	h := a.reg.EnsureHistory(key)
 	if h != nil && !h.Loading && !h.Primed {
+		if a.hooks.Store != nil && len(h.Messages) == 0 {
+			if cached, ok := a.hooks.Store.CachedMessages(key, 100); ok && len(cached) > 0 {
+				h.Messages = cached
+				if d := a.reg.Dialog(key); d != nil {
+					h.ReadInboxMaxID = d.ReadInboxMaxID
+				}
+				h.Rebuild()
+			}
+		}
 		h.Loading = true
 		h.Rebuild()
 		a.service.LoadHistory(peer, 0, 50)
@@ -368,6 +391,7 @@ func (a *App) openChat(key model.PeerKey) {
 	if d := a.reg.Dialog(key); d != nil && d.TopMessageID > 0 {
 		a.reg.MarkReadInbox(key, d.TopMessageID, 0)
 		a.service.ReadHistory(peer, d.TopMessageID)
+		a.saveDialog(d)
 		a.updateBadge()
 	}
 	if a.ctx != nil {
@@ -515,6 +539,9 @@ func (a *App) send() {
 		a.editing.Set(nil)
 		a.draft.Set("")
 		delete(a.drafts, peer.Key)
+		if a.hooks.Store != nil {
+			a.hooks.Store.PersistDraft(peer.Key, "", nil, 0)
+		}
 		return
 	}
 	reply := 0
@@ -542,6 +569,10 @@ func (a *App) send() {
 	if d := a.reg.Dialog(peer.Key); d != nil {
 		d.Draft = ""
 		d.Touch()
+		a.saveDialog(d)
+	}
+	if a.hooks.Store != nil {
+		a.hooks.Store.PersistDraft(peer.Key, "", nil, 0)
 	}
 	a.scrollToEnd()
 	a.updateBadge()
@@ -617,6 +648,9 @@ func (a *App) pinMessage(m *model.Message) {
 	if h := a.reg.Histories[m.Peer]; h != nil {
 		h.Rebuild()
 	}
+	if a.hooks.Store != nil {
+		a.hooks.Store.PersistMessages(m.Peer, []*model.Message{m})
+	}
 }
 
 func (a *App) attach() {
@@ -653,6 +687,10 @@ func (a *App) attach() {
 			if d := a.reg.Dialog(current.Key); d != nil {
 				d.Draft = ""
 				d.Touch()
+				a.saveDialog(d)
+			}
+			if a.hooks.Store != nil {
+				a.hooks.Store.PersistDraft(current.Key, "", nil, 0)
 			}
 			a.ctx.After(2*time.Second, func() { a.uploading.Set(false) })
 		})
@@ -763,6 +801,12 @@ func (a *App) muteDialog(d *model.Dialog) {
 	muted := !d.Muted
 	a.service.SetMuted(d.Peer, muted)
 	a.reg.SetMuted(d.Peer.Key, muted)
+	if muted {
+		d.MuteUntil = time.Now().AddDate(10, 0, 0)
+	} else {
+		d.MuteUntil = time.Time{}
+	}
+	a.saveDialog(d)
 	a.updateBadge()
 }
 
@@ -773,6 +817,7 @@ func (a *App) pinDialog(d *model.Dialog) {
 	pinned := !d.Pinned
 	a.service.PinDialog(d.Peer, pinned)
 	a.reg.SetPinned(d.Peer.Key, pinned)
+	a.saveDialog(d)
 }
 
 func (a *App) markActiveChatRead() {
@@ -785,6 +830,7 @@ func (a *App) markActiveChatRead() {
 	}
 	a.service.ReadHistory(d.Peer, d.TopMessageID)
 	a.reg.MarkReadInbox(d.Peer.Key, d.TopMessageID, 0)
+	a.saveDialog(d)
 	a.updateBadge()
 }
 
@@ -808,6 +854,9 @@ func (a *App) clearHistory(d *model.Dialog) {
 	peer := d.Peer
 	a.confirmAction(i18n.T("chats.clearConfirm"), i18n.T("chats.clearDetail"), i18n.T("common.clear"), func() {
 		a.service.ClearHistory(peer)
+		if a.hooks.Store != nil {
+			a.hooks.Store.PersistClearHistory(peer.Key)
+		}
 		if h := a.reg.Histories[peer.Key]; h != nil {
 			h.Messages = nil
 			h.LoadedAll = false
@@ -951,6 +1000,10 @@ func (a *App) OnLoggedOut() {
 }
 
 func (a *App) OnPeers(peers []*model.Peer) {
+	a.applyPeers(peers, true)
+}
+
+func (a *App) applyPeers(peers []*model.Peer, persist bool) {
 	for _, p := range peers {
 		if p == nil {
 			continue
@@ -964,6 +1017,73 @@ func (a *App) OnPeers(peers []*model.Peer) {
 				d.Touch()
 			}
 		}
+	}
+	if persist {
+		a.savePeers(peers)
+	}
+}
+
+func (a *App) savePeers(peers []*model.Peer) {
+	if a.hooks.Store != nil {
+		a.hooks.Store.PersistPeers(peers)
+	}
+}
+
+func (a *App) saveDialog(d *model.Dialog) {
+	if a.hooks.Store != nil && d != nil {
+		a.hooks.Store.PersistDialog(d)
+	}
+}
+
+func (a *App) saveMessages(peer model.PeerKey, messages []*model.Message) {
+	if a.hooks.Store != nil {
+		a.hooks.Store.PersistMessages(peer, messages)
+	}
+}
+
+func (a *App) OnContacts(peers []*model.Peer) {
+	a.applyPeers(peers, false)
+	if a.hooks.Store != nil {
+		a.hooks.Store.PersistContacts(peers, true)
+	}
+}
+
+func (a *App) OnCache(peers []*model.Peer, dialogs []*model.Dialog) {
+	a.applyPeers(peers, false)
+	if len(dialogs) == 0 {
+		return
+	}
+	out := make([]*model.Dialog, 0, len(dialogs))
+	for _, d := range dialogs {
+		if d == nil || d.Peer == nil {
+			continue
+		}
+		d.Peer = a.reg.UpsertPeer(d.Peer)
+		if d.Peer == nil {
+			continue
+		}
+		if old := a.reg.Dialog(d.Peer.Key); old != nil {
+			if old.LastDate.After(d.LastDate) || old.TopMessageID > d.TopMessageID {
+				out = append(out, old)
+				continue
+			}
+			if h := a.reg.Histories[d.Peer.Key]; h != nil {
+				h.Peer = d.Peer
+			}
+			sig := old.Sig
+			*old = *d
+			old.Sig = sig
+			old.Touch()
+			out = append(out, old)
+		} else {
+			out = append(out, d)
+		}
+	}
+	if len(out) > 0 {
+		a.reg.Dialogs = out
+		a.dialogsLoading.Set(false)
+		a.reg.SortDialogs()
+		a.updateBadge()
 	}
 }
 
@@ -1002,6 +1122,9 @@ func (a *App) OnDialogs(dialogs []*model.Dialog, peers []*model.Peer) {
 	a.reg.Dialogs = out
 	a.dialogsLoading.Set(false)
 	a.reg.SortDialogs()
+	if a.hooks.Store != nil {
+		a.hooks.Store.PersistDialogs(out)
+	}
 	if key := a.selected.Peek(); key != "" {
 		found := false
 		for _, d := range out {
@@ -1088,6 +1211,12 @@ func (a *App) OnHistory(peer model.PeerKey, messages []*model.Message, done bool
 		h.ReadInboxMaxID = d.ReadInboxMaxID
 	}
 	h.Rebuild()
+	if a.hooks.Store != nil {
+		a.hooks.Store.PersistMessages(peer, messages)
+	}
+	if d := a.reg.Dialog(peer); d != nil {
+		a.saveDialog(d)
+	}
 	if a.selected.Peek() == string(peer) {
 		if d := a.reg.Dialog(peer); d != nil && d.TopMessageID > 0 {
 			a.reg.MarkReadInbox(peer, d.TopMessageID, 0)
@@ -1149,6 +1278,15 @@ func (a *App) OnNewMessage(m *model.Message) {
 		a.reg.AddMessage(m, true)
 	}
 	a.reg.SetTyping(m.Peer, m.From, time.Time{}, "")
+	if a.hooks.Store != nil {
+		if from := a.reg.Peer(m.From); from != nil {
+			a.hooks.Store.PersistPeers([]*model.Peer{from})
+		}
+		a.hooks.Store.PersistMessages(m.Peer, []*model.Message{m})
+		if d := a.reg.Dialog(m.Peer); d != nil {
+			a.hooks.Store.PersistDialog(d)
+		}
+	}
 	active := a.hooks.IsActive == nil || a.hooks.IsActive()
 	atEnd := a.msgList == nil || !a.msgList.Valid() || a.msgList.AtEnd()
 	if a.selected.Peek() == string(m.Peer) && !m.Out && !m.Service && active && atEnd {
@@ -1203,6 +1341,12 @@ func (a *App) OnEditMessage(m *model.Message) {
 		d.Touch()
 	}
 	h.Rebuild()
+	if a.hooks.Store != nil {
+		a.hooks.Store.PersistMessages(m.Peer, []*model.Message{existing})
+		if d := a.reg.Dialog(m.Peer); d != nil {
+			a.hooks.Store.PersistDialog(d)
+		}
+	}
 }
 
 func (a *App) OnDeleteMessages(peer model.PeerKey, ids []int) {
@@ -1218,12 +1362,18 @@ func (a *App) OnDeleteMessages(peer model.PeerKey, ids []int) {
 		}
 		for key, list := range byPeer {
 			a.reg.RemoveMessages(key, list)
+			if a.hooks.Store != nil {
+				a.hooks.Store.PersistDeleteMessages(key, list)
+			}
 			for _, id := range list {
 				delete(a.msgPeer, id)
 			}
 		}
 	} else {
 		a.reg.RemoveMessages(peer, ids)
+		if a.hooks.Store != nil {
+			a.hooks.Store.PersistDeleteMessages(peer, ids)
+		}
 		for _, id := range ids {
 			delete(a.msgPeer, id)
 		}
@@ -1233,11 +1383,17 @@ func (a *App) OnDeleteMessages(peer model.PeerKey, ids []int) {
 
 func (a *App) OnReadInbox(peer model.PeerKey, maxID, stillUnread int) {
 	a.reg.MarkReadInbox(peer, maxID, stillUnread)
+	if d := a.reg.Dialog(peer); d != nil {
+		a.saveDialog(d)
+	}
 	a.updateBadge()
 }
 
 func (a *App) OnReadOutbox(peer model.PeerKey, maxID int) {
 	a.reg.MarkReadOutbox(peer, maxID)
+	if d := a.reg.Dialog(peer); d != nil {
+		a.saveDialog(d)
+	}
 }
 
 func (a *App) OnTyping(peer, from model.PeerKey, until time.Time, name string) {
@@ -1247,6 +1403,9 @@ func (a *App) OnTyping(peer, from model.PeerKey, until time.Time, name string) {
 
 func (a *App) OnUserStatus(peer model.PeerKey, online bool, seen time.Time) {
 	a.reg.SetPeerStatus(peer, online, seen)
+	if p := a.reg.Peer(peer); p != nil {
+		a.savePeers([]*model.Peer{p})
+	}
 }
 
 func (a *App) OnPinnedMessages(peer model.PeerKey, ids []int, pinned bool) {
@@ -1264,15 +1423,30 @@ func (a *App) OnPinnedMessages(peer model.PeerKey, ids []int, pinned bool) {
 	}
 	if changed {
 		h.Rebuild()
+		if a.hooks.Store != nil {
+			var pinnedMessages []*model.Message
+			for _, id := range ids {
+				if m := h.MessageByID(id); m != nil {
+					pinnedMessages = append(pinnedMessages, m)
+				}
+			}
+			a.hooks.Store.PersistMessages(peer, pinnedMessages)
+		}
 	}
 }
 
 func (a *App) OnDialogPinned(peer model.PeerKey, pinned bool) {
 	a.reg.SetPinned(peer, pinned)
+	if d := a.reg.Dialog(peer); d != nil {
+		a.saveDialog(d)
+	}
 	a.updateBadge()
 }
 
 func (a *App) OnChatDeleted(peer model.PeerKey) {
+	if a.hooks.Store != nil {
+		a.hooks.Store.PersistDeleteChat(peer)
+	}
 	a.removePeer(peer)
 }
 
@@ -1300,6 +1474,10 @@ func (a *App) OnMessageID(randomID int64, id int) {
 				d.LastOut = m.Out
 				d.LastText = model.PreviewText(m)
 				d.Touch()
+				a.saveDialog(d)
+			}
+			if a.hooks.Store != nil {
+				a.hooks.Store.PersistMessages(h.Peer.Key, []*model.Message{m})
 			}
 			a.reg.SortDialogs()
 			return

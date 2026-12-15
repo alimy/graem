@@ -330,6 +330,13 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 						d.Draft = text
 						d.Touch()
 					}
+					if a.hooks.Store != nil {
+						reply := 0
+						if m := a.replyTo.Peek(); m != nil {
+							reply = m.ID
+						}
+						a.hooks.Store.PersistDraft(key, text, nil, reply)
+					}
 				}).
 				OnSubmit(a.send)
 			area.Label("Message field")
