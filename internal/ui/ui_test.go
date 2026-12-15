@@ -53,6 +53,10 @@ type fakeService struct {
 	profileFirst     string
 	profileLast      string
 	profileBio       string
+	contactPhone     string
+	contactFirst     string
+	contactLast      string
+	deletedContact   model.PeerKey
 	proxyMode        string
 	manualScheme     string
 	manualHost       string
@@ -113,6 +117,16 @@ func (f *fakeService) SendFile(*model.Peer, string, string, int) { f.files = app
 func (f *fakeService) EditMessage(*model.Peer, int, string)      {}
 func (f *fakeService) UpdateProfile(first, last, bio string) {
 	f.profileFirst, f.profileLast, f.profileBio = first, last, bio
+}
+
+func (f *fakeService) AddContact(phone, first, last string) {
+	f.contactPhone, f.contactFirst, f.contactLast = phone, first, last
+}
+
+func (f *fakeService) DeleteContact(p *model.Peer) {
+	if p != nil {
+		f.deletedContact = p.Key
+	}
 }
 
 func (f *fakeService) ForwardMessages(to, from *model.Peer, ids []int) {
@@ -1111,5 +1125,56 @@ func TestSearchFilterSwitchesRequest(t *testing.T) {
 	tt.Frame()
 	if len(a.searchResults.Peek()) != 1 {
 		t.Fatalf("photo results = %v", a.searchResults.Peek())
+	}
+}
+
+func TestAddAndDeleteContact(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice", FirstName: "Alice", Phone: "+15550101234"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.OnReady(self)
+	tt := ui.NewTester(a.View, 900, 640)
+	a.openContactEditor(alice)
+	tt.Advance(60 * time.Millisecond)
+	if !a.contactOpen.Peek() || a.contactPhone.Peek() != "+15550101234" || a.contactFirst.Peek() != "Alice" {
+		t.Fatalf("contact form = open=%v phone=%q first=%q", a.contactOpen.Peek(), a.contactPhone.Peek(), a.contactFirst.Peek())
+	}
+	a.contactPhone.Set("1 (555) 010-9999")
+	a.contactFirst.Set("Alice")
+	a.contactLast.Set("Cooper")
+	a.saveContact()
+	tt.Frame()
+	if a.contactOpen.Peek() {
+		t.Fatal("contact dialog did not close")
+	}
+	if svc.contactPhone != "+15550109999" || svc.contactFirst != "Alice" || svc.contactLast != "Cooper" {
+		t.Fatalf("contact saved = %q %q %q", svc.contactPhone, svc.contactFirst, svc.contactLast)
+	}
+	a.OnContact(alice.Key, true)
+	if !alice.IsContact {
+		t.Fatal("contact flag was not set")
+	}
+	a.deleteContactNow(alice)
+	if svc.deletedContact != alice.Key {
+		t.Fatalf("deleted contact = %q", svc.deletedContact)
+	}
+	a.OnContact(alice.Key, false)
+	if alice.IsContact {
+		t.Fatal("contact flag was not cleared")
+	}
+	a.openContactEditor(alice)
+	a.contactPhone.Set("123")
+	a.contactFirst.Set("Alice")
+	a.saveContact()
+	tt.Frame()
+	if !a.contactOpen.Peek() || a.contactErr.Peek() == "" {
+		t.Fatalf("invalid phone accepted: open=%v err=%q", a.contactOpen.Peek(), a.contactErr.Peek())
 	}
 }

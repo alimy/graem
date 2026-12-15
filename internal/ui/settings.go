@@ -278,13 +278,24 @@ func (a *App) infoView() {
 					}
 					return a.statusText(peer, a.reg.Dialog(peer.Key))
 				}).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center))
+				ui.Dynamic(func() {
+					peer.Sig.Get()
+					if peer.Kind != model.PeerUser || peer.IsSelf {
+						return
+					}
+					label := i18n.T("contacts.add")
+					if peer.IsContact {
+						label = i18n.T("contacts.delete")
+					}
+					ui.Button(label).OnClick(func() { a.contactAction(peer) })
+				})
 				ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Gap(10), s.Padding(12, 0)).Children(func() {
 					a.infoAction(iconMute, func() {
 						if dialog != nil {
 							a.muteDialog(dialog)
 						}
 					})
-					a.infoAction(iconSearch, func() { a.toast(i18n.T("chat.searchSoon")) })
+					a.infoAction(iconSearch, a.openChatSearch)
 					a.infoAction(iconDelete, func() {
 						if dialog != nil {
 							a.deleteChat(dialog)

@@ -168,6 +168,9 @@ Views are written once and follow signals.
   entities become `ui.RichText` runs; links become `ui.Link`.
 - The composer is a `ui.TextArea` (1–8 lines), Enter/Shift+Enter handling via
   `OnTextKey`, an emoji popover, attachment picker and circular send button.
+- The info panel offers **Add to contacts** (`contacts.importContacts`) or
+  **Delete contact** (`contacts.deleteContacts`) for users. Contact changes
+  come back through `OnPeers`/`OnContact`, update the peer flag and persist it.
 - Settings > Account opens a profile dialog (`account.updateProfile`) for first
   name, last name and bio; the returned user is merged through the normal
   `OnPeers` path so the sidebar, settings and cached peer update together.
@@ -312,7 +315,8 @@ auth keys.
   main chat rendering, Enter-to-send, cached-message load, offline cached
   account preview, settings, manual proxy entry, theme persistence, photo
   viewer albums, paged and filtered global/chat search with jump-to-message,
-  the forward picker, multi-select batch actions and profile editing.
+  the forward picker, multi-select batch actions, profile editing and contact
+  add/delete.
 - `internal/app` tests cover the account metadata file (round trip, `0600`) and
   the fallback self peer used for offline startup.
 - `internal/store` tests round-trip peers, contacts, dialogs, drafts, messages,

@@ -48,6 +48,8 @@ type Service interface {
 	SendFile(peer *model.Peer, path, caption string, replyTo int)
 	EditMessage(peer *model.Peer, id int, text string)
 	UpdateProfile(first, last, bio string)
+	AddContact(phone, first, last string)
+	DeleteContact(peer *model.Peer)
 	ForwardMessages(to, from *model.Peer, ids []int)
 	DeleteMessages(peer *model.Peer, ids []int)
 	PinMessage(peer *model.Peer, id int, unpin bool)
@@ -157,6 +159,11 @@ type App struct {
 	profileLast       *ui.Signal[string]
 	profileBio        *ui.Signal[string]
 	profileErr        *ui.Signal[string]
+	contactOpen       *ui.Signal[bool]
+	contactPhone      *ui.Signal[string]
+	contactFirst      *ui.Signal[string]
+	contactLast       *ui.Signal[string]
+	contactErr        *ui.Signal[string]
 	proxyDetail       *ui.Signal[string]
 	proxyDetected     *ui.Signal[bool]
 
@@ -169,6 +176,8 @@ type App struct {
 	searchDialogEl ui.Element
 	forwardEl      ui.Element
 	profileEl      ui.Element
+	contactEl      ui.Element
+	contactPeer    model.PeerKey
 	forwardMsgs    []*model.Message
 	forwardFrom    model.PeerKey
 	savedDialog    *model.Dialog
@@ -246,6 +255,11 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		profileLast:       ui.NewSignal(""),
 		profileBio:        ui.NewSignal(""),
 		profileErr:        ui.NewSignal(""),
+		contactOpen:       ui.NewSignal(false),
+		contactPhone:      ui.NewSignal(""),
+		contactFirst:      ui.NewSignal(""),
+		contactLast:       ui.NewSignal(""),
+		contactErr:        ui.NewSignal(""),
 		proxyDetail:       ui.NewSignal(""),
 		proxyDetected:     ui.NewSignal(false),
 		themeMode:         ui.NewSignal(cfg.Theme),
@@ -294,6 +308,7 @@ func (a *App) View() {
 	a.searchDialog()
 	a.forwardDialog()
 	a.profileDialog()
+	a.contactDialog()
 }
 
 func (a *App) titleBarBottom() float32 {
@@ -1154,6 +1169,12 @@ func (a *App) OnLoggedOut() {
 	a.profileLast.Set("")
 	a.profileBio.Set("")
 	a.profileErr.Set("")
+	a.contactOpen.Set(false)
+	a.contactPhone.Set("")
+	a.contactFirst.Set("")
+	a.contactLast.Set("")
+	a.contactErr.Set("")
+	a.contactPeer = ""
 	a.qrImage.Set(nil)
 	a.ready.Set(false)
 	a.connected.Set(true)

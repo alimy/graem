@@ -426,3 +426,27 @@ func TestCaptureProfileEditor(t *testing.T) {
 	tt.Advance(100 * time.Millisecond)
 	saveImage(t, dir, "profile.png", tt)
 }
+
+func TestCaptureContactEditor(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true, Sig: ui.NewSignal(0)}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice", FirstName: "Alice", Phone: "+15550101234", Sig: ui.NewSignal(0)}
+	a := newTestApp(&cfg, &fakeService{ready: true, self: self}, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.OnReady(self)
+	tt := ui.NewTester(a.View, 1000, 700)
+	a.openContactEditor(alice)
+	tt.Advance(100 * time.Millisecond)
+	saveImage(t, dir, "contact.png", tt)
+}

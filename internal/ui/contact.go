@@ -1,0 +1,146 @@
+package appui
+
+import (
+	"strings"
+	"time"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/alimy/graem/internal/i18n"
+	"github.com/alimy/graem/internal/model"
+)
+
+func (a *App) contactAction(peer *model.Peer) {
+	if peer == nil || peer.Kind != model.PeerUser || peer.IsSelf {
+		return
+	}
+	if peer.IsContact {
+		a.confirmAction(i18n.T("contacts.delete"), i18n.T("contacts.deleteDetail"), i18n.T("common.delete"), func() {
+			a.deleteContactNow(peer)
+		})
+		return
+	}
+	a.openContactEditor(peer)
+}
+
+func (a *App) deleteContactNow(peer *model.Peer) {
+	if peer == nil {
+		return
+	}
+	a.service.DeleteContact(peer)
+}
+
+func (a *App) openContactEditor(peer *model.Peer) {
+	if peer == nil || peer.Kind != model.PeerUser || peer.IsSelf {
+		return
+	}
+	if !a.service.IsReady() {
+		a.toast(i18n.T("auth.connecting"))
+		return
+	}
+	a.contactPeer = peer.Key
+	a.contactPhone.Set(peer.Phone)
+	a.contactFirst.Set(peer.FirstName)
+	a.contactLast.Set(peer.LastName)
+	a.contactErr.Set("")
+	a.contactOpen.Set(true)
+	if a.ctx != nil {
+		a.ctx.After(50*time.Millisecond, func() {
+			if a.contactEl.Valid() {
+				a.contactEl.Focus()
+			}
+		})
+	}
+}
+
+func (a *App) closeContactEditor() {
+	a.contactOpen.Set(false)
+}
+
+func (a *App) saveContact() {
+	first := strings.TrimSpace(a.contactFirst.Peek())
+	if first == "" {
+		a.contactErr.Set(i18n.T("contacts.required"))
+		return
+	}
+	phone := normalizePhone(a.contactPhone.Peek())
+	if !validPhone(phone) {
+		a.contactErr.Set(i18n.T("contacts.invalidPhone"))
+		return
+	}
+	if !a.service.IsReady() {
+		a.toast(i18n.T("auth.connecting"))
+		return
+	}
+	a.service.AddContact(phone, first, a.contactLast.Peek())
+	a.contactOpen.Set(false)
+}
+
+func (a *App) OnContact(peer model.PeerKey, contact bool) {
+	p := a.reg.Peer(peer)
+	if p == nil {
+		return
+	}
+	p.IsContact = contact
+	if !contact {
+		p.MutualContact = false
+	}
+	p.Touch()
+	if a.hooks.Store != nil {
+		a.hooks.Store.PersistPeers([]*model.Peer{p})
+	}
+	if contact {
+		a.toast(i18n.T("contacts.added"))
+	} else {
+		a.toast(i18n.T("contacts.removed"))
+	}
+}
+
+func (a *App) OnContactFailed(_ error) {
+	a.toast(i18n.T("contacts.failed"))
+}
+
+func (a *App) contactDialog() {
+	ui.Dialog(a.contactOpen, func(panel ui.Element) {
+		panel.Label(i18n.T("contacts.title"))
+		panel.Style(s.Width(s.Percent(92)), s.MaxWidth(500), s.Padding(20), s.Gap(10))
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+			ui.Text(i18n.T("contacts.title")).Style(
+				s.FontSize(19), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.Grow(1),
+			)
+			a.iconButton(iconClose, 32, a.closeContactEditor)
+		})
+		ui.Column().Style(s.Width(s.Fill), s.Gap(3)).Children(func() {
+			ui.Text(i18n.T("contacts.phone")).Style(profileLabel)
+			ui.TextInput(a.contactPhone).
+				Placeholder("+1 555 0100").
+				Style(profileField).
+				Label(i18n.T("contacts.phone")).
+				Ref(&a.contactEl)
+		})
+		ui.Row().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
+				ui.Text(i18n.T("profile.first")).Style(profileLabel)
+				ui.TextInput(a.contactFirst).
+					MaxLength(64).
+					Style(profileField).
+					Label(i18n.T("profile.first"))
+			})
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
+				ui.Text(i18n.T("profile.last")).Style(profileLabel)
+				ui.TextInput(a.contactLast).
+					MaxLength(64).
+					Style(profileField).
+					Label(i18n.T("profile.last"))
+			})
+		})
+		ui.Show(func() bool { return a.contactErr.Get() != "" }, func() {
+			ui.Text(func() string { return a.contactErr.Get() }).Style(profileError)
+		})
+		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8), s.PaddingTop(4)).Children(func() {
+			ui.Button(i18n.T("common.cancel")).OnClick(a.closeContactEditor)
+			ui.PrimaryButton(i18n.T("common.save")).OnClick(a.saveContact)
+		})
+	})
+}

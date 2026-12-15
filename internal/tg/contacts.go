@@ -2,6 +2,8 @@ package tg
 
 import (
 	"context"
+	"strings"
+	"time"
 
 	"github.com/gotd/td/tg"
 
@@ -52,4 +54,76 @@ func (c *Client) loadContacts(ctx context.Context) {
 	}
 	c.handler.OnPeers(peers)
 	c.handler.OnContacts(peers)
+}
+
+func (c *Client) AddContact(phone, first, last string) {
+	phone = strings.TrimSpace(phone)
+	first = strings.TrimSpace(first)
+	if phone == "" || first == "" {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		res, err := c.api.ContactsImportContacts(ctx, []tg.InputPhoneContact{{
+			ClientID:  randomID(),
+			Phone:     phone,
+			FirstName: first,
+			LastName:  strings.TrimSpace(last),
+		}})
+		if err != nil {
+			c.log.Zap.Warn("add contact", zapErr(err))
+			c.handler.OnContactFailed(err)
+			return
+		}
+		imported := make(map[int64]bool, len(res.Imported))
+		for _, contact := range res.Imported {
+			imported[contact.UserID] = true
+		}
+		es := newEntitySet(0).absorb(res.Users)
+		peers := make([]*model.Peer, 0, len(es.users))
+		for _, u := range es.users {
+			if !imported[u.ID] {
+				continue
+			}
+			p := peerFromUser(u)
+			if p == nil {
+				continue
+			}
+			p.IsContact = true
+			c.rememberPeer(p)
+			peers = append(peers, p)
+		}
+		if len(peers) == 0 {
+			c.handler.OnContactFailed(errString("the phone number is not on Telegram"))
+			return
+		}
+		c.handler.OnPeers(peers)
+		for _, p := range peers {
+			c.handler.OnContact(p.Key, true)
+		}
+	}()
+}
+
+func (c *Client) DeleteContact(peer *model.Peer) {
+	if peer == nil || peer.Kind != model.PeerUser {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		input, err := inputUser(peer)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		res, err := c.api.ContactsDeleteContacts(ctx, []tg.InputUserClass{input})
+		if err != nil {
+			c.log.Zap.Warn("delete contact", zapString("peer", string(peer.Key)), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		c.consumeUpdates(res)
+		c.handler.OnContact(peer.Key, false)
+	}()
 }

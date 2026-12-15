@@ -436,6 +436,18 @@ func (a *App) UpdateProfile(first, last, bio string) {
 	}
 }
 
+func (a *App) AddContact(phone, first, last string) {
+	if c := a.tgClient(); c != nil {
+		c.AddContact(phone, first, last)
+	}
+}
+
+func (a *App) DeleteContact(peer *model.Peer) {
+	if c := a.tgClient(); c != nil {
+		c.DeleteContact(peer)
+	}
+}
+
 func (a *App) ForwardMessages(to, from *model.Peer, ids []int) {
 	if c := a.tgClient(); c != nil {
 		c.ForwardMessages(to, from, ids)
@@ -659,6 +671,18 @@ func (a *App) OnHistoryAt(peer model.PeerKey, messages []*model.Message, targetI
 func (a *App) OnSearchResults(query string, filter model.SearchFilter, messages []*model.Message, done bool, more bool) {
 	a.post(func() {
 		a.ui.OnSearchResults(query, filter, messages, done, more)
+	})
+}
+
+func (a *App) OnContact(peer model.PeerKey, contact bool) {
+	a.post(func() {
+		a.ui.OnContact(peer, contact)
+	})
+}
+
+func (a *App) OnContactFailed(err error) {
+	a.post(func() {
+		a.ui.OnContactFailed(err)
 	})
 }
 

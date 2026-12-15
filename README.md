@@ -31,7 +31,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   session it also starts straight from the cache while the network reconnects.
   The schema mirrors tdesktop's data model (see
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
-- Read-only contacts from `contacts.getContacts`, merged into peers and cached.
+- Contacts from `contacts.getContacts`, merged into peers and cached; users can
+  be added by phone or removed from the info panel.
 - Media: profile photos, photo messages, file cards, static sticker thumbnails,
   file downloads and attachment uploads; a photo viewer with zoom, scrolling,
   previous/next navigation, album-aware swiping and saving.
@@ -161,8 +162,8 @@ goroutines and posts results back with `Window.Update`. See
 ## Known limitations
 
 - M1 targets one account and a core chat experience. Folders, forums/topics,
-  contact editing, voice/video calls, stories, polls, bots, mini apps, payments,
-  animated stickers and many menus are not implemented yet.
+  contact renaming/notes, voice/video calls, stories, polls, bots, mini apps,
+  payments, animated stickers and many menus are not implemented yet.
 - Search supports paging and media-type filters, but not sender/date/folder
   filters or query highlighting yet.
 - Multi-select covers batch forwarding, copying and deleting; Saved Messages is
