@@ -281,6 +281,7 @@ var en = map[string]string{
 	"menu.theme":    "Theme",
 	"menu.info":     "Toggle Info Panel",
 	"menu.about":    "About Græm",
+	"menu.show":     "Show Græm",
 
 	"profile.title":           "Edit profile",
 	"profile.first":           "First name",
@@ -603,6 +604,7 @@ var zh = map[string]string{
 	"menu.theme":    "主题",
 	"menu.info":     "切换信息面板",
 	"menu.about":    "关于 Græm",
+	"menu.show":     "显示 Græm",
 
 	"profile.title":           "编辑个人资料",
 	"profile.first":           "名字",

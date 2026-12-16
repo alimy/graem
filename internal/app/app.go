@@ -49,6 +49,7 @@ type App struct {
 	tgCancel      context.CancelFunc
 	tgDone        chan struct{}
 	sound         *audio.Sound
+	tray          *mygo.Tray
 }
 
 func Run() error {
@@ -100,6 +101,7 @@ func (a *App) start() {
 		Content:         ui.View(a.ui.View),
 	})
 
+	a.createTray()
 	a.log.Zap.Info("Graem started",
 		zapString("config", a.paths.ConfigFile),
 		zapString("data", a.paths.DataDir),

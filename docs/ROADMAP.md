@@ -30,7 +30,7 @@ close the gap with tdesktop in layers, without changing the architecture:
 - Bot inline results, mini apps/web views, payments and Stars.
 - Premium, gifts, TON, Business pages and giveaways.
 - Export, auto-download rules, download manager and file archive support.
-- Per-chat notification rules and tray integration.
+- Per-chat notification rules.
 - Packaging for Linux/macOS/Windows, code signing and auto-update.
 - Full tdesktop context menus, keyboard map and accessibility polish.
 

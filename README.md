@@ -52,7 +52,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   (account with name/username/bio/photo editing, notifications and sound, theme,
   interface scale,
   language, data paths, about, logout), desktop notifications and unread badge.
-- Custom transparent title bar with a compact app menu on the left, keyboard shortcuts and remembered window geometry.
+- Custom transparent title bar with a compact app menu on the left, keyboard
+  shortcuts, a Show/Quit tray icon and remembered window geometry.
 - zap logging to a rotating file and the console.
 
 Everything else is deliberately left for later milestones; see

@@ -347,6 +347,10 @@ the config file, and environment-sourced values are not written back when the
 settings UI saves. The session and update state live under the data directory,
 with mode 0600 for the session.
 
+A MyGo tray icon offers **Show Græm** and **Quit**; its generated 32 px PNG is
+a template icon, so macOS and dark taskbars tint it. Tray creation failure is
+only logged, never fatal.
+
 Desktop notifications are posted through MyGo when the window is unfocused and
 notifications are enabled; `notification_sound` plays a generated two-tone sound
 through `mygo/audio` before the system notification. Per-chat rules and the tray
