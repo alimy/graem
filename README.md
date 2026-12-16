@@ -55,8 +55,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   Windows settings) plus a manual SOCKS5/HTTP proxy with optional authentication,
   in a tdesktop-style connection dialog in Settings > Advanced.
 - Light, dark and system themes using the classic tdesktop palette, plus four
-  local chat-background palettes and cloud theme accent/base selection from
-  `account.getThemes`.
+  local chat-background palettes and cloud themes from `account.getThemes` with
+  their base theme, accent color, outgoing message gradient and wallpaper.
 - Info panel with group/channel name, description/photo editing, searchable
   member list, join requests, member removal and admin promotion/demotion with
   rank and common rights (where the account is an admin), contact notes,
@@ -99,6 +99,8 @@ Credentials are read from the environment or from
   "cloud_theme_title": "",
   "cloud_theme_mode": "",
   "cloud_accent": 0,
+  "cloud_message_colors": [],
+  "cloud_wallpaper_file": "",
   "language": "",
   "notifications": true,
   "notification_sound": true,
@@ -208,8 +210,8 @@ goroutines and posts results back with `Window.Update`. See
   granular per-right editing and basic-group admin tools are simplified.
 - Ogg Opus playback falls back to an installed `ffmpeg`; without it the audio
   player reports the format as unsupported.
-- Cloud themes apply their base theme and accent color; cloud wallpaper images
-  and message-color gradients are not applied yet.
+- Cloud themes apply their base theme, accent, message gradient and wallpaper;
+  animated or pattern wallpapers are shown as a still cover image.
 - Forum topics have tabs, creation and topic-scoped history and sending, but the
   topic bar loads the first 100 topics, topic history is not cached offline, read
   receipts are per chat rather than per topic, and topic creation sets a title

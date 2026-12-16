@@ -72,7 +72,7 @@ func (a *App) messageBubble(row model.ChatRow) {
 			s.PaddingY(func() float32 { return theme.BubblePadY * a.messageDensityScale() }),
 			s.PaddingX(theme.BubblePadX),
 			s.Radius(bubbleCorners(row.Group, out)),
-			s.Background(bg),
+			a.bubbleFill(out, bg),
 		)
 		if m.Media.Kind == model.MediaSticker {
 			bubble.Style(s.Background(s.Transparent), s.Padding(0), s.MinWidth(0))

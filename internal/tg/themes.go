@@ -40,13 +40,27 @@ func (c *Client) LoadThemes() {
 			}
 			settings := theme.Settings[0]
 			base, mode := themeBase(settings.BaseTheme)
-			themes = append(themes, model.CloudTheme{
-				ID:     theme.ID,
-				Title:  theme.Title,
-				Base:   base,
-				Mode:   mode,
-				Accent: settings.AccentColor,
-			})
+			cloud := model.CloudTheme{
+				ID:            theme.ID,
+				Title:         theme.Title,
+				Base:          base,
+				Mode:          mode,
+				Accent:        settings.AccentColor,
+				MessageColors: append([]int(nil), settings.MessageColors...),
+			}
+			if wallpaper, ok := settings.Wallpaper.(*tg.WallPaper); ok {
+				if doc, ok := wallpaper.Document.AsNotEmpty(); ok {
+					cloud.HasWallpaper = true
+					cloud.Wallpaper = model.MediaLocation{
+						Kind:          model.LocationDocument,
+						PhotoID:       doc.ID,
+						AccessHash:    doc.AccessHash,
+						FileReference: append([]byte(nil), doc.FileReference...),
+						DCID:          doc.DCID,
+					}
+				}
+			}
+			themes = append(themes, cloud)
 		}
 		c.handler.OnThemes(themes)
 	}()

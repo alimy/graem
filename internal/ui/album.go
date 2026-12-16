@@ -56,7 +56,7 @@ func (a *App) albumBubble(row model.ChatRow) {
 			s.PaddingY(func() float32 { return theme.BubblePadY * a.messageDensityScale() }),
 			s.PaddingX(theme.BubblePadX),
 			s.Radius(bubbleCorners(row.Group, out)),
-			s.Background(bg),
+			a.bubbleFill(out, bg),
 		)
 		bubble.Children(func() {
 			if row.ShowSender && !out {

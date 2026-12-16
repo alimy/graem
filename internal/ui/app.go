@@ -312,6 +312,7 @@ type App struct {
 	cloudThemesOpen   *ui.Signal[bool]
 	cloudThemes       *ui.Signal[[]model.CloudTheme]
 	cloudThemeLoading *ui.Signal[bool]
+	chatWallpaper     *ui.Signal[*ui.Bitmap]
 	language          *ui.Signal[string]
 	notifications     *ui.Signal[bool]
 	notificationSound *ui.Signal[bool]
@@ -540,6 +541,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		cloudThemesOpen:    ui.NewSignal(false),
 		cloudThemes:        ui.NewSignalFunc[[]model.CloudTheme](nil, nil),
 		cloudThemeLoading:  ui.NewSignal(false),
+		chatWallpaper:      ui.NewSignalFunc[*ui.Bitmap](nil, nil),
 		language:           ui.NewSignal(string(i18n.Resolve(cfg.Language))),
 		notifications:      ui.NewSignal(cfg.Notifications),
 		notificationSound:  ui.NewSignal(cfg.NotificationSound),
@@ -560,6 +562,7 @@ func (a *App) View() {
 	if a.media == nil {
 		a.media = media.New(a.paths.MediaDir, a.service, c.Post)
 	}
+	a.loadCloudWallpaper()
 	c.Root().Style(s.Background(theme.WindowBG))
 	a.bar = c.TitleBar()
 	a.refreshProxyInfo()

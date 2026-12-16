@@ -43,11 +43,14 @@ type Folder struct {
 }
 
 type CloudTheme struct {
-	ID     int64
-	Title  string
-	Base   string
-	Mode   string
-	Accent int
+	ID            int64
+	Title         string
+	Base          string
+	Mode          string
+	Accent        int
+	MessageColors []int
+	Wallpaper     MediaLocation
+	HasWallpaper  bool
 }
 
 type Account struct {

@@ -74,12 +74,22 @@ func (a *App) chatArea() {
 }
 
 func (a *App) emptyChat() {
-	ui.Column().Style(chatPage, s.Dynamic(func() s.Attr { return ui.GradientFill(theme.ChatGradientNamed(a.chatBackground.Get())) }), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
-		ui.Box().Style(s.Width(84), s.Height(84), s.Radius(42), s.Background(s.Palette.Background.Alpha(0.7)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-			ui.Text("G").Style(s.FontSize(40), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Accent))
+	ui.ZStack().Style(chatPage).Children(func() {
+		ui.Show(func() bool { return a.chatWallpaper.Get() != nil }, func() {
+			ui.Image(a.chatWallpaper.Get()).Fit(ui.Cover).Style(s.Width(s.Fill), s.Height(s.Fill))
+		}, func() {
+			ui.Box().Style(
+				s.Width(s.Fill), s.Height(s.Fill),
+				s.Dynamic(func() s.Attr { return ui.GradientFill(theme.ChatGradientNamed(a.chatBackground.Get())) }),
+			)
 		})
-		ui.Text(i18n.T("chat.empty.title")).Style(emptyTitle)
-		ui.Text(i18n.T("chat.empty.subtitle")).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
+		ui.Column().Style(chatPage, s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
+			ui.Box().Style(s.Width(84), s.Height(84), s.Radius(42), s.Background(s.Palette.Background.Alpha(0.7)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				ui.Text("G").Style(s.FontSize(40), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Accent))
+			})
+			ui.Text(i18n.T("chat.empty.title")).Style(emptyTitle)
+			ui.Text(i18n.T("chat.empty.subtitle")).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
+		})
 	})
 }
 
@@ -109,8 +119,18 @@ func (a *App) chatWithPeer(key model.PeerKey) {
 		}, func() {
 			a.pinnedBar(key)
 		})
-		ui.Box().Style(s.Grow(1), s.MinHeight(0), s.Dynamic(func() s.Attr { return ui.GradientFill(theme.ChatGradientNamed(a.chatBackground.Get())) })).Children(func() {
-			a.messageListView(key)
+		ui.ZStack().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+			ui.Show(func() bool { return a.chatWallpaper.Get() != nil }, func() {
+				ui.Image(a.chatWallpaper.Get()).Fit(ui.Cover).Style(s.Width(s.Fill), s.Height(s.Fill))
+			}, func() {
+				ui.Box().Style(
+					s.Width(s.Fill), s.Height(s.Fill),
+					s.Dynamic(func() s.Attr { return ui.GradientFill(theme.ChatGradientNamed(a.chatBackground.Get())) }),
+				)
+			})
+			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+				a.messageListView(key)
+			})
 		})
 		a.composerView(key, peer)
 	})

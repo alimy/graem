@@ -17,28 +17,30 @@ const (
 )
 
 type Config struct {
-	APIID             int     `json:"api_id"`
-	APIHash           string  `json:"api_hash"`
-	Theme             string  `json:"theme"`
-	ChatBackground    string  `json:"chat_background"`
-	UIScale           float64 `json:"ui_scale"`
-	MessageFontScale  float64 `json:"message_font_scale"`
-	MessageDensity    string  `json:"message_density"`
-	CloudThemeID      int64   `json:"cloud_theme_id"`
-	CloudThemeTitle   string  `json:"cloud_theme_title"`
-	CloudThemeMode    string  `json:"cloud_theme_mode"`
-	CloudAccent       int     `json:"cloud_accent"`
-	Language          string  `json:"language"`
-	Notifications     bool    `json:"notifications"`
-	NotificationSound bool    `json:"notification_sound"`
-	SendOnEnter       bool    `json:"send_on_enter"`
-	ProxyMode         string  `json:"proxy_mode"`
-	ProxyScheme       string  `json:"proxy_scheme"`
-	ProxyHost         string  `json:"proxy_host"`
-	ProxyPort         int     `json:"proxy_port"`
-	ProxyUsername     string  `json:"proxy_username"`
-	ProxyPassword     string  `json:"proxy_password"`
-	LogLevel          string  `json:"log_level"`
+	APIID              int     `json:"api_id"`
+	APIHash            string  `json:"api_hash"`
+	Theme              string  `json:"theme"`
+	ChatBackground     string  `json:"chat_background"`
+	UIScale            float64 `json:"ui_scale"`
+	MessageFontScale   float64 `json:"message_font_scale"`
+	MessageDensity     string  `json:"message_density"`
+	CloudThemeID       int64   `json:"cloud_theme_id"`
+	CloudThemeTitle    string  `json:"cloud_theme_title"`
+	CloudThemeMode     string  `json:"cloud_theme_mode"`
+	CloudAccent        int     `json:"cloud_accent"`
+	CloudMessageColors []int   `json:"cloud_message_colors"`
+	CloudWallpaperFile string  `json:"cloud_wallpaper_file"`
+	Language           string  `json:"language"`
+	Notifications      bool    `json:"notifications"`
+	NotificationSound  bool    `json:"notification_sound"`
+	SendOnEnter        bool    `json:"send_on_enter"`
+	ProxyMode          string  `json:"proxy_mode"`
+	ProxyScheme        string  `json:"proxy_scheme"`
+	ProxyHost          string  `json:"proxy_host"`
+	ProxyPort          int     `json:"proxy_port"`
+	ProxyUsername      string  `json:"proxy_username"`
+	ProxyPassword      string  `json:"proxy_password"`
+	LogLevel           string  `json:"log_level"`
 
 	apiIDFromEnv   bool
 	apiHashFromEnv bool

@@ -1,6 +1,9 @@
 package appui
 
 import (
+	"context"
+	"time"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -42,6 +45,7 @@ func (a *App) applyCloudTheme(cloud model.CloudTheme) {
 	a.cfg.CloudThemeTitle = cloud.Title
 	a.cfg.CloudThemeMode = cloud.Mode
 	a.cfg.CloudAccent = cloud.Accent
+	a.cfg.CloudMessageColors = append([]int(nil), cloud.MessageColors...)
 	if cloud.Mode != "" {
 		a.cfg.Theme = cloud.Mode
 		a.themeMode.Set(cloud.Mode)
@@ -51,6 +55,26 @@ func (a *App) applyCloudTheme(cloud model.CloudTheme) {
 	}
 	if a.hooks.SaveConfig != nil {
 		_ = a.hooks.SaveConfig()
+	}
+	if cloud.HasWallpaper && cloud.Wallpaper.Kind != 0 {
+		loc := cloud.Wallpaper
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+			defer cancel()
+			data, err := a.service.Download(ctx, loc)
+			if a.ctx == nil {
+				return
+			}
+			a.ctx.Post(func() {
+				if err != nil || len(data) == 0 {
+					a.toast(i18n.T("cloudThemes.wallpaperFailed"))
+					return
+				}
+				a.saveCloudWallpaper(data)
+			})
+		}()
+	} else {
+		a.clearCloudWallpaper()
 	}
 	a.cloudThemesOpen.Set(false)
 	a.toast(i18n.T("cloudThemes.applied"))

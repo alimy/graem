@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"image"
+	"image/png"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -2946,6 +2948,29 @@ func TestForumCachedTopics(t *testing.T) {
 	}
 }
 
+func TestCloudWallpaperSave(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	a := newTestApp(&cfg, &fakeService{ready: true}, Hooks{SaveConfig: func() error { return nil }})
+	ui.NewTester(a.View, 900, 640)
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1))); err != nil {
+		t.Fatal(err)
+	}
+	a.saveCloudWallpaper(buf.Bytes())
+	if cfg.CloudWallpaperFile == "" || a.chatWallpaper.Peek() == nil {
+		t.Fatalf("wallpaper = %q bitmap=%v", cfg.CloudWallpaperFile, a.chatWallpaper.Peek())
+	}
+	if _, err := os.Stat(cfg.CloudWallpaperFile); err != nil {
+		t.Fatalf("wallpaper file: %v", err)
+	}
+	a.clearCloudWallpaper()
+	if cfg.CloudWallpaperFile != "" || a.chatWallpaper.Peek() != nil {
+		t.Fatalf("cleared wallpaper = %q %v", cfg.CloudWallpaperFile, a.chatWallpaper.Peek())
+	}
+}
+
 func TestMessageAppearanceSettings(t *testing.T) {
 	cfg := config.Default()
 	cfg.APIID = 1
@@ -2987,7 +3012,7 @@ func TestCloudThemesApply(t *testing.T) {
 		t.Fatalf("theme loads = %d open=%v", svc.themeLoads, a.cloudThemesOpen.Peek())
 	}
 	a.OnThemes([]model.CloudTheme{
-		{ID: 1, Title: "Night", Base: "night", Mode: "dark", Accent: 0xff5288c1},
+		{ID: 1, Title: "Night", Base: "night", Mode: "dark", Accent: 0xff5288c1, MessageColors: []int{0x5288c1, 0x2b5278}},
 	})
 	tt.Frame()
 	if !tt.HasText("Night") {
@@ -2997,7 +3022,7 @@ func TestCloudThemesApply(t *testing.T) {
 		t.Fatal(err)
 	}
 	if cfg.CloudThemeID != 1 || cfg.CloudThemeTitle != "Night" || cfg.CloudThemeMode != "dark" ||
-		cfg.CloudAccent != 0xff5288c1 || cfg.Theme != "dark" || a.themeMode.Peek() != "dark" || saved == 0 {
+		cfg.CloudAccent != 0xff5288c1 || len(cfg.CloudMessageColors) != 2 || cfg.Theme != "dark" || a.themeMode.Peek() != "dark" || saved == 0 {
 		t.Fatalf("applied cloud theme = %+v mode=%q saved=%d", cfg, a.themeMode.Peek(), saved)
 	}
 	if a.cloudThemesOpen.Peek() {
