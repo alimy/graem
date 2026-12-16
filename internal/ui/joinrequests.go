@@ -155,7 +155,7 @@ func (a *App) joinRequestRow(request model.JoinRequest) {
 				if request.Date.IsZero() {
 					return ""
 				}
-				return model.DateLabel(request.Date, time.Now())
+				return i18n.DateLabel(request.Date, time.Now())
 			}).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 		})
 		a.iconButtonElement(iconCheck, 30, func() { a.resolveJoinRequest(request, true) }).

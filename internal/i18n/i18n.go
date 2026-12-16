@@ -16,6 +16,8 @@ const (
 var current = EN
 
 var en = map[string]string{
+	"date.today":                "Today",
+	"date.yesterday":            "Yesterday",
 	"auth.welcome.title":        "Welcome to Græm",
 	"auth.welcome.subtitle":     "Telegram desktop, rebuilt in Go with MyGo and gotd.",
 	"auth.start":                "Start Messaging",
@@ -50,6 +52,7 @@ var en = map[string]string{
 	"auth.signup.title":         "Sign up",
 	"auth.signup.hint":          "Enter your name to create a Telegram account.",
 	"auth.signup.terms":         "By continuing, you accept Telegram's Terms of Service.",
+	"auth.signup.required":      "First name is required.",
 	"auth.signup.first":         "First name",
 	"auth.signup.last":          "Last name",
 	"auth.next":                 "Next",
@@ -117,6 +120,7 @@ var en = map[string]string{
 	"chats.deleteDetail":       "This chat will be removed from your chat list.",
 
 	"chat.placeholder":         "Message",
+	"chat.messagesCount":       "Messages",
 	"emoji.smileys":            "Smileys & people",
 	"emoji.people":             "People & gestures",
 	"emoji.nature":             "Animals & nature",
@@ -417,6 +421,8 @@ var en = map[string]string{
 }
 
 var zh = map[string]string{
+	"date.today":                "今天",
+	"date.yesterday":            "昨天",
 	"auth.welcome.title":        "欢迎使用 Græm",
 	"auth.welcome.subtitle":     "用 Go、MyGo 与 gotd 重写的 Telegram 桌面客户端。",
 	"auth.start":                "开始使用",
@@ -451,6 +457,7 @@ var zh = map[string]string{
 	"auth.signup.title":         "注册",
 	"auth.signup.hint":          "输入姓名以创建 Telegram 账号。",
 	"auth.signup.terms":         "继续即表示你接受 Telegram 服务条款。",
+	"auth.signup.required":      "名字不能为空。",
 	"auth.signup.first":         "名",
 	"auth.signup.last":          "姓",
 	"auth.next":                 "下一步",
@@ -518,6 +525,7 @@ var zh = map[string]string{
 	"chats.deleteDetail":       "该会话将从会话列表中移除。",
 
 	"chat.placeholder":         "消息",
+	"chat.messagesCount":       "消息数",
 	"emoji.smileys":            "表情与人物",
 	"emoji.people":             "人物与手势",
 	"emoji.nature":             "动物与自然",

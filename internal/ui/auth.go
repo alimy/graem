@@ -326,7 +326,7 @@ func (a *App) submitSignUp() {
 	first := strings.TrimSpace(a.authForm.first.Peek())
 	last := strings.TrimSpace(a.authForm.last.Peek())
 	if first == "" {
-		a.authForm.err.Set("First name is required")
+		a.authForm.err.Set(i18n.T("auth.signup.required"))
 		return
 	}
 	a.authForm.err.Set("")

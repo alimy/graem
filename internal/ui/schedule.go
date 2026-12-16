@@ -311,7 +311,7 @@ func (a *App) scheduledRowView(m *model.Message) {
 	}
 	ui.Row().Style(scheduledRow).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
-			label := model.DateLabel(m.Date, time.Now()) + " · " + model.ClockLabel(m.Date)
+			label := i18n.DateLabel(m.Date, time.Now()) + " · " + i18n.ClockLabel(m.Date)
 			if m.RepeatPeriod > 0 {
 				label = a.repeatLabel(m.RepeatPeriod) + " · " + label
 			}

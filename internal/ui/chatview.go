@@ -291,7 +291,7 @@ func (a *App) messageRow(h *model.History, row model.ChatRow, r ui.ListRow) {
 		a.topLoaderRow(h)
 	case model.RowDate:
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Padding(10, 0, 4, 0)).Children(func() {
-			ui.Text(model.DateLabel(row.Date, time.Now())).Style(datePill)
+			ui.Text(i18n.DateLabel(row.Date, time.Now())).Style(datePill)
 		})
 	case model.RowUnread:
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Padding(8)).Children(func() {

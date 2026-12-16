@@ -804,7 +804,7 @@ func (a *App) searchResultRow(m *model.Message) {
 					peer.Sig.Get()
 					return peer.DisplayName()
 				}).Style(searchResultName)
-				ui.Text(model.TimeLabel(m.Date, time.Now())).Style(searchResultDate)
+				ui.Text(i18n.TimeLabel(m.Date, time.Now())).Style(searchResultDate)
 			})
 			a.searchResultTextView(m)
 		})

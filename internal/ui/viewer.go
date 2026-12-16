@@ -191,7 +191,7 @@ func (a *App) viewerHeader() {
 				if m == nil {
 					return ""
 				}
-				subtitle := model.DateLabel(m.Date, time.Now()) + " " + model.ClockLabel(m.Date)
+				subtitle := i18n.DateLabel(m.Date, time.Now()) + " " + i18n.ClockLabel(m.Date)
 				if total := a.viewerCount.Get(); total > 0 {
 					subtitle += fmt.Sprintf("  ·  %d / %d", a.viewerIndex.Get()+1, total)
 				}

@@ -173,7 +173,7 @@ func (a *App) videoHeader() {
 				if m == nil {
 					return ""
 				}
-				return model.DateLabel(m.Date, time.Now()) + " · " + model.ClockLabel(m.Date)
+				return i18n.DateLabel(m.Date, time.Now()) + " · " + i18n.ClockLabel(m.Date)
 			}).Style(s.FontSize(11), s.TextColor(s.RGBA(255, 255, 255, 0.6)))
 		})
 		ui.Box().Style(

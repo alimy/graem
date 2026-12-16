@@ -220,7 +220,7 @@ func (a *App) messageFooter(m *model.Message, date s.Color) {
 		if !m.EditDate.IsZero() {
 			ui.Text(i18n.T("chat.edited")).Style(s.FontSize(11), s.TextColor(date))
 		}
-		ui.Text(model.ClockLabel(m.Date)).Style(s.FontSize(11), s.TextColor(date))
+		ui.Text(i18n.ClockLabel(m.Date)).Style(s.FontSize(11), s.TextColor(date))
 		if m.Out {
 			switch m.State {
 			case model.StatePending:

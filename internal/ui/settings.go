@@ -174,7 +174,7 @@ func (a *App) settingsNotifications() {
 		ui.Text(i18n.T("settings.notifications.sound")).Style(settingsLabel)
 		ui.Switch(a.notificationSound, "")
 	})
-	ui.Text("Notifications appear when a new message arrives while Græm is in the background.").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(8))
+	ui.Text(i18n.T("settings.notifications.hint")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(8))
 }
 
 func (a *App) settingsChat() {
@@ -353,8 +353,8 @@ func (a *App) infoView() {
 					}
 					if dialog != nil {
 						dialog.Sig.Get()
-						a.infoRow("Messages", fmt.Sprint(len(a.historyMessages(peer.Key))))
-						a.infoRow("Unread", fmt.Sprint(dialog.Unread))
+						a.infoRow(i18n.T("chat.messagesCount"), fmt.Sprint(len(a.historyMessages(peer.Key))))
+						a.infoRow(i18n.T("chat.unread"), fmt.Sprint(dialog.Unread))
 					}
 				})
 			})

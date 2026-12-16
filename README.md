@@ -174,7 +174,8 @@ and media cache respectively.
 - `internal/app` — window, menu, notifications, badge and wiring of the UI to
   the Telegram client.
 - `internal/theme`, `internal/i18n`, `internal/config`, `internal/logging` —
-  tdesktop palette/metrics, English/Chinese strings, settings and zap.
+  tdesktop palette/metrics, English/Chinese strings with localized dates and
+  times, settings and zap.
 
 All UI and model mutation runs on the main thread; network work runs in gotd
 goroutines and posts results back with `Window.Update`. See
