@@ -2664,3 +2664,42 @@ func TestForumTopicsAndMessageScoping(t *testing.T) {
 		t.Fatal("message did not enter its active topic")
 	}
 }
+
+func TestEmojiCategories(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	tt := ui.NewTester(a.View, 900, 700)
+	if err := tt.Click("Alice"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	a.emojiOpen.Set(true)
+	tt.Frame()
+	if !tt.HasText("😀") {
+		t.Fatalf("emoji panel missing: %v", tt.Texts())
+	}
+	if err := tt.Click("Animals & nature"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.emojiCategory.Peek() != 2 || !tt.HasText("🐶") {
+		t.Fatalf("nature category = %d texts=%v", a.emojiCategory.Peek(), tt.Texts())
+	}
+	for i, category := range emojiCategories {
+		if len(category.emojis) == 0 {
+			t.Fatalf("category %d has no emoji", i)
+		}
+	}
+}

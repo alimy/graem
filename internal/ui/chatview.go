@@ -452,24 +452,113 @@ func (a *App) iconButtonElement(icon *ui.SVG, size float32, onClick func()) ui.E
 	}).OnClick(onClick)
 }
 
-var emojis = []string{
-	"😀", "😁", "😂", "🤣", "😊", "😍", "😘", "😎",
-	"🤔", "😅", "😭", "😡", "👍", "👎", "👏", "🙏",
-	"❤️", "🔥", "🎉", "✨", "💯", "👌", "🤝", "💪",
-	"☕", "🍕", "🌹", "🌙", "☀️", "⭐", "🚀", "🎁",
-	"😉", "😋", "🤗", "🤩", "🥳", "😴", "🤯", "😱",
-	"🙌", "👋", "💬", "📎", "📷", "🎵", "🏆", "✅",
+type emojiCategory struct {
+	key    string
+	label  string
+	symbol string
+	emojis []string
+}
+
+var emojiCategories = []emojiCategory{
+	{
+		key: "smileys", label: "emoji.smileys", symbol: "😀",
+		emojis: []string{
+			"😀", "😁", "😂", "🤣", "😊", "😍", "😘", "😎",
+			"🤔", "😅", "😭", "😡", "😉", "😋", "🤗", "🤩",
+			"🥳", "😴", "🤯", "😱", "😇", "🙂", "🙃", "😐",
+			"😴", "🤤", "😷", "🤒", "🥶", "🥵", "😳", "🥺",
+		},
+	},
+	{
+		key: "people", label: "emoji.people", symbol: "👍",
+		emojis: []string{
+			"👍", "👎", "👏", "🙏", "👌", "🤝", "💪", "🙌",
+			"👋", "🤞", "✌️", "🤟", "👊", "🫶", "🤙", "☝️",
+			"👆", "👇", "👈", "👉", "✋", "🤚", "🖐️", "🖖",
+			"🤲", "👐", "🫰", "🤌", "🫵", "🙋", "🙆", "🙅",
+		},
+	},
+	{
+		key: "nature", label: "emoji.nature", symbol: "🐶",
+		emojis: []string{
+			"🐶", "🐱", "🐭", "🐹", "🐰", "🦊", "🐻", "🐼",
+			"🐨", "🐯", "🦁", "🐮", "🐷", "🐸", "🐵", "🦄",
+			"🐔", "🐧", "🐦", "🦋", "🐝", "🐢", "🐬", "🐳",
+			"🌳", "🌲", "🌴", "🌵", "🌷", "🌹", "🌻", "🌺",
+		},
+	},
+	{
+		key: "food", label: "emoji.food", symbol: "☕",
+		emojis: []string{
+			"☕", "🍕", "🍔", "🍟", "🌮", "🍣", "🍎", "🍌",
+			"🍓", "🍇", "🍉", "🍰", "🎂", "🍺", "🍷", "🥤",
+			"🍩", "🍪", "🍫", "🍿", "🥗", "🍜", "🍚", "🍤",
+			"🧁", "🍦", "🍭", "🍬", "🍯", "🥐", "🥖", "🧀",
+		},
+	},
+	{
+		key: "activity", label: "emoji.activity", symbol: "⚽",
+		emojis: []string{
+			"⚽", "🏀", "🏈", "🎾", "🏐", "🎮", "🎯", "🎧",
+			"🎸", "🎹", "🎤", "🏆", "🥇", "🎉", "🎨", "🎬",
+			"🎳", "🏓", "🏸", "🥊", "🛹", "🎲", "🎰", "🧩",
+		},
+	},
+	{
+		key: "travel", label: "emoji.travel", symbol: "🚀",
+		emojis: []string{
+			"🚀", "✈️", "🚗", "🚕", "🚌", "🚲", "🚂", "🛫",
+			"🏖️", "🌍", "🗺️", "🏔️", "🌋", "🏕️", "🏠", "🏢",
+			"🗼", "🏰", "⛵", "🚁", "🚢", "🚉", "🛤️", "🌅",
+		},
+	},
+	{
+		key: "objects", label: "emoji.objects", symbol: "💡",
+		emojis: []string{
+			"💬", "📎", "📷", "🎵", "💡", "📱", "💻", "⌚",
+			"🎁", "🔑", "📚", "✏️", "📝", "📌", "📁", "🔒",
+			"🔔", "🔋", "💎", "🛒", "🧸", "🪄", "🏷️", "📊",
+		},
+	},
+	{
+		key: "symbols", label: "emoji.symbols", symbol: "❤️",
+		emojis: []string{
+			"❤️", "🔥", "✨", "💯", "✅", "❌", "⚠️", "❗",
+			"❓", "⭐", "🌙", "☀️", "💤", "💥", "💫", "♻️",
+			"🆗", "🆕", "🔴", "🟠", "🟡", "🟢", "🔵", "🟣",
+		},
+	},
 }
 
 func (a *App) emojiPanel(panel ui.Element) {
 	panel.Style(
-		s.Width(292), s.Padding(8), s.Gap(2), s.Radius(10),
+		s.Width(300), s.Padding(8), s.Gap(6), s.Radius(10),
 		s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 	)
-	ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
-		for i := 0; i < len(emojis); i += 8 {
+	ui.Row().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+		for i, category := range emojiCategories {
+			index := i
+			symbol := category.symbol
+			ui.Box().Style(
+				s.Grow(1), s.Height(30), s.Radius(6),
+				s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+				s.Background(func() s.Color {
+					if a.emojiCategory.Get() == index {
+						return s.Palette.SurfacePressed
+					}
+					return s.Transparent
+				}),
+				s.Hover(s.Background(s.Palette.SurfaceHover)),
+			).Label(i18n.T(category.label)).Children(func() {
+				ui.Text(symbol).Style(s.FontSize(16))
+			}).OnClick(func() { a.emojiCategory.Set(index) })
+		}
+	})
+	ui.Dynamic(func() {
+		category := emojiCategories[a.emojiCategory.Get()]
+		for i := 0; i < len(category.emojis); i += 8 {
 			ui.Row().Style(s.Width(s.Fill)).Children(func() {
-				for _, emoji := range emojis[i:min(i+8, len(emojis))] {
+				for _, emoji := range category.emojis[i:min(i+8, len(category.emojis))] {
 					e := emoji
 					ui.Box().Style(
 						s.Width(33), s.Height(33), s.Radius(6),

@@ -168,6 +168,7 @@ type App struct {
 	ready              *ui.Signal[bool]
 	connected          *ui.Signal[bool]
 	emojiOpen          *ui.Signal[bool]
+	emojiCategory      *ui.Signal[int]
 	dialogsLoading     *ui.Signal[bool]
 	connectSlow        *ui.Signal[bool]
 	proxyOpen          *ui.Signal[bool]
@@ -376,6 +377,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		ready:              ui.NewSignal(false),
 		connected:          ui.NewSignal(true),
 		emojiOpen:          ui.NewSignal(false),
+		emojiCategory:      ui.NewSignal(0),
 		dialogsLoading:     ui.NewSignal(true),
 		connectSlow:        ui.NewSignal(false),
 		proxyOpen:          ui.NewSignal(false),
