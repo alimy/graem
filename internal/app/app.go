@@ -479,6 +479,12 @@ func (a *App) EditPeerInfo(peer *model.Peer, title, about string) {
 	}
 }
 
+func (a *App) ResolveUsername(username string, messageID int) {
+	if c := a.tgClient(); c != nil {
+		c.ResolveUsername(username, messageID)
+	}
+}
+
 func (a *App) UploadProfilePhoto(path string) {
 	if c := a.tgClient(); c != nil {
 		c.UploadProfilePhoto(path)
@@ -750,6 +756,12 @@ func (a *App) OnSearchResults(query string, filter model.SearchFilter, messages 
 func (a *App) OnArchived(peer model.PeerKey, archived bool) {
 	a.post(func() {
 		a.ui.OnArchived(peer, archived)
+	})
+}
+
+func (a *App) OnLinkResolved(peer *model.Peer, messageID int) {
+	a.post(func() {
+		a.ui.OnLinkResolved(peer, messageID)
 	})
 }
 

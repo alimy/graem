@@ -56,6 +56,7 @@ type Service interface {
 	UpdateUsername(username string)
 	UploadProfilePhoto(path string)
 	EditPeerInfo(peer *model.Peer, title, about string)
+	ResolveUsername(username string, messageID int)
 	AddContact(phone, first, last string)
 	SaveContact(peer *model.Peer, phone, first, last string)
 	DeleteContact(peer *model.Peer)

@@ -135,7 +135,10 @@ chat appears in the sidebar.
 
 `model.MessageLink` builds `t.me/<username>/<id>`, `t.me/c/<id>/<id>` for
 private channels or a `tg://openmessage` fallback for other peers; the context
-menu copies it with the usual clipboard path.
+menu copies it with the usual clipboard path. Message links are also parsed on
+click: username links resolve via `contacts.resolveUsername`, known `t.me/c`
+channels open directly, and the target message is loaded with the usual
+history-around flow.
 
 Selection is part of `model.History`: `Selecting` and `Selected` feed
 `ChatRow.Selecting`/`Selected`, so toggling one message rebuilds the visible

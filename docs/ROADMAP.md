@@ -13,7 +13,7 @@ close the gap with tdesktop in layers, without changing the architecture:
 - Sender/date/folder search filters.
 - Folder creation/editing, folder tags and drag-to-reorder.
 - Forums/topics, topic creation and topic tabs.
-- Opening t.me message links in-app and rescheduling/editing scheduled messages.
+- Rescheduling/editing scheduled messages.
 - Full offline cache parity with tdesktop: sticker/folder/trusted-peer sets, search suggestions and file locations (the M1 cache already supports startup when the last account's session is stored).
 - Video/voice playback with seek; mixed photo/video album layouts.
 - Animated stickers, GIFs and emoji panel categories.

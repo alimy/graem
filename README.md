@@ -21,7 +21,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
 - Sending text (Enter sends, Shift+Enter adds a line), optimistic pending
   messages, replies, forwarding, scheduled messages, editing, deleting, copying
   and pinning messages; multi-select supports batch forwarding, copying and
-  deleting, and message links can be copied from the context menu.
+  deleting, and message links can be copied from the context menu; t.me links
+  in messages open the target chat at the linked message.
 - Real-time updates: new/edit/delete, read receipts, typing and online status,
   dialog pinning.
 - Global and in-chat message search through `messages.searchGlobal` and

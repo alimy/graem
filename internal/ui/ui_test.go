@@ -64,6 +64,8 @@ type fakeService struct {
 	editedPeer       model.PeerKey
 	editedTitle      string
 	editedAbout      string
+	resolvedUsername string
+	resolvedMessage  int
 	contactPhone     string
 	contactFirst     string
 	contactLast      string
@@ -165,6 +167,10 @@ func (f *fakeService) EditPeerInfo(p *model.Peer, title, about string) {
 	if p != nil {
 		f.editedPeer, f.editedTitle, f.editedAbout = p.Key, title, about
 	}
+}
+
+func (f *fakeService) ResolveUsername(username string, messageID int) {
+	f.resolvedUsername, f.resolvedMessage = username, messageID
 }
 
 func (f *fakeService) AddContact(phone, first, last string) {
@@ -1560,5 +1566,65 @@ func TestEditGroupInfo(t *testing.T) {
 	a.OnPeerInfo(group.Key, "New Group", "new about")
 	if group.Title != "New Group" || group.Bio != "new about" {
 		t.Fatalf("peer info = %q %q", group.Title, group.Bio)
+	}
+}
+
+func TestParseTelegramLink(t *testing.T) {
+	cases := []struct {
+		raw      string
+		username string
+		channel  int64
+		message  int
+		ok       bool
+	}{
+		{"https://t.me/alice", "alice", 0, 0, true},
+		{"https://t.me/alice/42", "alice", 0, 42, true},
+		{"t.me/alice/42", "alice", 0, 42, true},
+		{"https://www.telegram.me/alice/42", "alice", 0, 42, true},
+		{"https://t.me/c/123/7", "", 123, 7, true},
+		{"https://t.me/s/channel/8", "channel", 0, 8, true},
+		{"tg://resolve?domain=alice&post=9", "alice", 0, 9, true},
+		{"https://example.com/alice/42", "", 0, 0, false},
+		{"https://t.me/joinchat/abc", "", 0, 0, false},
+	}
+	for _, tc := range cases {
+		username, channel, message, ok := parseTelegramLink(tc.raw)
+		if username != tc.username || channel != tc.channel || message != tc.message || ok != tc.ok {
+			t.Fatalf("%q = %q %d %d %v", tc.raw, username, channel, message, ok)
+		}
+	}
+}
+
+func TestOpenTelegramLinkResolvesAndJumps(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	channel := &model.Peer{Key: model.ChannelKey(42), Kind: model.PeerChannel, ID: 42, Title: "Channel"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.UpsertPeer(channel)
+	a.reg.Self = self
+	a.OnReady(self)
+	tt := ui.NewTester(a.View, 900, 640)
+	a.openTelegramLink("https://t.me/alice/5")
+	if svc.resolvedUsername != "alice" || svc.resolvedMessage != 5 {
+		t.Fatalf("resolve = %q %d", svc.resolvedUsername, svc.resolvedMessage)
+	}
+	a.OnLinkResolved(alice, 5)
+	tt.Frame()
+	if a.selected.Peek() != string(alice.Key) || len(svc.historyAt) == 0 ||
+		svc.historyAt[len(svc.historyAt)-1] != (searchTarget{peer: alice.Key, id: 5}) {
+		t.Fatalf("resolved jump = %q %+v", a.selected.Peek(), svc.historyAt)
+	}
+	a.selected.Set("")
+	a.jumpID = 0
+	a.openTelegramLink("https://t.me/c/42/7")
+	if a.selected.Peek() != string(channel.Key) || len(svc.historyAt) == 0 ||
+		svc.historyAt[len(svc.historyAt)-1] != (searchTarget{peer: channel.Key, id: 7}) {
+		t.Fatalf("channel jump = %q %+v", a.selected.Peek(), svc.historyAt)
 	}
 }

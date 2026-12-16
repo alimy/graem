@@ -550,7 +550,10 @@ func (a *App) textRuns(text string, entities []model.Entity, ink, link s.Color) 
 			st = s.Of(st, s.TextColor(s.Palette.TextMuted), s.TextBackground(s.Palette.Surface))
 		}
 		if linkURL != "" {
-			ui.Link(chunk, linkURL).Style(st, s.TextColor(link), s.Underline(true))
+			el := ui.Link(chunk, linkURL).Style(st, s.TextColor(link), s.Underline(true))
+			if _, _, _, ok := parseTelegramLink(linkURL); ok {
+				el.OnClick(func() { a.openTelegramLink(linkURL) })
+			}
 		} else if mention {
 			ui.Text(chunk).Style(st, s.TextColor(link))
 		} else {

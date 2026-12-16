@@ -45,6 +45,7 @@ type Handler interface {
 	OnContactFailed(err error)
 	OnUsername(username string)
 	OnPeerInfo(peer model.PeerKey, title, about string)
+	OnLinkResolved(peer *model.Peer, messageID int)
 	OnDialogs(dialogs []*model.Dialog, peers []*model.Peer)
 	OnFolders(folders []model.Folder)
 	OnFolderDialogs(folderID int, dialogs []*model.Dialog, peers []*model.Peer)
