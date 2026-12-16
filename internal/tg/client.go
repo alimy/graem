@@ -37,6 +37,7 @@ type Client struct {
 	log     *logging.Logger
 	handler Handler
 	proxy   *system.Proxy
+	storage session.Storage
 
 	telegram   *telegram.Client
 	api        *tg.Client
@@ -68,18 +69,26 @@ type Client struct {
 	lastTyping atomic.Int64
 }
 
-func New(cfg *config.Config, paths config.Paths, log *logging.Logger, handler Handler, proxy *system.Proxy) *Client {
+func New(cfg *config.Config, paths config.Paths, log *logging.Logger, handler Handler, proxy *system.Proxy, storage session.Storage) *Client {
 	return &Client{
 		cfg:      cfg,
 		paths:    paths,
 		log:      log,
 		handler:  handler,
 		proxy:    proxy,
+		storage:  storage,
 		authCmds: make(chan authCommand, 8),
 		qrEvents: make(chan qrEvent, 8),
 		logoutCh: make(chan struct{}, 1),
 		peers:    map[model.PeerKey]*model.Peer{},
 	}
+}
+
+func (c *Client) sessionStorage() session.Storage {
+	if c.storage != nil {
+		return c.storage
+	}
+	return &session.FileStorage{Path: c.paths.SessionFile}
 }
 
 func (c *Client) Start(ctx context.Context) error {
@@ -106,7 +115,7 @@ func (c *Client) Start(ctx context.Context) error {
 
 	client := telegram.NewClient(c.cfg.APIID, c.cfg.APIHash, telegram.Options{
 		Resolver:       dcs.Plain(dcs.PlainOptions{Dial: c.proxy.DialContext}),
-		SessionStorage: &session.FileStorage{Path: c.paths.SessionFile},
+		SessionStorage: c.sessionStorage(),
 		UpdateHandler:  gaps,
 		Middlewares: []telegram.Middleware{
 			updhook.UpdateHook(gaps.Handle),

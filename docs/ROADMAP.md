@@ -6,7 +6,7 @@ close the gap with tdesktop in layers, without changing the architecture:
 
 ## M2 — chat completeness
 
-- Encrypted session and SQLite cache, plus an optional local passcode.
+- Encrypted SQLite cache.
 - Multiple accounts and a saved-session account switcher.
 - Passkey login and further QR login refinements.
 - Full offline cache parity with tdesktop: sticker/trusted-peer sets, search suggestions and file locations (the cache already supports startup with the last account, dialogs and folder tabs).
@@ -37,7 +37,7 @@ close the gap with tdesktop in layers, without changing the architecture:
   section-stack implementation.
 - Settings cover the core account/notification/chat/advanced pages, not every
   tdesktop section.
-- The session file is plain 0600 JSON and the SQLite cache is unencrypted; encryption is M2. Manual proxy credentials are stored in the 0600 config file.
+- The SQLite cache is unencrypted; the session can be protected by a local passcode. Manual proxy credentials are stored in the 0600 config file.
 - The cache covers peers, contacts, dialogs, opened-chat messages, media references and drafts, and can show the last account before the network connects. It does not yet mirror tdesktop's sticker, folder, trusted-peer or file-location stores.
 - Search does not yet highlight the query or jump back to the newest messages
   from a context window.

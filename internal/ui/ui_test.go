@@ -116,6 +116,13 @@ type fakeService struct {
 	folderColor           int
 	proxyMode             string
 	connectionTests       int
+	locked                bool
+	unlockErr             error
+	unlockedPass          string
+	passcodeEnabled       bool
+	passcodeErr           error
+	passcodeCurrent       string
+	passcodeNext          string
 	manualScheme          string
 	manualHost            string
 	manualPort            int
@@ -364,6 +371,24 @@ func (f *fakeService) Download(context.Context, model.MediaLocation) ([]byte, er
 
 func (f *fakeService) AvatarLocation(*model.Peer) (model.MediaLocation, bool) {
 	return model.MediaLocation{}, false
+}
+func (f *fakeService) SessionLocked() bool          { return f.locked }
+func (f *fakeService) SessionPasscodeEnabled() bool { return f.passcodeEnabled }
+func (f *fakeService) UnlockSession(passcode string) error {
+	if f.unlockErr != nil {
+		return f.unlockErr
+	}
+	f.unlockedPass, f.locked, f.passcodeEnabled = passcode, false, true
+	return nil
+}
+
+func (f *fakeService) SetSessionPasscode(current, next string) error {
+	if f.passcodeErr != nil {
+		return f.passcodeErr
+	}
+	f.passcodeCurrent, f.passcodeNext = current, next
+	f.passcodeEnabled = next != ""
+	return nil
 }
 func (f *fakeService) SetProxyMode(mode string) { f.proxyMode = mode }
 func (f *fakeService) TestConnection()          { f.connectionTests++ }
@@ -2702,5 +2727,70 @@ func TestEmojiCategories(t *testing.T) {
 		if len(category.emojis) == 0 {
 			t.Fatalf("category %d has no emoji", i)
 		}
+	}
+}
+
+func TestLockedSessionUnlock(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true, locked: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	if !tt.HasText("Græm is locked") {
+		t.Fatalf("lock screen missing: %v", tt.Texts())
+	}
+	svc.unlockErr = errors.New("wrong")
+	a.lockPass.Set("bad")
+	a.unlockSession()
+	tt.Frame()
+	if !tt.HasText("Wrong passcode.") || !a.locked.Peek() {
+		t.Fatalf("wrong passcode = locked=%v texts=%v", a.locked.Peek(), tt.Texts())
+	}
+	svc.unlockErr = nil
+	a.lockPass.Set("secret")
+	a.unlockSession()
+	tt.Frame()
+	if a.locked.Peek() || svc.unlockedPass != "secret" || tt.HasText("Græm is locked") {
+		t.Fatalf("unlock = locked=%v pass=%q texts=%v", a.locked.Peek(), svc.unlockedPass, tt.Texts())
+	}
+}
+
+func TestSessionPasscodeDialog(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	tt := ui.NewTester(a.View, 900, 640)
+	a.openPasscodeDialog()
+	tt.Frame()
+	a.passcodeNew.Set("1234")
+	a.passcodeConfirm.Set("1234")
+	a.savePasscode()
+	if svc.passcodeNext != "1234" || !svc.passcodeEnabled || !a.passcodeEnabled.Peek() || a.passcodeOpen.Peek() {
+		t.Fatalf("set passcode = next=%q enabled=%v signal=%v open=%v", svc.passcodeNext, svc.passcodeEnabled, a.passcodeEnabled.Peek(), a.passcodeOpen.Peek())
+	}
+	a.openPasscodeDialog()
+	a.passcodeCurrent.Set("1234")
+	a.passcodeNew.Set("5678")
+	a.passcodeConfirm.Set("5678")
+	a.savePasscode()
+	if svc.passcodeCurrent != "1234" || svc.passcodeNext != "5678" {
+		t.Fatalf("change passcode = %q %q", svc.passcodeCurrent, svc.passcodeNext)
+	}
+	a.openPasscodeDialog()
+	a.passcodeCurrent.Set("5678")
+	a.removePasscode()
+	if svc.passcodeEnabled || a.passcodeEnabled.Peek() || a.passcodeOpen.Peek() {
+		t.Fatalf("remove passcode = enabled=%v signal=%v open=%v", svc.passcodeEnabled, a.passcodeEnabled.Peek(), a.passcodeOpen.Peek())
+	}
+	a.openPasscodeDialog()
+	a.passcodeNew.Set("1234")
+	a.passcodeConfirm.Set("9999")
+	a.savePasscode()
+	if a.passcodeErr.Peek() == "" || !a.passcodeOpen.Peek() {
+		t.Fatalf("mismatch = err=%q open=%v", a.passcodeErr.Peek(), a.passcodeOpen.Peek())
 	}
 }

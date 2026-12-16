@@ -91,6 +91,10 @@ type Service interface {
 
 	Download(ctx context.Context, loc model.MediaLocation) ([]byte, error)
 	AvatarLocation(peer *model.Peer) (model.MediaLocation, bool)
+	SessionLocked() bool
+	SessionPasscodeEnabled() bool
+	UnlockSession(passcode string) error
+	SetSessionPasscode(current, next string) error
 	TestConnection()
 	SetProxyMode(mode string)
 	SetManualProxy(scheme, host string, port int, username, password string) error
@@ -141,6 +145,16 @@ type App struct {
 	qrExpires      *ui.Signal[time.Time]
 	qrError        *ui.Signal[string]
 	codeResendLeft *ui.Signal[int]
+
+	locked          *ui.Signal[bool]
+	lockPass        *ui.Signal[string]
+	lockErr         *ui.Signal[string]
+	passcodeOpen    *ui.Signal[bool]
+	passcodeCurrent *ui.Signal[string]
+	passcodeNew     *ui.Signal[string]
+	passcodeConfirm *ui.Signal[string]
+	passcodeErr     *ui.Signal[string]
+	passcodeEnabled *ui.Signal[bool]
 
 	selected           *ui.Signal[string]
 	archive            *ui.Signal[bool]
@@ -285,6 +299,8 @@ type App struct {
 	notificationSound *ui.Signal[bool]
 	sendOnEnter       *ui.Signal[bool]
 
+	lockEl                ui.Element
+	passcodeEl            ui.Element
 	searchEl              ui.Element
 	searchDialogEl        ui.Element
 	searchFromEl          ui.Element
@@ -351,6 +367,15 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		qrExpires:          ui.NewSignal(time.Time{}),
 		qrError:            ui.NewSignal(""),
 		codeResendLeft:     ui.NewSignal(0),
+		locked:             ui.NewSignal(service.SessionLocked()),
+		lockPass:           ui.NewSignal(""),
+		lockErr:            ui.NewSignal(""),
+		passcodeOpen:       ui.NewSignal(false),
+		passcodeCurrent:    ui.NewSignal(""),
+		passcodeNew:        ui.NewSignal(""),
+		passcodeConfirm:    ui.NewSignal(""),
+		passcodeErr:        ui.NewSignal(""),
+		passcodeEnabled:    ui.NewSignal(service.SessionPasscodeEnabled()),
 		selected:           ui.NewSignal(""),
 		archive:            ui.NewSignal(false),
 		folders:            ui.NewSignalFunc[[]model.Folder](nil, nil),
@@ -524,11 +549,13 @@ func (a *App) View() {
 		}
 	})
 
-	ui.ZStack().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-		ui.Show(func() bool { return !a.configured.Get() }, a.configView, func() {
-			ui.Show(func() bool { return a.screen.Get() == ScreenMain }, a.mainView, a.authView)
+	ui.Show(func() bool { return a.locked.Get() }, a.lockView, func() {
+		ui.ZStack().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			ui.Show(func() bool { return !a.configured.Get() }, a.configView, func() {
+				ui.Show(func() bool { return a.screen.Get() == ScreenMain }, a.mainView, a.authView)
+			})
+			a.titleBar()
 		})
-		a.titleBar()
 	})
 	a.proxyDialog()
 	a.viewer()
@@ -548,6 +575,7 @@ func (a *App) View() {
 	a.folderCreateDialog()
 	a.topicCreateDialog()
 	a.contactDialog()
+	a.passcodeDialog()
 }
 
 func (a *App) titleBarBottom() float32 {
@@ -1563,6 +1591,9 @@ func (a *App) resumeOfflineHistories() {
 }
 
 func (a *App) OnLoggedOut() {
+	a.locked.Set(false)
+	a.passcodeEnabled.Set(false)
+	a.lockPass.Set("")
 	a.reg.Peers = map[model.PeerKey]*model.Peer{}
 	a.reg.Histories = map[model.PeerKey]*model.History{}
 	a.reg.Dialogs = nil

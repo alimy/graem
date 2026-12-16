@@ -18,6 +18,7 @@ import (
 	"github.com/alimy/graem/internal/config"
 	"github.com/alimy/graem/internal/logging"
 	"github.com/alimy/graem/internal/model"
+	"github.com/alimy/graem/internal/secure"
 	"github.com/alimy/graem/internal/store"
 	"github.com/alimy/graem/internal/system"
 	graemtg "github.com/alimy/graem/internal/tg"
@@ -48,6 +49,9 @@ type App struct {
 	proxyDetected bool
 	tgCancel      context.CancelFunc
 	tgDone        chan struct{}
+	sessionStore  *secure.Store
+	sessionMu     sync.Mutex
+	sessionLocked bool
 	sound         *audio.Sound
 	tray          *mygo.Tray
 }
@@ -76,6 +80,8 @@ func Run() error {
 }
 
 func (a *App) start() {
+	a.sessionStore = secure.New(a.paths.SessionFile)
+	a.sessionLocked = a.sessionStore.Encrypted()
 	a.ui = appui.New(a.cfg, a.paths, a, appui.Hooks{
 		Notify:       a.notify,
 		Badge:        func(n int) { mygo.App.SetBadgeCount(n) },
@@ -107,7 +113,7 @@ func (a *App) start() {
 		zapString("data", a.paths.DataDir),
 		zapBool("configured", a.cfg.Configured()),
 	)
-	if a.cfg.Configured() {
+	if a.cfg.Configured() && !a.sessionLocked {
 		a.loadCachedAccount()
 		a.startTG()
 	}
@@ -140,7 +146,7 @@ func (a *App) startTG() {
 	}
 	a.tgCancel = cancel
 	a.tgDone = done
-	client := graemtg.New(a.cfg, a.paths, a.log, a, proxy)
+	client := graemtg.New(a.cfg, a.paths, a.log, a, proxy, a.sessionStore)
 	a.tg = client
 	a.mu.Unlock()
 
@@ -707,6 +713,40 @@ func (a *App) OnConnectionCheck(latency time.Duration, err error) {
 	})
 }
 
+func (a *App) SessionLocked() bool {
+	a.sessionMu.Lock()
+	defer a.sessionMu.Unlock()
+	return a.sessionLocked
+}
+
+func (a *App) SessionPasscodeEnabled() bool {
+	return a.sessionStore != nil && a.sessionStore.Encrypted()
+}
+
+func (a *App) UnlockSession(passcode string) error {
+	if a.sessionStore == nil {
+		return nil
+	}
+	if err := a.sessionStore.Unlock(passcode); err != nil {
+		return err
+	}
+	a.sessionMu.Lock()
+	a.sessionLocked = false
+	a.sessionMu.Unlock()
+	if a.cfg.Configured() {
+		a.loadCachedAccount()
+		a.startTG()
+	}
+	return nil
+}
+
+func (a *App) SetSessionPasscode(current, next string) error {
+	if a.sessionStore == nil {
+		return errors.New("no session to protect")
+	}
+	return a.sessionStore.SetPasscode(current, next)
+}
+
 func (a *App) SetProxyMode(mode string) {
 	switch mode {
 	case "system", "disabled":
@@ -811,6 +851,14 @@ func (a *App) OnLoggedOut() {
 	a.cachePreview.Store(false)
 	a.closeStore()
 	_ = os.Remove(a.paths.AccountFile)
+	if a.sessionStore != nil {
+		a.sessionStore.Reset()
+	} else {
+		_ = os.Remove(a.paths.SessionFile)
+	}
+	a.sessionMu.Lock()
+	a.sessionLocked = false
+	a.sessionMu.Unlock()
 	a.post(func() {
 		mygo.App.SetBadgeCount(0)
 		a.ui.OnLoggedOut()

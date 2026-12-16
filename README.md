@@ -58,7 +58,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   settings
   (account with name/username/bio/photo editing, notifications and sound, theme,
   interface scale,
-  language, data paths, about, logout), desktop notifications and unread badge.
+  language, session passcode, data paths, about, logout), desktop notifications
+  and unread badge.
 - Custom transparent title bar with a compact app menu on the left, keyboard
   shortcuts, a Show/Quit tray icon and remembered window geometry.
 - zap logging to a rotating file and the console.
@@ -130,7 +131,7 @@ them; fix the environment or the config file and press **Retry**.
 ## Files
 
 - Session: `~/.config/graem/session.json` (mode `0600`; contains the Telegram
-  auth key).
+  auth key; AES-GCM encrypted when a session passcode is set).
 - Per-account cache: `~/.config/graem/accounts/<user_id>/cache.db` (SQLite,
   mode `0600`, WAL).
 - Account index for offline start: `~/.config/graem/account.json` (mode `0600`;
@@ -203,13 +204,14 @@ goroutines and posts results back with `Window.Update`. See
   listed, sent now, cancelled, given a new date or caption and repeated; replacing
   the media file itself is not implemented.
 - The SQLite cache stores the subset of tdesktop's cache needed by M1 (no
-  stickers, folders, trusted peers, search suggestions or file locations). It
-  is not encrypted, unlike tdesktop's local storage.
+  stickers, trusted peers, search suggestions or file locations). It is not
+  encrypted, unlike tdesktop's local storage.
 - Offline start needs one successful online launch first, which writes
   `account.json` and the cache. Without network the app reconnects in the
   background; sending is disabled until the session is ready again.
-- The session file is not encrypted; protect the account's config directory.
-  A manual proxy password, if set, is stored in the 0600 config file.
+- The session can be encrypted with a local passcode, but the cache database is
+  still unencrypted; protect the account's config directory. A manual proxy
+  password, if set, is stored in the 0600 config file.
 - System proxy detection covers environment variables and the GNOME, macOS and
   Windows settings. Manual SOCKS5/HTTP proxies are configured in Settings >
   Advanced, with a connection test that reports latency or failure;

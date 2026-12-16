@@ -236,6 +236,13 @@ func (a *App) settingsAdvanced() {
 	ui.Text(i18n.T("proxy.aboutShort")).Style(
 		s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(4, 12, 10, 12),
 	)
+	ui.Text(i18n.T("settings.security")).Style(settingsSectionTitle)
+	a.settingsActionRow(iconLock, i18n.T("settings.passcode"), func() string {
+		if a.passcodeEnabled.Get() {
+			return i18n.T("settings.passcodeOn")
+		}
+		return i18n.T("settings.passcodeOff")
+	}, a.openPasscodeDialog)
 	ui.Text(i18n.T("settings.contacts")).Style(settingsSectionTitle)
 	a.settingsActionRow(iconUser, i18n.T("settings.contacts.import"), func() string { return i18n.T("settings.contacts.hint") }, a.importContacts)
 	a.settingsActionRow(iconUser, i18n.T("settings.contacts.export"), func() string { return i18n.T("settings.contacts.hint") }, a.exportContacts)

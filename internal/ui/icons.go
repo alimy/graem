@@ -39,4 +39,5 @@ var (
 	iconPlay     = svg(`<path d="m9 6 9 6-9 6V6Z"/>`)
 	iconPause    = svg(`<path d="M9 6v12M15 6v12"/>`)
 	iconNetwork  = svg(`<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4a13 13 0 0 1 0 16M12 4a13 13 0 0 0 0 16"/>`)
+	iconLock     = svg(`<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>`)
 )
