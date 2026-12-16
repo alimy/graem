@@ -28,7 +28,7 @@ func (a *App) openVideo(m *model.Message) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 		defer cancel()
-		data, err := a.service.Download(ctx, loc)
+		data, err := a.downloadBytes(ctx, loc)
 		if a.ctx == nil {
 			return
 		}

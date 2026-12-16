@@ -84,7 +84,7 @@ func (a *App) loadSticker(m *model.Message) {
 	loc := m.Media.Location
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-		data, err := a.service.Download(ctx, loc)
+		data, err := a.downloadBytes(ctx, loc)
 		cancel()
 		if err != nil || len(data) == 0 {
 			if a.ctx != nil {

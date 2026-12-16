@@ -176,3 +176,28 @@ func cacheKey(loc model.MediaLocation, maxSide int) string {
 		loc.Kind, loc.Peer, loc.PhotoID, loc.AccessHash, loc.ThumbSize, maxSide, len(loc.FileReference))))
 	return hex.EncodeToString(h[:])
 }
+
+func (s *Store) Bytes(ctx context.Context, loc model.MediaLocation) ([]byte, error) {
+	if s == nil || loc.Kind == model.LocationNone {
+		return nil, fmt.Errorf("media: no location")
+	}
+	key := "raw-" + cacheKey(loc, 0)
+	path := filepath.Join(s.dir, key)
+	if data, err := os.ReadFile(path); err == nil {
+		return data, nil
+	}
+	data, err := s.fetcher.Download(ctx, loc)
+	if err != nil {
+		return nil, err
+	}
+	if len(data) == 0 {
+		return nil, fmt.Errorf("media: downloaded no bytes")
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err == nil {
+		if err := os.Rename(tmp, path); err != nil {
+			_ = os.Remove(tmp)
+		}
+	}
+	return data, nil
+}

@@ -418,7 +418,7 @@ func (a *App) downloadMedia(m *model.Message) {
 	}
 	name = filepath.Base(name)
 	go func() {
-		data, err := a.service.Download(context.Background(), loc)
+		data, err := a.downloadBytes(context.Background(), loc)
 		if err != nil {
 			ctx.Post(func() { a.toast(graemtg.FriendlyError(err)) })
 			return

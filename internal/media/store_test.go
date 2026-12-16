@@ -73,3 +73,25 @@ func TestStoreFetchesAndCaches(t *testing.T) {
 		t.Fatalf("downloads = %d, want 1", calls)
 	}
 }
+
+func TestStoreCachesRawBytes(t *testing.T) {
+	dir := t.TempDir()
+	fetcher := &fakeFetcher{data: []byte("sticker-bytes")}
+	store := New(dir, fetcher, func(fn func()) { fn() })
+	loc := model.MediaLocation{Kind: model.LocationDocument, PhotoID: 7, AccessHash: 8}
+	ctx := context.Background()
+	first, err := store.Bytes(ctx, loc)
+	if err != nil || string(first) != "sticker-bytes" {
+		t.Fatalf("first bytes = %q %v", first, err)
+	}
+	second, err := store.Bytes(ctx, loc)
+	if err != nil || string(second) != "sticker-bytes" {
+		t.Fatalf("second bytes = %q %v", second, err)
+	}
+	fetcher.mu.Lock()
+	calls := fetcher.calls
+	fetcher.mu.Unlock()
+	if calls != 1 {
+		t.Fatalf("downloads = %d, want 1", calls)
+	}
+}

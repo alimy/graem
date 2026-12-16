@@ -213,8 +213,9 @@ goroutines and posts results back with `Window.Update`. See
 - Cloud themes apply their base theme, accent, message gradient and wallpaper;
   animated or pattern wallpapers are shown as a still cover image.
 - Animated stickers use the mygo Lottie player when it supports the file and a
-  ThorVG WebAssembly renderer otherwise; sticker files are downloaded on demand
-  and are not kept in the media cache across restarts.
+  ThorVG WebAssembly renderer otherwise; downloaded stickers, GIFs, voice,
+  audio, video and saved media files are kept in the media cache and survive
+  restarts.
 - Forum topics have tabs, creation and topic-scoped history and sending, but the
   topic bar loads the first 100 topics, topic history is not cached offline, read
   receipts are per chat rather than per topic, and topic creation sets a title
