@@ -321,7 +321,11 @@ func (a *App) documentView(m *model.Message) {
 	media := m.Media
 	if media.Thumb.Kind != model.LocationNone && (media.Kind == model.MediaVideo || media.Kind == model.MediaFile) && media.Width > 0 && media.Height > 0 {
 		ui.Box().Style(s.Width(300), s.Height(200)).Children(func() {
-			a.photoView(model.Media{Location: media.Thumb, Width: media.Width, Height: media.Height}, 300, 200, nil)
+			var onClick func()
+			if media.Kind == model.MediaVideo {
+				onClick = func() { a.openVideo(m) }
+			}
+			a.photoView(model.Media{Location: media.Thumb, Width: media.Width, Height: media.Height}, 300, 200, onClick)
 			ui.Row().Style(
 				s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0),
 				s.Height(28), s.PaddingX(8), s.Align(s.Center), s.Gap(4),

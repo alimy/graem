@@ -211,6 +211,10 @@ Views are written once and follow signals.
   switch selects global (`messages.searchGlobal`) or the current chat
   (`messages.search`). Selecting a result closes the dialog and opens the chat
   at that message.
+- Video messages open a full-window `ui.DialogBase`; the downloaded bytes feed
+  `ui/video.OpenData`, with a play/pause button, a position slider, timestamps
+  and Space as a shortcut. Closing the dialog closes the player and drops its
+  data.
 - The photo viewer is a `ui.DialogBase` over the window: a fixed header (name,
   date, counter, previous/next, zoom, save, close) and a scrollable canvas. The
   image is decoded at 1600 px, fitted to the window at 100%, then scaled by a

@@ -160,6 +160,12 @@ type App struct {
 	viewerZoom        *ui.Signal[float32]
 	viewerPhotos      []*model.Message
 	viewerScroll      *ui.ScrollState
+	videoOpen         *ui.Signal[bool]
+	videoMsg          *ui.Signal[*model.Message]
+	videoLoading      *ui.Signal[bool]
+	videoErr          *ui.Signal[string]
+	videoPos          *ui.Signal[float64]
+	videoDuration     *ui.Signal[float64]
 	searchOpen        *ui.Signal[bool]
 	searchScope       *ui.Signal[string]
 	searchFilter      *ui.Signal[model.SearchFilter]
@@ -224,6 +230,9 @@ type App struct {
 	scheduleReply  int
 	scheduledPeer  model.PeerKey
 	savedDialog    *model.Dialog
+	videoPlayer    *ui.VideoPlayer
+	videoData      []byte
+	videoSync      bool
 	composer       ui.Element
 	composerArea   *ui.TextAreaElement
 	msgList        *ui.ListElement[model.ChatRow, string]
@@ -287,6 +296,12 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		viewerCount:       ui.NewSignal(0),
 		viewerZoom:        ui.NewSignal(float32(1)),
 		viewerScroll:      ui.NewScrollState(),
+		videoOpen:         ui.NewSignal(false),
+		videoMsg:          ui.NewSignalFunc[*model.Message](nil, nil),
+		videoLoading:      ui.NewSignal(false),
+		videoErr:          ui.NewSignal(""),
+		videoPos:          ui.NewSignal[float64](0),
+		videoDuration:     ui.NewSignal[float64](0),
 		searchOpen:        ui.NewSignal(false),
 		searchScope:       ui.NewSignal("global"),
 		searchFilter:      ui.NewSignal(model.SearchFilterAll),
@@ -370,6 +385,7 @@ func (a *App) View() {
 	})
 	a.proxyDialog()
 	a.viewer()
+	a.videoViewer()
 	a.searchDialog()
 	a.forwardDialog()
 	a.scheduleDialog()
@@ -1352,6 +1368,7 @@ func (a *App) OnLoggedOut() {
 	a.viewerOpen.Set(false)
 	a.viewerPhotos = nil
 	a.viewerMsg.Set(nil)
+	a.closeVideo()
 	a.searchOpen.Set(false)
 	a.searchScope.Set("global")
 	a.searchFilter.Set(model.SearchFilterAll)

@@ -37,5 +37,6 @@ var (
 	iconVolume   = svg(`<path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 9a4 4 0 0 1 0 6"/>`)
 	iconPhoto    = svg(`<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 4 4 3-3 4 4"/>`)
 	iconPlay     = svg(`<path d="m9 6 9 6-9 6V6Z"/>`)
+	iconPause    = svg(`<path d="M9 6v12M15 6v12"/>`)
 	iconNetwork  = svg(`<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4a13 13 0 0 1 0 16M12 4a13 13 0 0 0 0 16"/>`)
 )

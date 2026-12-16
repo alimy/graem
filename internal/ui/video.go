@@ -1,0 +1,220 @@
+package appui
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	myvideo "github.com/egoist/mygo/ui/video"
+
+	"github.com/alimy/graem/internal/i18n"
+	"github.com/alimy/graem/internal/model"
+)
+
+func (a *App) openVideo(m *model.Message) {
+	if m == nil || m.Media.Kind != model.MediaVideo || m.Media.Location.Kind == model.LocationNone {
+		return
+	}
+	a.stopVideo()
+	a.videoMsg.Set(m)
+	a.videoOpen.Set(true)
+	a.videoLoading.Set(true)
+	a.videoErr.Set("")
+	a.videoPos.Set(0)
+	a.videoDuration.Set(0)
+	loc := m.Media.Location
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+		defer cancel()
+		data, err := a.service.Download(ctx, loc)
+		if a.ctx == nil {
+			return
+		}
+		a.ctx.Post(func() {
+			if !a.videoOpen.Peek() || a.videoMsg.Peek() != m {
+				return
+			}
+			if err != nil || len(data) == 0 {
+				a.videoLoading.Set(false)
+				a.videoErr.Set(i18n.T("video.failed"))
+				return
+			}
+			player, openErr := myvideo.OpenData(data)
+			if openErr != nil {
+				a.videoLoading.Set(false)
+				a.videoErr.Set(i18n.T("video.failed"))
+				return
+			}
+			a.videoPlayer = player
+			a.videoData = data
+			a.videoDuration.Set(player.Duration().Seconds())
+			a.videoLoading.Set(false)
+			player.Play()
+			a.tickVideo()
+		})
+	}()
+}
+
+func (a *App) stopVideo() {
+	if a.videoPlayer != nil {
+		a.videoPlayer.Close()
+		a.videoPlayer = nil
+	}
+	a.videoData = nil
+	a.videoSync = false
+}
+
+func (a *App) closeVideo() {
+	a.videoOpen.Set(false)
+	a.stopVideo()
+}
+
+func (a *App) tickVideo() {
+	if a.ctx == nil || !a.videoOpen.Peek() {
+		return
+	}
+	a.ctx.After(250*time.Millisecond, func() {
+		if !a.videoOpen.Peek() {
+			return
+		}
+		if p := a.videoPlayer; p != nil {
+			a.videoSync = true
+			a.videoPos.Set(p.Position().Seconds())
+			if d := p.Duration(); d > 0 {
+				a.videoDuration.Set(d.Seconds())
+			}
+			a.ctx.After(20*time.Millisecond, func() { a.videoSync = false })
+		}
+		a.tickVideo()
+	})
+}
+
+func (a *App) toggleVideo() {
+	p := a.videoPlayer
+	if p == nil {
+		return
+	}
+	if p.Playing() {
+		p.Pause()
+		return
+	}
+	p.Play()
+}
+
+func (a *App) videoViewer() {
+	ui.Watch(func() bool { return a.videoOpen.Get() }, func(open, _ bool) {
+		if !open {
+			a.stopVideo()
+		}
+	})
+	ui.Watch(func() float64 { return a.videoPos.Get() }, func(pos, _ float64) {
+		if a.videoSync || a.videoPlayer == nil {
+			return
+		}
+		a.videoPlayer.Seek(time.Duration(pos * float64(time.Second)))
+	})
+	ui.DialogBase(a.videoOpen, func(backdrop, panel ui.Element) {
+		backdrop.Style(s.Background(s.RGBA(0, 0, 0, 0.92)))
+		panel.Style(
+			s.Width(s.Fill), s.Height(s.Fill), s.Padding(0), s.Gap(0),
+			s.Background(s.RGBA(0, 0, 0, 0.96)),
+		)
+		panel.OverlayShortcut(0, ui.KeySpace, a.toggleVideo)
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(0)).Children(func() {
+			a.videoHeader()
+			ui.Box().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Background(s.RGBA(0, 0, 0, 0.96))).Children(func() {
+				ui.Show(func() bool { return a.videoLoading.Get() }, func() {
+					ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
+						ui.Spinner()
+						ui.Text(i18n.T("video.loading")).Style(s.FontSize(13), s.TextColor(s.RGBA(255, 255, 255, 0.7)))
+					})
+				}, func() {
+					ui.Show(func() bool { return a.videoErr.Get() != "" }, func() {
+						ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+							ui.Text(func() string { return a.videoErr.Get() }).Style(s.FontSize(13), s.TextColor(s.RGBA(255, 255, 255, 0.75)))
+						})
+					}, func() {
+						ui.Dynamic(func() {
+							a.videoLoading.Get()
+							if p := a.videoPlayer; p != nil {
+								ui.Video(p).Fit(ui.Contain).Style(s.Width(s.Fill), s.Height(s.Fill))
+							}
+						})
+					})
+				})
+			})
+			a.videoControls()
+		})
+	})
+}
+
+func (a *App) videoHeader() {
+	ui.Row().Style(
+		s.Width(s.Fill), s.Height(54), s.PaddingX(14), s.Gap(10), s.Align(s.Center),
+		s.Background(s.RGBA(0, 0, 0, 0.55)),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.RGBA(255, 255, 255, 0.12)),
+	).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+			ui.Text(func() string {
+				m := a.videoMsg.Peek()
+				if m == nil {
+					return ""
+				}
+				if peer := a.reg.Peer(m.Peer); peer != nil {
+					peer.Sig.Get()
+					return peer.DisplayName()
+				}
+				return i18n.T("chat.video")
+			}).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(s.RGBA(255, 255, 255, 0.95)), s.SingleLine(true))
+			ui.Text(func() string {
+				m := a.videoMsg.Peek()
+				if m == nil {
+					return ""
+				}
+				return model.DateLabel(m.Date, time.Now()) + " · " + model.ClockLabel(m.Date)
+			}).Style(s.FontSize(11), s.TextColor(s.RGBA(255, 255, 255, 0.6)))
+		})
+		ui.Box().Style(
+			s.Width(34), s.Height(34), s.Radius(17), s.Align(s.Center), s.Justify(s.Center),
+			s.Cursor(s.CursorPointer), s.Background(s.RGBA(255, 255, 255, 0.12)),
+		).Children(func() {
+			ui.Icon(iconClose).Style(s.Width(18), s.Height(18), s.TextColor(s.RGBA(255, 255, 255, 0.95)))
+		}).OnClick(a.closeVideo)
+	})
+}
+
+func (a *App) videoControls() {
+	ui.Row().Style(
+		s.Width(s.Fill), s.Height(54), s.PaddingX(14), s.Gap(10), s.Align(s.Center),
+		s.Background(s.RGBA(0, 0, 0, 0.55)),
+	).Children(func() {
+		play := ui.Box().Style(
+			s.Width(32), s.Height(32), s.Radius(16), s.Align(s.Center), s.Justify(s.Center),
+			s.Cursor(s.CursorPointer), s.Background(s.RGBA(255, 255, 255, 0.14)),
+		)
+		play.Children(func() {
+			ui.Dynamic(func() {
+				icon := iconPlay
+				if p := a.videoPlayer; p != nil && p.Playing() {
+					icon = iconPause
+				}
+				ui.Icon(icon).Style(s.Width(17), s.Height(17), s.TextColor(s.RGBA(255, 255, 255, 0.95)))
+			})
+		})
+		play.OnClick(a.toggleVideo)
+		hi := 1.0
+		if m := a.videoMsg.Peek(); m != nil && m.Media.Duration > 0 {
+			hi = float64(m.Media.Duration)
+		} else if d := a.videoDuration.Peek(); d > 0 {
+			hi = d
+		}
+		ui.Slider(a.videoPos, 0, hi).Style(s.Grow(1), s.MinWidth(80))
+		ui.Text(func() string {
+			return fmt.Sprintf("%s / %s",
+				model.DurationLabel(int(a.videoPos.Get())),
+				model.DurationLabel(int(a.videoDuration.Get())))
+		}).Style(s.FontSize(11), s.TextColor(s.RGBA(255, 255, 255, 0.65)))
+	})
+}
