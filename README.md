@@ -18,7 +18,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   actions, context menus and selection.
 - Chat view with date separators, unread divider, message grouping, incoming and
   outgoing bubbles, sender names in groups, reply headers, service messages,
-  timestamps and read ticks.
+  timestamps and read ticks. Forum supergroups show topic tabs with unread
+  counters, General, topic creation and topic-scoped history and sending.
 - Sending text (Enter sends, Shift+Enter adds a line), optimistic pending
   messages, replies, forwarding, scheduled messages, editing, deleting, copying
   and pinning messages; multi-select supports batch forwarding, copying and
@@ -181,11 +182,15 @@ goroutines and posts results back with `Window.Update`. See
 
 - M1 targets one account and a core chat experience. Custom folders are created,
   renamed, colored and reordered through `messages.updateDialogFilter`; their
-  peer filters are built from selected chats. Forums/topics, voice/video calls,
-  stories, polls, bots, mini apps, payments, animated stickers and many menus
-  are not implemented yet.
+  peer filters are built from selected chats. Voice/video calls, stories, polls,
+  bots, mini apps, payments, animated stickers and many menus are not
+  implemented yet.
 - Admin promotion/demotion exposes common rights and a rank; anonymous admins,
   granular per-right editing and basic-group admin tools are simplified.
+- Forum topics have tabs, creation and topic-scoped history and sending, but the
+  topic bar loads the first 100 topics, topic history is not cached offline, read
+  receipts are per chat rather than per topic, and topic creation sets a title
+  only.
 - Search filters cover media type, sender (in-chat), date presets and folders
   (global). Custom date ranges and sender filters in global search are not
   implemented; the sender picker lists the two sides of a private chat or recent

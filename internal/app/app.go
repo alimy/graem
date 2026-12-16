@@ -421,15 +421,27 @@ func (a *App) LoadFolderDialogs(folderID int) {
 	}
 }
 
-func (a *App) LoadHistory(peer *model.Peer, offsetID, limit int) {
+func (a *App) LoadHistory(peer *model.Peer, topicID, offsetID, limit int) {
 	if c := a.tgClient(); c != nil {
-		c.LoadHistory(peer, offsetID, limit)
+		c.LoadHistory(peer, topicID, offsetID, limit)
 	}
 }
 
-func (a *App) LoadHistoryAt(peer *model.Peer, targetID int) {
+func (a *App) LoadHistoryAt(peer *model.Peer, topicID, targetID int) {
 	if c := a.tgClient(); c != nil {
-		c.LoadHistoryAt(peer, targetID)
+		c.LoadHistoryAt(peer, topicID, targetID)
+	}
+}
+
+func (a *App) LoadTopics(peer *model.Peer) {
+	if c := a.tgClient(); c != nil {
+		c.LoadTopics(peer)
+	}
+}
+
+func (a *App) CreateTopic(peer *model.Peer, title string) {
+	if c := a.tgClient(); c != nil {
+		c.CreateTopic(peer, title)
 	}
 }
 
@@ -457,23 +469,23 @@ func (a *App) SearchChatMore(peer *model.Peer, query string, opts model.SearchOp
 	}
 }
 
-func (a *App) SendText(peer *model.Peer, text string, replyTo int) int64 {
+func (a *App) SendText(peer *model.Peer, text string, replyTo, topicID int) int64 {
 	if c := a.tgClient(); c != nil {
-		return c.SendText(peer, text, replyTo)
+		return c.SendText(peer, text, replyTo, topicID)
 	}
 	return 0
 }
 
-func (a *App) SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo int) int64 {
+func (a *App) SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo, topicID int) int64 {
 	if c := a.tgClient(); c != nil {
-		return c.SendTextScheduled(peer, text, when, replyTo)
+		return c.SendTextScheduled(peer, text, when, replyTo, topicID)
 	}
 	return 0
 }
 
-func (a *App) RescheduleText(peer *model.Peer, oldID int, text string, when time.Time, replyTo int) int64 {
+func (a *App) RescheduleText(peer *model.Peer, oldID int, text string, when time.Time, replyTo, topicID int) int64 {
 	if c := a.tgClient(); c != nil {
-		return c.RescheduleText(peer, oldID, text, when, replyTo)
+		return c.RescheduleText(peer, oldID, text, when, replyTo, topicID)
 	}
 	return 0
 }
@@ -496,9 +508,9 @@ func (a *App) SendScheduledNow(peer *model.Peer, ids []int) {
 	}
 }
 
-func (a *App) SendFile(peer *model.Peer, path, caption string, replyTo int) {
+func (a *App) SendFile(peer *model.Peer, path, caption string, replyTo, topicID int) {
 	if c := a.tgClient(); c != nil {
-		c.SendFile(peer, path, caption, replyTo)
+		c.SendFile(peer, path, caption, replyTo, topicID)
 	}
 }
 
@@ -622,9 +634,9 @@ func (a *App) ReadHistory(peer *model.Peer, maxID int) {
 	}
 }
 
-func (a *App) SetTyping(peer *model.Peer) {
+func (a *App) SetTyping(peer *model.Peer, topicID int) {
 	if c := a.tgClient(); c != nil {
-		c.SetTyping(peer)
+		c.SetTyping(peer, topicID)
 	}
 }
 
@@ -842,21 +854,39 @@ func (a *App) OnFolderDialogs(folderID int, dialogs []*model.Dialog, peers []*mo
 	})
 }
 
-func (a *App) OnHistory(peer model.PeerKey, messages []*model.Message, done bool, older bool) {
+func (a *App) OnHistory(peer model.PeerKey, topicID int, messages []*model.Message, done bool, older bool) {
 	a.post(func() {
-		a.ui.OnHistory(peer, messages, done, older)
+		a.ui.OnHistory(peer, topicID, messages, done, older)
 	})
 }
 
-func (a *App) OnHistoryFailed(peer model.PeerKey, older bool) {
+func (a *App) OnHistoryFailed(peer model.PeerKey, topicID int, older bool) {
 	a.post(func() {
-		a.ui.OnHistoryFailed(peer, older)
+		a.ui.OnHistoryFailed(peer, topicID, older)
 	})
 }
 
-func (a *App) OnHistoryAt(peer model.PeerKey, messages []*model.Message, targetID int) {
+func (a *App) OnHistoryAt(peer model.PeerKey, topicID int, messages []*model.Message, targetID int) {
 	a.post(func() {
-		a.ui.OnHistoryAt(peer, messages, targetID)
+		a.ui.OnHistoryAt(peer, topicID, messages, targetID)
+	})
+}
+
+func (a *App) OnTopics(peer model.PeerKey, topics []*model.Topic) {
+	a.post(func() {
+		a.ui.OnTopics(peer, topics)
+	})
+}
+
+func (a *App) OnTopicsFailed(peer model.PeerKey) {
+	a.post(func() {
+		a.ui.OnTopicsFailed(peer)
+	})
+}
+
+func (a *App) OnTopicCreated(peer model.PeerKey, topic *model.Topic) {
+	a.post(func() {
+		a.ui.OnTopicCreated(peer, topic)
 	})
 }
 

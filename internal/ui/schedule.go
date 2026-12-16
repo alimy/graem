@@ -95,12 +95,13 @@ func (a *App) saveSchedule() {
 		a.scheduleErr.Set(i18n.T("schedule.failed"))
 		return
 	}
+	topicID := a.topicIDFor(peer)
 	existing := a.scheduleExistingID
 	if existing > 0 {
-		a.service.RescheduleText(peer, existing, text, when, a.scheduleReply)
+		a.service.RescheduleText(peer, existing, text, when, a.scheduleReply, topicID)
 		a.scheduleExistingID = 0
 	} else {
-		a.service.SendTextScheduled(peer, text, when, a.scheduleReply)
+		a.service.SendTextScheduled(peer, text, when, a.scheduleReply, topicID)
 	}
 	a.scheduleOpen.Set(false)
 	if existing == 0 {

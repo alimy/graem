@@ -17,8 +17,9 @@ import (
 )
 
 type searchTarget struct {
-	peer model.PeerKey
-	id   int
+	peer  model.PeerKey
+	topic int
+	id    int
 }
 
 type chatSearch struct {
@@ -44,7 +45,12 @@ type fakeService struct {
 	sent               []string
 	files              []string
 	historyLoads       []model.PeerKey
+	historyTopics      []int
 	historyAt          []searchTarget
+	topicLoads         []model.PeerKey
+	createdTopicPeer   model.PeerKey
+	createdTopicTitle  string
+	sentTopics         []int
 	searches           []string
 	searchFilters      []model.SearchFilter
 	searchOptions      []model.SearchOptions
@@ -122,15 +128,28 @@ func (f *fakeService) SubmitPassword(password string)  { f.password = password }
 func (f *fakeService) SubmitSignUp(first, last string) { f.first, f.last = first, last }
 func (f *fakeService) Logout()                         {}
 func (f *fakeService) LoadDialogs()                    {}
-func (f *fakeService) LoadHistory(p *model.Peer, _, _ int) {
+func (f *fakeService) LoadHistory(p *model.Peer, topicID, _, _ int) {
 	if p != nil {
 		f.historyLoads = append(f.historyLoads, p.Key)
+		f.historyTopics = append(f.historyTopics, topicID)
 	}
 }
 
-func (f *fakeService) LoadHistoryAt(p *model.Peer, targetID int) {
+func (f *fakeService) LoadHistoryAt(p *model.Peer, topicID, targetID int) {
 	if p != nil {
-		f.historyAt = append(f.historyAt, searchTarget{peer: p.Key, id: targetID})
+		f.historyAt = append(f.historyAt, searchTarget{peer: p.Key, topic: topicID, id: targetID})
+	}
+}
+
+func (f *fakeService) LoadTopics(p *model.Peer) {
+	if p != nil {
+		f.topicLoads = append(f.topicLoads, p.Key)
+	}
+}
+
+func (f *fakeService) CreateTopic(p *model.Peer, title string) {
+	if p != nil {
+		f.createdTopicPeer, f.createdTopicTitle = p.Key, title
 	}
 }
 
@@ -165,17 +184,18 @@ func searchOptionsPhotos() model.SearchOptions {
 	return model.SearchOptions{Filter: model.SearchFilterPhotos, FolderID: -1}
 }
 
-func (f *fakeService) SendText(_ *model.Peer, text string, _ int) int64 {
+func (f *fakeService) SendText(_ *model.Peer, text string, _ int, topicID int) int64 {
 	f.sent = append(f.sent, text)
+	f.sentTopics = append(f.sentTopics, topicID)
 	return int64(len(f.sent) + 100)
 }
 
-func (f *fakeService) SendTextScheduled(_ *model.Peer, text string, when time.Time, replyTo int) int64 {
+func (f *fakeService) SendTextScheduled(_ *model.Peer, text string, when time.Time, replyTo, topicID int) int64 {
 	f.scheduledText, f.scheduledWhen, f.scheduledReply = text, when, replyTo
 	return 1
 }
 
-func (f *fakeService) RescheduleText(_ *model.Peer, oldID int, text string, when time.Time, _ int) int64 {
+func (f *fakeService) RescheduleText(_ *model.Peer, oldID int, text string, when time.Time, _, _ int) int64 {
 	f.rescheduledOldID, f.rescheduledText, f.rescheduledWhen = oldID, text, when
 	return 1
 }
@@ -194,8 +214,10 @@ func (f *fakeService) SendScheduledNow(_ *model.Peer, ids []int) {
 	f.sentScheduled = append(f.sentScheduled, ids...)
 }
 
-func (f *fakeService) SendFile(*model.Peer, string, string, int) { f.files = append(f.files, "file") }
-func (f *fakeService) EditMessage(*model.Peer, int, string)      {}
+func (f *fakeService) SendFile(*model.Peer, string, string, int, int) {
+	f.files = append(f.files, "file")
+}
+func (f *fakeService) EditMessage(*model.Peer, int, string) {}
 func (f *fakeService) UpdateProfile(first, last, bio string) {
 	f.profileFirst, f.profileLast, f.profileBio = first, last, bio
 }
@@ -321,7 +343,7 @@ func (f *fakeService) ForwardMessages(to, from *model.Peer, ids []int) {
 func (f *fakeService) DeleteMessages(*model.Peer, []int) {}
 func (f *fakeService) PinMessage(*model.Peer, int, bool) {}
 func (f *fakeService) ReadHistory(*model.Peer, int)      {}
-func (f *fakeService) SetTyping(*model.Peer)             {}
+func (f *fakeService) SetTyping(*model.Peer, int)        {}
 func (f *fakeService) SetMuted(*model.Peer, bool)        {}
 func (f *fakeService) PinDialog(*model.Peer, bool)       {}
 func (f *fakeService) DeleteChat(*model.Peer, bool)      {}
@@ -471,7 +493,7 @@ func TestMainChatRendersMessages(t *testing.T) {
 	m2.State = model.StateRead
 	m2.Date = time.Now()
 	m2.Text = "Hi Alice"
-	a.OnHistory(alice.Key, []*model.Message{m1, m2}, true, false)
+	a.OnHistory(alice.Key, 0, []*model.Message{m1, m2}, true, false)
 	tt := ui.NewTester(a.View, 1000, 700)
 	if !tt.HasText("Alice") {
 		t.Fatalf("chat list row missing: %v", tt.Texts())
@@ -763,7 +785,7 @@ func TestPhotoViewerNavigationAndZoom(t *testing.T) {
 		return m
 	}
 	m1, m2 := photo(1), photo(2)
-	a.OnHistory(alice.Key, []*model.Message{m1, m2}, true, false)
+	a.OnHistory(alice.Key, 0, []*model.Message{m1, m2}, true, false)
 	a.openPhoto(m2)
 	tt := ui.NewTester(a.View, 800, 600)
 	tt.Frame()
@@ -821,7 +843,7 @@ func TestPhotoMessageOpensViewer(t *testing.T) {
 	m.Media = model.Media{Kind: model.MediaPhoto, Width: 800, Height: 600, Location: model.MediaLocation{Kind: model.LocationPhoto, PhotoID: 5, AccessHash: 1}}
 	a.selected.Set(string(alice.Key))
 	a.narrowChat.Set(true)
-	a.OnHistory(alice.Key, []*model.Message{m}, true, false)
+	a.OnHistory(alice.Key, 0, []*model.Message{m}, true, false)
 	tt := ui.NewTester(a.View, 800, 600)
 	tt.Frame()
 	if err := tt.Click("Photo"); err != nil {
@@ -852,7 +874,7 @@ func TestPhotoViewerStaysWithinAlbum(t *testing.T) {
 	}
 	album1, album2 := photo(1, 99), photo(2, 99)
 	standalone := photo(3, 0)
-	a.OnHistory(alice.Key, []*model.Message{album1, album2, standalone}, true, false)
+	a.OnHistory(alice.Key, 0, []*model.Message{album1, album2, standalone}, true, false)
 	a.openPhoto(album2)
 	if a.viewerCount.Peek() != 2 || a.viewerPhotos[0] != album1 || a.viewerPhotos[1] != album2 {
 		t.Fatalf("album photos = %d %+v", a.viewerCount.Peek(), a.viewerPhotos)
@@ -903,7 +925,7 @@ func TestGlobalSearchOpensResultAtMessage(t *testing.T) {
 	if len(svc.historyAt) != 1 || svc.historyAt[0] != (searchTarget{peer: alice.Key, id: 42}) {
 		t.Fatalf("historyAt = %+v", svc.historyAt)
 	}
-	a.OnHistoryAt(alice.Key, []*model.Message{m}, m.ID)
+	a.OnHistoryAt(alice.Key, 0, []*model.Message{m}, m.ID)
 	tt.Advance(100 * time.Millisecond)
 	h := a.reg.Histories[alice.Key]
 	if h == nil || h.Loading || len(h.Messages) != 1 || h.Messages[0].ID != 42 {
@@ -1054,7 +1076,7 @@ func TestMultiSelectForwardAndDelete(t *testing.T) {
 	m2.From = alice.Key
 	m2.Date = time.Now()
 	m2.Text = "Hello two"
-	a.OnHistory(alice.Key, []*model.Message{m1, m2}, true, false)
+	a.OnHistory(alice.Key, 0, []*model.Message{m1, m2}, true, false)
 	tt := ui.NewTester(a.View, 900, 640)
 	a.startSelection(alice.Key, 1)
 	tt.Frame()
@@ -1410,7 +1432,7 @@ func TestAlbumSelectionTogglesAllMessages(t *testing.T) {
 	}
 	album := []*model.Message{photo(1), photo(2)}
 	a.selected.Set(string(alice.Key))
-	a.OnHistory(alice.Key, album, true, false)
+	a.OnHistory(alice.Key, 0, album, true, false)
 	h := a.reg.Histories[alice.Key]
 	a.startAlbumSelection(alice.Key, album)
 	if !h.Selecting || len(h.SelectedMessages()) != 2 {
@@ -2426,5 +2448,91 @@ func TestChatSearchSenderPickerForUser(t *testing.T) {
 	members := a.searchFromList.Peek()
 	if len(members) != 2 || members[0] != self || members[1] != alice || a.searchFromLoading.Peek() {
 		t.Fatalf("private chat senders = %v loading=%v", members, a.searchFromLoading.Peek())
+	}
+}
+
+func TestForumTopicsAndMessageScoping(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	forum := &model.Peer{
+		Key: model.ChannelKey(42), Kind: model.PeerChannel, ID: 42,
+		Title: "Forum", IsChannel: true, IsForum: true,
+	}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(forum)
+	a.reg.Self = self
+	a.OnReady(self)
+	tt := ui.NewTester(a.View, 900, 700)
+	a.openChat(forum.Key)
+	tt.Frame()
+	if a.activeTopic.Peek() != 1 || len(svc.topicLoads) == 0 || svc.topicLoads[len(svc.topicLoads)-1] != forum.Key {
+		t.Fatalf("forum open = topic %d loads %v", a.activeTopic.Peek(), svc.topicLoads)
+	}
+	if len(svc.historyTopics) == 0 || svc.historyTopics[len(svc.historyTopics)-1] != 1 {
+		t.Fatalf("history topics = %v", svc.historyTopics)
+	}
+	a.OnTopics(forum.Key, []*model.Topic{{ID: 5, Title: "News", IconColor: 0x6fb9f0, Unread: 2}})
+	tt.Frame()
+	if !tt.HasText("General") || !tt.HasText("News") {
+		t.Fatalf("topic tabs missing: %v", tt.Texts())
+	}
+	if err := tt.Click("News"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.activeTopic.Peek() != 5 {
+		t.Fatalf("active topic = %d", a.activeTopic.Peek())
+	}
+	if svc.historyTopics[len(svc.historyTopics)-1] != 5 {
+		t.Fatalf("topic history loads = %v", svc.historyTopics)
+	}
+	h := a.currentHistory()
+	if h == nil || h.TopicID != 5 || len(h.Messages) != 0 {
+		t.Fatalf("topic history = %+v", h)
+	}
+	message := model.NewMessage()
+	message.ID = 10
+	message.Peer = forum.Key
+	message.From = self.Key
+	message.TopicID = 5
+	message.Date = time.Now()
+	message.Text = "topic five"
+	a.OnHistory(forum.Key, 5, []*model.Message{message}, true, false)
+	tt.Frame()
+	if !tt.HasText("topic five") {
+		t.Fatalf("topic message missing: %v", tt.Texts())
+	}
+	a.openTopicCreate()
+	a.topicCreateTitle.Set("Support")
+	a.saveTopicCreate()
+	if svc.createdTopicPeer != forum.Key || svc.createdTopicTitle != "Support" {
+		t.Fatalf("created topic = %q %q", svc.createdTopicPeer, svc.createdTopicTitle)
+	}
+	a.OnTopicCreated(forum.Key, &model.Topic{ID: 7, Title: "Support"})
+	tt.Frame()
+	if a.activeTopic.Peek() != 7 || !tt.HasText("Support") {
+		t.Fatalf("new topic = %d texts=%v", a.activeTopic.Peek(), tt.Texts())
+	}
+	other := model.NewMessage()
+	other.ID = 11
+	other.Peer = forum.Key
+	other.From = self.Key
+	other.TopicID = 5
+	other.Date = time.Now()
+	other.Text = "other topic"
+	a.OnNewMessage(other)
+	h = a.currentHistory()
+	if h == nil || h.MessageByID(11) != nil {
+		t.Fatal("message from another topic entered the active history")
+	}
+	a.setActiveTopic(5)
+	a.OnNewMessage(other)
+	h = a.currentHistory()
+	if h == nil || h.MessageByID(11) == nil {
+		t.Fatal("message did not enter its active topic")
 	}
 }

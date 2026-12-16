@@ -361,6 +361,7 @@ func (c *Client) parseUserMessage(m *tg.Message, es entitySet) *model.Message {
 	msg.Entities = parseEntities(m.Entities)
 	if header, ok := m.ReplyTo.(*tg.MessageReplyHeader); ok {
 		msg.ReplyToID = header.ReplyToMsgID
+		msg.TopicID = replyTopicID(header)
 	}
 	if m.EditDate > 0 {
 		msg.EditDate = time.Unix(int64(m.EditDate), 0)
@@ -464,7 +465,23 @@ func (c *Client) parseServiceMessage(m *tg.MessageService, es entitySet) *model.
 	msg.ServiceKind = fmt.Sprintf("%T", m.Action)
 	msg.ServiceText = serviceText(m.Action, c, es)
 	msg.TTLPeriod = m.TTLPeriod
+	if header, ok := m.ReplyTo.(*tg.MessageReplyHeader); ok {
+		msg.TopicID = replyTopicID(header)
+	}
 	return msg
+}
+
+func replyTopicID(header *tg.MessageReplyHeader) int {
+	if header == nil || !header.ForumTopic {
+		return 0
+	}
+	if top, ok := header.GetReplyToTopID(); ok && top > 0 {
+		return top
+	}
+	if header.ReplyToMsgID > 0 {
+		return header.ReplyToMsgID
+	}
+	return 0
 }
 
 func serviceText(action tg.MessageActionClass, c *Client, es entitySet) string {

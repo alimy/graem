@@ -45,19 +45,21 @@ type Service interface {
 	CreateFolder(title, emoticon string, peers []*model.Peer)
 	ReorderFolders(ids []int)
 	SetFolderColor(folderID, color int)
-	LoadHistory(peer *model.Peer, offsetID, limit int)
-	LoadHistoryAt(peer *model.Peer, targetID int)
+	LoadHistory(peer *model.Peer, topicID, offsetID, limit int)
+	LoadHistoryAt(peer *model.Peer, topicID, targetID int)
+	LoadTopics(peer *model.Peer)
+	CreateTopic(peer *model.Peer, title string)
 	SearchMessages(query string, opts model.SearchOptions)
 	SearchMessagesMore(query string, opts model.SearchOptions)
 	SearchChat(peer *model.Peer, query string, opts model.SearchOptions)
 	SearchChatMore(peer *model.Peer, query string, opts model.SearchOptions)
-	SendText(peer *model.Peer, text string, replyTo int) int64
-	SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo int) int64
-	RescheduleText(peer *model.Peer, oldID int, text string, when time.Time, replyTo int) int64
+	SendText(peer *model.Peer, text string, replyTo, topicID int) int64
+	SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo, topicID int) int64
+	RescheduleText(peer *model.Peer, oldID int, text string, when time.Time, replyTo, topicID int) int64
 	LoadScheduled(peer *model.Peer)
 	DeleteScheduled(peer *model.Peer, ids []int)
 	SendScheduledNow(peer *model.Peer, ids []int)
-	SendFile(peer *model.Peer, path, caption string, replyTo int)
+	SendFile(peer *model.Peer, path, caption string, replyTo, topicID int)
 	EditMessage(peer *model.Peer, id int, text string)
 	UpdateProfile(first, last, bio string)
 	UpdateUsername(username string)
@@ -78,7 +80,7 @@ type Service interface {
 	DeleteMessages(peer *model.Peer, ids []int)
 	PinMessage(peer *model.Peer, id int, unpin bool)
 	ReadHistory(peer *model.Peer, maxID int)
-	SetTyping(peer *model.Peer)
+	SetTyping(peer *model.Peer, topicID int)
 	SetMuted(peer *model.Peer, muted bool)
 	PinDialog(peer *model.Peer, pinned bool)
 	SetArchived(peer *model.Peer, archived bool)
@@ -149,6 +151,12 @@ type App struct {
 	replyTo           *ui.Signal[*model.Message]
 	editing           *ui.Signal[*model.Message]
 	infoOpen          *ui.Signal[bool]
+	topics            *ui.Signal[[]model.Topic]
+	topicsLoading     *ui.Signal[bool]
+	activeTopic       *ui.Signal[int]
+	topicCreateOpen   *ui.Signal[bool]
+	topicCreateTitle  *ui.Signal[string]
+	topicCreateErr    *ui.Signal[string]
 	settingsOpen      *ui.Signal[bool]
 	settingsPage      *ui.Signal[string]
 	narrowChat        *ui.Signal[bool]
@@ -281,6 +289,7 @@ type App struct {
 	contactEl          ui.Element
 	folderEditEl       ui.Element
 	folderCreateEl     ui.Element
+	topicCreateEl      ui.Element
 	contactPeer        model.PeerKey
 	contactEdit        bool
 	groupPeer          model.PeerKey
@@ -313,6 +322,7 @@ type App struct {
 	jumpPeer    model.PeerKey
 	jumpContext model.PeerKey
 	drafts      map[model.PeerKey]string
+	topicByPeer map[model.PeerKey]int
 	msgPeer     map[int]model.PeerKey
 	authForm    *authForm
 }
@@ -343,6 +353,12 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		replyTo:           ui.NewSignalFunc[*model.Message](nil, nil),
 		editing:           ui.NewSignalFunc[*model.Message](nil, nil),
 		infoOpen:          ui.NewSignal(false),
+		topics:            ui.NewSignalFunc[[]model.Topic](nil, nil),
+		topicsLoading:     ui.NewSignal(false),
+		activeTopic:       ui.NewSignal(0),
+		topicCreateOpen:   ui.NewSignal(false),
+		topicCreateTitle:  ui.NewSignal(""),
+		topicCreateErr:    ui.NewSignal(""),
 		settingsOpen:      ui.NewSignal(false),
 		settingsPage:      ui.NewSignal("account"),
 		narrowChat:        ui.NewSignal(false),
@@ -460,6 +476,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		notificationSound: ui.NewSignal(cfg.NotificationSound),
 		sendOnEnter:       ui.NewSignal(cfg.SendOnEnter),
 		drafts:            map[model.PeerKey]string{},
+		topicByPeer:       map[model.PeerKey]int{},
 		msgPeer:           map[int]model.PeerKey{},
 		authForm:          newAuthForm(),
 	}
@@ -513,6 +530,7 @@ func (a *App) View() {
 	a.joinDialog()
 	a.folderEditDialog()
 	a.folderCreateDialog()
+	a.topicCreateDialog()
 	a.contactDialog()
 }
 
@@ -678,6 +696,20 @@ func (a *App) openChat(key model.PeerKey) {
 		d.Draft = a.drafts[key]
 		d.Touch()
 	}
+	if peer.IsForum {
+		topicID := a.topicByPeer[key]
+		if topicID <= 0 {
+			topicID = 1
+		}
+		a.prepareForumTopic(peer, topicID)
+		a.topics.Set(nil)
+		a.topicsLoading.Set(true)
+		a.service.LoadTopics(peer)
+	} else {
+		a.activeTopic.Set(0)
+		a.topics.Set(nil)
+		a.topicsLoading.Set(false)
+	}
 	h := a.reg.EnsureHistory(key)
 	jumpID := 0
 	if a.jumpID > 0 && a.jumpPeer == key {
@@ -689,7 +721,7 @@ func (a *App) openChat(key model.PeerKey) {
 		a.startHistoryAt(peer, jumpID)
 	} else if h != nil && !h.Loading && !h.Primed {
 		a.jumpContext = ""
-		if a.hooks.Store != nil && len(h.Messages) == 0 {
+		if !peer.IsForum && a.hooks.Store != nil && len(h.Messages) == 0 {
 			if cached, ok := a.hooks.Store.CachedMessages(key, 100); ok && len(cached) > 0 {
 				h.Messages = cached
 				if d := a.reg.Dialog(key); d != nil {
@@ -700,7 +732,7 @@ func (a *App) openChat(key model.PeerKey) {
 		}
 		h.Loading = true
 		h.Rebuild()
-		a.service.LoadHistory(peer, 0, 50)
+		a.service.LoadHistory(peer, a.topicIDFor(peer), 0, 50)
 	}
 	a.service.GetFullPeer(peer)
 	if d := a.reg.Dialog(key); d != nil && d.TopMessageID > 0 {
@@ -827,7 +859,7 @@ func (a *App) loadOlder() {
 	}
 	h.Loading = true
 	h.Rebuild()
-	a.service.LoadHistory(peer, offset, 50)
+	a.service.LoadHistory(peer, a.topicIDFor(peer), offset, 50)
 }
 
 func (a *App) send() {
@@ -863,11 +895,13 @@ func (a *App) send() {
 	if m := a.replyTo.Peek(); m != nil {
 		reply = m.ID
 	}
-	id := a.service.SendText(peer, text, reply)
+	topicID := a.topicIDFor(peer)
+	id := a.service.SendText(peer, text, reply, topicID)
 	pending := model.NewMessage()
 	pending.ID = -int(id)
 	pending.RandomID = id
 	pending.Peer = peer.Key
+	pending.TopicID = topicID
 	if self := a.self(); self != nil {
 		pending.From = self.Key
 	}
@@ -1009,8 +1043,9 @@ func (a *App) attach() {
 			if current == nil {
 				return
 			}
+			topicID := a.topicIDFor(current)
 			for _, path := range paths {
-				a.service.SendFile(current, path, caption, reply)
+				a.service.SendFile(current, path, caption, reply, topicID)
 			}
 			a.uploading.Set(true)
 			a.toast(i18n.T("chat.uploading"))
@@ -1782,7 +1817,7 @@ func (a *App) OnDialogs(dialogs []*model.Dialog, peers []*model.Peer) {
 	a.updateBadge()
 }
 
-func (a *App) OnHistory(peer model.PeerKey, messages []*model.Message, done bool, older bool) {
+func (a *App) OnHistory(peer model.PeerKey, topicID int, messages []*model.Message, done bool, older bool) {
 	if !older && a.jumpContext == peer {
 		return
 	}
@@ -1792,6 +1827,13 @@ func (a *App) OnHistory(peer model.PeerKey, messages []*model.Message, done bool
 	}
 	if h == nil {
 		return
+	}
+	if topicID > 0 {
+		if h.TopicID == 0 {
+			h.TopicID = topicID
+		} else if h.TopicID != topicID {
+			return
+		}
 	}
 	if p := a.reg.Peer(peer); p != nil {
 		h.Peer = p
@@ -1858,7 +1900,7 @@ func (a *App) OnHistory(peer model.PeerKey, messages []*model.Message, done bool
 		h.ReadInboxMaxID = d.ReadInboxMaxID
 	}
 	h.Rebuild()
-	if a.hooks.Store != nil {
+	if a.hooks.Store != nil && topicID == 0 {
 		a.hooks.Store.PersistMessages(peer, messages)
 	}
 	if d := a.reg.Dialog(peer); d != nil {
@@ -1876,17 +1918,27 @@ func (a *App) OnHistory(peer model.PeerKey, messages []*model.Message, done bool
 	}
 }
 
-func (a *App) OnHistoryFailed(peer model.PeerKey, older bool) {
+func (a *App) OnHistoryFailed(peer model.PeerKey, topicID int, older bool) {
 	if h := a.reg.Histories[peer]; h != nil {
+		if topicID > 0 && h.TopicID != topicID {
+			return
+		}
 		h.Loading = false
 		h.Rebuild()
 	}
 }
 
-func (a *App) OnHistoryAt(peer model.PeerKey, messages []*model.Message, targetID int) {
+func (a *App) OnHistoryAt(peer model.PeerKey, topicID int, messages []*model.Message, targetID int) {
 	h := a.reg.EnsureHistory(peer)
 	if h == nil {
 		return
+	}
+	if topicID > 0 {
+		if h.TopicID == 0 {
+			h.TopicID = topicID
+		} else if h.TopicID != topicID {
+			return
+		}
 	}
 	h.Loading = false
 	h.Selecting = false
@@ -1929,7 +1981,7 @@ func (a *App) OnHistoryAt(peer model.PeerKey, messages []*model.Message, targetI
 		h.ReadInboxMaxID = d.ReadInboxMaxID
 	}
 	h.Rebuild()
-	if a.hooks.Store != nil {
+	if a.hooks.Store != nil && topicID == 0 {
 		a.hooks.Store.PersistMessages(peer, messages)
 	}
 	if d := a.reg.Dialog(peer); d != nil {
@@ -1957,49 +2009,56 @@ func (a *App) OnNewMessage(m *model.Message) {
 		m.State = model.StateRead
 	}
 	a.rememberMessagePeer(m)
-	h := a.reg.EnsureHistory(m.Peer)
-	if m.Out {
-		for i, pending := range h.Messages {
-			if pending.State == model.StatePending && pending.Text == m.Text && pending.ReplyToID == m.ReplyToID {
-				delete(a.msgPeer, pending.ID)
-				h.Messages = append(h.Messages[:i], h.Messages[i+1:]...)
-				break
+	inTopic := a.messageInActiveTopic(m)
+	if !inTopic {
+		a.reg.BumpDialogFromMessage(m)
+	} else {
+		h := a.reg.EnsureHistory(m.Peer)
+		if m.Out {
+			for i, pending := range h.Messages {
+				if pending.State == model.StatePending && pending.Text == m.Text && pending.ReplyToID == m.ReplyToID {
+					delete(a.msgPeer, pending.ID)
+					h.Messages = append(h.Messages[:i], h.Messages[i+1:]...)
+					break
+				}
 			}
 		}
-	}
-	if existing := h.MessageByID(m.ID); existing != nil {
-		existing.Date = m.Date
-		existing.Out = m.Out
-		existing.State = m.State
-		existing.Text = m.Text
-		existing.Entities = m.Entities
-		existing.Media = m.Media
-		existing.EditDate = m.EditDate
-		existing.Pinned = m.Pinned
-		existing.Touch()
-		if d := a.reg.Dialog(m.Peer); d != nil && d.TopMessageID == m.ID {
-			d.LastText = model.PreviewText(existing)
-			d.LastDate = existing.Date
-			d.LastKind = messageKind(existing)
-			d.Touch()
+		if existing := h.MessageByID(m.ID); existing != nil {
+			existing.Date = m.Date
+			existing.Out = m.Out
+			existing.State = m.State
+			existing.Text = m.Text
+			existing.Entities = m.Entities
+			existing.Media = m.Media
+			existing.EditDate = m.EditDate
+			existing.Pinned = m.Pinned
+			existing.Touch()
+			if d := a.reg.Dialog(m.Peer); d != nil && d.TopMessageID == m.ID {
+				d.LastText = model.PreviewText(existing)
+				d.LastDate = existing.Date
+				d.LastKind = messageKind(existing)
+				d.Touch()
+			}
+			h.Rebuild()
+		} else {
+			a.reg.AddMessage(m, true)
 		}
-		h.Rebuild()
-	} else {
-		a.reg.AddMessage(m, true)
 	}
 	a.reg.SetTyping(m.Peer, m.From, time.Time{}, "")
 	if a.hooks.Store != nil {
 		if from := a.reg.Peer(m.From); from != nil {
 			a.hooks.Store.PersistPeers([]*model.Peer{from})
 		}
-		a.hooks.Store.PersistMessages(m.Peer, []*model.Message{m})
+		if inTopic {
+			a.hooks.Store.PersistMessages(m.Peer, []*model.Message{m})
+		}
 		if d := a.reg.Dialog(m.Peer); d != nil {
 			a.hooks.Store.PersistDialog(d)
 		}
 	}
 	active := a.hooks.IsActive == nil || a.hooks.IsActive()
 	atEnd := a.msgList == nil || !a.msgList.Valid() || a.msgList.AtEnd()
-	if a.selected.Peek() == string(m.Peer) && !m.Out && !m.Service && active && atEnd {
+	if inTopic && a.selected.Peek() == string(m.Peer) && !m.Out && !m.Service && active && atEnd {
 		a.reg.MarkReadInbox(m.Peer, m.ID, 0)
 		if peer := a.reg.Peer(m.Peer); peer != nil {
 			a.service.ReadHistory(peer, m.ID)

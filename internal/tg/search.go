@@ -314,40 +314,52 @@ func (c *Client) nextSearchState(res tg.MessagesMessagesClass, msgs []*model.Mes
 	return state
 }
 
-func (c *Client) LoadHistoryAt(peer *model.Peer, targetID int) {
+func (c *Client) LoadHistoryAt(peer *model.Peer, topicID, targetID int) {
 	if !c.ready.Load() || peer == nil || targetID <= 0 {
 		return
 	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		c.loadHistoryAt(ctx, peer, targetID)
+		c.loadHistoryAt(ctx, peer, topicID, targetID)
 	}()
 }
 
-func (c *Client) loadHistoryAt(ctx context.Context, peer *model.Peer, targetID int) {
+func (c *Client) loadHistoryAt(ctx context.Context, peer *model.Peer, topicID, targetID int) {
 	input, err := inputPeer(peer)
 	if err != nil {
-		c.handler.OnHistoryAt(peer.Key, nil, targetID)
+		c.handler.OnHistoryAt(peer.Key, topicID, nil, targetID)
 		return
 	}
-	res, err := c.api.MessagesGetHistory(ctx, &tg.MessagesGetHistoryRequest{
-		Peer:      input,
-		OffsetID:  targetID + 1,
-		AddOffset: -20,
-		Limit:     60,
-		Hash:      0,
-	})
+	var res tg.MessagesMessagesClass
+	if peer.IsForum && topicID > 0 {
+		res, err = c.api.MessagesGetReplies(ctx, &tg.MessagesGetRepliesRequest{
+			Peer:      input,
+			MsgID:     topicID,
+			OffsetID:  targetID + 1,
+			AddOffset: -20,
+			Limit:     60,
+			Hash:      0,
+		})
+	} else {
+		res, err = c.api.MessagesGetHistory(ctx, &tg.MessagesGetHistoryRequest{
+			Peer:      input,
+			OffsetID:  targetID + 1,
+			AddOffset: -20,
+			Limit:     60,
+			Hash:      0,
+		})
+	}
 	if err != nil {
-		c.log.Zap.Warn("load history around", zapString("peer", string(peer.Key)), zapInt("target", targetID), zapErr(err))
-		c.handler.OnHistoryAt(peer.Key, nil, targetID)
+		c.log.Zap.Warn("load history around", zapString("peer", string(peer.Key)), zapInt("topic", topicID), zapInt("target", targetID), zapErr(err))
+		c.handler.OnHistoryAt(peer.Key, topicID, nil, targetID)
 		c.handler.OnError(err)
 		return
 	}
 
 	raw, es, peers, notModified := c.collectMessages(res)
 	if notModified {
-		c.handler.OnHistoryAt(peer.Key, nil, targetID)
+		c.handler.OnHistoryAt(peer.Key, topicID, nil, targetID)
 		return
 	}
 	if len(peers) > 0 {
@@ -362,5 +374,5 @@ func (c *Client) loadHistoryAt(ctx context.Context, peer *model.Peer, targetID i
 	sort.SliceStable(msgs, func(i, j int) bool {
 		return model.LessMessage(msgs[i], msgs[j])
 	})
-	c.handler.OnHistoryAt(peer.Key, msgs, targetID)
+	c.handler.OnHistoryAt(peer.Key, topicID, msgs, targetID)
 }

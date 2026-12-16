@@ -50,6 +50,23 @@ func TestParseUserMessage(t *testing.T) {
 	}
 }
 
+func TestParseForumTopicMessage(t *testing.T) {
+	c := testClient()
+	header := &tg.MessageReplyHeader{ForumTopic: true}
+	header.SetReplyToTopID(42)
+	msg := &tg.Message{
+		ID:      8,
+		PeerID:  &tg.PeerChannel{ChannelID: 20},
+		Date:    1700000000,
+		Message: "topic message",
+		ReplyTo: header,
+	}
+	got := c.parseUserMessage(msg, newEntitySet(0))
+	if got == nil || got.TopicID != 42 {
+		t.Fatalf("topic = %+v", got)
+	}
+}
+
 func TestParseDocumentAndService(t *testing.T) {
 	es := newEntitySet(0)
 	c := testClient()

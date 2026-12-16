@@ -16,7 +16,7 @@ import (
 	"github.com/alimy/graem/internal/model"
 )
 
-func (c *Client) SendText(peer *model.Peer, text string, replyTo int) int64 {
+func (c *Client) SendText(peer *model.Peer, text string, replyTo, topicID int) int64 {
 	id := randomID()
 	if peer == nil || strings.TrimSpace(text) == "" {
 		return id
@@ -34,8 +34,8 @@ func (c *Client) SendText(peer *model.Peer, text string, replyTo int) int64 {
 			Message:  text,
 			RandomID: id,
 		}
-		if replyTo > 0 {
-			req.ReplyTo = &tg.InputReplyToMessage{ReplyToMsgID: replyTo}
+		if reply := inputReply(replyTo, topicID); reply != nil {
+			req.ReplyTo = reply
 		}
 		res, err := c.api.MessagesSendMessage(ctx, req)
 		if err != nil {
@@ -49,7 +49,7 @@ func (c *Client) SendText(peer *model.Peer, text string, replyTo int) int64 {
 	return id
 }
 
-func (c *Client) SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo int) int64 {
+func (c *Client) SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo, topicID int) int64 {
 	id := randomID()
 	if peer == nil || strings.TrimSpace(text) == "" || when.Unix() <= time.Now().Unix() {
 		return id
@@ -68,8 +68,8 @@ func (c *Client) SendTextScheduled(peer *model.Peer, text string, when time.Time
 			RandomID: id,
 		}
 		req.SetScheduleDate(int(when.Unix()))
-		if replyTo > 0 {
-			req.ReplyTo = &tg.InputReplyToMessage{ReplyToMsgID: replyTo}
+		if reply := inputReply(replyTo, topicID); reply != nil {
+			req.ReplyTo = reply
 		}
 		res, err := c.api.MessagesSendMessage(ctx, req)
 		if err != nil {
@@ -83,7 +83,7 @@ func (c *Client) SendTextScheduled(peer *model.Peer, text string, when time.Time
 	return id
 }
 
-func (c *Client) RescheduleText(peer *model.Peer, oldID int, text string, when time.Time, replyTo int) int64 {
+func (c *Client) RescheduleText(peer *model.Peer, oldID int, text string, when time.Time, replyTo, topicID int) int64 {
 	id := randomID()
 	if peer == nil || oldID <= 0 || strings.TrimSpace(text) == "" || when.Unix() <= time.Now().Unix() {
 		return id
@@ -113,8 +113,8 @@ func (c *Client) RescheduleText(peer *model.Peer, oldID int, text string, when t
 			RandomID: id,
 		}
 		req.SetScheduleDate(int(when.Unix()))
-		if replyTo > 0 {
-			req.ReplyTo = &tg.InputReplyToMessage{ReplyToMsgID: replyTo}
+		if reply := inputReply(replyTo, topicID); reply != nil {
+			req.ReplyTo = reply
 		}
 		res, err = c.api.MessagesSendMessage(ctx, req)
 		if err != nil {
@@ -128,7 +128,7 @@ func (c *Client) RescheduleText(peer *model.Peer, oldID int, text string, when t
 	return id
 }
 
-func (c *Client) SendFile(peer *model.Peer, path, caption string, replyTo int) {
+func (c *Client) SendFile(peer *model.Peer, path, caption string, replyTo, topicID int) {
 	if peer == nil || path == "" {
 		return
 	}
@@ -150,7 +150,12 @@ func (c *Client) SendFile(peer *model.Peer, path, caption string, replyTo int) {
 		sender := message.NewSender(c.api).WithUploader(u)
 		req := sender.To(input)
 		builder := &req.Builder
-		if replyTo > 0 {
+		switch {
+		case topicID > 1 && replyTo > 0:
+			builder = builder.Reply(replyTo)
+		case topicID > 1:
+			builder = builder.Reply(topicID)
+		case replyTo > 0:
 			builder = builder.Reply(replyTo)
 		}
 		var opts []message.StyledTextOption
@@ -413,7 +418,7 @@ func (c *Client) ReadHistory(peer *model.Peer, maxID int) {
 	}()
 }
 
-func (c *Client) SetTyping(peer *model.Peer) {
+func (c *Client) SetTyping(peer *model.Peer, topicID int) {
 	if peer == nil || !c.ready.Load() || !c.typingDue() {
 		return
 	}
@@ -425,10 +430,14 @@ func (c *Client) SetTyping(peer *model.Peer) {
 		if err != nil {
 			return
 		}
-		_, _ = c.api.MessagesSetTyping(ctx, &tg.MessagesSetTypingRequest{
+		req := &tg.MessagesSetTypingRequest{
 			Peer:   input,
 			Action: &tg.SendMessageTypingAction{},
-		})
+		}
+		if topicID > 1 {
+			req.SetTopMsgID(topicID)
+		}
+		_, _ = c.api.MessagesSetTyping(ctx, req)
 	}()
 }
 
@@ -659,4 +668,16 @@ func (c *Client) SendScheduledNow(peer *model.Peer, ids []int) {
 		c.consumeUpdates(res)
 		c.handler.OnScheduledRemoved(peer.Key, ids)
 	}()
+}
+
+func inputReply(replyTo, topicID int) *tg.InputReplyToMessage {
+	if topicID > 1 {
+		reply := &tg.InputReplyToMessage{ReplyToMsgID: replyTo}
+		reply.SetTopMsgID(topicID)
+		return reply
+	}
+	if replyTo > 0 {
+		return &tg.InputReplyToMessage{ReplyToMsgID: replyTo}
+	}
+	return nil
 }

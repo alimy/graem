@@ -886,6 +886,16 @@ func (a *App) openSearchResult(m *model.Message) {
 	a.settingsOpen.Set(false)
 	a.infoOpen.Set(false)
 	a.narrowChat.Set(true)
+	if peer.IsForum {
+		topicID := m.TopicID
+		if topicID <= 0 {
+			topicID = 1
+		}
+		a.topicByPeer[peer.Key] = topicID
+		if a.selected.Peek() == string(peer.Key) && a.activeTopic.Peek() != topicID {
+			a.prepareForumTopic(peer, topicID)
+		}
+	}
 	if a.selected.Peek() == string(peer.Key) {
 		a.loadSearchTarget(peer, m.ID)
 		return
@@ -910,5 +920,5 @@ func (a *App) startHistoryAt(peer *model.Peer, targetID int) {
 	a.jumpContext = peer.Key
 	h.Loading = true
 	h.Rebuild()
-	a.service.LoadHistoryAt(peer, targetID)
+	a.service.LoadHistoryAt(peer, a.topicIDFor(peer), targetID)
 }

@@ -111,7 +111,7 @@ func TestCaptureScreens(t *testing.T) {
 	m2.State = model.StateRead
 	m2.Date = time.Now().Add(-2 * time.Minute)
 	m2.Text = "I'm fine, thanks. See you at noon."
-	mainApp.OnHistory(alice.Key, []*model.Message{m1, m2}, true, false)
+	mainApp.OnHistory(alice.Key, 0, []*model.Message{m1, m2}, true, false)
 	mainTester := ui.NewTester(mainApp.View, 800, 600)
 	save("main.png", mainTester)
 	mainApp.SetThemeMode("dark")
@@ -215,7 +215,7 @@ func TestCapturePhotoViewer(t *testing.T) {
 	}
 	m1 := photo(1, 960, 640)
 	m2 := photo(2, 640, 960)
-	a.OnHistory(alice.Key, []*model.Message{m1, m2}, true, false)
+	a.OnHistory(alice.Key, 0, []*model.Message{m1, m2}, true, false)
 	a.openPhoto(m1)
 	tt := ui.NewTester(a.View, 900, 640)
 	for i := 0; i < 50; i++ {
@@ -398,7 +398,7 @@ func TestCaptureSelection(t *testing.T) {
 	m1 := msg(1, false, "the design is ready, can you send it to the team?")
 	m2 := msg(2, true, "sure, I will forward it now")
 	m3 := msg(3, false, "thanks!")
-	a.OnHistory(alice.Key, []*model.Message{m1, m2, m3}, true, false)
+	a.OnHistory(alice.Key, 0, []*model.Message{m1, m2, m3}, true, false)
 	tt := ui.NewTester(a.View, 1000, 700)
 	a.startSelection(alice.Key, 1)
 	a.toggleSelection(alice.Key, 2)
@@ -494,7 +494,7 @@ func TestCaptureAlbum(t *testing.T) {
 	m3 := photo(3, 960, 640)
 	m4 := photo(4, 640, 480)
 	m4.Text = "design review shots"
-	a.OnHistory(alice.Key, []*model.Message{m1, m2, m3, m4}, true, false)
+	a.OnHistory(alice.Key, 0, []*model.Message{m1, m2, m3, m4}, true, false)
 	tt := ui.NewTester(a.View, 1000, 700)
 	for i := 0; i < 50; i++ {
 		tt.Frame()

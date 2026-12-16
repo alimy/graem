@@ -194,6 +194,13 @@ Views are written once and follow signals.
   entities become `ui.RichText` runs; links become `ui.Link`.
 - The composer is a `ui.TextArea` (1–8 lines), Enter/Shift+Enter handling via
   `OnTextKey`, an emoji popover, attachment picker and circular send button.
+- Forum supergroups open a horizontally scrolling topic bar: `messages.getForumTopics`
+  supplies topics, General is added when absent, and `+` creates one with
+  `messages.createForumTopic`. Selecting a topic resets the peer's history and
+  loads it with `messages.getReplies(top_msg_id)`, while sending sets
+  `reply_to.top_msg_id` (and keeps `reply_to_msg_id` for real replies). Incoming
+  messages carry `reply_to.top_msg_id` as `Message.TopicID`; updates from other
+  topics update the dialog preview without entering the open topic's history.
 - Channels open a join-request list through `messages.getChatInviteImporters`
   (`requested`), with accept/decline through `messages.hideChatJoinRequest`.
 - Channels open a member list through `channels.getParticipants` (first 200
@@ -406,5 +413,5 @@ covered by the headless tests and screen captures.
   registry pointer stable so views can bind to it.
 - New screens belong in `internal/ui`; a narrow, testable service interface for
   backend actions keeps them independent of gotd.
-- Folders/topics/in-chat search/media viewer/voice calls can be layered on
+- Folders/in-chat search/media viewer/voice calls can be layered on
   without changing the authentication or threading model.

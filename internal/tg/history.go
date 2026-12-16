@@ -10,7 +10,7 @@ import (
 	"github.com/alimy/graem/internal/model"
 )
 
-func (c *Client) LoadHistory(peer *model.Peer, offsetID int, limit int) {
+func (c *Client) LoadHistory(peer *model.Peer, topicID, offsetID int, limit int) {
 	if !c.ready.Load() || peer == nil {
 		return
 	}
@@ -20,32 +20,43 @@ func (c *Client) LoadHistory(peer *model.Peer, offsetID int, limit int) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		c.loadHistory(ctx, peer, offsetID, limit)
+		c.loadHistory(ctx, peer, topicID, offsetID, limit)
 	}()
 }
 
-func (c *Client) loadHistory(ctx context.Context, peer *model.Peer, offsetID, limit int) {
+func (c *Client) loadHistory(ctx context.Context, peer *model.Peer, topicID, offsetID, limit int) {
 	input, err := inputPeer(peer)
 	if err != nil {
-		c.handler.OnHistoryFailed(peer.Key, offsetID != 0)
+		c.handler.OnHistoryFailed(peer.Key, topicID, offsetID != 0)
 		return
 	}
-	res, err := c.api.MessagesGetHistory(ctx, &tg.MessagesGetHistoryRequest{
-		Peer:     input,
-		OffsetID: offsetID,
-		Limit:    limit,
-		Hash:     0,
-	})
+	var res tg.MessagesMessagesClass
+	if peer.IsForum && topicID > 0 {
+		res, err = c.api.MessagesGetReplies(ctx, &tg.MessagesGetRepliesRequest{
+			Peer:     input,
+			MsgID:    topicID,
+			OffsetID: offsetID,
+			Limit:    limit,
+			Hash:     0,
+		})
+	} else {
+		res, err = c.api.MessagesGetHistory(ctx, &tg.MessagesGetHistoryRequest{
+			Peer:     input,
+			OffsetID: offsetID,
+			Limit:    limit,
+			Hash:     0,
+		})
+	}
 	if err != nil {
-		c.log.Zap.Warn("load history", zapString("peer", string(peer.Key)), zapErr(err))
-		c.handler.OnHistoryFailed(peer.Key, offsetID != 0)
+		c.log.Zap.Warn("load history", zapString("peer", string(peer.Key)), zapInt("topic", topicID), zapErr(err))
+		c.handler.OnHistoryFailed(peer.Key, topicID, offsetID != 0)
 		c.handler.OnError(err)
 		return
 	}
 
 	raw, es, peers, notModified := c.collectMessages(res)
 	if notModified {
-		c.handler.OnHistory(peer.Key, nil, true, offsetID != 0)
+		c.handler.OnHistory(peer.Key, topicID, nil, true, offsetID != 0)
 		return
 	}
 	if len(peers) > 0 {
@@ -65,7 +76,7 @@ func (c *Client) loadHistory(ctx context.Context, peer *model.Peer, offsetID, li
 		return msgs[i].Date.Before(msgs[j].Date)
 	})
 	done := len(raw) < limit
-	c.handler.OnHistory(peer.Key, msgs, done, offsetID != 0)
+	c.handler.OnHistory(peer.Key, topicID, msgs, done, offsetID != 0)
 }
 
 func (c *Client) collectMessages(res tg.MessagesMessagesClass) ([]tg.MessageClass, entitySet, []*model.Peer, bool) {

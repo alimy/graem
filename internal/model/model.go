@@ -42,6 +42,17 @@ type Folder struct {
 	HasColor bool
 }
 
+type Topic struct {
+	ID          int
+	Title       string
+	IconColor   int
+	IconEmojiID int64
+	Closed      bool
+	Pinned      bool
+	Unread      int
+	TopMessage  int
+}
+
 type PeerKind uint8
 
 const (
@@ -356,6 +367,7 @@ type Message struct {
 	Entities    []Entity
 	Out         bool
 	ReplyToID   int
+	TopicID     int
 	EditDate    time.Time
 	Pinned      bool
 	Views       int
@@ -429,6 +441,7 @@ type ChatRow struct {
 
 type History struct {
 	Peer           *Peer
+	TopicID        int
 	Messages       []*Message
 	Rows           []ChatRow
 	RowsSig        *ui.Signal[[]ChatRow]
@@ -788,6 +801,17 @@ func (r *Registry) SortDialogs() {
 
 func (r *Registry) BumpDialogs() {
 	r.SortDialogs()
+}
+
+func (r *Registry) BumpDialogFromMessage(m *Message) {
+	if m == nil || m.Peer == "" {
+		return
+	}
+	h := r.EnsureHistory(m.Peer)
+	if h == nil {
+		return
+	}
+	r.updateDialogFromMessage(h, m)
 }
 
 func (r *Registry) AddMessage(m *Message, bump bool) {

@@ -93,6 +93,12 @@ func (a *App) chatWithPeer(key model.PeerKey) {
 	ui.Column().Style(chatPage).Children(func() {
 		a.chatHeaderView(key, peer, dialog)
 		ui.Box().Style(headerRule)
+		ui.Show(func() bool {
+			peer.Sig.Get()
+			return peer.IsForum
+		}, func() {
+			a.topicBar()
+		})
 		a.selectionBarView(key)
 		ui.Show(func() bool {
 			if h := a.reg.Histories[key]; h != nil {
@@ -340,7 +346,7 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 				Placeholder(i18n.T("chat.placeholder")).
 				Lines(1, 8).
 				OnChange(func() {
-					a.service.SetTyping(peer)
+					a.service.SetTyping(peer, a.topicIDFor(peer))
 					text := a.draft.Peek()
 					a.drafts[key] = text
 					if d := a.reg.Dialog(key); d != nil {
