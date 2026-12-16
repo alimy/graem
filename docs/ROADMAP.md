@@ -6,7 +6,7 @@ close the gap with tdesktop in layers, without changing the architecture:
 
 ## M2 — chat completeness
 
-- Passkey login and further QR login refinements.
+- Passkey login.
 - Full offline cache parity with tdesktop: sticker/trusted-peer sets, search suggestions and file locations (the cache already supports startup with the last account, dialogs and folder tabs).
 - Animated stickers and GIFs.
 - Cloud themes/wallpapers and finer font/density controls.

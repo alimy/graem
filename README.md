@@ -10,9 +10,9 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
 
 ## What works in M1
 
-- QR login (scan with a phone) and phone login with an SMS, app or email code,
-  a resend timer, two-step password and sign-up; the session is reused on the
-  next launch. Saved accounts can be switched from the menu, and a new account
+- QR login (scan with a phone, expiry countdown and refresh) and phone login
+  with an SMS, app or email code, a resend timer, two-step password and sign-up;
+  the session is reused on the next launch. Saved accounts can be switched from the menu, and a new account
   can be added without losing the others.
 - Chat list with avatars, unread counters, pinning, mute, online dots, local
   search, Chats/Archive and custom-folder tabs with archive/unarchive,

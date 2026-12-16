@@ -2855,3 +2855,41 @@ func TestAccountSwitcher(t *testing.T) {
 		t.Fatalf("accounts after switch = %+v", a.accounts.Peek())
 	}
 }
+
+func TestQRCodeExpiryAndRefresh(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: false}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.OnAuth(graemtg.AuthState{Step: graemtg.StepQR})
+	a.OnQRToken(graemtg.QRToken{
+		Image:   image.NewRGBA(image.Rect(0, 0, 1, 1)),
+		Expires: time.Now().Add(time.Hour),
+	})
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	contains := func(want string) bool {
+		for _, text := range tt.Texts() {
+			if strings.Contains(text, want) {
+				return true
+			}
+		}
+		return false
+	}
+	if !contains("QR code expires in") {
+		t.Fatalf("expiry missing: %v", tt.Texts())
+	}
+	a.qrExpires.Set(time.Now().Add(-time.Second))
+	a.tick.Update(func(v int) int { return v + 1 })
+	tt.Frame()
+	if !tt.HasText("QR code expired. Refresh to try again.") {
+		t.Fatalf("expired text missing: %v", tt.Texts())
+	}
+	if err := tt.Click("Refresh"); err != nil {
+		t.Fatal(err)
+	}
+	if !svc.qrStarted {
+		t.Fatal("refresh did not restart QR login")
+	}
+}

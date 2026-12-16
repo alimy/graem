@@ -2,6 +2,7 @@ package appui
 
 import (
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
@@ -153,14 +154,45 @@ func (a *App) authQR() {
 	ui.Show(func() bool { return a.qrError.Get() != "" }, func() {
 		ui.Text(func() string { return a.qrError.Get() }).Style(authError)
 	})
+	ui.Text(func() string {
+		if a.qrImage.Get() == nil {
+			return ""
+		}
+		if left := a.qrRemaining(); left > 0 {
+			return i18n.Tf("auth.qr.expiresIn", left)
+		}
+		return i18n.T("auth.qr.expired")
+	}).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center))
 	ui.Row().Style(s.Justify(s.Center), s.Gap(14)).Children(func() {
 		ui.Text(i18n.T("auth.qr.phone")).Style(authLink).OnClick(func() {
 			a.service.UsePhone()
 		})
-		ui.Text(i18n.T("auth.qr.refresh")).Style(authLink).OnClick(func() {
-			a.service.StartQR()
-		})
+		ui.Text(i18n.T("auth.qr.refresh")).Style(authLink).OnClick(a.refreshQR)
 	})
+}
+
+func (a *App) refreshQR() {
+	a.qrImage.Set(nil)
+	a.qrError.Set("")
+	a.qrExpires.Set(time.Time{})
+	a.service.StartQR()
+}
+
+func (a *App) qrRemaining() int {
+	a.tick.Get()
+	expires := a.qrExpires.Get()
+	if expires.IsZero() {
+		return 0
+	}
+	left := time.Until(expires)
+	if left <= 0 {
+		return 0
+	}
+	seconds := int(left / time.Second)
+	if left%time.Second != 0 {
+		seconds++
+	}
+	return seconds
 }
 
 func (a *App) authPhone() {
