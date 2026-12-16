@@ -89,6 +89,16 @@ CREATE TABLE IF NOT EXISTS dialogs (
 );
 CREATE INDEX IF NOT EXISTS dialogs_sort ON dialogs(pinned DESC, last_message_date DESC, top_message_id DESC);
 
+CREATE TABLE IF NOT EXISTS folders (
+    folder_id  INTEGER PRIMARY KEY,
+    title      TEXT    NOT NULL DEFAULT '',
+    emoticon   TEXT    NOT NULL DEFAULT '',
+    color      INTEGER NOT NULL DEFAULT 0,
+    has_color  INTEGER NOT NULL DEFAULT 0,
+    position   INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS drafts (
     peer_kind     INTEGER NOT NULL,
     peer_id       INTEGER NOT NULL,

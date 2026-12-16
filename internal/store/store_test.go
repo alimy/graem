@@ -55,6 +55,10 @@ func TestPeersDialogsDraftsAndContacts(t *testing.T) {
 	s.SaveContacts([]*model.Peer{alice}, true)
 	s.SaveDialogs([]*model.Dialog{dialog})
 	s.SaveDraft(alice.Key, dialog.Draft, dialog.DraftEntities, dialog.DraftReplyTo)
+	s.SaveFolders([]model.Folder{
+		{ID: 3, Title: "Friends", Emoticon: "👥", Color: 2, HasColor: true},
+		{ID: 2, Title: "Work"},
+	})
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := s.Flush(ctx); err != nil {
@@ -66,6 +70,10 @@ func TestPeersDialogsDraftsAndContacts(t *testing.T) {
 	}
 	if len(snapshot.Peers) != 2 || len(snapshot.Dialogs) != 1 {
 		t.Fatalf("snapshot = %d peers, %d dialogs", len(snapshot.Peers), len(snapshot.Dialogs))
+	}
+	if len(snapshot.Folders) != 2 || snapshot.Folders[0].ID != 3 || snapshot.Folders[1].ID != 2 ||
+		snapshot.Folders[0].Title != "Friends" || !snapshot.Folders[0].HasColor || snapshot.Folders[0].Color != 2 {
+		t.Fatalf("folders = %+v", snapshot.Folders)
 	}
 	var got *model.Peer
 	for _, p := range snapshot.Peers {

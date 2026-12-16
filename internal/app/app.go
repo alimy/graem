@@ -1190,6 +1190,9 @@ func (a *App) loadCachedAccount() {
 	}
 	a.cachePreview.Store(true)
 	a.ui.OnCached(self, snapshot.Peers, snapshot.Dialogs)
+	if len(snapshot.Folders) > 0 {
+		a.ui.OnFolders(snapshot.Folders)
+	}
 	a.log.Zap.Info("showing cached account",
 		zapInt64("user_id", meta.UserID),
 		zapInt("dialogs", len(snapshot.Dialogs)),
@@ -1241,6 +1244,12 @@ func (a *App) PersistPeers(peers []*model.Peer) {
 func (a *App) PersistContacts(peers []*model.Peer, replace bool) {
 	if s := a.currentStore(); s != nil {
 		s.SaveContacts(peers, replace)
+	}
+}
+
+func (a *App) PersistFolders(folders []model.Folder) {
+	if s := a.currentStore(); s != nil {
+		s.SaveFolders(folders)
 	}
 }
 

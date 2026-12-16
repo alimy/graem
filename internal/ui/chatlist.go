@@ -469,6 +469,7 @@ func (a *App) OnFolderDeleted(folderID int) {
 		}
 	}
 	a.folders.Set(out)
+	a.persistFolders()
 	dialogs := a.customDialogs.Peek()
 	if _, ok := dialogs[folderID]; ok {
 		updated := make(map[int][]*model.Dialog, len(dialogs))
@@ -536,6 +537,7 @@ func (a *App) moveFolderTo(id, targetID int) {
 
 func (a *App) applyFolderOrder(out []model.Folder) {
 	a.folders.Set(out)
+	a.persistFolders()
 	ids := make([]int, 0, len(out))
 	for _, folder := range out {
 		ids = append(ids, folder.ID)
@@ -562,6 +564,7 @@ func (a *App) OnFoldersOrder(ids []int) {
 		}
 	}
 	a.folders.Set(out)
+	a.persistFolders()
 }
 
 func (a *App) setFolderColor(id, color int) {
@@ -579,4 +582,11 @@ func (a *App) OnFolderColor(folderID int, color int) {
 		out = append(out, folder)
 	}
 	a.folders.Set(out)
+	a.persistFolders()
+}
+
+func (a *App) persistFolders() {
+	if a.hooks.Store != nil {
+		a.hooks.Store.PersistFolders(a.folders.Peek())
+	}
 }

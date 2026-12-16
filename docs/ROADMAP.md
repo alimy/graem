@@ -9,7 +9,7 @@ close the gap with tdesktop in layers, without changing the architecture:
 - Encrypted session and SQLite cache, plus an optional local passcode.
 - Multiple accounts and a saved-session account switcher.
 - Passkey login and further QR login refinements.
-- Full offline cache parity with tdesktop: sticker/folder/trusted-peer sets, search suggestions and file locations (the M1 cache already supports startup when the last account's session is stored).
+- Full offline cache parity with tdesktop: sticker/trusted-peer sets, search suggestions and file locations (the cache already supports startup with the last account, dialogs and folder tabs).
 - Ogg Opus voice playback on systems without a decoder.
 - Animated stickers and GIFs.
 - Cloud themes/wallpapers and finer font/density controls.

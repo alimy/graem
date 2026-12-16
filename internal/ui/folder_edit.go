@@ -54,6 +54,7 @@ func (a *App) OnFolderRenamed(folderID int, title, emoticon string) {
 		out = append(out, folder)
 	}
 	a.folders.Set(out)
+	a.persistFolders()
 	a.toast(i18n.T("chats.folderRenamed"))
 }
 

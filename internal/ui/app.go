@@ -103,6 +103,7 @@ type Service interface {
 type Store interface {
 	PersistPeers(peers []*model.Peer)
 	PersistContacts(peers []*model.Peer, replace bool)
+	PersistFolders(folders []model.Folder)
 	PersistDialogs(dialogs []*model.Dialog)
 	PersistDialog(dialog *model.Dialog)
 	PersistDraft(peer model.PeerKey, text string, entities []model.Entity, replyTo int)
@@ -1419,6 +1420,7 @@ func (a *App) ensureSelectedInFolder() {
 
 func (a *App) OnFolders(folders []model.Folder) {
 	a.folders.Set(folders)
+	a.persistFolders()
 	if id := a.customFolder.Peek(); id > 0 {
 		for _, folder := range folders {
 			if folder.ID == id {

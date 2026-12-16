@@ -15,6 +15,7 @@ import (
 type Snapshot struct {
 	Peers   []*model.Peer
 	Dialogs []*model.Dialog
+	Folders []model.Folder
 }
 
 func (s *Store) LoadSnapshot(ctx context.Context) (Snapshot, error) {
@@ -26,7 +27,31 @@ func (s *Store) LoadSnapshot(ctx context.Context) (Snapshot, error) {
 	if err != nil {
 		return Snapshot{}, err
 	}
-	return Snapshot{Peers: peers, Dialogs: dialogs}, nil
+	folders, err := loadFolders(ctx, s.db)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	return Snapshot{Peers: peers, Dialogs: dialogs, Folders: folders}, nil
+}
+
+func loadFolders(ctx context.Context, db *sql.DB) ([]model.Folder, error) {
+	rows, err := db.QueryContext(ctx,
+		`SELECT folder_id, title, emoticon, color, has_color FROM folders ORDER BY position, folder_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var folders []model.Folder
+	for rows.Next() {
+		var folder model.Folder
+		var hasColor int
+		if err := rows.Scan(&folder.ID, &folder.Title, &folder.Emoticon, &folder.Color, &hasColor); err != nil {
+			return nil, err
+		}
+		folder.HasColor = hasColor != 0
+		folders = append(folders, folder)
+	}
+	return folders, rows.Err()
 }
 
 func loadPeers(ctx context.Context, db *sql.DB) ([]*model.Peer, error) {

@@ -652,6 +652,7 @@ type fakeStore struct {
 }
 
 func (f *fakeStore) PersistPeers([]*model.Peer)                              {}
+func (f *fakeStore) PersistFolders([]model.Folder)                           {}
 func (f *fakeStore) PersistContacts([]*model.Peer, bool)                     {}
 func (f *fakeStore) PersistDialogs([]*model.Dialog)                          { f.saved++ }
 func (f *fakeStore) PersistDialog(*model.Dialog)                             { f.saved++ }

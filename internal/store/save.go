@@ -644,3 +644,31 @@ func unixOrZero(t time.Time) int64 {
 	}
 	return t.Unix()
 }
+
+func (s *Store) SaveFolders(folders []model.Folder) {
+	copies := append([]model.Folder(nil), folders...)
+	s.schedule(func(ctx context.Context) error {
+		tx, err := s.db.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+		if _, err := tx.ExecContext(ctx, `DELETE FROM folders`); err != nil {
+			return err
+		}
+		now := time.Now().Unix()
+		for i, folder := range copies {
+			if folder.ID <= 1 {
+				continue
+			}
+			if _, err := tx.ExecContext(ctx,
+				`INSERT INTO folders(folder_id, title, emoticon, color, has_color, position, updated_at)
+				 VALUES(?, ?, ?, ?, ?, ?, ?)`,
+				folder.ID, folder.Title, folder.Emoticon, folder.Color, boolInt(folder.HasColor), i, now,
+			); err != nil {
+				return err
+			}
+		}
+		return tx.Commit()
+	})
+}
