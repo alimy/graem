@@ -744,7 +744,23 @@ func (a *App) SetSessionPasscode(current, next string) error {
 	if a.sessionStore == nil {
 		return errors.New("no session to protect")
 	}
-	return a.sessionStore.SetPasscode(current, next)
+	var (
+		keyPath  string
+		cacheKey []byte
+	)
+	if dataStore := a.currentStore(); dataStore != nil {
+		keyPath = filepath.Join(filepath.Dir(dataStore.Path()), "cache.key")
+		cacheKey, _ = secure.ReadCacheKey(keyPath, a.sessionStore.MasterKey())
+	}
+	if err := a.sessionStore.SetPasscode(current, next); err != nil {
+		return err
+	}
+	if len(cacheKey) == 32 {
+		if err := secure.WriteCacheKey(keyPath, cacheKey, a.sessionStore.MasterKey()); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (a *App) SetProxyMode(mode string) {
@@ -1178,9 +1194,26 @@ func (a *App) openStore(selfID int64) *store.Snapshot {
 		_ = old.Close()
 	}
 	path := a.storePath(selfID)
-	dataStore, err := store.Open(path, func(err error) {
-		a.log.Zap.Warn("message store", zapErr(err))
-	})
+	keyPath := filepath.Join(filepath.Dir(path), "cache.key")
+	var master []byte
+	if a.sessionStore != nil {
+		master = a.sessionStore.MasterKey()
+	}
+	key, keyErr := secure.LoadOrCreateCacheKey(keyPath, master)
+	if keyErr != nil {
+		a.log.Zap.Warn("load cache key", zapErr(keyErr))
+	}
+	var dataStore *store.Store
+	var err error
+	if len(key) > 0 {
+		dataStore, err = store.OpenEncrypted(path, key, func(err error) {
+			a.log.Zap.Warn("message store", zapErr(err))
+		})
+	} else {
+		dataStore, err = store.Open(path, func(err error) {
+			a.log.Zap.Warn("message store", zapErr(err))
+		})
+	}
 	if err != nil {
 		a.log.Zap.Warn("open message store", zapErr(err))
 		return nil

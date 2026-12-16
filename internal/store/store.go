@@ -6,12 +6,15 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
+	"modernc.org/sqlite/vfs/xts"
 )
 
 //go:embed schema.sql
@@ -21,6 +24,7 @@ const SchemaVersion = 1
 
 type Store struct {
 	db      *sql.DB
+	closer  io.Closer
 	jobs    chan func(context.Context) error
 	done    chan struct{}
 	onError func(error)
@@ -30,16 +34,49 @@ type Store struct {
 }
 
 func Open(path string, onError func(error)) (*Store, error) {
+	return open(path, nil, onError)
+}
+
+func OpenEncrypted(path string, key []byte, onError func(error)) (*Store, error) {
+	if len(key) == 0 {
+		return open(path, nil, onError)
+	}
+	if plainDatabase(path) {
+		if err := migrateToEncrypted(path, key); err != nil {
+			return nil, fmt.Errorf("encrypt cache: %w", err)
+		}
+	}
+	return open(path, key, onError)
+}
+
+func open(path string, key []byte, onError func(error)) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, fmt.Errorf("create account directory: %w", err)
 	}
-	dsn := "file:" + filepath.ToSlash(path) +
-		"?_pragma=busy_timeout(5000)" +
-		"&_pragma=journal_mode(WAL)" +
-		"&_pragma=synchronous(NORMAL)" +
-		"&_pragma=foreign_keys(1)"
+	dsn := "file:" + filepath.ToSlash(path)
+	var closer io.Closer
+	if len(key) == 0 {
+		dsn += "?_pragma=busy_timeout(5000)" +
+			"&_pragma=journal_mode(WAL)" +
+			"&_pragma=synchronous(NORMAL)" +
+			"&_pragma=foreign_keys(1)"
+	} else {
+		name, c, err := xts.Register("", key)
+		if err != nil {
+			return nil, fmt.Errorf("register encrypted cache: %w", err)
+		}
+		closer = c
+		dsn += "?vfs=" + name +
+			"&_pragma=busy_timeout(5000)" +
+			"&_pragma=journal_mode(DELETE)" +
+			"&_pragma=synchronous(FULL)" +
+			"&_pragma=foreign_keys(1)"
+	}
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
+		if closer != nil {
+			_ = closer.Close()
+		}
 		return nil, err
 	}
 	db.SetMaxOpenConns(4)
@@ -49,14 +86,23 @@ func Open(path string, onError func(error)) (*Store, error) {
 	defer cancel()
 	if err := db.PingContext(ctx); err != nil {
 		_ = db.Close()
+		if closer != nil {
+			_ = closer.Close()
+		}
 		return nil, err
 	}
 	if _, err := db.ExecContext(ctx, schemaSQL); err != nil {
 		_ = db.Close()
+		if closer != nil {
+			_ = closer.Close()
+		}
 		return nil, fmt.Errorf("create schema: %w", err)
 	}
 	if err := setMeta(ctx, db, "schema_version", fmt.Sprint(SchemaVersion)); err != nil {
 		_ = db.Close()
+		if closer != nil {
+			_ = closer.Close()
+		}
 		return nil, err
 	}
 	_ = os.Chmod(path, 0o600)
@@ -65,12 +111,71 @@ func Open(path string, onError func(error)) (*Store, error) {
 	}
 	s := &Store{
 		db:      db,
+		closer:  closer,
 		jobs:    make(chan func(context.Context) error, 1024),
 		done:    make(chan struct{}),
 		onError: onError,
 	}
 	go s.writeLoop()
 	return s, nil
+}
+
+func (s *Store) Path() string {
+	if s == nil {
+		return ""
+	}
+	var path string
+	_ = s.db.QueryRow(`PRAGMA database_list`).Scan(new(int), new(string), &path)
+	return path
+}
+
+func plainDatabase(path string) bool {
+	file, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	header := make([]byte, 16)
+	if _, err := io.ReadFull(file, header); err != nil {
+		return false
+	}
+	return string(header) == "SQLite format 3\x00"
+}
+
+func migrateToEncrypted(path string, key []byte) error {
+	name, closer, err := xts.Register("", key)
+	if err != nil {
+		return err
+	}
+	defer closer.Close()
+	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(path))
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	_, _ = db.ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)")
+	tmp := path + ".encrypted"
+	_ = os.Remove(tmp)
+	dest := "file:" + filepath.ToSlash(tmp) + "?vfs=" + name
+	query := "VACUUM INTO '" + strings.ReplaceAll(dest, "'", "''") + "'"
+	if _, err := db.ExecContext(ctx, query); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	if err := db.Close(); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	_ = os.Remove(path + "-wal")
+	_ = os.Remove(path + "-shm")
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	_ = os.Chmod(path, 0o600)
+	return nil
 }
 
 func (s *Store) DB() *sql.DB { return s.db }
@@ -137,6 +242,11 @@ func (s *Store) Close() error {
 		s.mu.Unlock()
 		<-s.done
 		err = s.db.Close()
+		if s.closer != nil {
+			if closeErr := s.closer.Close(); err == nil {
+				err = closeErr
+			}
+		}
 	})
 	return err
 }

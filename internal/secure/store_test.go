@@ -69,3 +69,26 @@ func TestEncryptedSessionStore(t *testing.T) {
 		t.Fatalf("plain load = %q %v", got, err)
 	}
 }
+
+func TestCacheKeyFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cache.key")
+	key, err := LoadOrCreateCacheKey(path, nil)
+	if err != nil || len(key) != cacheKeyLen {
+		t.Fatalf("plain key = %v %v", key, err)
+	}
+	loaded, err := ReadCacheKey(path, nil)
+	if err != nil || string(loaded) != string(key) {
+		t.Fatalf("plain reload = %v %v", loaded, err)
+	}
+	protector := []byte("01234567890123456789012345678901")
+	if err := WriteCacheKey(path, key, protector); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadCacheKey(path, nil); !errors.Is(err, ErrLocked) {
+		t.Fatalf("protected key without master = %v", err)
+	}
+	loaded, err = ReadCacheKey(path, protector)
+	if err != nil || string(loaded) != string(key) {
+		t.Fatalf("protected reload = %v %v", loaded, err)
+	}
+}

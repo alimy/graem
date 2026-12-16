@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -188,4 +189,63 @@ func TestMessagesMediaAndDelete(t *testing.T) {
 	if len(snapshot.Peers) != 0 || len(snapshot.Dialogs) != 0 {
 		t.Fatalf("after delete chat: %+v", snapshot)
 	}
+}
+
+func TestEncryptedStoreAndPlainMigration(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cache.db")
+	key := make([]byte, 32)
+	for i := range key {
+		key[i] = byte(i + 1)
+	}
+	plain, err := Open(path, func(err error) { t.Log(err) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	peer := &model.Peer{
+		Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice",
+		Sig: ui.NewSignal(0),
+	}
+	plain.SavePeers([]*model.Peer{peer})
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	if err := plain.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	cancel()
+	if err := plain.Close(); err != nil {
+		t.Fatal(err)
+	}
+	encrypted, err := OpenEncrypted(path, key, func(err error) { t.Log(err) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel = context.WithTimeout(context.Background(), 5*time.Second)
+	snapshot, err := encrypted.LoadSnapshot(ctx)
+	cancel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snapshot.Peers) != 1 || snapshot.Peers[0].ID != 7 {
+		t.Fatalf("encrypted peers = %+v", snapshot.Peers)
+	}
+	if err := encrypted.Close(); err != nil {
+		t.Fatal(err)
+	}
+	header, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(header) >= 16 && string(header[:16]) == "SQLite format 3\x00" {
+		t.Fatal("cache is still a plain SQLite database")
+	}
+	reopened, err := OpenEncrypted(path, key, func(err error) { t.Log(err) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel = context.WithTimeout(context.Background(), 5*time.Second)
+	snapshot, err = reopened.LoadSnapshot(ctx)
+	cancel()
+	if err != nil || len(snapshot.Peers) != 1 {
+		t.Fatalf("reopened = %+v %v", snapshot.Peers, err)
+	}
+	_ = reopened.Close()
 }

@@ -34,8 +34,9 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   date presets in both scopes, a sender picker in chat search and a folder
   filter in global search, debounced input, paged results, chat/sender/date
   previews and jump-to-message context loading.
-- SQLite cache for peers, contacts, dialogs, messages, entities, media and
-  drafts, so the chat list and opened chats survive a restart. With a stored
+- Encrypted SQLite cache for peers, contacts, dialogs, folders, messages,
+  entities, media and drafts, so the chat list and opened chats survive a
+  restart. With a stored
   session it also starts straight from the cache while the network reconnects.
   The schema mirrors tdesktop's data model (see
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
@@ -133,7 +134,8 @@ them; fix the environment or the config file and press **Retry**.
 - Session: `~/.config/graem/session.json` (mode `0600`; contains the Telegram
   auth key; AES-GCM encrypted when a session passcode is set).
 - Per-account cache: `~/.config/graem/accounts/<user_id>/cache.db` (SQLite,
-  mode `0600`, WAL).
+  mode `0600`, encrypted through an XTS VFS) and `cache.key` (mode `0600`; its
+  32-byte key is encrypted with the session passcode when one is set).
 - Account index for offline start: `~/.config/graem/account.json` (mode `0600`;
   user id and display name only, no secrets).
 - Updates state: `~/.config/graem/updates.json`.
@@ -204,14 +206,16 @@ goroutines and posts results back with `Window.Update`. See
   listed, sent now, cancelled, given a new date or caption and repeated; replacing
   the media file itself is not implemented.
 - The SQLite cache stores the subset of tdesktop's cache needed by M1 (no
-  stickers, trusted peers, search suggestions or file locations). It is not
-  encrypted, unlike tdesktop's local storage.
+  stickers, trusted peers, search suggestions or file locations). Its key file
+  is 0600; without a session passcode that key is stored next to the database,
+  so it protects copied database files but not a compromised account directory.
 - Offline start needs one successful online launch first, which writes
   `account.json` and the cache. Without network the app reconnects in the
   background; sending is disabled until the session is ready again.
-- The session can be encrypted with a local passcode, but the cache database is
-  still unencrypted; protect the account's config directory. A manual proxy
-  password, if set, is stored in the 0600 config file.
+- The session is encrypted with a local passcode and the cache key file is
+  protected by it, but the cache key is stored in the account directory when no
+  passcode is set; protect that directory. A manual proxy password, if set, is
+  stored in the 0600 config file.
 - System proxy detection covers environment variables and the GNOME, macOS and
   Windows settings. Manual SOCKS5/HTTP proxies are configured in Settings >
   Advanced, with a connection test that reports latency or failure;

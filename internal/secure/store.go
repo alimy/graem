@@ -45,6 +45,15 @@ func New(path string) *Store {
 
 func (s *Store) Path() string { return s.path }
 
+func (s *Store) MasterKey() []byte {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.key) == 0 {
+		return nil
+	}
+	return append([]byte(nil), s.key...)
+}
+
 func (s *Store) Encrypted() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
