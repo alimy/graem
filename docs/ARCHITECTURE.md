@@ -120,8 +120,8 @@ Scheduled messages use a dialog with the app's `Calendar` and `TimeInput`,
 prefilled from the draft; `SendTextScheduled` sets `messages.sendMessage`'s
 `ScheduleDate` and confirms success through `OnScheduled`. The chat menu opens a
 scheduled list backed by `messages.getScheduledHistory`, with send-now
-(`messages.sendScheduledMessages`) and cancel (`messages.deleteScheduledMessages`)
-actions.
+(`messages.sendScheduledMessages`), cancel (`messages.deleteScheduledMessages`)
+and text reschedule (delete then send with a new `ScheduleDate`) actions.
 
 Forwarding is not optimistic: the message menu or the selection bar opens a
 filtered dialog picker, then `messages.forwardMessages` runs with fresh random

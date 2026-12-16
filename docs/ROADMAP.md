@@ -13,7 +13,7 @@ close the gap with tdesktop in layers, without changing the architecture:
 - Sender/date/folder search filters.
 - Folder creation/editing, folder tags and drag-to-reorder.
 - Forums/topics, topic creation and topic tabs.
-- Rescheduling/editing scheduled messages.
+- Editing scheduled media/captions and repeating schedules.
 - Full offline cache parity with tdesktop: sticker/folder/trusted-peer sets, search suggestions and file locations (the M1 cache already supports startup when the last account's session is stored).
 - Ogg Opus voice playback on systems without a decoder, and mixed photo/video
   album layouts.
@@ -48,5 +48,5 @@ close the gap with tdesktop in layers, without changing the architecture:
 - Search does not yet highlight the query or jump back to the newest messages
   from a context window.
 - Multi-select supports forward/copy/delete, including forwarding to Saved
-  Messages from the picker. Scheduled messages can be listed, sent now or
-  cancelled, but not rescheduled or edited.
+  Messages from the picker. Scheduled text messages can be rescheduled; media
+  editing and repeating schedules are not implemented.

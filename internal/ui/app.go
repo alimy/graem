@@ -48,6 +48,7 @@ type Service interface {
 	SearchChatMore(peer *model.Peer, query string, filter model.SearchFilter)
 	SendText(peer *model.Peer, text string, replyTo int) int64
 	SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo int) int64
+	RescheduleText(peer *model.Peer, oldID int, text string, when time.Time, replyTo int) int64
 	LoadScheduled(peer *model.Peer)
 	DeleteScheduled(peer *model.Peer, ids []int)
 	SendScheduledNow(peer *model.Peer, ids []int)
@@ -223,33 +224,34 @@ type App struct {
 	notificationSound *ui.Signal[bool]
 	sendOnEnter       *ui.Signal[bool]
 
-	searchEl       ui.Element
-	searchDialogEl ui.Element
-	forwardEl      ui.Element
-	scheduleEl     ui.Element
-	profileEl      ui.Element
-	groupEl        ui.Element
-	membersEl      ui.Element
-	contactEl      ui.Element
-	contactPeer    model.PeerKey
-	contactEdit    bool
-	groupPeer      model.PeerKey
-	membersPeer    model.PeerKey
-	forwardMsgs    []*model.Message
-	forwardFrom    model.PeerKey
-	schedulePeer   model.PeerKey
-	scheduleReply  int
-	scheduledPeer  model.PeerKey
-	savedDialog    *model.Dialog
-	videoPlayer    *ui.VideoPlayer
-	videoData      []byte
-	videoSync      bool
-	audioPlayer    *audio.Player
-	audioData      []byte
-	audioSync      bool
-	composer       ui.Element
-	composerArea   *ui.TextAreaElement
-	msgList        *ui.ListElement[model.ChatRow, string]
+	searchEl           ui.Element
+	searchDialogEl     ui.Element
+	forwardEl          ui.Element
+	scheduleEl         ui.Element
+	profileEl          ui.Element
+	groupEl            ui.Element
+	membersEl          ui.Element
+	contactEl          ui.Element
+	contactPeer        model.PeerKey
+	contactEdit        bool
+	groupPeer          model.PeerKey
+	membersPeer        model.PeerKey
+	forwardMsgs        []*model.Message
+	forwardFrom        model.PeerKey
+	schedulePeer       model.PeerKey
+	scheduleReply      int
+	scheduleExistingID int
+	scheduledPeer      model.PeerKey
+	savedDialog        *model.Dialog
+	videoPlayer        *ui.VideoPlayer
+	videoData          []byte
+	videoSync          bool
+	audioPlayer        *audio.Player
+	audioData          []byte
+	audioSync          bool
+	composer           ui.Element
+	composerArea       *ui.TextAreaElement
+	msgList            *ui.ListElement[model.ChatRow, string]
 
 	searchSeq   int
 	searchPeer  model.PeerKey
@@ -1452,6 +1454,7 @@ func (a *App) OnLoggedOut() {
 	a.scheduleErr.Set("")
 	a.schedulePeer = ""
 	a.scheduleReply = 0
+	a.scheduleExistingID = 0
 	a.scheduledOpen.Set(false)
 	a.scheduledMsgs.Set(nil)
 	a.scheduledLoading.Set(false)

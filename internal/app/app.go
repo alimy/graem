@@ -439,6 +439,13 @@ func (a *App) SendTextScheduled(peer *model.Peer, text string, when time.Time, r
 	return 0
 }
 
+func (a *App) RescheduleText(peer *model.Peer, oldID int, text string, when time.Time, replyTo int) int64 {
+	if c := a.tgClient(); c != nil {
+		return c.RescheduleText(peer, oldID, text, when, replyTo)
+	}
+	return 0
+}
+
 func (a *App) LoadScheduled(peer *model.Peer) {
 	if c := a.tgClient(); c != nil {
 		c.LoadScheduled(peer)

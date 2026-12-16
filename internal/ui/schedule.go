@@ -30,6 +30,7 @@ func (a *App) openSchedule() {
 	}
 	a.schedulePeer = peer.Key
 	a.scheduleReply = 0
+	a.scheduleExistingID = 0
 	if m := a.replyTo.Peek(); m != nil {
 		a.scheduleReply = m.ID
 	}
@@ -50,6 +51,34 @@ func (a *App) closeSchedule() {
 	a.scheduleOpen.Set(false)
 }
 
+func (a *App) openReschedule(m *model.Message) {
+	if m == nil || m.ID <= 0 || m.Text == "" || m.Media.Kind != model.MediaNone {
+		return
+	}
+	peer := a.reg.Peer(a.scheduledPeer)
+	if peer == nil {
+		peer = a.selectedPeer()
+	}
+	if peer == nil || !a.service.IsReady() {
+		return
+	}
+	a.scheduledOpen.Set(false)
+	a.schedulePeer = peer.Key
+	a.scheduleReply = m.ReplyToID
+	a.scheduleExistingID = m.ID
+	a.scheduleText.Set(m.Text)
+	a.scheduleDate.Set(m.Date)
+	a.scheduleErr.Set("")
+	a.scheduleOpen.Set(true)
+	if a.ctx != nil {
+		a.ctx.After(50*time.Millisecond, func() {
+			if a.scheduleEl.Valid() {
+				a.scheduleEl.Focus()
+			}
+		})
+	}
+}
+
 func (a *App) saveSchedule() {
 	text := strings.TrimSpace(a.scheduleText.Peek())
 	if text == "" {
@@ -66,17 +95,25 @@ func (a *App) saveSchedule() {
 		a.scheduleErr.Set(i18n.T("schedule.failed"))
 		return
 	}
-	a.service.SendTextScheduled(peer, text, when, a.scheduleReply)
-	a.scheduleOpen.Set(false)
-	a.draft.Set("")
-	a.replyTo.Set(nil)
-	if d := a.reg.Dialog(peer.Key); d != nil {
-		d.Draft = ""
-		d.Touch()
-		a.saveDialog(d)
+	existing := a.scheduleExistingID
+	if existing > 0 {
+		a.service.RescheduleText(peer, existing, text, when, a.scheduleReply)
+		a.scheduleExistingID = 0
+	} else {
+		a.service.SendTextScheduled(peer, text, when, a.scheduleReply)
 	}
-	if a.hooks.Store != nil {
-		a.hooks.Store.PersistDraft(peer.Key, "", nil, 0)
+	a.scheduleOpen.Set(false)
+	if existing == 0 {
+		a.draft.Set("")
+		a.replyTo.Set(nil)
+		if d := a.reg.Dialog(peer.Key); d != nil {
+			d.Draft = ""
+			d.Touch()
+			a.saveDialog(d)
+		}
+		if a.hooks.Store != nil {
+			a.hooks.Store.PersistDraft(peer.Key, "", nil, 0)
+		}
 	}
 }
 
@@ -256,6 +293,10 @@ func (a *App) scheduledRowView(m *model.Message) {
 			ui.Text(model.DateLabel(m.Date, time.Now()) + " · " + model.ClockLabel(m.Date)).Style(scheduledDate)
 			ui.Text(model.FirstLine(model.PreviewText(m), 140)).Style(scheduledTextStyle)
 		})
+		if m.Text != "" && m.Media.Kind == model.MediaNone {
+			a.iconButtonElement(iconEdit, 30, func() { a.openReschedule(m) }).
+				Label(i18n.T("schedule.reschedule"))
+		}
 		a.iconButtonElement(iconSend, 30, func() { a.sendScheduledNow(m) }).
 			Label(i18n.T("schedule.sendNow"))
 		a.iconButtonElement(iconDelete, 30, func() { a.deleteScheduled(m) }).

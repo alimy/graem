@@ -59,6 +59,9 @@ type fakeService struct {
 	scheduledText    string
 	scheduledWhen    time.Time
 	scheduledReply   int
+	rescheduledOldID int
+	rescheduledText  string
+	rescheduledWhen  time.Time
 	scheduledLoads   []model.PeerKey
 	deletedScheduled []int
 	sentScheduled    []int
@@ -136,6 +139,11 @@ func (f *fakeService) SendText(_ *model.Peer, text string, _ int) int64 {
 
 func (f *fakeService) SendTextScheduled(_ *model.Peer, text string, when time.Time, replyTo int) int64 {
 	f.scheduledText, f.scheduledWhen, f.scheduledReply = text, when, replyTo
+	return 1
+}
+
+func (f *fakeService) RescheduleText(_ *model.Peer, oldID int, text string, when time.Time, _ int) int64 {
+	f.rescheduledOldID, f.rescheduledText, f.rescheduledWhen = oldID, text, when
 	return 1
 }
 
@@ -1771,5 +1779,46 @@ func TestInterfaceScaleSetting(t *testing.T) {
 	a.setUIScale(4)
 	if cfg.UIScale != 1 {
 		t.Fatalf("normalized scale = %v", cfg.UIScale)
+	}
+}
+
+func TestRescheduleScheduledMessage(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	a.scheduledPeer = alice.Key
+	tt := ui.NewTester(a.View, 900, 700)
+	m := model.NewMessage()
+	m.ID = 14
+	m.Peer = alice.Key
+	m.From = self.Key
+	m.Out = true
+	m.Date = time.Now().Add(time.Hour)
+	m.Text = "reschedule me"
+	a.openReschedule(m)
+	tt.Frame()
+	if !a.scheduleOpen.Peek() || a.scheduleExistingID != 14 || a.scheduleText.Peek() != "reschedule me" {
+		t.Fatalf("reschedule form = open=%v id=%d text=%q", a.scheduleOpen.Peek(), a.scheduleExistingID, a.scheduleText.Peek())
+	}
+	when := time.Now().Add(5 * time.Hour).Truncate(time.Minute)
+	a.scheduleDate.Set(when)
+	a.saveSchedule()
+	tt.Frame()
+	if svc.rescheduledOldID != 14 || svc.rescheduledText != "reschedule me" || !svc.rescheduledWhen.Equal(when) {
+		t.Fatalf("rescheduled = %d %q %v", svc.rescheduledOldID, svc.rescheduledText, svc.rescheduledWhen)
+	}
+	if a.scheduleExistingID != 0 {
+		t.Fatalf("existing id = %d", a.scheduleExistingID)
 	}
 }
