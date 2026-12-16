@@ -9,7 +9,7 @@ close the gap with tdesktop in layers, without changing the architecture:
 - Encrypted session and SQLite cache, plus an optional local passcode.
 - Multiple accounts and a saved-session account switcher.
 - QR/Passkey login refinements, login email handling and code resend timers.
-- Contact notes, member promotion/demotion and join-request management.
+- Contact notes and member promotion/demotion.
 - Sender/date/folder search filters.
 - Folder creation/editing, folder tags and drag-to-reorder.
 - Forums/topics, topic creation and topic tabs.

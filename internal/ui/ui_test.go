@@ -73,6 +73,9 @@ type fakeService struct {
 	memberLoads      []model.PeerKey
 	removedMember    model.PeerKey
 	removedFrom      model.PeerKey
+	joinLoads        []model.PeerKey
+	resolvedJoinUser model.PeerKey
+	resolvedJoinOK   bool
 	contactPhone     string
 	contactFirst     string
 	contactLast      string
@@ -194,6 +197,18 @@ func (f *fakeService) LoadMembers(p *model.Peer) {
 func (f *fakeService) RemoveMember(peer, member *model.Peer) {
 	if peer != nil && member != nil {
 		f.removedFrom, f.removedMember = peer.Key, member.Key
+	}
+}
+
+func (f *fakeService) LoadJoinRequests(p *model.Peer) {
+	if p != nil {
+		f.joinLoads = append(f.joinLoads, p.Key)
+	}
+}
+
+func (f *fakeService) ResolveJoinRequest(_, user *model.Peer, approve bool) {
+	if user != nil {
+		f.resolvedJoinUser, f.resolvedJoinOK = user.Key, approve
 	}
 }
 
@@ -1820,5 +1835,42 @@ func TestRescheduleScheduledMessage(t *testing.T) {
 	}
 	if a.scheduleExistingID != 0 {
 		t.Fatalf("existing id = %d", a.scheduleExistingID)
+	}
+}
+
+func TestJoinRequestListActions(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	channel := &model.Peer{Key: model.ChannelKey(42), Kind: model.PeerChannel, ID: 42, Title: "Channel", IsChannel: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(channel)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.OnReady(self)
+	tt := ui.NewTester(a.View, 900, 700)
+	a.openJoinRequests(channel)
+	tt.Frame()
+	if len(svc.joinLoads) != 1 || svc.joinLoads[0] != channel.Key {
+		t.Fatalf("join loads = %v", svc.joinLoads)
+	}
+	request := model.JoinRequest{User: alice, About: "let me in", Date: time.Now()}
+	a.OnJoinRequests(channel.Key, []model.JoinRequest{request}, 1)
+	tt.Frame()
+	if !tt.HasText("Alice") || !tt.HasText("let me in") || !tt.HasText("1 pending") {
+		t.Fatalf("join request missing: %v", tt.Texts())
+	}
+	a.resolveJoinRequest(request, true)
+	if svc.resolvedJoinUser != alice.Key || !svc.resolvedJoinOK {
+		t.Fatalf("resolved = %q %v", svc.resolvedJoinUser, svc.resolvedJoinOK)
+	}
+	a.OnJoinRequestResolved(channel.Key, alice.Key, true)
+	tt.Frame()
+	if len(a.joinRequests.Peek()) != 0 {
+		t.Fatalf("join requests = %v", a.joinRequests.Peek())
 	}
 }

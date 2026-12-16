@@ -20,6 +20,12 @@ const (
 	SearchFilterLinks  SearchFilter = "links"
 )
 
+type JoinRequest struct {
+	User  *Peer
+	About string
+	Date  time.Time
+}
+
 type Folder struct {
 	ID       int
 	Title    string

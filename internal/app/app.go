@@ -508,6 +508,18 @@ func (a *App) LoadMembers(peer *model.Peer) {
 	}
 }
 
+func (a *App) LoadJoinRequests(peer *model.Peer) {
+	if c := a.tgClient(); c != nil {
+		c.LoadJoinRequests(peer)
+	}
+}
+
+func (a *App) ResolveJoinRequest(peer, user *model.Peer, approve bool) {
+	if c := a.tgClient(); c != nil {
+		c.ResolveJoinRequest(peer, user, approve)
+	}
+}
+
 func (a *App) RemoveMember(peer, member *model.Peer) {
 	if c := a.tgClient(); c != nil {
 		c.RemoveMember(peer, member)
@@ -797,6 +809,18 @@ func (a *App) OnMembers(peer model.PeerKey, members []*model.Peer, count int) {
 func (a *App) OnMemberRemoved(peer, member model.PeerKey) {
 	a.post(func() {
 		a.ui.OnMemberRemoved(peer, member)
+	})
+}
+
+func (a *App) OnJoinRequests(peer model.PeerKey, requests []model.JoinRequest, count int) {
+	a.post(func() {
+		a.ui.OnJoinRequests(peer, requests, count)
+	})
+}
+
+func (a *App) OnJoinRequestResolved(peer, user model.PeerKey, approved bool) {
+	a.post(func() {
+		a.ui.OnJoinRequestResolved(peer, user, approved)
 	})
 }
 

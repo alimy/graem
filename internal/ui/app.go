@@ -61,6 +61,8 @@ type Service interface {
 	ResolveUsername(username string, messageID int)
 	LoadMembers(peer *model.Peer)
 	RemoveMember(peer, member *model.Peer)
+	LoadJoinRequests(peer *model.Peer)
+	ResolveJoinRequest(peer, user *model.Peer, approve bool)
 	AddContact(phone, first, last string)
 	SaveContact(peer *model.Peer, phone, first, last string)
 	DeleteContact(peer *model.Peer)
@@ -208,6 +210,10 @@ type App struct {
 	membersCount      *ui.Signal[int]
 	membersLoading    *ui.Signal[bool]
 	membersQuery      *ui.Signal[string]
+	joinOpen          *ui.Signal[bool]
+	joinRequests      *ui.Signal[[]model.JoinRequest]
+	joinCount         *ui.Signal[int]
+	joinLoading       *ui.Signal[bool]
 	contactOpen       *ui.Signal[bool]
 	contactPhone      *ui.Signal[string]
 	contactFirst      *ui.Signal[string]
@@ -236,6 +242,7 @@ type App struct {
 	contactEdit        bool
 	groupPeer          model.PeerKey
 	membersPeer        model.PeerKey
+	joinPeer           model.PeerKey
 	forwardMsgs        []*model.Message
 	forwardFrom        model.PeerKey
 	schedulePeer       model.PeerKey
@@ -357,6 +364,10 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		membersCount:      ui.NewSignal(0),
 		membersLoading:    ui.NewSignal(false),
 		membersQuery:      ui.NewSignal(""),
+		joinOpen:          ui.NewSignal(false),
+		joinRequests:      ui.NewSignalFunc[[]model.JoinRequest](nil, nil),
+		joinCount:         ui.NewSignal(0),
+		joinLoading:       ui.NewSignal(false),
 		contactOpen:       ui.NewSignal(false),
 		contactPhone:      ui.NewSignal(""),
 		contactFirst:      ui.NewSignal(""),
@@ -420,6 +431,7 @@ func (a *App) View() {
 	a.profileDialog()
 	a.groupEditDialog()
 	a.membersDialog()
+	a.joinDialog()
 	a.contactDialog()
 }
 
@@ -1477,6 +1489,11 @@ func (a *App) OnLoggedOut() {
 	a.membersLoading.Set(false)
 	a.membersQuery.Set("")
 	a.membersPeer = ""
+	a.joinOpen.Set(false)
+	a.joinRequests.Set(nil)
+	a.joinCount.Set(0)
+	a.joinLoading.Set(false)
+	a.joinPeer = ""
 	a.contactOpen.Set(false)
 	a.contactPhone.Set("")
 	a.contactFirst.Set("")

@@ -192,6 +192,8 @@ Views are written once and follow signals.
   entities become `ui.RichText` runs; links become `ui.Link`.
 - The composer is a `ui.TextArea` (1–8 lines), Enter/Shift+Enter handling via
   `OnTextKey`, an emoji popover, attachment picker and circular send button.
+- Channels open a join-request list through `messages.getChatInviteImporters`
+  (`requested`), with accept/decline through `messages.hideChatJoinRequest`.
 - Channels open a member list through `channels.getParticipants` (first 200
   recent members), with local name/username filtering; selecting a member opens
   their chat, and the context menu removes them through `channels.editBanned`.

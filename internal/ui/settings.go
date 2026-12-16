@@ -306,6 +306,7 @@ func (a *App) infoView() {
 						ui.Button(i18n.T("common.edit")).OnClick(func() { a.openGroupEditor(peer) })
 						if peer.IsChannel {
 							ui.Button(i18n.T("chat.membersList")).OnClick(func() { a.openMembers(peer) })
+							ui.Button(i18n.T("chat.joinRequests")).OnClick(func() { a.openJoinRequests(peer) })
 						}
 						return
 					}
