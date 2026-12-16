@@ -79,6 +79,13 @@ func (a *App) sidebar() {
 					a.folderChip(folder.ID, label)
 				}
 			})
+			ui.Box().Style(
+				s.Width(28), s.Height(28), s.Radius(14), s.NoShrink(true),
+				s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+				s.Hover(s.Background(s.Palette.SurfaceHover)),
+			).Children(func() {
+				ui.Icon(iconPlus).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.TextMuted))
+			}).OnClick(a.openFolderCreate)
 		})
 		ui.Show(func() bool { return a.ready.Get() && !a.connected.Get() }, func() {
 			ui.Row().Style(connectionBar).Children(func() {

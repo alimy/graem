@@ -397,6 +397,12 @@ func (a *App) RenameFolder(folderID int, title, emoticon string) {
 	}
 }
 
+func (a *App) CreateFolder(title, emoticon string, peers []*model.Peer) {
+	if c := a.tgClient(); c != nil {
+		c.CreateFolder(title, emoticon, peers)
+	}
+}
+
 func (a *App) LoadFolderDialogs(folderID int) {
 	if c := a.tgClient(); c != nil {
 		c.LoadFolderDialogs(folderID)

@@ -116,3 +116,65 @@ func (c *Client) RenameFolder(folderID int, title, emoticon string) {
 		c.handler.OnFolderRenamed(folderID, title, strings.TrimSpace(emoticon))
 	}()
 }
+
+func (c *Client) CreateFolder(title, emoticon string, peers []*model.Peer) {
+	title = strings.TrimSpace(title)
+	if title == "" || !c.ready.Load() {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		res, err := c.api.MessagesGetDialogFilters(ctx)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		used := map[int]bool{}
+		for _, raw := range res.Filters {
+			switch filter := raw.(type) {
+			case *tg.DialogFilter:
+				used[filter.ID] = true
+			case *tg.DialogFilterChatlist:
+				used[filter.ID] = true
+			}
+		}
+		id := 0
+		for candidate := 2; candidate < 256; candidate++ {
+			if !used[candidate] {
+				id = candidate
+				break
+			}
+		}
+		if id == 0 {
+			c.handler.OnError(errString("no free folder id"))
+			return
+		}
+		filter := &tg.DialogFilter{
+			ID:    id,
+			Title: tg.TextWithEntities{Text: title},
+		}
+		if emoticon = strings.TrimSpace(emoticon); emoticon != "" {
+			filter.SetEmoticon(emoticon)
+		}
+		for _, peer := range peers {
+			if peer == nil {
+				continue
+			}
+			input, inputErr := inputPeer(peer)
+			if inputErr != nil {
+				c.handler.OnError(inputErr)
+				return
+			}
+			filter.IncludePeers = append(filter.IncludePeers, input)
+		}
+		req := &tg.MessagesUpdateDialogFilterRequest{ID: id}
+		req.SetFilter(filter)
+		if _, err := c.api.MessagesUpdateDialogFilter(ctx, req); err != nil {
+			c.log.Zap.Warn("create folder", zapString("title", title), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		c.loadFolders(ctx)
+	}()
+}

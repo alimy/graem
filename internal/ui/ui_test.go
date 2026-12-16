@@ -33,70 +33,73 @@ type forwardedMessage struct {
 }
 
 type fakeService struct {
-	ready            bool
-	self             *model.Peer
-	qrStarted        bool
-	phone            string
-	code             string
-	password         string
-	first            string
-	last             string
-	sent             []string
-	files            []string
-	historyLoads     []model.PeerKey
-	historyAt        []searchTarget
-	searches         []string
-	searchFilters    []model.SearchFilter
-	searchesMore     []string
-	chatSearches     []chatSearch
-	chatSearchesMore []chatSearch
-	forwards         []forwardedMessage
-	profileFirst     string
-	profileLast      string
-	profileBio       string
-	profileUsername  string
-	profilePhoto     string
-	scheduledText    string
-	scheduledWhen    time.Time
-	scheduledReply   int
-	rescheduledOldID int
-	rescheduledText  string
-	rescheduledWhen  time.Time
-	scheduledLoads   []model.PeerKey
-	deletedScheduled []int
-	sentScheduled    []int
-	editedPeer       model.PeerKey
-	editedTitle      string
-	editedAbout      string
-	peerPhotoPath    string
-	resolvedUsername string
-	resolvedMessage  int
-	memberLoads      []model.PeerKey
-	removedMember    model.PeerKey
-	removedFrom      model.PeerKey
-	joinLoads        []model.PeerKey
-	resolvedJoinUser model.PeerKey
-	resolvedJoinOK   bool
-	contactPhone     string
-	contactFirst     string
-	contactLast      string
-	contactSaved     bool
-	deletedContact   model.PeerKey
-	archivedPeer     model.PeerKey
-	archived         bool
-	folderLoads      []int
-	deletedFolder    int
-	renamedFolderID  int
-	renamedTitle     string
-	renamedEmoji     string
-	proxyMode        string
-	manualScheme     string
-	manualHost       string
-	manualPort       int
-	manualUser       string
-	manualPass       string
-	manualErr        error
-	download         []byte
+	ready              bool
+	self               *model.Peer
+	qrStarted          bool
+	phone              string
+	code               string
+	password           string
+	first              string
+	last               string
+	sent               []string
+	files              []string
+	historyLoads       []model.PeerKey
+	historyAt          []searchTarget
+	searches           []string
+	searchFilters      []model.SearchFilter
+	searchesMore       []string
+	chatSearches       []chatSearch
+	chatSearchesMore   []chatSearch
+	forwards           []forwardedMessage
+	profileFirst       string
+	profileLast        string
+	profileBio         string
+	profileUsername    string
+	profilePhoto       string
+	scheduledText      string
+	scheduledWhen      time.Time
+	scheduledReply     int
+	rescheduledOldID   int
+	rescheduledText    string
+	rescheduledWhen    time.Time
+	scheduledLoads     []model.PeerKey
+	deletedScheduled   []int
+	sentScheduled      []int
+	editedPeer         model.PeerKey
+	editedTitle        string
+	editedAbout        string
+	peerPhotoPath      string
+	resolvedUsername   string
+	resolvedMessage    int
+	memberLoads        []model.PeerKey
+	removedMember      model.PeerKey
+	removedFrom        model.PeerKey
+	joinLoads          []model.PeerKey
+	resolvedJoinUser   model.PeerKey
+	resolvedJoinOK     bool
+	contactPhone       string
+	contactFirst       string
+	contactLast        string
+	contactSaved       bool
+	deletedContact     model.PeerKey
+	archivedPeer       model.PeerKey
+	archived           bool
+	folderLoads        []int
+	deletedFolder      int
+	renamedFolderID    int
+	renamedTitle       string
+	renamedEmoji       string
+	createdFolderTitle string
+	createdFolderEmoji string
+	createdFolderPeers []model.PeerKey
+	proxyMode          string
+	manualScheme       string
+	manualHost         string
+	manualPort         int
+	manualUser         string
+	manualPass         string
+	manualErr          error
+	download           []byte
 }
 
 func (f *fakeService) StartQR()                        { f.qrStarted = true }
@@ -254,6 +257,16 @@ func (f *fakeService) DeleteFolder(folderID int) {
 
 func (f *fakeService) RenameFolder(folderID int, title, emoticon string) {
 	f.renamedFolderID, f.renamedTitle, f.renamedEmoji = folderID, title, emoticon
+}
+
+func (f *fakeService) CreateFolder(title, emoticon string, peers []*model.Peer) {
+	f.createdFolderTitle, f.createdFolderEmoji = title, emoticon
+	f.createdFolderPeers = nil
+	for _, peer := range peers {
+		if peer != nil {
+			f.createdFolderPeers = append(f.createdFolderPeers, peer.Key)
+		}
+	}
 }
 
 func (f *fakeService) ForwardMessages(to, from *model.Peer, ids []int) {
@@ -1954,5 +1967,38 @@ func TestRenameCustomFolder(t *testing.T) {
 	folders := a.folders.Peek()
 	if len(folders) != 1 || folders[0].Title != "Projects" || folders[0].Emoticon != "🚀" {
 		t.Fatalf("folders = %+v", folders)
+	}
+}
+
+func TestCreateCustomFolder(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	bob := &model.Peer{Key: model.UserKey(9), Kind: model.PeerUser, ID: 9, Title: "Bob"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.UpsertPeer(bob)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice), model.NewDialog(bob)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	tt := ui.NewTester(a.View, 900, 700)
+	a.openFolderCreate()
+	tt.Advance(60 * time.Millisecond)
+	a.folderCreateTitle.Set("Work")
+	a.folderCreateEmoji.Set("💼")
+	a.toggleFolderCreate(alice.Key)
+	a.toggleFolderCreate(bob.Key)
+	a.saveFolderCreate()
+	tt.Frame()
+	if a.folderCreateOpen.Peek() {
+		t.Fatal("folder dialog did not close")
+	}
+	if svc.createdFolderTitle != "Work" || svc.createdFolderEmoji != "💼" || len(svc.createdFolderPeers) != 2 {
+		t.Fatalf("created folder = %q %q %v", svc.createdFolderTitle, svc.createdFolderEmoji, svc.createdFolderPeers)
 	}
 }
