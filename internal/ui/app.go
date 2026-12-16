@@ -57,6 +57,7 @@ type Service interface {
 	UploadProfilePhoto(path string)
 	EditPeerInfo(peer *model.Peer, title, about string)
 	ResolveUsername(username string, messageID int)
+	LoadMembers(peer *model.Peer)
 	AddContact(phone, first, last string)
 	SaveContact(peer *model.Peer, phone, first, last string)
 	DeleteContact(peer *model.Peer)
@@ -187,6 +188,11 @@ type App struct {
 	groupTitle        *ui.Signal[string]
 	groupAbout        *ui.Signal[string]
 	groupErr          *ui.Signal[string]
+	membersOpen       *ui.Signal[bool]
+	members           *ui.Signal[[]*model.Peer]
+	membersCount      *ui.Signal[int]
+	membersLoading    *ui.Signal[bool]
+	membersQuery      *ui.Signal[string]
 	contactOpen       *ui.Signal[bool]
 	contactPhone      *ui.Signal[string]
 	contactFirst      *ui.Signal[string]
@@ -206,10 +212,12 @@ type App struct {
 	scheduleEl     ui.Element
 	profileEl      ui.Element
 	groupEl        ui.Element
+	membersEl      ui.Element
 	contactEl      ui.Element
 	contactPeer    model.PeerKey
 	contactEdit    bool
 	groupPeer      model.PeerKey
+	membersPeer    model.PeerKey
 	forwardMsgs    []*model.Message
 	forwardFrom    model.PeerKey
 	schedulePeer   model.PeerKey
@@ -307,6 +315,11 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		groupTitle:        ui.NewSignal(""),
 		groupAbout:        ui.NewSignal(""),
 		groupErr:          ui.NewSignal(""),
+		membersOpen:       ui.NewSignal(false),
+		members:           ui.NewSignalFunc[[]*model.Peer](nil, nil),
+		membersCount:      ui.NewSignal(0),
+		membersLoading:    ui.NewSignal(false),
+		membersQuery:      ui.NewSignal(""),
 		contactOpen:       ui.NewSignal(false),
 		contactPhone:      ui.NewSignal(""),
 		contactFirst:      ui.NewSignal(""),
@@ -363,6 +376,7 @@ func (a *App) View() {
 	a.scheduledDialog()
 	a.profileDialog()
 	a.groupEditDialog()
+	a.membersDialog()
 	a.contactDialog()
 }
 
@@ -1376,6 +1390,12 @@ func (a *App) OnLoggedOut() {
 	a.groupAbout.Set("")
 	a.groupErr.Set("")
 	a.groupPeer = ""
+	a.membersOpen.Set(false)
+	a.members.Set(nil)
+	a.membersCount.Set(0)
+	a.membersLoading.Set(false)
+	a.membersQuery.Set("")
+	a.membersPeer = ""
 	a.contactOpen.Set(false)
 	a.contactPhone.Set("")
 	a.contactFirst.Set("")

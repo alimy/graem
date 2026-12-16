@@ -66,6 +66,7 @@ type fakeService struct {
 	editedAbout      string
 	resolvedUsername string
 	resolvedMessage  int
+	memberLoads      []model.PeerKey
 	contactPhone     string
 	contactFirst     string
 	contactLast      string
@@ -171,6 +172,12 @@ func (f *fakeService) EditPeerInfo(p *model.Peer, title, about string) {
 
 func (f *fakeService) ResolveUsername(username string, messageID int) {
 	f.resolvedUsername, f.resolvedMessage = username, messageID
+}
+
+func (f *fakeService) LoadMembers(p *model.Peer) {
+	if p != nil {
+		f.memberLoads = append(f.memberLoads, p.Key)
+	}
 }
 
 func (f *fakeService) AddContact(phone, first, last string) {
@@ -1626,5 +1633,44 @@ func TestOpenTelegramLinkResolvesAndJumps(t *testing.T) {
 	if a.selected.Peek() != string(channel.Key) || len(svc.historyAt) == 0 ||
 		svc.historyAt[len(svc.historyAt)-1] != (searchTarget{peer: channel.Key, id: 7}) {
 		t.Fatalf("channel jump = %q %+v", a.selected.Peek(), svc.historyAt)
+	}
+}
+
+func TestMemberListLoadsAndFilters(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	channel := &model.Peer{Key: model.ChannelKey(42), Kind: model.PeerChannel, ID: 42, Title: "Channel", IsChannel: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice", Username: "alice"}
+	bob := &model.Peer{Key: model.UserKey(9), Kind: model.PeerUser, ID: 9, Title: "Bob", Username: "bob"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(channel)
+	a.reg.UpsertPeer(alice)
+	a.reg.UpsertPeer(bob)
+	a.reg.Self = self
+	a.OnReady(self)
+	tt := ui.NewTester(a.View, 900, 700)
+	a.openMembers(channel)
+	tt.Frame()
+	if len(svc.memberLoads) != 1 || svc.memberLoads[0] != channel.Key {
+		t.Fatalf("member loads = %v", svc.memberLoads)
+	}
+	a.OnMembers(channel.Key, []*model.Peer{alice, bob}, 2)
+	tt.Frame()
+	if !tt.HasText("Alice") || !tt.HasText("Bob") || !tt.HasText("2 members") {
+		t.Fatalf("members missing: %v", tt.Texts())
+	}
+	a.membersQuery.Set("bo")
+	tt.Frame()
+	if !tt.HasText("Bob") || tt.HasText("Alice") {
+		t.Fatalf("member filter: %v", tt.Texts())
+	}
+	a.openMember(bob)
+	tt.Frame()
+	if a.selected.Peek() != string(bob.Key) {
+		t.Fatalf("selected member = %q", a.selected.Peek())
 	}
 }

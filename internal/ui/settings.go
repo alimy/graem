@@ -282,6 +282,9 @@ func (a *App) infoView() {
 					peer.Sig.Get()
 					if peer.IsGroup || peer.IsChannel {
 						ui.Button(i18n.T("common.edit")).OnClick(func() { a.openGroupEditor(peer) })
+						if peer.IsChannel {
+							ui.Button(i18n.T("chat.membersList")).OnClick(func() { a.openMembers(peer) })
+						}
 						return
 					}
 					if peer.Kind != model.PeerUser || peer.IsSelf {
