@@ -139,6 +139,8 @@ type App struct {
 	selected          *ui.Signal[string]
 	archive           *ui.Signal[bool]
 	folders           *ui.Signal[[]model.Folder]
+	folderDragging    *ui.Signal[int]
+	folderDropTarget  *ui.Signal[int]
 	customFolder      *ui.Signal[int]
 	customDialogs     *ui.Signal[map[int][]*model.Dialog]
 	folderLoading     *ui.Signal[int]
@@ -320,6 +322,8 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		selected:          ui.NewSignal(""),
 		archive:           ui.NewSignal(false),
 		folders:           ui.NewSignalFunc[[]model.Folder](nil, nil),
+		folderDragging:    ui.NewSignal(0),
+		folderDropTarget:  ui.NewSignal(0),
 		customFolder:      ui.NewSignal(0),
 		customDialogs:     ui.NewSignalFunc[map[int][]*model.Dialog](nil, nil),
 		folderLoading:     ui.NewSignal(0),

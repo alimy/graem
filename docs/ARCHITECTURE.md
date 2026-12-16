@@ -178,10 +178,12 @@ Views are written once and follow signals.
   panel as a third column on wide windows and as a replacement on narrow ones.
 - The chat list is a fixed-height `ui.List` (62 DIP rows), with the selection
   bound to `App.Selected`. A `ui.Watch` opens the selected conversation.
-  **Chats/Archive** and custom folder chips filter the list; switching folders
-  clears a selection that belongs to another list. The chat menu moves a peer
-  with `folders.editPeerFolders` (folder 1 to archive, 0 to restore) and applies
-  `OnArchived` locally. `messages.getDialogFilters` supplies read-only custom
+  **Chats/Archive** and custom folder chips filter the list in a horizontally
+  scrolling strip; switching folders clears a selection that belongs to another
+  list. Custom chips drag to reorder, and the context menu moves them left or
+  right; both write `messages.updateDialogFiltersOrder`. The chat menu moves a
+  peer with `folders.editPeerFolders` (folder 1 to archive, 0 to restore) and
+  applies `OnArchived` locally. `messages.getDialogFilters` supplies custom
   folders; each folder's dialogs are fetched lazily with
   `messages.getDialogs(folder_id)` and cached in the UI.
 - The message list is a variable-height `ui.List` over `History.RowsSig`, with

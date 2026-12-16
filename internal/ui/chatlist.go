@@ -13,6 +13,10 @@ import (
 	"github.com/alimy/graem/internal/theme"
 )
 
+type folderDrag struct {
+	ID int
+}
+
 var (
 	sidebarStyle = s.Of(
 		s.Width(theme.SidebarWidth),
@@ -23,7 +27,7 @@ var (
 		s.BorderColor(theme.DialogBorder),
 	)
 	searchWrap = s.Of(s.Padding(4, 12, 6, 12))
-	folderRow  = s.Of(s.Width(s.Fill), s.Height(38), s.PaddingX(12), s.Gap(6), s.Align(s.Center))
+	folderRow  = s.Of(s.Width(s.Fill), s.Height(38), s.PaddingX(12), s.Gap(6), s.Align(s.Center), s.Overflow(s.ScrollX))
 	folderTab  = s.Of(
 		s.Height(28), s.PaddingX(12), s.Radius(14),
 		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
@@ -347,6 +351,9 @@ func (a *App) folderChip(id int, label string, color int, hasColor bool) {
 		folderTab,
 		s.Width(width),
 		s.Background(func() s.Color {
+			if a.folderDropTarget.Get() == id && a.folderDragging.Get() != id {
+				return s.Palette.Accent
+			}
 			if active() {
 				return s.Palette.SurfacePressed
 			}
@@ -361,6 +368,9 @@ func (a *App) folderChip(id int, label string, color int, hasColor bool) {
 			ui.Text(label).Style(
 				s.FontSize(12), s.FontWeight(s.Semibold), s.SingleLine(true),
 				s.TextColor(func() s.Color {
+					if a.folderDropTarget.Get() == id && a.folderDragging.Get() != id {
+						return s.Palette.AccentText
+					}
 					if active() {
 						return s.Palette.Text
 					}
@@ -371,6 +381,36 @@ func (a *App) folderChip(id int, label string, color int, hasColor bool) {
 	})
 	el.OnClick(func() { a.setFolderID(id) })
 	if id > 1 {
+		el = el.Drag(folderDrag{ID: id}).
+			OnDragging(func(on bool) {
+				if on {
+					a.folderDragging.Set(id)
+					return
+				}
+				a.folderDragging.Set(0)
+				a.folderDropTarget.Set(0)
+			}).
+			OnDragMissed(func(ui.Point) {
+				a.folderDropTarget.Set(0)
+			}).
+			OnDragOver(func(v folderDrag, over bool) {
+				if over {
+					if v.ID != id {
+						a.folderDropTarget.Set(id)
+					}
+					return
+				}
+				if a.folderDropTarget.Peek() == id {
+					a.folderDropTarget.Set(0)
+				}
+			}).
+			OnDrop(func(v folderDrag, _ ui.Point) {
+				a.folderDropTarget.Set(0)
+				a.folderDragging.Set(0)
+				if v.ID != id {
+					a.moveFolderTo(v.ID, id)
+				}
+			})
 		el.ContextMenu(func(menu *ui.Menu) {
 			folders := a.folders.Peek()
 			index := -1
@@ -460,6 +500,41 @@ func (a *App) moveFolder(id, delta int) {
 	}
 	out := append([]model.Folder(nil), folders...)
 	out[index], out[target] = out[target], out[index]
+	a.applyFolderOrder(out)
+}
+
+func (a *App) moveFolderTo(id, targetID int) {
+	if id == targetID {
+		return
+	}
+	folders := a.folders.Peek()
+	from, to := -1, -1
+	for i, folder := range folders {
+		switch folder.ID {
+		case id:
+			from = i
+		case targetID:
+			to = i
+		}
+	}
+	if from < 0 || to < 0 || from == to {
+		return
+	}
+	moved := folders[from]
+	out := make([]model.Folder, 0, len(folders))
+	out = append(out, folders[:from]...)
+	out = append(out, folders[from+1:]...)
+	insert := to
+	if insert > len(out) {
+		insert = len(out)
+	}
+	out = append(out, model.Folder{})
+	copy(out[insert+1:], out[insert:])
+	out[insert] = moved
+	a.applyFolderOrder(out)
+}
+
+func (a *App) applyFolderOrder(out []model.Folder) {
 	a.folders.Set(out)
 	ids := make([]int, 0, len(out))
 	for _, folder := range out {

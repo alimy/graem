@@ -2172,3 +2172,90 @@ func TestPromoteAndDemoteMember(t *testing.T) {
 		t.Fatalf("bob role after demotion = admin=%v rank=%q", bob.IsAdmin, bob.AdminRank)
 	}
 }
+
+func TestReorderCustomFoldersByDrag(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.Self = self
+	a.OnReady(self)
+	tt := ui.NewTester(a.View, 900, 640)
+	a.OnFolders([]model.Folder{{ID: 2, Title: "W"}, {ID: 3, Title: "F"}})
+	tt.Frame()
+	from, ok := tt.Find("W")
+	if !ok {
+		t.Fatalf("W tab missing: %v", tt.Texts())
+	}
+	to, ok := tt.Find("F")
+	if !ok {
+		t.Fatalf("F tab missing: %v", tt.Texts())
+	}
+	tt.Press(from.Center(), 0)
+	tt.MoveTo(ui.Point{X: from.Center().X + 8, Y: from.Center().Y + 8})
+	tt.MoveTo(to.Center())
+	if a.folderDragging.Peek() != 2 || a.folderDropTarget.Peek() != 3 {
+		t.Fatalf("drag state = %d %d", a.folderDragging.Peek(), a.folderDropTarget.Peek())
+	}
+	tt.Release(to.Center())
+	tt.Frame()
+	folders := a.folders.Peek()
+	if len(folders) != 2 || folders[0].ID != 3 || folders[1].ID != 2 {
+		t.Fatalf("folders after drag = %+v", folders)
+	}
+	if len(svc.folderOrder) != 2 || svc.folderOrder[0] != 3 || svc.folderOrder[1] != 2 {
+		t.Fatalf("order = %v", svc.folderOrder)
+	}
+	if a.folderDragging.Peek() != 0 || a.folderDropTarget.Peek() != 0 {
+		t.Fatalf("drag state after drop = %d %d", a.folderDragging.Peek(), a.folderDropTarget.Peek())
+	}
+	from, ok = tt.Find("F")
+	if !ok {
+		t.Fatalf("F tab missing after drag: %v", tt.Texts())
+	}
+	to, ok = tt.Find("W")
+	if !ok {
+		t.Fatalf("W tab missing after drag: %v", tt.Texts())
+	}
+	tt.Drag(from.Center(), to.Center())
+	tt.Frame()
+	folders = a.folders.Peek()
+	if len(folders) != 2 || folders[0].ID != 2 || folders[1].ID != 3 {
+		t.Fatalf("folders after drag back = %+v", folders)
+	}
+}
+
+func TestMoveCustomFolderToIndex(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	ui.NewTester(a.View, 900, 640)
+	a.OnFolders([]model.Folder{{ID: 2, Title: "A"}, {ID: 3, Title: "B"}, {ID: 4, Title: "C"}})
+	a.moveFolderTo(4, 2)
+	assertFolderOrder(t, a, []int{4, 2, 3})
+	a.moveFolderTo(2, 3)
+	assertFolderOrder(t, a, []int{4, 3, 2})
+	a.moveFolderTo(3, 4)
+	assertFolderOrder(t, a, []int{3, 4, 2})
+	if len(svc.folderOrder) != 3 || svc.folderOrder[0] != 3 || svc.folderOrder[1] != 4 || svc.folderOrder[2] != 2 {
+		t.Fatalf("saved order = %v", svc.folderOrder)
+	}
+}
+
+func assertFolderOrder(t *testing.T, a *App, want []int) {
+	t.Helper()
+	folders := a.folders.Peek()
+	if len(folders) != len(want) {
+		t.Fatalf("folders = %+v", folders)
+	}
+	for i, id := range want {
+		if folders[i].ID != id {
+			t.Fatalf("folders = %+v, want %v", folders, want)
+		}
+	}
+}
