@@ -41,6 +41,7 @@ type Service interface {
 	LoadDialogs()
 	LoadFolderDialogs(folderID int)
 	DeleteFolder(folderID int)
+	RenameFolder(folderID int, title, emoticon string)
 	LoadHistory(peer *model.Peer, offsetID, limit int)
 	LoadHistoryAt(peer *model.Peer, targetID int)
 	SearchMessages(query string, filter model.SearchFilter)
@@ -216,6 +217,10 @@ type App struct {
 	joinRequests      *ui.Signal[[]model.JoinRequest]
 	joinCount         *ui.Signal[int]
 	joinLoading       *ui.Signal[bool]
+	folderEditOpen    *ui.Signal[bool]
+	folderEditTitle   *ui.Signal[string]
+	folderEditEmoji   *ui.Signal[string]
+	folderEditErr     *ui.Signal[string]
 	contactOpen       *ui.Signal[bool]
 	contactPhone      *ui.Signal[string]
 	contactFirst      *ui.Signal[string]
@@ -240,11 +245,13 @@ type App struct {
 	groupEl            ui.Element
 	membersEl          ui.Element
 	contactEl          ui.Element
+	folderEditEl       ui.Element
 	contactPeer        model.PeerKey
 	contactEdit        bool
 	groupPeer          model.PeerKey
 	membersPeer        model.PeerKey
 	joinPeer           model.PeerKey
+	folderEditID       int
 	forwardMsgs        []*model.Message
 	forwardFrom        model.PeerKey
 	schedulePeer       model.PeerKey
@@ -370,6 +377,10 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		joinRequests:      ui.NewSignalFunc[[]model.JoinRequest](nil, nil),
 		joinCount:         ui.NewSignal(0),
 		joinLoading:       ui.NewSignal(false),
+		folderEditOpen:    ui.NewSignal(false),
+		folderEditTitle:   ui.NewSignal(""),
+		folderEditEmoji:   ui.NewSignal(""),
+		folderEditErr:     ui.NewSignal(""),
 		contactOpen:       ui.NewSignal(false),
 		contactPhone:      ui.NewSignal(""),
 		contactFirst:      ui.NewSignal(""),
@@ -434,6 +445,7 @@ func (a *App) View() {
 	a.groupEditDialog()
 	a.membersDialog()
 	a.joinDialog()
+	a.folderEditDialog()
 	a.contactDialog()
 }
 
@@ -1496,6 +1508,11 @@ func (a *App) OnLoggedOut() {
 	a.joinCount.Set(0)
 	a.joinLoading.Set(false)
 	a.joinPeer = ""
+	a.folderEditOpen.Set(false)
+	a.folderEditTitle.Set("")
+	a.folderEditEmoji.Set("")
+	a.folderEditErr.Set("")
+	a.folderEditID = 0
 	a.contactOpen.Set(false)
 	a.contactPhone.Set("")
 	a.contactFirst.Set("")

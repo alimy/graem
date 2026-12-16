@@ -391,6 +391,12 @@ func (a *App) DeleteFolder(folderID int) {
 	}
 }
 
+func (a *App) RenameFolder(folderID int, title, emoticon string) {
+	if c := a.tgClient(); c != nil {
+		c.RenameFolder(folderID, title, emoticon)
+	}
+}
+
 func (a *App) LoadFolderDialogs(folderID int) {
 	if c := a.tgClient(); c != nil {
 		c.LoadFolderDialogs(folderID)
@@ -773,6 +779,12 @@ func (a *App) OnDialogs(dialogs []*model.Dialog, peers []*model.Peer) {
 func (a *App) OnFolders(folders []model.Folder) {
 	a.post(func() {
 		a.ui.OnFolders(folders)
+	})
+}
+
+func (a *App) OnFolderRenamed(folderID int, title, emoticon string) {
+	a.post(func() {
+		a.ui.OnFolderRenamed(folderID, title, emoticon)
 	})
 }
 

@@ -86,6 +86,9 @@ type fakeService struct {
 	archived         bool
 	folderLoads      []int
 	deletedFolder    int
+	renamedFolderID  int
+	renamedTitle     string
+	renamedEmoji     string
 	proxyMode        string
 	manualScheme     string
 	manualHost       string
@@ -247,6 +250,10 @@ func (f *fakeService) LoadFolderDialogs(folderID int) {
 
 func (f *fakeService) DeleteFolder(folderID int) {
 	f.deletedFolder = folderID
+}
+
+func (f *fakeService) RenameFolder(folderID int, title, emoticon string) {
+	f.renamedFolderID, f.renamedTitle, f.renamedEmoji = folderID, title, emoticon
 }
 
 func (f *fakeService) ForwardMessages(to, from *model.Peer, ids []int) {
@@ -1923,5 +1930,29 @@ func TestUploadGroupPhotoCallsService(t *testing.T) {
 	a.uploadGroupPhoto("/tmp/group.png")
 	if svc.peerPhotoPath != "/tmp/group.png" {
 		t.Fatalf("peer photo = %q", svc.peerPhotoPath)
+	}
+}
+
+func TestRenameCustomFolder(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	tt := ui.NewTester(a.View, 900, 640)
+	a.OnFolders([]model.Folder{{ID: 2, Title: "Work", Emoticon: "💼"}})
+	a.openFolderEditor(2, "Work", "💼")
+	tt.Advance(60 * time.Millisecond)
+	a.folderEditTitle.Set("Projects")
+	a.folderEditEmoji.Set("🚀")
+	a.saveFolderEdit()
+	tt.Frame()
+	if svc.renamedFolderID != 2 || svc.renamedTitle != "Projects" || svc.renamedEmoji != "🚀" {
+		t.Fatalf("renamed = %d %q %q", svc.renamedFolderID, svc.renamedTitle, svc.renamedEmoji)
+	}
+	a.OnFolderRenamed(2, "Projects", "🚀")
+	folders := a.folders.Peek()
+	if len(folders) != 1 || folders[0].Title != "Projects" || folders[0].Emoticon != "🚀" {
+		t.Fatalf("folders = %+v", folders)
 	}
 }

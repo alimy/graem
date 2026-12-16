@@ -357,6 +357,15 @@ func (a *App) folderChip(id int, label string) {
 	el.OnClick(func() { a.setFolderID(id) })
 	if id > 1 {
 		el.ContextMenu(func(menu *ui.Menu) {
+			menu.Item(i18n.T("chats.renameFolder")).OnClick(func() {
+				for _, folder := range a.folders.Peek() {
+					if folder.ID == id {
+						a.openFolderEditor(id, folder.Title, folder.Emoticon)
+						return
+					}
+				}
+			})
+			menu.Separator()
 			menu.Item(i18n.T("chats.deleteFolder")).Danger().OnClick(func() { a.deleteFolder(id, label) })
 		})
 	}
