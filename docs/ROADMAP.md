@@ -13,7 +13,7 @@ close the gap with tdesktop in layers, without changing the architecture:
 - Ogg Opus voice playback on systems without a decoder.
 - Animated stickers, GIFs and emoji panel categories.
 - Cloud themes/wallpapers and finer font/density controls.
-- PAC/auto-config scripts, MTProto proxies and connection diagnostics.
+- PAC/auto-config scripts and MTProto proxies.
 - Complete English and Simplified Chinese strings; time/date localization.
 
 ## M3 — communication and platform

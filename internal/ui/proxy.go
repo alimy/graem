@@ -4,12 +4,14 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/alimy/graem/internal/config"
 	"github.com/alimy/graem/internal/i18n"
+	graemtg "github.com/alimy/graem/internal/tg"
 )
 
 var (
@@ -239,7 +241,52 @@ func (a *App) proxyDetectedBox() {
 			s.FontSize(13), s.Font("monospace"), s.TextColor(s.Palette.Text),
 			s.Background(s.Palette.Surface), s.Padding(8), s.Radius(6),
 		)
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(10), s.PaddingTop(6)).Children(func() {
+			ui.Button(i18n.T("proxy.test")).OnClick(a.testConnection)
+			ui.Show(func() bool { return a.connectionChecking.Get() }, func() {
+				ui.Row().Style(s.Align(s.Center), s.Gap(6)).Children(func() {
+					ui.Spinner()
+					ui.Text(i18n.T("proxy.testing")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+				})
+			}, func() {
+				ui.Text(func() string { return a.connectionResult.Get() }).Style(
+					s.FontSize(12), s.TextColor(func() s.Color {
+						if a.connectionFailed.Get() {
+							return s.Palette.Danger
+						}
+						return s.Palette.TextMuted
+					}),
+				)
+			})
+		})
 	})
+}
+
+func (a *App) testConnection() {
+	if !a.service.IsReady() {
+		a.connectionFailed.Set(true)
+		a.connectionResult.Set(i18n.T("proxy.testNotConnected"))
+		return
+	}
+	a.connectionChecking.Set(true)
+	a.connectionFailed.Set(false)
+	a.connectionResult.Set("")
+	a.service.TestConnection()
+}
+
+func (a *App) OnConnectionCheck(latency time.Duration, err error) {
+	a.connectionChecking.Set(false)
+	if err != nil {
+		a.connectionFailed.Set(true)
+		a.connectionResult.Set(i18n.Tf("proxy.testFailed", graemtg.FriendlyError(err)))
+		return
+	}
+	a.connectionFailed.Set(false)
+	millis := latency.Milliseconds()
+	if millis <= 0 {
+		millis = 1
+	}
+	a.connectionResult.Set(i18n.Tf("proxy.testOK", millis))
 }
 
 func (a *App) proxyManualForm() {

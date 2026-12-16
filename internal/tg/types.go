@@ -92,6 +92,7 @@ type Handler interface {
 	OnScheduledMessages(peer model.PeerKey, messages []*model.Message)
 	OnScheduledRemoved(peer model.PeerKey, ids []int)
 	OnError(err error)
+	OnConnectionCheck(latency time.Duration, err error)
 }
 
 type authCmdKind uint8

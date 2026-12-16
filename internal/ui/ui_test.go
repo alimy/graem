@@ -115,6 +115,7 @@ type fakeService struct {
 	folderColorID         int
 	folderColor           int
 	proxyMode             string
+	connectionTests       int
 	manualScheme          string
 	manualHost            string
 	manualPort            int
@@ -365,6 +366,7 @@ func (f *fakeService) AvatarLocation(*model.Peer) (model.MediaLocation, bool) {
 	return model.MediaLocation{}, false
 }
 func (f *fakeService) SetProxyMode(mode string) { f.proxyMode = mode }
+func (f *fakeService) TestConnection()          { f.connectionTests++ }
 func (f *fakeService) SetManualProxy(scheme, host string, port int, username, password string) error {
 	f.proxyMode = "manual"
 	f.manualScheme = scheme
@@ -1873,6 +1875,33 @@ func TestChatBackgroundSetting(t *testing.T) {
 	a.setChatBackground("unknown")
 	if cfg.ChatBackground != "default" {
 		t.Fatalf("normalized background = %q", cfg.ChatBackground)
+	}
+}
+
+func TestProxyConnectionDiagnostics(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	tt := ui.NewTester(a.View, 900, 640)
+	a.openProxySettings()
+	tt.Frame()
+	if err := tt.Click("Test connection"); err != nil {
+		t.Fatal(err)
+	}
+	if svc.connectionTests != 1 || !a.connectionChecking.Peek() {
+		t.Fatalf("connection tests = %d checking=%v", svc.connectionTests, a.connectionChecking.Peek())
+	}
+	a.OnConnectionCheck(120*time.Millisecond, nil)
+	tt.Frame()
+	if a.connectionChecking.Peek() || !tt.HasText("Connected in 120 ms") {
+		t.Fatalf("diagnostics = checking=%v texts=%v", a.connectionChecking.Peek(), tt.Texts())
+	}
+	a.OnConnectionCheck(0, errors.New("timeout"))
+	tt.Frame()
+	if !a.connectionFailed.Peek() || !tt.HasText("Connection failed: timeout") {
+		t.Fatalf("failure diagnostics = failed=%v texts=%v", a.connectionFailed.Peek(), tt.Texts())
 	}
 }
 

@@ -695,6 +695,18 @@ func (a *App) AvatarLocation(peer *model.Peer) (model.MediaLocation, bool) {
 	return model.MediaLocation{}, false
 }
 
+func (a *App) TestConnection() {
+	if c := a.tgClient(); c != nil {
+		c.TestConnection()
+	}
+}
+
+func (a *App) OnConnectionCheck(latency time.Duration, err error) {
+	a.post(func() {
+		a.ui.OnConnectionCheck(latency, err)
+	})
+}
+
 func (a *App) SetProxyMode(mode string) {
 	switch mode {
 	case "system", "disabled":

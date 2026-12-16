@@ -210,8 +210,9 @@ goroutines and posts results back with `Window.Update`. See
   A manual proxy password, if set, is stored in the 0600 config file.
 - System proxy detection covers environment variables and the GNOME, macOS and
   Windows settings. Manual SOCKS5/HTTP proxies are configured in Settings >
-  Advanced; PAC/automatic configuration scripts, MTProto proxies and connection
-  diagnostics are not implemented yet. A network that cannot reach Telegram
+  Advanced, with a connection test that reports latency or failure;
+  PAC/automatic configuration scripts and MTProto proxies are not implemented
+  yet. A network that cannot reach Telegram
   keeps Graem on the connecting screen or on the cached account.
 - Message tails and some fine tdesktop layout details are simplified in M1.
 - Attachments are uploaded as photos or plain documents; captions are supported.
