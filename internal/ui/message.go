@@ -246,7 +246,7 @@ func (a *App) messageMedia(m *model.Message) {
 	case model.MediaPhoto:
 		a.photoView(media, 430, 430, func() { a.openPhoto(m) })
 	case model.MediaSticker:
-		a.stickerView(media)
+		a.stickerView(m)
 	case model.MediaGif:
 		a.gifView(m)
 	case model.MediaVideo, model.MediaVoice, model.MediaAudio, model.MediaFile:
@@ -300,7 +300,7 @@ func (a *App) photoView(media model.Media, maxW, maxH float32, onClick func()) {
 	})
 }
 
-func (a *App) stickerView(media model.Media) {
+func (a *App) staticStickerView(media model.Media) {
 	ui.Box().Style(s.Width(180), s.Height(180)).Children(func() {
 		ui.Dynamic(func() {
 			if a.media == nil {

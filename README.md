@@ -45,7 +45,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   be added by phone, renamed, given a private note, removed from the info panel,
   or imported/exported as CSV.
 - Media: profile photos, mixed photo and video album grids with a play overlay,
-  inline animated GIF/APNG messages, file cards, static sticker thumbnails, file
+  inline animated GIF/APNG messages, animated TGS stickers (native Lottie with a
+  ThorVG WebAssembly fallback), file cards, static sticker thumbnails, file
   downloads and attachment uploads; a photo viewer
   with zoom, scrolling, previous/next navigation, album-aware swiping and
   saving, a video viewer with play/pause, seeking and timestamps, and an audio
@@ -204,14 +205,16 @@ goroutines and posts results back with `Window.Update`. See
   adding accounts is disabled while a session passcode is set. Custom folders are created,
   renamed, colored and reordered through `messages.updateDialogFilter`; their
   peer filters are built from selected chats. Voice/video calls, stories, polls,
-  bots, mini apps, payments, TGS animated stickers and many menus are not
-  implemented yet.
+  bots, mini apps, payments and many menus are not implemented yet.
 - Admin promotion/demotion exposes common rights and a rank; anonymous admins,
   granular per-right editing and basic-group admin tools are simplified.
 - Ogg Opus playback falls back to an installed `ffmpeg`; without it the audio
   player reports the format as unsupported.
 - Cloud themes apply their base theme, accent, message gradient and wallpaper;
   animated or pattern wallpapers are shown as a still cover image.
+- Animated stickers use the mygo Lottie player when it supports the file and a
+  ThorVG WebAssembly renderer otherwise; sticker files are downloaded on demand
+  and are not kept in the media cache across restarts.
 - Forum topics have tabs, creation and topic-scoped history and sending, but the
   topic bar loads the first 100 topics, topic history is not cached offline, read
   receipts are per chat rather than per topic, and topic creation sets a title

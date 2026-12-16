@@ -2,6 +2,7 @@ package appui
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"errors"
 	"image"
@@ -3027,5 +3028,61 @@ func TestCloudThemesApply(t *testing.T) {
 	}
 	if a.cloudThemesOpen.Peek() {
 		t.Fatal("cloud themes dialog did not close")
+	}
+}
+
+func TestAnimatedStickerNativeRuntime(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	raw, err := os.ReadFile("../tgs/testdata/tiny.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var compressed bytes.Buffer
+	writer := gzip.NewWriter(&compressed)
+	if _, err := writer.Write(raw); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	svc := &fakeService{ready: true, self: self, download: compressed.Bytes()}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	tt := ui.NewTester(a.View, 900, 700)
+	m := model.NewMessage()
+	m.ID = 21
+	m.Peer = alice.Key
+	m.From = alice.Key
+	m.Date = time.Now()
+	m.Media = model.Media{
+		Kind:     model.MediaSticker,
+		MimeType: "application/x-tgsticker",
+		Location: model.MediaLocation{Kind: model.LocationDocument, PhotoID: 21, AccessHash: 1},
+	}
+	a.OnHistory(alice.Key, 0, []*model.Message{m}, true, false)
+	tt.Frame()
+	key := gifKey(m)
+	deadline := time.Now().Add(3 * time.Second)
+	for a.stickerRuntimes[key] == nil && time.Now().Before(deadline) {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	runtime := a.stickerRuntimes[key]
+	if runtime == nil || runtime.native == nil {
+		t.Fatalf("sticker runtime = %+v", runtime)
+	}
+	a.OnLoggedOut()
+	if len(a.stickerRuntimes) != 0 {
+		t.Fatal("sticker runtimes were not closed")
 	}
 }

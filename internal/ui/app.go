@@ -197,6 +197,11 @@ type App struct {
 	gifOrder           []string
 	gifLoading         map[string]bool
 	gifFailed          map[string]bool
+	stickerRev         *ui.Signal[int]
+	stickerRuntimes    map[string]*stickerRuntime
+	stickerOrder       []string
+	stickerLoading     map[string]bool
+	stickerFailed      map[string]bool
 	dialogsLoading     *ui.Signal[bool]
 	connectSlow        *ui.Signal[bool]
 	proxyOpen          *ui.Signal[bool]
@@ -428,6 +433,10 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		gifPlayers:         map[string]*ui.VideoPlayer{},
 		gifLoading:         map[string]bool{},
 		gifFailed:          map[string]bool{},
+		stickerRev:         ui.NewSignal(0),
+		stickerRuntimes:    map[string]*stickerRuntime{},
+		stickerLoading:     map[string]bool{},
+		stickerFailed:      map[string]bool{},
 		dialogsLoading:     ui.NewSignal(true),
 		connectSlow:        ui.NewSignal(false),
 		proxyOpen:          ui.NewSignal(false),
@@ -1679,6 +1688,7 @@ func (a *App) resumeOfflineHistories() {
 
 func (a *App) OnLoggedOut() {
 	a.closeGIFs()
+	a.closeStickers()
 	a.locked.Set(false)
 	a.passcodeEnabled.Set(false)
 	a.lockPass.Set("")

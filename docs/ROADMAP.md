@@ -8,7 +8,6 @@ close the gap with tdesktop in layers, without changing the architecture:
 
 - Passkey login.
 - Full offline cache parity with tdesktop: sticker/trusted-peer sets, search suggestions and file locations (the cache already supports startup with the last account, dialogs, folder tabs, notes and forum topics).
-- TGS animated stickers.
 - PAC/auto-config scripts and MTProto proxies.
 
 ## M3 — communication and platform
