@@ -40,6 +40,7 @@ type Service interface {
 
 	LoadDialogs()
 	LoadFolderDialogs(folderID int)
+	DeleteFolder(folderID int)
 	LoadHistory(peer *model.Peer, offsetID, limit int)
 	LoadHistoryAt(peer *model.Peer, targetID int)
 	SearchMessages(query string, filter model.SearchFilter)

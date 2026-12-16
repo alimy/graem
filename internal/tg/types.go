@@ -53,6 +53,7 @@ type Handler interface {
 	OnDialogs(dialogs []*model.Dialog, peers []*model.Peer)
 	OnFolders(folders []model.Folder)
 	OnFolderDialogs(folderID int, dialogs []*model.Dialog, peers []*model.Peer)
+	OnFolderDeleted(folderID int)
 	OnHistory(peer model.PeerKey, messages []*model.Message, done bool, older bool)
 	OnHistoryFailed(peer model.PeerKey, older bool)
 	OnHistoryAt(peer model.PeerKey, messages []*model.Message, targetID int)

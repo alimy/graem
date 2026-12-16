@@ -58,3 +58,19 @@ func (c *Client) LoadFolderDialogs(folderID int) {
 		c.handler.OnFolderDialogs(folderID, dialogs, peers)
 	}()
 }
+
+func (c *Client) DeleteFolder(folderID int) {
+	if folderID <= 1 || !c.ready.Load() {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		if _, err := c.api.MessagesUpdateDialogFilter(ctx, &tg.MessagesUpdateDialogFilterRequest{ID: folderID}); err != nil {
+			c.log.Zap.Warn("delete folder", zapInt("folder", folderID), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		c.handler.OnFolderDeleted(folderID)
+	}()
+}

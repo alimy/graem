@@ -84,6 +84,7 @@ type fakeService struct {
 	archivedPeer     model.PeerKey
 	archived         bool
 	folderLoads      []int
+	deletedFolder    int
 	proxyMode        string
 	manualScheme     string
 	manualHost       string
@@ -235,6 +236,10 @@ func (f *fakeService) SetArchived(p *model.Peer, archived bool) {
 
 func (f *fakeService) LoadFolderDialogs(folderID int) {
 	f.folderLoads = append(f.folderLoads, folderID)
+}
+
+func (f *fakeService) DeleteFolder(folderID int) {
+	f.deletedFolder = folderID
 }
 
 func (f *fakeService) ForwardMessages(to, from *model.Peer, ids []int) {
@@ -1872,5 +1877,24 @@ func TestJoinRequestListActions(t *testing.T) {
 	tt.Frame()
 	if len(a.joinRequests.Peek()) != 0 {
 		t.Fatalf("join requests = %v", a.joinRequests.Peek())
+	}
+}
+
+func TestDeleteCustomFolder(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	ui.NewTester(a.View, 900, 640)
+	a.OnFolders([]model.Folder{{ID: 2, Title: "Work"}})
+	a.setFolderID(2)
+	a.deleteFolderNow(2)
+	if svc.deletedFolder != 2 {
+		t.Fatalf("deleted folder = %d", svc.deletedFolder)
+	}
+	a.OnFolderDeleted(2)
+	if len(a.folders.Peek()) != 0 || a.customFolder.Peek() != 0 {
+		t.Fatalf("folders = %v current=%d", a.folders.Peek(), a.customFolder.Peek())
 	}
 }

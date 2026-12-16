@@ -333,7 +333,7 @@ func (a *App) folderChip(id int, label string) {
 			width += 14
 		}
 	}
-	ui.Box().Style(
+	el := ui.Box().Style(
 		folderTab,
 		s.Width(width),
 		s.Background(func() s.Color {
@@ -342,7 +342,8 @@ func (a *App) folderChip(id int, label string) {
 			}
 			return s.Transparent
 		}),
-	).Children(func() {
+	)
+	el.Children(func() {
 		ui.Text(label).Style(
 			s.FontSize(12), s.FontWeight(s.Semibold), s.SingleLine(true),
 			s.TextColor(func() s.Color {
@@ -352,5 +353,52 @@ func (a *App) folderChip(id int, label string) {
 				return s.Palette.TextMuted
 			}),
 		)
-	}).OnClick(func() { a.setFolderID(id) })
+	})
+	el.OnClick(func() { a.setFolderID(id) })
+	if id > 1 {
+		el.ContextMenu(func(menu *ui.Menu) {
+			menu.Item(i18n.T("chats.deleteFolder")).Danger().OnClick(func() { a.deleteFolder(id, label) })
+		})
+	}
+}
+
+func (a *App) deleteFolder(id int, label string) {
+	if id <= 1 {
+		return
+	}
+	a.confirmAction(i18n.T("chats.deleteFolder"), i18n.Tf("chats.deleteFolderDetail", label), i18n.T("common.delete"), func() {
+		a.deleteFolderNow(id)
+	})
+}
+
+func (a *App) deleteFolderNow(id int) {
+	if id <= 1 {
+		return
+	}
+	a.service.DeleteFolder(id)
+}
+
+func (a *App) OnFolderDeleted(folderID int) {
+	current := a.folders.Peek()
+	out := make([]model.Folder, 0, len(current))
+	for _, folder := range current {
+		if folder.ID != folderID {
+			out = append(out, folder)
+		}
+	}
+	a.folders.Set(out)
+	dialogs := a.customDialogs.Peek()
+	if _, ok := dialogs[folderID]; ok {
+		updated := make(map[int][]*model.Dialog, len(dialogs))
+		for id, list := range dialogs {
+			if id != folderID {
+				updated[id] = list
+			}
+		}
+		a.customDialogs.Set(updated)
+	}
+	if a.customFolder.Peek() == folderID {
+		a.setFolderID(0)
+	}
+	a.toast(i18n.T("chats.folderDeleted"))
 }
