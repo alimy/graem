@@ -41,6 +41,11 @@ func (a *App) openAudio(m *model.Message) {
 		if a.ctx == nil {
 			return
 		}
+		if err == nil && len(data) > 0 {
+			if wav, transcodeErr := transcodeOggOpus(data); transcodeErr == nil {
+				data = wav
+			}
+		}
 		a.ctx.Post(func() {
 			if !a.audioOpen.Peek() || a.audioMsg.Peek() != m {
 				return
