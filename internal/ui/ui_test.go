@@ -47,6 +47,8 @@ type fakeService struct {
 	historyAt          []searchTarget
 	searches           []string
 	searchFilters      []model.SearchFilter
+	searchOptions      []model.SearchOptions
+	chatSearchOptions  []model.SearchOptions
 	searchesMore       []string
 	chatSearches       []chatSearch
 	chatSearchesMore   []chatSearch
@@ -132,25 +134,35 @@ func (f *fakeService) LoadHistoryAt(p *model.Peer, targetID int) {
 	}
 }
 
-func (f *fakeService) SearchMessages(query string, filter model.SearchFilter) {
+func (f *fakeService) SearchMessages(query string, opts model.SearchOptions) {
 	f.searches = append(f.searches, query)
-	f.searchFilters = append(f.searchFilters, filter)
+	f.searchFilters = append(f.searchFilters, opts.Filter)
+	f.searchOptions = append(f.searchOptions, opts)
 }
 
-func (f *fakeService) SearchMessagesMore(query string, _ model.SearchFilter) {
+func (f *fakeService) SearchMessagesMore(query string, _ model.SearchOptions) {
 	f.searchesMore = append(f.searchesMore, query)
 }
 
-func (f *fakeService) SearchChat(p *model.Peer, query string, _ model.SearchFilter) {
+func (f *fakeService) SearchChat(p *model.Peer, query string, opts model.SearchOptions) {
 	if p != nil {
 		f.chatSearches = append(f.chatSearches, chatSearch{peer: p.Key, query: query})
+		f.chatSearchOptions = append(f.chatSearchOptions, opts)
 	}
 }
 
-func (f *fakeService) SearchChatMore(p *model.Peer, query string, _ model.SearchFilter) {
+func (f *fakeService) SearchChatMore(p *model.Peer, query string, _ model.SearchOptions) {
 	if p != nil {
 		f.chatSearchesMore = append(f.chatSearchesMore, chatSearch{peer: p.Key, query: query})
 	}
+}
+
+func searchOptionsAll() model.SearchOptions {
+	return model.SearchOptions{Filter: model.SearchFilterAll, FolderID: -1}
+}
+
+func searchOptionsPhotos() model.SearchOptions {
+	return model.SearchOptions{Filter: model.SearchFilterPhotos, FolderID: -1}
 }
 
 func (f *fakeService) SendText(_ *model.Peer, text string, _ int) int64 {
@@ -876,7 +888,7 @@ func TestGlobalSearchOpensResultAtMessage(t *testing.T) {
 	m.From = alice.Key
 	m.Date = time.Now()
 	m.Text = "hello search result"
-	a.OnSearchResults("hello", model.SearchFilterAll, []*model.Message{m}, true, false)
+	a.OnSearchResults("hello", searchOptionsAll(), []*model.Message{m}, true, false)
 	tt.Frame()
 	if !tt.HasText("hello search result") || !tt.HasText("Alice") {
 		t.Fatalf("search results missing: %v", tt.Texts())
@@ -940,7 +952,7 @@ func TestChatSearchScopesToSelectedChat(t *testing.T) {
 	m.From = alice.Key
 	m.Date = time.Now()
 	m.Text = "hello from this chat"
-	a.OnChatSearchResults(alice.Key, "hello", model.SearchFilterAll, []*model.Message{m}, true, false)
+	a.OnChatSearchResults(alice.Key, "hello", searchOptionsAll(), []*model.Message{m}, true, false)
 	tt.Frame()
 	if !tt.HasText("hello from this chat") {
 		t.Fatalf("chat result missing: %v", tt.Texts())
@@ -951,7 +963,7 @@ func TestChatSearchScopesToSelectedChat(t *testing.T) {
 	other.From = alice.Key
 	other.Date = time.Now()
 	other.Text = "stale global result"
-	a.OnSearchResults("hello", model.SearchFilterAll, []*model.Message{other}, true, false)
+	a.OnSearchResults("hello", searchOptionsAll(), []*model.Message{other}, true, false)
 	tt.Frame()
 	if tt.HasText("stale global result") {
 		t.Fatal("global response replaced chat-scoped results")
@@ -1116,7 +1128,7 @@ func TestGlobalSearchLoadMore(t *testing.T) {
 	a.searchQuery.Set("hello")
 	a.openGlobalSearch()
 	tt.Advance(400 * time.Millisecond)
-	a.OnSearchResults("hello", model.SearchFilterAll, []*model.Message{m1}, false, false)
+	a.OnSearchResults("hello", searchOptionsAll(), []*model.Message{m1}, false, false)
 	tt.Frame()
 	if !tt.HasText("Load more results") {
 		t.Fatalf("load more missing: %v", tt.Texts())
@@ -1126,7 +1138,7 @@ func TestGlobalSearchLoadMore(t *testing.T) {
 	if len(svc.searchesMore) != 1 || svc.searchesMore[0] != "hello" {
 		t.Fatalf("search more = %v", svc.searchesMore)
 	}
-	a.OnSearchResults("hello", model.SearchFilterAll, []*model.Message{m2}, true, true)
+	a.OnSearchResults("hello", searchOptionsAll(), []*model.Message{m2}, true, true)
 	tt.Frame()
 	if !tt.HasText("first page result") || !tt.HasText("second page result") {
 		t.Fatalf("paged results missing: %v", tt.Texts())
@@ -1161,7 +1173,7 @@ func TestChatSearchLoadMore(t *testing.T) {
 	m.From = alice.Key
 	m.Date = time.Now()
 	m.Text = "chat page one"
-	a.OnChatSearchResults(alice.Key, "hello", model.SearchFilterAll, []*model.Message{m}, false, false)
+	a.OnChatSearchResults(alice.Key, "hello", searchOptionsAll(), []*model.Message{m}, false, false)
 	tt.Frame()
 	if !tt.HasText("Load more results") {
 		t.Fatalf("chat load more missing: %v", tt.Texts())
@@ -1291,12 +1303,12 @@ func TestSearchFilterSwitchesRequest(t *testing.T) {
 	photo.From = alice.Key
 	photo.Date = time.Now()
 	photo.Media = model.Media{Kind: model.MediaPhoto, Width: 100, Height: 100}
-	a.OnSearchResults("hello", model.SearchFilterAll, []*model.Message{photo}, true, false)
+	a.OnSearchResults("hello", searchOptionsAll(), []*model.Message{photo}, true, false)
 	tt.Frame()
 	if len(a.searchResults.Peek()) != 0 {
 		t.Fatal("stale all-filter response was applied to the photo filter")
 	}
-	a.OnSearchResults("hello", model.SearchFilterPhotos, []*model.Message{photo}, true, false)
+	a.OnSearchResults("hello", searchOptionsPhotos(), []*model.Message{photo}, true, false)
 	tt.Frame()
 	if len(a.searchResults.Peek()) != 1 {
 		t.Fatalf("photo results = %v", a.searchResults.Peek())
@@ -2257,5 +2269,162 @@ func assertFolderOrder(t *testing.T, a *App, want []int) {
 		if folders[i].ID != id {
 			t.Fatalf("folders = %+v, want %v", folders, want)
 		}
+	}
+}
+
+func TestSearchDateAndFolderFilters(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.Self = self
+	a.OnReady(self)
+	tt := ui.NewTester(a.View, 900, 640)
+	a.openGlobalSearch()
+	a.OnFolders([]model.Folder{{ID: 3, Title: "Work"}})
+	a.searchQuery.Set("hello")
+	tt.Frame()
+	if !tt.HasText("Date: Any time") || !tt.HasText("Folder: All chats") {
+		t.Fatalf("search filters missing: %v", tt.Texts())
+	}
+	if err := tt.Click("Date: Any time"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("Last week"); err != nil {
+		t.Fatal(err)
+	}
+	if a.searchDate.Peek() != "week" {
+		t.Fatalf("date filter = %q", a.searchDate.Peek())
+	}
+	if len(svc.searchOptions) != 1 {
+		t.Fatalf("date search calls = %d", len(svc.searchOptions))
+	}
+	first := svc.searchOptions[0]
+	if first.Filter != model.SearchFilterAll || first.FolderID != -1 || first.MinDate.IsZero() {
+		t.Fatalf("date options = %+v", first)
+	}
+	if first.MinDate.After(time.Now().Add(-6 * 24 * time.Hour)) {
+		t.Fatalf("week filter starts too late: %v", first.MinDate)
+	}
+	stale := model.NewMessage()
+	stale.ID = 1
+	stale.Peer = model.UserKey(8)
+	stale.Date = time.Now()
+	a.OnSearchResults("hello", searchOptionsAll(), []*model.Message{stale}, true, false)
+	if len(a.searchResults.Peek()) != 0 {
+		t.Fatal("stale date response was applied")
+	}
+	a.OnSearchResults("hello", a.searchOptions(), []*model.Message{stale}, true, false)
+	if len(a.searchResults.Peek()) != 1 {
+		t.Fatal("current date response was dropped")
+	}
+	if err := tt.Click("Folder: All chats"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("Work"); err != nil {
+		t.Fatal(err)
+	}
+	if a.searchFolder.Peek() != 3 {
+		t.Fatalf("folder filter = %d", a.searchFolder.Peek())
+	}
+	if len(svc.searchOptions) != 2 {
+		t.Fatalf("folder search calls = %d", len(svc.searchOptions))
+	}
+	second := svc.searchOptions[1]
+	if second.FolderID != 3 || second.MinDate.IsZero() {
+		t.Fatalf("folder options = %+v", second)
+	}
+	a.setSearchDate("any")
+	last := svc.searchOptions[len(svc.searchOptions)-1]
+	if !last.MinDate.IsZero() {
+		t.Fatalf("any-time filter = %v", last.MinDate)
+	}
+}
+
+func TestChatSearchSenderFilter(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	channel := &model.Peer{Key: model.ChannelKey(42), Kind: model.PeerChannel, ID: 42, Title: "Channel", IsChannel: true}
+	bob := &model.Peer{Key: model.UserKey(9), Kind: model.PeerUser, ID: 9, Title: "Bob", Username: "bob"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(channel)
+	a.reg.UpsertPeer(bob)
+	a.reg.Self = self
+	a.OnReady(self)
+	tt := ui.NewTester(a.View, 900, 640)
+	a.searchPeer = channel.Key
+	a.searchScope.Set("chat")
+	a.searchQuery.Set("hello")
+	a.resetSearchFilters()
+	a.openSearchDialog()
+	tt.Frame()
+	if !tt.HasText("From: Anyone") {
+		t.Fatalf("sender filter missing: %v", tt.Texts())
+	}
+	if err := tt.Click("From: Anyone"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !a.searchFromOpen.Peek() {
+		t.Fatal("sender picker did not open")
+	}
+	if len(svc.memberLoads) != 1 || svc.memberLoads[0] != channel.Key {
+		t.Fatalf("member loads = %v", svc.memberLoads)
+	}
+	a.OnMembers(channel.Key, []*model.Peer{bob}, 1, false)
+	tt.Frame()
+	if len(a.searchFromList.Peek()) != 1 || a.searchFromLoading.Peek() {
+		t.Fatalf("picker members = %v loading=%v", a.searchFromList.Peek(), a.searchFromLoading.Peek())
+	}
+	if !tt.HasText("Search from") || !tt.HasText("Anyone") || !tt.HasText("Bob") {
+		t.Fatalf("picker texts = %v", tt.Texts())
+	}
+	a.selectSearchFrom(bob)
+	if a.searchFrom.Peek() != string(bob.Key) || a.searchFromOpen.Peek() {
+		t.Fatalf("sender = %q open=%v", a.searchFrom.Peek(), a.searchFromOpen.Peek())
+	}
+	if len(svc.chatSearchOptions) == 0 {
+		t.Fatal("chat search was not sent")
+	}
+	opts := svc.chatSearchOptions[len(svc.chatSearchOptions)-1]
+	if opts.From != bob.Key || opts.Filter != model.SearchFilterAll {
+		t.Fatalf("chat search options = %+v", opts)
+	}
+	a.clearSearchFrom()
+	opts = svc.chatSearchOptions[len(svc.chatSearchOptions)-1]
+	if a.searchFrom.Peek() != "" || opts.From != "" {
+		t.Fatalf("cleared sender = %q %q", a.searchFrom.Peek(), opts.From)
+	}
+}
+
+func TestChatSearchSenderPickerForUser(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.OnReady(self)
+	ui.NewTester(a.View, 900, 640)
+	a.searchPeer = alice.Key
+	a.searchScope.Set("chat")
+	a.openSearchFromPicker()
+	if len(svc.memberLoads) != 0 {
+		t.Fatalf("private chat loaded channel members: %v", svc.memberLoads)
+	}
+	members := a.searchFromList.Peek()
+	if len(members) != 2 || members[0] != self || members[1] != alice || a.searchFromLoading.Peek() {
+		t.Fatalf("private chat senders = %v loading=%v", members, a.searchFromLoading.Peek())
 	}
 }

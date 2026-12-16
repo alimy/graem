@@ -220,8 +220,12 @@ Views are written once and follow signals.
 - Search is a `ui.Dialog` with a debounced `TextInput`; results bind to a
   signal list and show the peer/sender, time and one-line preview. A scope
   switch selects global (`messages.searchGlobal`) or the current chat
-  (`messages.search`). Selecting a result closes the dialog and opens the chat
-  at that message.
+  (`messages.search`). Both scopes share a media-type filter and date presets
+  (`min_date`); the current chat adds a sender picker (`from_id`, members from
+  `channels.getParticipants` or the two sides of a private chat), and global
+  search adds a folder filter (`folder_id`). The options travel with the paging
+  state, so a changed filter drops stale pages. Selecting a result closes the
+  dialog and opens the chat at that message.
 - Voice/audio messages open a small `ui.Dialog` with a play/pause button, seek
   slider and timestamps; downloaded bytes go through `mygo/audio` decoders
   (MP3, Vorbis, FLAC, AAC, AIFF, MP4) and the player is closed with the dialog.

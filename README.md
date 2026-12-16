@@ -28,8 +28,9 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   dialog pinning.
 - Global and in-chat message search through `messages.searchGlobal` and
   `messages.search`, with a scope switch, All/Photos/Videos/Files/Links filters,
-  debounced input, paged results, chat/sender/date previews and
-  jump-to-message context loading.
+  date presets in both scopes, a sender picker in chat search and a folder
+  filter in global search, debounced input, paged results, chat/sender/date
+  previews and jump-to-message context loading.
 - SQLite cache for peers, contacts, dialogs, messages, entities, media and
   drafts, so the chat list and opened chats survive a restart. With a stored
   session it also starts straight from the cache while the network reconnects.
@@ -185,8 +186,10 @@ goroutines and posts results back with `Window.Update`. See
   are not implemented yet.
 - Admin promotion/demotion exposes common rights and a rank; anonymous admins,
   granular per-right editing and basic-group admin tools are simplified.
-- Search supports paging and media-type filters with query highlighting, but
-  not sender/date/folder filters yet.
+- Search filters cover media type, sender (in-chat), date presets and folders
+  (global). Custom date ranges and sender filters in global search are not
+  implemented; the sender picker lists the two sides of a private chat or recent
+  channel members, not basic-group members.
 - Multi-select covers batch forwarding, copying and deleting; Saved Messages is
   available from the forward picker. Scheduled text messages can be listed, sent
   now, cancelled or rescheduled; scheduled media editing is not implemented.

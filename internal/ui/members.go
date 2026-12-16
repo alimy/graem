@@ -48,6 +48,10 @@ func (a *App) closeMembers() {
 }
 
 func (a *App) OnMembers(peer model.PeerKey, members []*model.Peer, count int, canManage bool) {
+	if peer == a.searchFromPeer {
+		a.searchFromList.Set(members)
+		a.searchFromLoading.Set(false)
+	}
 	if peer != a.membersPeer {
 		return
 	}

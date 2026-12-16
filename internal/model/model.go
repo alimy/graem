@@ -20,6 +20,14 @@ const (
 	SearchFilterLinks  SearchFilter = "links"
 )
 
+type SearchOptions struct {
+	Filter   SearchFilter
+	From     PeerKey
+	MinDate  time.Time
+	MaxDate  time.Time
+	FolderID int
+}
+
 type JoinRequest struct {
 	User  *Peer
 	About string

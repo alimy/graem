@@ -15,7 +15,7 @@ const searchLimit = 50
 
 type searchState struct {
 	query      string
-	filter     model.SearchFilter
+	opts       model.SearchOptions
 	peer       model.PeerKey
 	seq        int
 	nextRate   int
@@ -24,44 +24,44 @@ type searchState struct {
 	valid      bool
 }
 
-func (c *Client) SearchMessages(query string, filter model.SearchFilter) {
-	c.startGlobalSearch(query, filter, false)
+func (c *Client) SearchMessages(query string, opts model.SearchOptions) {
+	c.startGlobalSearch(query, opts, false)
 }
 
-func (c *Client) SearchMessagesMore(query string, filter model.SearchFilter) {
-	c.startGlobalSearch(query, filter, true)
+func (c *Client) SearchMessagesMore(query string, opts model.SearchOptions) {
+	c.startGlobalSearch(query, opts, true)
 }
 
-func (c *Client) startGlobalSearch(query string, filter model.SearchFilter, more bool) {
+func (c *Client) startGlobalSearch(query string, opts model.SearchOptions, more bool) {
 	query = strings.TrimSpace(query)
-	filter = normalizeSearchFilter(filter)
+	opts = normalizeSearchOptions(opts)
 	if query == "" {
 		return
 	}
 	if !c.ready.Load() {
-		c.handler.OnSearchFailed(query, filter, errString("not connected"), more)
+		c.handler.OnSearchFailed(query, opts, errString("not connected"), more)
 		return
 	}
 	if !more {
 		c.searchMu.Lock()
-		c.globalSearch = searchState{query: query, filter: filter, seq: c.globalSearch.seq + 1}
+		c.globalSearch = searchState{query: query, opts: opts, seq: c.globalSearch.seq + 1}
 		c.searchMu.Unlock()
 	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		c.searchMessages(ctx, query, filter, more)
+		c.searchMessages(ctx, query, opts, more)
 	}()
 }
 
-func (c *Client) searchMessages(ctx context.Context, query string, filter model.SearchFilter, more bool) {
-	state := searchState{query: query, filter: filter}
+func (c *Client) searchMessages(ctx context.Context, query string, opts model.SearchOptions, more bool) {
+	state := searchState{query: query, opts: opts}
 	if more {
 		c.searchMu.Lock()
 		state = c.globalSearch
 		c.searchMu.Unlock()
-		if !state.valid || state.query != query || state.filter != filter {
-			c.handler.OnSearchResults(query, filter, nil, true, true)
+		if !state.valid || state.query != query || state.opts != opts {
+			c.handler.OnSearchResults(query, opts, nil, true, true)
 			return
 		}
 	} else {
@@ -71,8 +71,12 @@ func (c *Client) searchMessages(ctx context.Context, query string, filter model.
 	}
 	req := &tg.MessagesSearchGlobalRequest{
 		Q:      query,
-		Filter: messageFilter(filter),
+		Filter: messageFilter(opts.Filter),
 		Limit:  searchLimit,
+	}
+	setSearchDates(&req.MinDate, &req.MaxDate, opts)
+	if opts.FolderID >= 0 {
+		req.SetFolderID(opts.FolderID)
 	}
 	if more {
 		req.OffsetRate = state.nextRate
@@ -84,13 +88,13 @@ func (c *Client) searchMessages(ctx context.Context, query string, filter model.
 	res, err := c.api.MessagesSearchGlobal(ctx, req)
 	if err != nil {
 		c.log.Zap.Warn("search messages", zapString("query", query), zapErr(err))
-		c.handler.OnSearchFailed(query, filter, err, more)
+		c.handler.OnSearchFailed(query, opts, err, more)
 		return
 	}
 
 	msgs, next, count := c.parseSearchMessages(res, nil)
 	next.query = query
-	next.filter = filter
+	next.opts = opts
 	next.seq = state.seq
 	c.searchMu.Lock()
 	current := c.globalSearch.seq == state.seq
@@ -102,47 +106,47 @@ func (c *Client) searchMessages(ctx context.Context, query string, filter model.
 		return
 	}
 	done := count < searchLimit || !next.valid
-	c.handler.OnSearchResults(query, filter, msgs, done, more)
+	c.handler.OnSearchResults(query, opts, msgs, done, more)
 }
 
-func (c *Client) SearchChat(peer *model.Peer, query string, filter model.SearchFilter) {
-	c.startChatSearch(peer, query, filter, false)
+func (c *Client) SearchChat(peer *model.Peer, query string, opts model.SearchOptions) {
+	c.startChatSearch(peer, query, opts, false)
 }
 
-func (c *Client) SearchChatMore(peer *model.Peer, query string, filter model.SearchFilter) {
-	c.startChatSearch(peer, query, filter, true)
+func (c *Client) SearchChatMore(peer *model.Peer, query string, opts model.SearchOptions) {
+	c.startChatSearch(peer, query, opts, true)
 }
 
-func (c *Client) startChatSearch(peer *model.Peer, query string, filter model.SearchFilter, more bool) {
+func (c *Client) startChatSearch(peer *model.Peer, query string, opts model.SearchOptions, more bool) {
 	query = strings.TrimSpace(query)
-	filter = normalizeSearchFilter(filter)
+	opts = normalizeSearchOptions(opts)
 	if query == "" || peer == nil {
 		return
 	}
 	if !c.ready.Load() {
-		c.handler.OnChatSearchFailed(peer.Key, query, filter, errString("not connected"), more)
+		c.handler.OnChatSearchFailed(peer.Key, query, opts, errString("not connected"), more)
 		return
 	}
 	if !more {
 		c.searchMu.Lock()
-		c.chatSearch = searchState{query: query, filter: filter, peer: peer.Key, seq: c.chatSearch.seq + 1}
+		c.chatSearch = searchState{query: query, opts: opts, peer: peer.Key, seq: c.chatSearch.seq + 1}
 		c.searchMu.Unlock()
 	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		c.searchChat(ctx, peer, query, filter, more)
+		c.searchChat(ctx, peer, query, opts, more)
 	}()
 }
 
-func (c *Client) searchChat(ctx context.Context, peer *model.Peer, query string, filter model.SearchFilter, more bool) {
-	state := searchState{query: query, filter: filter, peer: peer.Key}
+func (c *Client) searchChat(ctx context.Context, peer *model.Peer, query string, opts model.SearchOptions, more bool) {
+	state := searchState{query: query, opts: opts, peer: peer.Key}
 	if more {
 		c.searchMu.Lock()
 		state = c.chatSearch
 		c.searchMu.Unlock()
-		if !state.valid || state.query != query || state.filter != filter || state.peer != peer.Key {
-			c.handler.OnChatSearchResults(peer.Key, query, filter, nil, true, true)
+		if !state.valid || state.query != query || state.opts != opts || state.peer != peer.Key {
+			c.handler.OnChatSearchResults(peer.Key, query, opts, nil, true, true)
 			return
 		}
 	} else {
@@ -152,14 +156,28 @@ func (c *Client) searchChat(ctx context.Context, peer *model.Peer, query string,
 	}
 	input, err := inputPeer(peer)
 	if err != nil {
-		c.handler.OnChatSearchFailed(peer.Key, query, filter, err, more)
+		c.handler.OnChatSearchFailed(peer.Key, query, opts, err, more)
 		return
 	}
 	req := &tg.MessagesSearchRequest{
 		Peer:   input,
 		Q:      query,
-		Filter: messageFilter(filter),
+		Filter: messageFilter(opts.Filter),
 		Limit:  searchLimit,
+	}
+	setSearchDates(&req.MinDate, &req.MaxDate, opts)
+	if opts.From != "" {
+		from := c.cachedPeer(opts.From)
+		if from == nil {
+			c.handler.OnChatSearchFailed(peer.Key, query, opts, errString("sender is not available"), more)
+			return
+		}
+		fromInput, inputErr := inputPeer(from)
+		if inputErr != nil {
+			c.handler.OnChatSearchFailed(peer.Key, query, opts, inputErr, more)
+			return
+		}
+		req.SetFromID(fromInput)
 	}
 	if more {
 		req.OffsetID = state.offsetID
@@ -167,12 +185,12 @@ func (c *Client) searchChat(ctx context.Context, peer *model.Peer, query string,
 	res, err := c.api.MessagesSearch(ctx, req)
 	if err != nil {
 		c.log.Zap.Warn("search chat", zapString("peer", string(peer.Key)), zapString("query", query), zapErr(err))
-		c.handler.OnChatSearchFailed(peer.Key, query, filter, err, more)
+		c.handler.OnChatSearchFailed(peer.Key, query, opts, err, more)
 		return
 	}
 	msgs, next, count := c.parseSearchMessages(res, peer)
 	next.query = query
-	next.filter = filter
+	next.opts = opts
 	next.peer = peer.Key
 	next.seq = state.seq
 	c.searchMu.Lock()
@@ -185,7 +203,24 @@ func (c *Client) searchChat(ctx context.Context, peer *model.Peer, query string,
 		return
 	}
 	done := count < searchLimit || !next.valid
-	c.handler.OnChatSearchResults(peer.Key, query, filter, msgs, done, more)
+	c.handler.OnChatSearchResults(peer.Key, query, opts, msgs, done, more)
+}
+
+func setSearchDates(minDate, maxDate *int, opts model.SearchOptions) {
+	if !opts.MinDate.IsZero() {
+		*minDate = int(opts.MinDate.Unix())
+	}
+	if !opts.MaxDate.IsZero() {
+		*maxDate = int(opts.MaxDate.Unix())
+	}
+}
+
+func normalizeSearchOptions(opts model.SearchOptions) model.SearchOptions {
+	opts.Filter = normalizeSearchFilter(opts.Filter)
+	if opts.FolderID < -1 {
+		opts.FolderID = -1
+	}
+	return opts
 }
 
 func normalizeSearchFilter(filter model.SearchFilter) model.SearchFilter {

@@ -47,10 +47,10 @@ type Service interface {
 	SetFolderColor(folderID, color int)
 	LoadHistory(peer *model.Peer, offsetID, limit int)
 	LoadHistoryAt(peer *model.Peer, targetID int)
-	SearchMessages(query string, filter model.SearchFilter)
-	SearchMessagesMore(query string, filter model.SearchFilter)
-	SearchChat(peer *model.Peer, query string, filter model.SearchFilter)
-	SearchChatMore(peer *model.Peer, query string, filter model.SearchFilter)
+	SearchMessages(query string, opts model.SearchOptions)
+	SearchMessagesMore(query string, opts model.SearchOptions)
+	SearchChat(peer *model.Peer, query string, opts model.SearchOptions)
+	SearchChatMore(peer *model.Peer, query string, opts model.SearchOptions)
 	SendText(peer *model.Peer, text string, replyTo int) int64
 	SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo int) int64
 	RescheduleText(peer *model.Peer, oldID int, text string, when time.Time, replyTo int) int64
@@ -190,6 +190,14 @@ type App struct {
 	searchOpen        *ui.Signal[bool]
 	searchScope       *ui.Signal[string]
 	searchFilter      *ui.Signal[model.SearchFilter]
+	searchFrom        *ui.Signal[string]
+	searchDate        *ui.Signal[string]
+	searchSince       *ui.Signal[time.Time]
+	searchFolder      *ui.Signal[int]
+	searchFromOpen    *ui.Signal[bool]
+	searchFromQuery   *ui.Signal[string]
+	searchFromList    *ui.Signal[[]*model.Peer]
+	searchFromLoading *ui.Signal[bool]
 	searchQuery       *ui.Signal[string]
 	searchResults     *ui.Signal[[]*model.Message]
 	searchLoading     *ui.Signal[bool]
@@ -262,6 +270,9 @@ type App struct {
 
 	searchEl           ui.Element
 	searchDialogEl     ui.Element
+	searchFromEl       ui.Element
+	searchFromPeer     model.PeerKey
+	searchFromSeq      int
 	forwardEl          ui.Element
 	scheduleEl         ui.Element
 	profileEl          ui.Element
@@ -372,6 +383,14 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		searchOpen:        ui.NewSignal(false),
 		searchScope:       ui.NewSignal("global"),
 		searchFilter:      ui.NewSignal(model.SearchFilterAll),
+		searchFrom:        ui.NewSignal(""),
+		searchDate:        ui.NewSignal("any"),
+		searchSince:       ui.NewSignal(time.Time{}),
+		searchFolder:      ui.NewSignal(-1),
+		searchFromOpen:    ui.NewSignal(false),
+		searchFromQuery:   ui.NewSignal(""),
+		searchFromList:    ui.NewSignalFunc[[]*model.Peer](nil, nil),
+		searchFromLoading: ui.NewSignal(false),
 		searchQuery:       ui.NewSignal(""),
 		searchResults:     ui.NewSignalFunc[[]*model.Message](nil, nil),
 		searchLoading:     ui.NewSignal(false),
@@ -483,6 +502,7 @@ func (a *App) View() {
 	a.videoViewer()
 	a.audioViewer()
 	a.searchDialog()
+	a.searchFromDialog()
 	a.forwardDialog()
 	a.scheduleDialog()
 	a.scheduledDialog()
