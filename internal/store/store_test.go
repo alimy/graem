@@ -60,6 +60,11 @@ func TestPeersDialogsDraftsAndContacts(t *testing.T) {
 		{ID: 3, Title: "Friends", Emoticon: "👥", Color: 2, HasColor: true},
 		{ID: 2, Title: "Work"},
 	})
+	s.SaveContactNote(alice.Key, "met at the conference")
+	s.SaveTopics(alice.Key, []model.Topic{
+		{ID: 5, Title: "News", IconColor: 0x6fb9f0, Unread: 2, TopMessage: 40},
+		{ID: 7, Title: "Support", Closed: true, Pinned: true},
+	})
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := s.Flush(ctx); err != nil {
@@ -76,13 +81,17 @@ func TestPeersDialogsDraftsAndContacts(t *testing.T) {
 		snapshot.Folders[0].Title != "Friends" || !snapshot.Folders[0].HasColor || snapshot.Folders[0].Color != 2 {
 		t.Fatalf("folders = %+v", snapshot.Folders)
 	}
+	topics, ok := s.LoadTopics(alice.Key)
+	if !ok || len(topics) != 2 || topics[0].ID != 5 || topics[0].Unread != 2 || !topics[1].Closed || !topics[1].Pinned {
+		t.Fatalf("topics = %+v ok=%v", topics, ok)
+	}
 	var got *model.Peer
 	for _, p := range snapshot.Peers {
 		if p.ID == 2 {
 			got = p
 		}
 	}
-	if got == nil || !got.IsContact || !got.MutualContact || got.Phone != "123" {
+	if got == nil || !got.IsContact || !got.MutualContact || got.Phone != "123" || got.Note != "met at the conference" {
 		t.Fatalf("contact peer = %+v", got)
 	}
 	if len(got.Usernames) != 2 {

@@ -35,9 +35,9 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   date presets in both scopes, a sender picker in chat search and a folder
   filter in global search, debounced input, paged results, chat/sender/date
   previews and jump-to-message context loading.
-- Encrypted SQLite cache for peers, contacts, dialogs, folders, messages,
-  entities, media and drafts, so the chat list and opened chats survive a
-  restart. With a stored
+- Encrypted SQLite cache for peers, contacts, contact notes, dialogs, folders,
+  forum topics, messages, entities, media and drafts, so the chat list and
+  opened chats survive a restart. With a stored
   session it also starts straight from the cache while the network reconnects.
   The schema mirrors tdesktop's data model (see
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).

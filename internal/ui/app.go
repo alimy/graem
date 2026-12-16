@@ -111,6 +111,9 @@ type Store interface {
 	PersistPeers(peers []*model.Peer)
 	PersistContacts(peers []*model.Peer, replace bool)
 	PersistFolders(folders []model.Folder)
+	PersistNote(peer model.PeerKey, note string)
+	PersistTopics(peer model.PeerKey, topics []model.Topic)
+	CachedTopics(peer model.PeerKey) ([]model.Topic, bool)
 	PersistDialogs(dialogs []*model.Dialog)
 	PersistDialog(dialog *model.Dialog)
 	PersistDraft(peer model.PeerKey, text string, entities []model.Entity, replyTo int)
@@ -762,6 +765,11 @@ func (a *App) openChat(key model.PeerKey) {
 		}
 		a.prepareForumTopic(peer, topicID)
 		a.topics.Set(nil)
+		if a.hooks.Store != nil {
+			if cached, ok := a.hooks.Store.CachedTopics(peer.Key); ok {
+				a.topics.Set(cached)
+			}
+		}
 		a.topicsLoading.Set(true)
 		a.service.LoadTopics(peer)
 	} else {
@@ -780,7 +788,7 @@ func (a *App) openChat(key model.PeerKey) {
 		a.startHistoryAt(peer, jumpID)
 	} else if h != nil && !h.Loading && !h.Primed {
 		a.jumpContext = ""
-		if !peer.IsForum && a.hooks.Store != nil && len(h.Messages) == 0 {
+		if (!peer.IsForum || a.activeTopic.Peek() == 1) && a.hooks.Store != nil && len(h.Messages) == 0 {
 			if cached, ok := a.hooks.Store.CachedMessages(key, 100); ok && len(cached) > 0 {
 				h.Messages = cached
 				if d := a.reg.Dialog(key); d != nil {
@@ -1069,9 +1077,19 @@ func (a *App) pinMessage(m *model.Message) {
 	if h := a.reg.Histories[m.Peer]; h != nil {
 		h.Rebuild()
 	}
-	if a.hooks.Store != nil {
+	if a.hooks.Store != nil && a.cacheableMessage(m) {
 		a.hooks.Store.PersistMessages(m.Peer, []*model.Message{m})
 	}
+}
+
+func (a *App) cacheableMessage(m *model.Message) bool {
+	if m == nil {
+		return false
+	}
+	if p := a.reg.Peer(m.Peer); p != nil && p.IsForum {
+		return m.TopicID <= 1
+	}
+	return true
 }
 
 func (a *App) attach() {
@@ -1968,7 +1986,7 @@ func (a *App) OnHistory(peer model.PeerKey, topicID int, messages []*model.Messa
 		h.ReadInboxMaxID = d.ReadInboxMaxID
 	}
 	h.Rebuild()
-	if a.hooks.Store != nil && topicID == 0 {
+	if a.hooks.Store != nil && topicID <= 1 {
 		a.hooks.Store.PersistMessages(peer, messages)
 	}
 	if d := a.reg.Dialog(peer); d != nil {
@@ -2049,7 +2067,7 @@ func (a *App) OnHistoryAt(peer model.PeerKey, topicID int, messages []*model.Mes
 		h.ReadInboxMaxID = d.ReadInboxMaxID
 	}
 	h.Rebuild()
-	if a.hooks.Store != nil && topicID == 0 {
+	if a.hooks.Store != nil && topicID <= 1 {
 		a.hooks.Store.PersistMessages(peer, messages)
 	}
 	if d := a.reg.Dialog(peer); d != nil {
@@ -2117,7 +2135,7 @@ func (a *App) OnNewMessage(m *model.Message) {
 		if from := a.reg.Peer(m.From); from != nil {
 			a.hooks.Store.PersistPeers([]*model.Peer{from})
 		}
-		if inTopic {
+		if inTopic && a.cacheableMessage(m) {
 			a.hooks.Store.PersistMessages(m.Peer, []*model.Message{m})
 		}
 		if d := a.reg.Dialog(m.Peer); d != nil {
@@ -2179,7 +2197,9 @@ func (a *App) OnEditMessage(m *model.Message) {
 	}
 	h.Rebuild()
 	if a.hooks.Store != nil {
-		a.hooks.Store.PersistMessages(m.Peer, []*model.Message{existing})
+		if a.cacheableMessage(existing) {
+			a.hooks.Store.PersistMessages(m.Peer, []*model.Message{existing})
+		}
 		if d := a.reg.Dialog(m.Peer); d != nil {
 			a.hooks.Store.PersistDialog(d)
 		}
@@ -2269,7 +2289,9 @@ func (a *App) OnPinnedMessages(peer model.PeerKey, ids []int, pinned bool) {
 					pinnedMessages = append(pinnedMessages, m)
 				}
 			}
-			a.hooks.Store.PersistMessages(peer, pinnedMessages)
+			if h.TopicID <= 1 {
+				a.hooks.Store.PersistMessages(peer, pinnedMessages)
+			}
 		}
 	}
 }
@@ -2315,7 +2337,7 @@ func (a *App) OnMessageID(randomID int64, id int) {
 				d.Touch()
 				a.saveDialog(d)
 			}
-			if a.hooks.Store != nil {
+			if a.hooks.Store != nil && a.cacheableMessage(m) {
 				a.hooks.Store.PersistMessages(h.Peer.Key, []*model.Message{m})
 			}
 			a.reg.SortDialogs()

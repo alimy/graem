@@ -57,7 +57,7 @@ func loadFolders(ctx context.Context, db *sql.DB) ([]model.Folder, error) {
 func loadPeers(ctx context.Context, db *sql.DB) ([]*model.Peer, error) {
 	rows, err := db.QueryContext(ctx, `
 SELECT peer_kind, peer_id, access_hash, title, first_name, last_name, username,
-       phone, about, lang_code, invite_link, date, version, members, last_seen,
+       phone, about, note, lang_code, invite_link, date, version, members, last_seen,
        photo_id, photo_dc_id, photo_stripped, photo_has_video, online,
        is_self, is_contact, mutual_contact, is_bot, is_verified, is_deleted,
        is_group, is_channel, is_forum, is_support, is_premium, is_scam, is_fake
@@ -74,7 +74,7 @@ FROM peers`)
 			kind, lastSeen, photoDCID, date, version, members int
 			id, accessHash, photoID                           int64
 			title, first, last, username, phone, about        string
-			langCode, inviteLink                              string
+			note, langCode, inviteLink                        string
 			photoStripped                                     []byte
 			photoHasVideo, online, isSelf, isContact          int
 			mutual, isBot, verified, deleted, group, channel  int
@@ -82,7 +82,7 @@ FROM peers`)
 		)
 		if err := rows.Scan(
 			&kind, &id, &accessHash, &title, &first, &last, &username,
-			&phone, &about, &langCode, &inviteLink, &date, &version, &members, &lastSeen,
+			&phone, &about, &note, &langCode, &inviteLink, &date, &version, &members, &lastSeen,
 			&photoID, &photoDCID, &photoStripped, &photoHasVideo, &online,
 			&isSelf, &isContact, &mutual, &isBot, &verified, &deleted,
 			&group, &channel, &forum, &support, &premium, &scam, &fake,
@@ -104,6 +104,7 @@ FROM peers`)
 			Username:      username,
 			Phone:         phone,
 			Bio:           about,
+			Note:          note,
 			LangCode:      langCode,
 			InviteLink:    inviteLink,
 			Date:          date,
@@ -522,4 +523,34 @@ WHERE mm.peer_kind = ? AND mm.peer_id = ? AND mm.msg_id >= ? AND mm.msg_id <= ?`
 		m.Media = media
 	}
 	return rows.Err()
+}
+
+func (s *Store) LoadTopics(peer model.PeerKey) ([]model.Topic, bool) {
+	if s == nil || peerKind(peer) == 0 {
+		return nil, false
+	}
+	rows, err := s.db.Query(
+		`SELECT topic_id, title, icon_color, icon_emoji_id, closed, pinned, unread, top_message
+		 FROM topics WHERE peer_kind = ? AND peer_id = ? ORDER BY position, topic_id`,
+		peerKind(peer), peer.ID(),
+	)
+	if err != nil {
+		return nil, false
+	}
+	defer rows.Close()
+	var topics []model.Topic
+	for rows.Next() {
+		var (
+			topic          model.Topic
+			closed, pinned int
+		)
+		if err := rows.Scan(&topic.ID, &topic.Title, &topic.IconColor, &topic.IconEmojiID,
+			&closed, &pinned, &topic.Unread, &topic.TopMessage); err != nil {
+			return nil, false
+		}
+		topic.Closed = closed != 0
+		topic.Pinned = pinned != 0
+		topics = append(topics, topic)
+	}
+	return topics, len(topics) > 0
 }

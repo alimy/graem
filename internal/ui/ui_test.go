@@ -691,13 +691,33 @@ func TestProxySettingsDialog(t *testing.T) {
 
 type fakeStore struct {
 	cached  map[model.PeerKey][]*model.Message
+	topics  map[model.PeerKey][]model.Topic
+	notes   map[model.PeerKey]string
 	loaded  []model.PeerKey
 	saved   int
 	deleted int
 }
 
-func (f *fakeStore) PersistPeers([]*model.Peer)                              {}
-func (f *fakeStore) PersistFolders([]model.Folder)                           {}
+func (f *fakeStore) PersistPeers([]*model.Peer)    {}
+func (f *fakeStore) PersistFolders([]model.Folder) {}
+func (f *fakeStore) PersistNote(peer model.PeerKey, note string) {
+	if f.notes == nil {
+		f.notes = map[model.PeerKey]string{}
+	}
+	f.notes[peer] = note
+}
+
+func (f *fakeStore) PersistTopics(peer model.PeerKey, topics []model.Topic) {
+	if f.topics == nil {
+		f.topics = map[model.PeerKey][]model.Topic{}
+	}
+	f.topics[peer] = append([]model.Topic(nil), topics...)
+}
+
+func (f *fakeStore) CachedTopics(peer model.PeerKey) ([]model.Topic, bool) {
+	topics, ok := f.topics[peer]
+	return topics, ok
+}
 func (f *fakeStore) PersistContacts([]*model.Peer, bool)                     {}
 func (f *fakeStore) PersistDialogs([]*model.Dialog)                          { f.saved++ }
 func (f *fakeStore) PersistDialog(*model.Dialog)                             { f.saved++ }
@@ -2294,7 +2314,8 @@ func TestContactNoteEditing(t *testing.T) {
 		FirstName: "Alice", IsContact: true, Note: "met at the conference",
 	}
 	svc := &fakeService{ready: true, self: self}
-	a := newTestApp(&cfg, svc, Hooks{})
+	store := &fakeStore{}
+	a := newTestApp(&cfg, svc, Hooks{Store: store})
 	a.reg.UpsertPeer(self)
 	a.reg.UpsertPeer(alice)
 	a.reg.Self = self
@@ -2310,12 +2331,12 @@ func TestContactNoteEditing(t *testing.T) {
 		t.Fatalf("saved note = %v %q", svc.contactSaved, svc.contactNote)
 	}
 	a.OnContactNote(alice.Key, "prefers email")
-	if alice.Note != "prefers email" {
-		t.Fatalf("peer note = %q", alice.Note)
+	if alice.Note != "prefers email" || store.notes[alice.Key] != "prefers email" {
+		t.Fatalf("peer note = %q stored=%q", alice.Note, store.notes[alice.Key])
 	}
 	a.OnContactNote(alice.Key, "")
-	if alice.Note != "" {
-		t.Fatalf("cleared note = %q", alice.Note)
+	if alice.Note != "" || store.notes[alice.Key] != "" {
+		t.Fatalf("cleared note = %q stored=%q", alice.Note, store.notes[alice.Key])
 	}
 }
 
@@ -2891,5 +2912,33 @@ func TestQRCodeExpiryAndRefresh(t *testing.T) {
 	}
 	if !svc.qrStarted {
 		t.Fatal("refresh did not restart QR login")
+	}
+}
+
+func TestForumCachedTopics(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	forum := &model.Peer{Key: model.ChannelKey(42), Kind: model.PeerChannel, ID: 42, Title: "Forum", IsChannel: true, IsForum: true}
+	svc := &fakeService{ready: true, self: self}
+	store := &fakeStore{topics: map[model.PeerKey][]model.Topic{
+		forum.Key: {{ID: 9, Title: "Cached topic"}},
+	}}
+	a := newTestApp(&cfg, svc, Hooks{Store: store})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(forum)
+	a.reg.Self = self
+	a.OnReady(self)
+	tt := ui.NewTester(a.View, 900, 700)
+	a.openChat(forum.Key)
+	tt.Frame()
+	if !tt.HasText("Cached topic") {
+		t.Fatalf("cached topics missing: %v", tt.Texts())
+	}
+	a.OnTopics(forum.Key, []*model.Topic{{ID: 10, Title: "Fresh topic"}})
+	tt.Frame()
+	if len(store.topics[forum.Key]) != 1 || store.topics[forum.Key][0].ID != 10 {
+		t.Fatalf("persisted topics = %+v", store.topics[forum.Key])
 	}
 }

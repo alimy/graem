@@ -320,12 +320,12 @@ func upsertPeerTx(ctx context.Context, tx *sql.Tx, p *model.Peer) error {
 	_, err := tx.ExecContext(ctx, `
 INSERT INTO peers(
     peer_kind, peer_id, access_hash, title, first_name, last_name, username,
-    phone, about, lang_code, invite_link, date, version, members, last_seen,
+    phone, about, note, lang_code, invite_link, date, version, members, last_seen,
     photo_id, photo_dc_id, photo_stripped, photo_has_video, online,
     is_self, is_contact, mutual_contact, is_bot, is_verified, is_deleted,
     is_group, is_channel, is_forum, is_support, is_premium, is_scam, is_fake,
     updated_at
-) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(peer_kind, peer_id) DO UPDATE SET
     access_hash = CASE WHEN excluded.access_hash != 0 THEN excluded.access_hash ELSE peers.access_hash END,
     title = CASE WHEN excluded.title != '' THEN excluded.title ELSE peers.title END,
@@ -334,6 +334,7 @@ ON CONFLICT(peer_kind, peer_id) DO UPDATE SET
     username = CASE WHEN excluded.username != '' THEN excluded.username ELSE peers.username END,
     phone = CASE WHEN excluded.phone != '' THEN excluded.phone ELSE peers.phone END,
     about = CASE WHEN excluded.about != '' THEN excluded.about ELSE peers.about END,
+    note = CASE WHEN excluded.note != '' THEN excluded.note ELSE peers.note END,
     lang_code = CASE WHEN excluded.lang_code != '' THEN excluded.lang_code ELSE peers.lang_code END,
     invite_link = CASE WHEN excluded.invite_link != '' THEN excluded.invite_link ELSE peers.invite_link END,
     date = CASE WHEN excluded.date != 0 THEN excluded.date ELSE peers.date END,
@@ -360,7 +361,7 @@ ON CONFLICT(peer_kind, peer_id) DO UPDATE SET
     is_fake = peers.is_fake OR excluded.is_fake,
     updated_at = excluded.updated_at`,
 		kind, p.ID, p.AccessHash, p.Title, p.FirstName, p.LastName, p.Username,
-		p.Phone, p.Bio, p.LangCode, p.InviteLink, p.Date, p.Version, p.Members, unixOrZero(p.LastSeen),
+		p.Phone, p.Bio, p.Note, p.LangCode, p.InviteLink, p.Date, p.Version, p.Members, unixOrZero(p.LastSeen),
 		p.PhotoID, p.PhotoDCID, p.PhotoStripped, boolInt(p.PhotoHasVideo), boolInt(p.Online),
 		boolInt(p.IsSelf), boolInt(p.IsContact), boolInt(p.MutualContact), boolInt(p.IsBot),
 		boolInt(p.IsVerified), boolInt(p.IsDeleted), boolInt(p.IsGroup), boolInt(p.IsChannel),
@@ -665,6 +666,55 @@ func (s *Store) SaveFolders(folders []model.Folder) {
 				`INSERT INTO folders(folder_id, title, emoticon, color, has_color, position, updated_at)
 				 VALUES(?, ?, ?, ?, ?, ?, ?)`,
 				folder.ID, folder.Title, folder.Emoticon, folder.Color, boolInt(folder.HasColor), i, now,
+			); err != nil {
+				return err
+			}
+		}
+		return tx.Commit()
+	})
+}
+
+func (s *Store) SaveContactNote(peer model.PeerKey, note string) {
+	if s == nil || peerKind(peer) == 0 {
+		return
+	}
+	s.schedule(func(ctx context.Context) error {
+		_, err := s.db.ExecContext(ctx,
+			`UPDATE peers SET note = ?, updated_at = ? WHERE peer_kind = ? AND peer_id = ?`,
+			note, time.Now().Unix(), peerKind(peer), peer.ID(),
+		)
+		return err
+	})
+}
+
+func (s *Store) SaveTopics(peer model.PeerKey, topics []model.Topic) {
+	if s == nil || peerKind(peer) == 0 {
+		return
+	}
+	copies := append([]model.Topic(nil), topics...)
+	s.schedule(func(ctx context.Context) error {
+		tx, err := s.db.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+		if _, err := tx.ExecContext(ctx,
+			`DELETE FROM topics WHERE peer_kind = ? AND peer_id = ?`,
+			peerKind(peer), peer.ID(),
+		); err != nil {
+			return err
+		}
+		now := time.Now().Unix()
+		for i, topic := range copies {
+			if topic.ID <= 0 {
+				continue
+			}
+			if _, err := tx.ExecContext(ctx,
+				`INSERT INTO topics(peer_kind, peer_id, topic_id, title, icon_color, icon_emoji_id,
+				   closed, pinned, unread, top_message, position, updated_at)
+				 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				peerKind(peer), peer.ID(), topic.ID, topic.Title, topic.IconColor, topic.IconEmojiID,
+				boolInt(topic.Closed), boolInt(topic.Pinned), topic.Unread, topic.TopMessage, i, now,
 			); err != nil {
 				return err
 			}

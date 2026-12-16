@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS peers (
     username          TEXT    NOT NULL DEFAULT '',
     phone             TEXT    NOT NULL DEFAULT '',
     about             TEXT    NOT NULL DEFAULT '',
+    note              TEXT    NOT NULL DEFAULT '',
     lang_code         TEXT    NOT NULL DEFAULT '',
     invite_link       TEXT    NOT NULL DEFAULT '',
     date              INTEGER NOT NULL DEFAULT 0,
@@ -88,6 +89,23 @@ CREATE TABLE IF NOT EXISTS dialogs (
     FOREIGN KEY (peer_kind, peer_id) REFERENCES peers(peer_kind, peer_id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS dialogs_sort ON dialogs(pinned DESC, last_message_date DESC, top_message_id DESC);
+
+CREATE TABLE IF NOT EXISTS topics (
+    peer_kind     INTEGER NOT NULL,
+    peer_id       INTEGER NOT NULL,
+    topic_id      INTEGER NOT NULL,
+    title         TEXT    NOT NULL DEFAULT '',
+    icon_color    INTEGER NOT NULL DEFAULT 0,
+    icon_emoji_id INTEGER NOT NULL DEFAULT 0,
+    closed        INTEGER NOT NULL DEFAULT 0,
+    pinned        INTEGER NOT NULL DEFAULT 0,
+    unread        INTEGER NOT NULL DEFAULT 0,
+    top_message   INTEGER NOT NULL DEFAULT 0,
+    position      INTEGER NOT NULL DEFAULT 0,
+    updated_at    INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (peer_kind, peer_id, topic_id),
+    FOREIGN KEY (peer_kind, peer_id) REFERENCES peers(peer_kind, peer_id) ON DELETE CASCADE
+);
 
 CREATE TABLE IF NOT EXISTS folders (
     folder_id  INTEGER PRIMARY KEY,

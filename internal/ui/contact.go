@@ -122,6 +122,9 @@ func (a *App) OnContactNote(peer model.PeerKey, note string) {
 	}
 	p.Note = note
 	p.Touch()
+	if a.hooks.Store != nil {
+		a.hooks.Store.PersistNote(peer, note)
+	}
 }
 
 func (a *App) contactDialog() {

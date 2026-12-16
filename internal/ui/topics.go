@@ -270,6 +270,9 @@ func (a *App) OnTopics(peer model.PeerKey, topics []*model.Topic) {
 	}
 	a.topics.Set(out)
 	a.topicsLoading.Set(false)
+	if a.hooks.Store != nil {
+		a.hooks.Store.PersistTopics(peer, out)
+	}
 }
 
 func (a *App) OnTopicsFailed(peer model.PeerKey) {
@@ -299,6 +302,9 @@ func (a *App) OnTopicCreated(peer model.PeerKey, topic *model.Topic) {
 	}
 	a.topics.Set(out)
 	a.topicsLoading.Set(false)
+	if a.hooks.Store != nil {
+		a.hooks.Store.PersistTopics(peer, out)
+	}
 	a.toast(i18n.T("chat.topicCreated"))
 	a.setActiveTopic(topic.ID)
 }

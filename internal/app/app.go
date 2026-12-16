@@ -1341,6 +1341,25 @@ func (a *App) PersistFolders(folders []model.Folder) {
 	}
 }
 
+func (a *App) PersistNote(peer model.PeerKey, note string) {
+	if s := a.currentStore(); s != nil {
+		s.SaveContactNote(peer, note)
+	}
+}
+
+func (a *App) PersistTopics(peer model.PeerKey, topics []model.Topic) {
+	if s := a.currentStore(); s != nil {
+		s.SaveTopics(peer, topics)
+	}
+}
+
+func (a *App) CachedTopics(peer model.PeerKey) ([]model.Topic, bool) {
+	if s := a.currentStore(); s != nil {
+		return s.LoadTopics(peer)
+	}
+	return nil, false
+}
+
 func (a *App) PersistDialogs(dialogs []*model.Dialog) {
 	if s := a.currentStore(); s != nil {
 		s.SaveDialogs(dialogs)

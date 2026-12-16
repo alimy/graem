@@ -20,7 +20,7 @@ import (
 //go:embed schema.sql
 var schemaSQL string
 
-const SchemaVersion = 1
+const SchemaVersion = 2
 
 type Store struct {
 	db      *sql.DB
@@ -97,6 +97,13 @@ func open(path string, key []byte, onError func(error)) (*Store, error) {
 			_ = closer.Close()
 		}
 		return nil, fmt.Errorf("create schema: %w", err)
+	}
+	if err := ensureColumn(ctx, db, "peers", "note", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		_ = db.Close()
+		if closer != nil {
+			_ = closer.Close()
+		}
+		return nil, err
 	}
 	if err := setMeta(ctx, db, "schema_version", fmt.Sprint(SchemaVersion)); err != nil {
 		_ = db.Close()
@@ -267,4 +274,35 @@ func getMeta(ctx context.Context, db *sql.DB, key string) (string, error) {
 		return "", nil
 	}
 	return value, err
+}
+
+func ensureColumn(ctx context.Context, db *sql.DB, table, column, declaration string) error {
+	rows, err := db.QueryContext(ctx, "PRAGMA table_info("+table+")")
+	if err != nil {
+		return err
+	}
+	found := false
+	for rows.Next() {
+		var (
+			cid, notNull, pk int
+			name, typ        string
+			defaultValue     any
+		)
+		if err := rows.Scan(&cid, &name, &typ, &notNull, &defaultValue, &pk); err != nil {
+			rows.Close()
+			return err
+		}
+		if name == column {
+			found = true
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if found {
+		return nil
+	}
+	_, err = db.ExecContext(ctx, "ALTER TABLE "+table+" ADD COLUMN "+column+" "+declaration)
+	return err
 }
