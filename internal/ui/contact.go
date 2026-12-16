@@ -11,6 +11,13 @@ import (
 	"github.com/alimy/graem/internal/model"
 )
 
+var contactNoteField = s.Of(
+	s.Width(s.Fill), s.MinHeight(72), s.Padding(10),
+	s.FontSize(13), s.Radius(6),
+	s.Background(s.Palette.Surface),
+	s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+)
+
 func (a *App) deleteContact(peer *model.Peer) {
 	if peer == nil || !peer.IsContact {
 		return
@@ -40,6 +47,7 @@ func (a *App) openContactEditor(peer *model.Peer) {
 	a.contactPhone.Set(peer.Phone)
 	a.contactFirst.Set(peer.FirstName)
 	a.contactLast.Set(peer.LastName)
+	a.contactNote.Set(peer.Note)
 	a.contactErr.Set("")
 	a.contactOpen.Set(true)
 	if a.ctx != nil {
@@ -76,7 +84,7 @@ func (a *App) saveContact() {
 			a.contactErr.Set(i18n.T("contacts.failed"))
 			return
 		}
-		a.service.SaveContact(peer, phone, first, a.contactLast.Peek())
+		a.service.SaveContact(peer, phone, first, a.contactLast.Peek(), a.contactNote.Peek())
 	} else {
 		a.service.AddContact(phone, first, a.contactLast.Peek())
 	}
@@ -105,6 +113,15 @@ func (a *App) OnContact(peer model.PeerKey, contact bool) {
 
 func (a *App) OnContactFailed(_ error) {
 	a.toast(i18n.T("contacts.failed"))
+}
+
+func (a *App) OnContactNote(peer model.PeerKey, note string) {
+	p := a.reg.Peer(peer)
+	if p == nil || p.Note == note {
+		return
+	}
+	p.Note = note
+	p.Touch()
 }
 
 func (a *App) contactDialog() {
@@ -143,6 +160,18 @@ func (a *App) contactDialog() {
 					MaxLength(64).
 					Style(profileField).
 					Label(i18n.T("profile.last"))
+			})
+		})
+		ui.Show(func() bool { return a.contactEdit }, func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(3)).Children(func() {
+				ui.Text(i18n.T("contacts.note")).Style(profileLabel)
+				ui.TextArea(a.contactNote).
+					Placeholder(i18n.T("contacts.notePlaceholder")).
+					MaxLength(128).
+					Lines(3, 6).
+					Style(contactNoteField).
+					Label(i18n.T("contacts.note"))
+				ui.Text(i18n.T("contacts.noteHint")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 			})
 		})
 		ui.Show(func() bool { return a.contactErr.Get() != "" }, func() {

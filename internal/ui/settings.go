@@ -345,6 +345,9 @@ func (a *App) infoView() {
 					if peer.Bio != "" {
 						a.infoRow(i18n.T("settings.bio"), peer.Bio)
 					}
+					if peer.Note != "" {
+						a.infoRow(i18n.T("contacts.note"), peer.Note)
+					}
 					if peer.Members > 0 {
 						a.infoRow(i18n.T("chat.members"), fmt.Sprint(peer.Members))
 					}

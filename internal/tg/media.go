@@ -101,6 +101,8 @@ func (c *Client) GetFullPeer(peer *model.Peer) {
 			full := res.FullUser
 			cp := *peer
 			cp.Bio = full.About
+			note, _ := full.GetNote()
+			cp.Note = note.Text
 			if id, dc := photoInfo(full.ProfilePhoto); id != 0 {
 				cp.PhotoID, cp.PhotoDCID = id, dc
 			}
@@ -145,6 +147,9 @@ func (c *Client) GetFullPeer(peer *model.Peer) {
 			return
 		}
 		c.rememberPeer(updated)
+		if updated.Kind == model.PeerUser {
+			c.handler.OnContactNote(updated.Key, updated.Note)
+		}
 		c.handler.OnPeers([]*model.Peer{updated})
 	}()
 }

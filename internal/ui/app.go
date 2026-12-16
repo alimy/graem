@@ -67,10 +67,12 @@ type Service interface {
 	ResolveUsername(username string, messageID int)
 	LoadMembers(peer *model.Peer)
 	RemoveMember(peer, member *model.Peer)
+	PromoteMember(peer, member *model.Peer, rights model.AdminRights, rank string)
+	DemoteMember(peer, member *model.Peer)
 	LoadJoinRequests(peer *model.Peer)
 	ResolveJoinRequest(peer, user *model.Peer, approve bool)
 	AddContact(phone, first, last string)
-	SaveContact(peer *model.Peer, phone, first, last string)
+	SaveContact(peer *model.Peer, phone, first, last, note string)
 	DeleteContact(peer *model.Peer)
 	ForwardMessages(to, from *model.Peer, ids []int)
 	DeleteMessages(peer *model.Peer, ids []int)
@@ -216,6 +218,15 @@ type App struct {
 	membersCount      *ui.Signal[int]
 	membersLoading    *ui.Signal[bool]
 	membersQuery      *ui.Signal[string]
+	membersCanManage  *ui.Signal[bool]
+	promoteOpen       *ui.Signal[bool]
+	promoteRank       *ui.Signal[string]
+	promoteChange     *ui.Signal[bool]
+	promoteDelete     *ui.Signal[bool]
+	promoteBan        *ui.Signal[bool]
+	promoteInvite     *ui.Signal[bool]
+	promotePin        *ui.Signal[bool]
+	promoteCall       *ui.Signal[bool]
 	joinOpen          *ui.Signal[bool]
 	joinRequests      *ui.Signal[[]model.JoinRequest]
 	joinCount         *ui.Signal[int]
@@ -234,6 +245,7 @@ type App struct {
 	contactPhone      *ui.Signal[string]
 	contactFirst      *ui.Signal[string]
 	contactLast       *ui.Signal[string]
+	contactNote       *ui.Signal[string]
 	contactErr        *ui.Signal[string]
 	proxyDetail       *ui.Signal[string]
 	proxyDetected     *ui.Signal[bool]
@@ -260,6 +272,9 @@ type App struct {
 	contactEdit        bool
 	groupPeer          model.PeerKey
 	membersPeer        model.PeerKey
+	promotePeer        model.PeerKey
+	promoteMember      model.PeerKey
+	promoteEditing     bool
 	joinPeer           model.PeerKey
 	folderEditID       int
 	forwardMsgs        []*model.Message
@@ -383,6 +398,15 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		membersCount:      ui.NewSignal(0),
 		membersLoading:    ui.NewSignal(false),
 		membersQuery:      ui.NewSignal(""),
+		membersCanManage:  ui.NewSignal(false),
+		promoteOpen:       ui.NewSignal(false),
+		promoteRank:       ui.NewSignal(""),
+		promoteChange:     ui.NewSignal(true),
+		promoteDelete:     ui.NewSignal(true),
+		promoteBan:        ui.NewSignal(true),
+		promoteInvite:     ui.NewSignal(true),
+		promotePin:        ui.NewSignal(true),
+		promoteCall:       ui.NewSignal(true),
 		joinOpen:          ui.NewSignal(false),
 		joinRequests:      ui.NewSignalFunc[[]model.JoinRequest](nil, nil),
 		joinCount:         ui.NewSignal(0),
@@ -401,6 +425,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		contactPhone:      ui.NewSignal(""),
 		contactFirst:      ui.NewSignal(""),
 		contactLast:       ui.NewSignal(""),
+		contactNote:       ui.NewSignal(""),
 		contactErr:        ui.NewSignal(""),
 		proxyDetail:       ui.NewSignal(""),
 		proxyDetected:     ui.NewSignal(false),
@@ -460,6 +485,7 @@ func (a *App) View() {
 	a.profileDialog()
 	a.groupEditDialog()
 	a.membersDialog()
+	a.promoteDialog()
 	a.joinDialog()
 	a.folderEditDialog()
 	a.folderCreateDialog()

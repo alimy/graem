@@ -80,7 +80,14 @@ type fakeService struct {
 	contactPhone       string
 	contactFirst       string
 	contactLast        string
+	contactNote        string
 	contactSaved       bool
+	promotedPeer       model.PeerKey
+	promotedMember     model.PeerKey
+	promotedRights     model.AdminRights
+	promotedRank       string
+	demotedPeer        model.PeerKey
+	demotedMember      model.PeerKey
 	deletedContact     model.PeerKey
 	archivedPeer       model.PeerKey
 	archived           bool
@@ -217,6 +224,19 @@ func (f *fakeService) RemoveMember(peer, member *model.Peer) {
 	}
 }
 
+func (f *fakeService) PromoteMember(peer, member *model.Peer, rights model.AdminRights, rank string) {
+	if peer != nil && member != nil {
+		f.promotedPeer, f.promotedMember = peer.Key, member.Key
+		f.promotedRights, f.promotedRank = rights, rank
+	}
+}
+
+func (f *fakeService) DemoteMember(peer, member *model.Peer) {
+	if peer != nil && member != nil {
+		f.demotedPeer, f.demotedMember = peer.Key, member.Key
+	}
+}
+
 func (f *fakeService) LoadJoinRequests(p *model.Peer) {
 	if p != nil {
 		f.joinLoads = append(f.joinLoads, p.Key)
@@ -233,8 +253,8 @@ func (f *fakeService) AddContact(phone, first, last string) {
 	f.contactPhone, f.contactFirst, f.contactLast = phone, first, last
 }
 
-func (f *fakeService) SaveContact(_ *model.Peer, phone, first, last string) {
-	f.contactPhone, f.contactFirst, f.contactLast = phone, first, last
+func (f *fakeService) SaveContact(_ *model.Peer, phone, first, last, note string) {
+	f.contactPhone, f.contactFirst, f.contactLast, f.contactNote = phone, first, last, note
 	f.contactSaved = true
 }
 
@@ -1733,7 +1753,7 @@ func TestMemberListLoadsAndFilters(t *testing.T) {
 	if len(svc.memberLoads) != 1 || svc.memberLoads[0] != channel.Key {
 		t.Fatalf("member loads = %v", svc.memberLoads)
 	}
-	a.OnMembers(channel.Key, []*model.Peer{alice, bob}, 2)
+	a.OnMembers(channel.Key, []*model.Peer{alice, bob}, 2, false)
 	tt.Frame()
 	if !tt.HasText("Alice") || !tt.HasText("Bob") || !tt.HasText("2 members") {
 		t.Fatalf("members missing: %v", tt.Texts())
@@ -2053,5 +2073,102 @@ func TestFolderColorTag(t *testing.T) {
 	folders := a.folders.Peek()
 	if len(folders) != 1 || !folders[0].HasColor || folders[0].Color != 3 {
 		t.Fatalf("folders = %+v", folders)
+	}
+}
+
+func TestContactNoteEditing(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{
+		Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice",
+		FirstName: "Alice", IsContact: true, Note: "met at the conference",
+	}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.OnReady(self)
+	ui.NewTester(a.View, 900, 640)
+	a.openContactEditor(alice)
+	if a.contactNote.Peek() != "met at the conference" {
+		t.Fatalf("note = %q", a.contactNote.Peek())
+	}
+	a.contactNote.Set("prefers email")
+	a.saveContact()
+	if !svc.contactSaved || svc.contactNote != "prefers email" {
+		t.Fatalf("saved note = %v %q", svc.contactSaved, svc.contactNote)
+	}
+	a.OnContactNote(alice.Key, "prefers email")
+	if alice.Note != "prefers email" {
+		t.Fatalf("peer note = %q", alice.Note)
+	}
+	a.OnContactNote(alice.Key, "")
+	if alice.Note != "" {
+		t.Fatalf("cleared note = %q", alice.Note)
+	}
+}
+
+func TestPromoteAndDemoteMember(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	channel := &model.Peer{Key: model.ChannelKey(42), Kind: model.PeerChannel, ID: 42, Title: "Channel", IsChannel: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice", Username: "alice"}
+	bob := &model.Peer{Key: model.UserKey(9), Kind: model.PeerUser, ID: 9, Title: "Bob", Username: "bob"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(channel)
+	a.reg.UpsertPeer(alice)
+	a.reg.UpsertPeer(bob)
+	a.reg.Self = self
+	a.OnReady(self)
+	tt := ui.NewTester(a.View, 900, 700)
+	a.membersPeer = channel.Key
+	a.membersOpen.Set(true)
+	a.OnMembers(channel.Key, []*model.Peer{alice, bob}, 2, true)
+	tt.Frame()
+	if !a.membersCanManage.Peek() {
+		t.Fatal("admin management is hidden")
+	}
+	a.openAdminEditor(bob)
+	if !a.promoteOpen.Peek() || a.promoteEditing {
+		t.Fatalf("promote dialog = %v editing=%v", a.promoteOpen.Peek(), a.promoteEditing)
+	}
+	if !a.promoteChange.Peek() || !a.promoteDelete.Peek() || !a.promoteBan.Peek() {
+		t.Fatal("default rights are not set")
+	}
+	a.promoteRank.Set("Moderator")
+	a.promoteChange.Set(false)
+	a.saveAdminEditor()
+	if a.promoteOpen.Peek() {
+		t.Fatal("promote dialog did not close")
+	}
+	if svc.promotedPeer != channel.Key || svc.promotedMember != bob.Key || svc.promotedRank != "Moderator" {
+		t.Fatalf("promoted = %q %q %q", svc.promotedPeer, svc.promotedMember, svc.promotedRank)
+	}
+	if svc.promotedRights.ChangeInfo || !svc.promotedRights.BanUsers || !svc.promotedRights.Other {
+		t.Fatalf("rights = %+v", svc.promotedRights)
+	}
+	a.OnMemberPromoted(channel.Key, bob.Key, svc.promotedRights, "Moderator")
+	tt.Frame()
+	if !bob.IsAdmin || bob.AdminRank != "Moderator" {
+		t.Fatalf("bob role = admin=%v rank=%q", bob.IsAdmin, bob.AdminRank)
+	}
+	if !tt.HasText("Moderator") {
+		t.Fatalf("role is missing: %v", tt.Texts())
+	}
+	a.demoteAdminNow(channel, bob)
+	if svc.demotedPeer != channel.Key || svc.demotedMember != bob.Key {
+		t.Fatalf("demoted = %q %q", svc.demotedPeer, svc.demotedMember)
+	}
+	a.OnMemberDemoted(channel.Key, bob.Key)
+	tt.Frame()
+	if bob.IsAdmin || bob.AdminRank != "" {
+		t.Fatalf("bob role after demotion = admin=%v rank=%q", bob.IsAdmin, bob.AdminRank)
 	}
 }

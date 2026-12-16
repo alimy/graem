@@ -31,6 +31,7 @@ func (a *App) openMembers(peer *model.Peer) {
 	a.membersCount.Set(0)
 	a.membersLoading.Set(true)
 	a.membersQuery.Set("")
+	a.membersCanManage.Set(false)
 	a.membersOpen.Set(true)
 	a.service.LoadMembers(peer)
 	if a.ctx != nil {
@@ -46,12 +47,13 @@ func (a *App) closeMembers() {
 	a.membersOpen.Set(false)
 }
 
-func (a *App) OnMembers(peer model.PeerKey, members []*model.Peer, count int) {
+func (a *App) OnMembers(peer model.PeerKey, members []*model.Peer, count int, canManage bool) {
 	if peer != a.membersPeer {
 		return
 	}
 	a.members.Set(members)
 	a.membersCount.Set(count)
+	a.membersCanManage.Set(canManage)
 	a.membersLoading.Set(false)
 }
 
@@ -189,10 +191,18 @@ func (a *App) memberRow(member *model.Peer) {
 			}).Style(memberName)
 			ui.Text(func() string {
 				member.Sig.Get()
-				if member.Username != "" {
+				switch {
+				case member.IsCreator:
+					return i18n.T("chat.roleOwner")
+				case member.IsAdmin && member.AdminRank != "":
+					return member.AdminRank
+				case member.IsAdmin:
+					return i18n.T("chat.roleAdmin")
+				case member.Username != "":
 					return "@" + member.Username
+				default:
+					return member.Phone
 				}
-				return member.Phone
 			}).Style(memberSub)
 		})
 	})
@@ -201,6 +211,180 @@ func (a *App) memberRow(member *model.Peer) {
 		if self := a.reg.Self; self != nil && member.Key == self.Key {
 			return
 		}
+		peer := a.reg.Peer(a.membersPeer)
+		if peer != nil && a.membersCanManage.Get() && !member.IsCreator {
+			if member.IsAdmin {
+				menu.Item(i18n.T("chat.editAdmin")).OnClick(func() { a.openAdminEditor(member) })
+				menu.Item(i18n.T("chat.dismissAdmin")).Danger().OnClick(func() { a.dismissAdmin(member) })
+			} else {
+				menu.Item(i18n.T("chat.promote")).OnClick(func() { a.openAdminEditor(member) })
+			}
+			menu.Separator()
+		}
 		menu.Item(i18n.T("chat.removeMember")).Danger().OnClick(func() { a.removeMember(member) })
+	})
+}
+
+func (a *App) memberByKey(key model.PeerKey) *model.Peer {
+	for _, member := range a.members.Peek() {
+		if member != nil && member.Key == key {
+			return member
+		}
+	}
+	return nil
+}
+
+func (a *App) openAdminEditor(member *model.Peer) {
+	peer := a.reg.Peer(a.membersPeer)
+	if peer == nil || member == nil || member.IsCreator || !a.membersCanManage.Peek() {
+		return
+	}
+	if !a.service.IsReady() {
+		a.toast(i18n.T("auth.connecting"))
+		return
+	}
+	a.promotePeer = peer.Key
+	a.promoteMember = member.Key
+	a.promoteEditing = member.IsAdmin
+	rights := model.DefaultAdminRights()
+	if member.IsAdmin {
+		rights = member.AdminRights
+	}
+	a.promoteRank.Set(member.AdminRank)
+	a.promoteChange.Set(rights.ChangeInfo)
+	a.promoteDelete.Set(rights.DeleteMessages)
+	a.promoteBan.Set(rights.BanUsers)
+	a.promoteInvite.Set(rights.InviteUsers)
+	a.promotePin.Set(rights.PinMessages)
+	a.promoteCall.Set(rights.ManageCall)
+	a.promoteOpen.Set(true)
+}
+
+func (a *App) closeAdminEditor() {
+	a.promoteOpen.Set(false)
+}
+
+func (a *App) saveAdminEditor() {
+	member := a.memberByKey(a.promoteMember)
+	peer := a.reg.Peer(a.promotePeer)
+	if member == nil || peer == nil {
+		a.promoteOpen.Set(false)
+		return
+	}
+	if !a.service.IsReady() {
+		a.toast(i18n.T("auth.connecting"))
+		return
+	}
+	rights := member.AdminRights
+	rights.ChangeInfo = a.promoteChange.Peek()
+	rights.DeleteMessages = a.promoteDelete.Peek()
+	rights.BanUsers = a.promoteBan.Peek()
+	rights.InviteUsers = a.promoteInvite.Peek()
+	rights.PinMessages = a.promotePin.Peek()
+	rights.ManageCall = a.promoteCall.Peek()
+	rights.Other = true
+	a.service.PromoteMember(peer, member, rights, a.promoteRank.Peek())
+	a.promoteOpen.Set(false)
+}
+
+func (a *App) dismissAdmin(member *model.Peer) {
+	peer := a.reg.Peer(a.membersPeer)
+	if peer == nil || member == nil {
+		return
+	}
+	a.confirmAction(i18n.T("chat.dismissAdmin"), i18n.T("chat.dismissAdminDetail"), i18n.T("common.delete"), func() {
+		a.demoteAdminNow(peer, member)
+	})
+}
+
+func (a *App) demoteAdminNow(peer, member *model.Peer) {
+	if peer == nil || member == nil {
+		return
+	}
+	a.service.DemoteMember(peer, member)
+}
+
+func (a *App) OnMemberPromoted(peer, member model.PeerKey, rights model.AdminRights, rank string) {
+	if peer != a.membersPeer {
+		return
+	}
+	if m := a.memberByKey(member); m != nil {
+		m.IsAdmin = true
+		m.AdminRights = rights
+		m.AdminRank = rank
+		m.Touch()
+	}
+	a.toast(i18n.T("chat.promoted"))
+}
+
+func (a *App) OnMemberDemoted(peer, member model.PeerKey) {
+	if peer != a.membersPeer {
+		return
+	}
+	if m := a.memberByKey(member); m != nil {
+		m.IsAdmin = false
+		m.AdminRights = model.AdminRights{}
+		m.AdminRank = ""
+		m.Touch()
+	}
+	a.toast(i18n.T("chat.demoted"))
+}
+
+func (a *App) promoteDialog() {
+	ui.Dialog(a.promoteOpen, func(panel ui.Element) {
+		title := i18n.T("chat.promoteTitle")
+		if a.promoteEditing {
+			title = i18n.T("chat.adminRightsTitle")
+		}
+		panel.Label(title)
+		panel.Style(s.Width(s.Percent(92)), s.MaxWidth(460), s.Padding(20), s.Gap(10))
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+			ui.Text(title).Style(
+				s.FontSize(19), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.Grow(1),
+			)
+			a.iconButton(iconClose, 32, a.closeAdminEditor)
+		})
+		if member := a.memberByKey(a.promoteMember); member != nil {
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(10), s.Padding(4, 0)).Children(func() {
+				a.avatarView(member, 40)
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+					ui.Text(func() string {
+						member.Sig.Get()
+						return member.DisplayName()
+					}).Style(s.FontSize(14), s.FontWeight(s.Semibold), s.SingleLine(true))
+					ui.Text(func() string {
+						member.Sig.Get()
+						if member.Username != "" {
+							return "@" + member.Username
+						}
+						return member.Phone
+					}).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+				})
+			})
+		}
+		ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+			ui.Checkbox(a.promoteChange, i18n.T("chat.rightsChangeInfo"))
+			ui.Checkbox(a.promoteDelete, i18n.T("chat.rightsDelete"))
+			ui.Checkbox(a.promoteBan, i18n.T("chat.rightsBanUsers"))
+			ui.Checkbox(a.promoteInvite, i18n.T("chat.rightsInviteUsers"))
+			ui.Checkbox(a.promotePin, i18n.T("chat.rightsPinMessages"))
+			ui.Checkbox(a.promoteCall, i18n.T("chat.rightsManageCall"))
+		})
+		ui.Column().Style(s.Width(s.Fill), s.Gap(3)).Children(func() {
+			ui.Text(i18n.T("chat.adminRank")).Style(profileLabel)
+			ui.TextInput(a.promoteRank).
+				Placeholder(i18n.T("chat.roleAdmin")).
+				MaxLength(16).
+				Style(profileField).
+				Label(i18n.T("chat.adminRank"))
+		})
+		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8), s.PaddingTop(4)).Children(func() {
+			ui.Button(i18n.T("common.cancel")).OnClick(a.closeAdminEditor)
+			label := i18n.T("chat.promote")
+			if a.promoteEditing {
+				label = i18n.T("common.save")
+			}
+			ui.PrimaryButton(label).OnClick(a.saveAdminEditor)
+		})
 	})
 }

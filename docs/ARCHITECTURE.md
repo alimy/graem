@@ -195,16 +195,22 @@ Views are written once and follow signals.
 - Channels open a join-request list through `messages.getChatInviteImporters`
   (`requested`), with accept/decline through `messages.hideChatJoinRequest`.
 - Channels open a member list through `channels.getParticipants` (first 200
-  recent members), with local name/username filtering; selecting a member opens
-  their chat, and the context menu removes them through `channels.editBanned`.
+  recent members plus the admin list), with local name/username filtering,
+  owner/admin labels and ranks, and the current account's ability to manage
+  admins. Selecting a member opens their chat; the context menu removes them
+  through `channels.editBanned`, promotes or edits admins through
+  `channels.editAdmin` (change info, delete messages, ban/invite users, pin,
+  video chats, rank) and demotes them with empty `chatAdminRights`.
 - The info panel offers group/channel editing through `channels.editTitle` or
   `messages.editChatTitle`, `messages.editChatAbout` and
   `channels.editPhoto`/`messages.editChatPhoto`; `OnPeerInfo` applies the new
   name/description and a full-chat refresh updates the photo peer.
 - The info panel offers **Add to contacts** (`contacts.importContacts`), and
   **Edit/Delete contact** (`contacts.addContact`/`contacts.deleteContacts`) for
-  users. Contact changes come back through `OnPeers`/`OnContact`, update the
-  peer name/flags and persist them.
+  users. Editing a contact also sends the private note as a conditional
+  `note` field, shown in the info panel and loaded with `users.getFullUser`.
+  Contact changes come back through `OnPeers`/`OnContact`/`OnContactNote`,
+  update the peer name/flags/note and persist them.
 - Settings > Account opens a profile dialog (`account.updateProfile` for first
   name, last name and bio, `account.updateUsername` for the handle,
   `photos.uploadProfilePhoto` for the avatar); returned users and `OnUsername`

@@ -562,6 +562,18 @@ func (a *App) RemoveMember(peer, member *model.Peer) {
 	}
 }
 
+func (a *App) PromoteMember(peer, member *model.Peer, rights model.AdminRights, rank string) {
+	if c := a.tgClient(); c != nil {
+		c.PromoteMember(peer, member, rights, rank)
+	}
+}
+
+func (a *App) DemoteMember(peer, member *model.Peer) {
+	if c := a.tgClient(); c != nil {
+		c.DemoteMember(peer, member)
+	}
+}
+
 func (a *App) UploadProfilePhoto(path string) {
 	if c := a.tgClient(); c != nil {
 		c.UploadProfilePhoto(path)
@@ -574,9 +586,9 @@ func (a *App) AddContact(phone, first, last string) {
 	}
 }
 
-func (a *App) SaveContact(peer *model.Peer, phone, first, last string) {
+func (a *App) SaveContact(peer *model.Peer, phone, first, last, note string) {
 	if c := a.tgClient(); c != nil {
-		c.SaveContact(peer, phone, first, last)
+		c.SaveContact(peer, phone, first, last, note)
 	}
 }
 
@@ -860,9 +872,21 @@ func (a *App) OnArchived(peer model.PeerKey, archived bool) {
 	})
 }
 
-func (a *App) OnMembers(peer model.PeerKey, members []*model.Peer, count int) {
+func (a *App) OnMembers(peer model.PeerKey, members []*model.Peer, count int, canManage bool) {
 	a.post(func() {
-		a.ui.OnMembers(peer, members, count)
+		a.ui.OnMembers(peer, members, count, canManage)
+	})
+}
+
+func (a *App) OnMemberPromoted(peer, member model.PeerKey, rights model.AdminRights, rank string) {
+	a.post(func() {
+		a.ui.OnMemberPromoted(peer, member, rights, rank)
+	})
+}
+
+func (a *App) OnMemberDemoted(peer, member model.PeerKey) {
+	a.post(func() {
+		a.ui.OnMemberDemoted(peer, member)
 	})
 }
 
@@ -911,6 +935,12 @@ func (a *App) OnContact(peer model.PeerKey, contact bool) {
 func (a *App) OnContactFailed(err error) {
 	a.post(func() {
 		a.ui.OnContactFailed(err)
+	})
+}
+
+func (a *App) OnContactNote(peer model.PeerKey, note string) {
+	a.post(func() {
+		a.ui.OnContactNote(peer, note)
 	})
 }
 

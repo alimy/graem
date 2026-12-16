@@ -105,7 +105,7 @@ func (c *Client) AddContact(phone, first, last string) {
 	}()
 }
 
-func (c *Client) SaveContact(peer *model.Peer, phone, first, last string) {
+func (c *Client) SaveContact(peer *model.Peer, phone, first, last, note string) {
 	if peer == nil || peer.Kind != model.PeerUser {
 		return
 	}
@@ -113,6 +113,7 @@ func (c *Client) SaveContact(peer *model.Peer, phone, first, last string) {
 	if first == "" {
 		return
 	}
+	note = strings.TrimSpace(note)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
@@ -121,12 +122,14 @@ func (c *Client) SaveContact(peer *model.Peer, phone, first, last string) {
 			c.handler.OnError(err)
 			return
 		}
-		res, err := c.api.ContactsAddContact(ctx, &tg.ContactsAddContactRequest{
+		req := &tg.ContactsAddContactRequest{
 			ID:        input,
 			FirstName: first,
 			LastName:  strings.TrimSpace(last),
 			Phone:     strings.TrimSpace(phone),
-		})
+		}
+		req.SetNote(tg.TextWithEntities{Text: note})
+		res, err := c.api.ContactsAddContact(ctx, req)
 		if err != nil {
 			c.log.Zap.Warn("save contact", zapString("peer", string(peer.Key)), zapErr(err))
 			c.handler.OnContactFailed(err)
@@ -140,9 +143,11 @@ func (c *Client) SaveContact(peer *model.Peer, phone, first, last string) {
 		if phone = strings.TrimSpace(phone); phone != "" {
 			updated.Phone = phone
 		}
+		updated.Note = note
 		updated.IsContact = true
 		c.rememberPeer(&updated)
 		c.handler.OnPeers([]*model.Peer{&updated})
+		c.handler.OnContactNote(peer.Key, note)
 	}()
 }
 

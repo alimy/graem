@@ -36,8 +36,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   The schema mirrors tdesktop's data model (see
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
 - Contacts from `contacts.getContacts`, merged into peers and cached; users can
-  be added by phone, renamed, removed from the info panel, or imported/exported
-  as CSV.
+  be added by phone, renamed, given a private note, removed from the info panel,
+  or imported/exported as CSV.
 - Media: profile photos, photo messages with album grids, file cards, static
   sticker thumbnails, file downloads and attachment uploads; a photo viewer
   with zoom, scrolling, previous/next navigation, album-aware swiping and
@@ -49,7 +49,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
 - Light, dark and system themes using the classic tdesktop palette, plus four
   local chat-background palettes.
 - Info panel with group/channel name, description/photo editing, searchable
-  member list, join requests and member removal (where the account is an admin),
+  member list, join requests, member removal and admin promotion/demotion with
+  rank and common rights (where the account is an admin), contact notes,
   settings
   (account with name/username/bio/photo editing, notifications and sound, theme,
   interface scale,
@@ -177,10 +178,13 @@ goroutines and posts results back with `Window.Update`. See
 
 ## Known limitations
 
-- M1 targets one account and a core chat experience. Custom folders are shown
-  read-only from the server; folder editing/creation, forums/topics, contact
-  notes, voice/video calls, stories, polls, bots, mini apps, payments, animated
-  stickers and many menus are not implemented yet.
+- M1 targets one account and a core chat experience. Custom folders are created,
+  renamed, colored and reordered through `messages.updateDialogFilter`; their
+  peer filters are built from selected chats. Forums/topics, voice/video calls,
+  stories, polls, bots, mini apps, payments, animated stickers and many menus
+  are not implemented yet.
+- Admin promotion/demotion exposes common rights and a rank; anonymous admins,
+  granular per-right editing and basic-group admin tools are simplified.
 - Search supports paging and media-type filters with query highlighting, but
   not sender/date/folder filters yet.
 - Multi-select covers batch forwarding, copying and deleting; Saved Messages is

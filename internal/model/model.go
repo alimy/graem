@@ -74,6 +74,40 @@ func (k PeerKey) ID() int64 {
 	return id
 }
 
+type AdminRights struct {
+	ChangeInfo            bool
+	PostMessages          bool
+	EditMessages          bool
+	DeleteMessages        bool
+	BanUsers              bool
+	InviteUsers           bool
+	PinMessages           bool
+	AddAdmins             bool
+	Anonymous             bool
+	ManageCall            bool
+	Other                 bool
+	ManageTopics          bool
+	PostStories           bool
+	EditStories           bool
+	DeleteStories         bool
+	ManageDirectMessages  bool
+	ManageRanks           bool
+	ManageLinkedPeers     bool
+	ManageWelcomeMessages bool
+}
+
+func DefaultAdminRights() AdminRights {
+	return AdminRights{
+		ChangeInfo:     true,
+		DeleteMessages: true,
+		BanUsers:       true,
+		InviteUsers:    true,
+		PinMessages:    true,
+		ManageCall:     true,
+		Other:          true,
+	}
+}
+
 type Peer struct {
 	Key           PeerKey
 	Kind          PeerKind
@@ -85,6 +119,11 @@ type Peer struct {
 	Username      string
 	Phone         string
 	Bio           string
+	Note          string
+	IsAdmin       bool
+	IsCreator     bool
+	AdminRights   AdminRights
+	AdminRank     string
 	PhotoID       int64
 	PhotoDCID     int
 	PhotoStripped []byte
@@ -576,6 +615,9 @@ func mergePeer(dst, src *Peer) {
 	}
 	if src.Bio != "" {
 		dst.Bio = src.Bio
+	}
+	if src.Note != "" {
+		dst.Note = src.Note
 	}
 	if src.PhotoID != 0 {
 		dst.PhotoID = src.PhotoID
