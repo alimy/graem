@@ -23,7 +23,7 @@ func (a *App) messageBubble(row model.ChatRow) {
 	}
 	if m.Service {
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Padding(8, 16)).Children(func() {
-			ui.Text(m.ServiceText).Style(datePill)
+			ui.Text(a.serviceText(m)).Style(datePill)
 		})
 		return
 	}
@@ -167,7 +167,7 @@ func (a *App) replyHeader(m *model.Message, ink, link, date s.Color) {
 		if from := a.reg.Peer(replied.From); from != nil {
 			name = from.DisplayName()
 		}
-		text = model.FirstLine(model.PreviewText(replied), 100)
+		text = model.FirstLine(a.messagePreview(replied), 100)
 	}
 	if name == "" {
 		name = a.peerName(m.Peer)

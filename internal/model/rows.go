@@ -209,6 +209,30 @@ func PreviewText(m *Message) string {
 	}
 }
 
+func DialogPreviewText(m *Message) string {
+	if m == nil {
+		return ""
+	}
+	if m.Service {
+		return ""
+	}
+	if m.Text != "" {
+		return PreviewText(m)
+	}
+	switch m.Media.Kind {
+	case MediaPhoto, MediaVideo, MediaVoice, MediaSticker, MediaGif:
+		return ""
+	case MediaAudio:
+		return m.Media.Title
+	case MediaFile:
+		return m.Media.FileName
+	case MediaWebPage:
+		return m.Media.Title
+	default:
+		return ""
+	}
+}
+
 func FirstLine(s string, max int) string {
 	s = strings.Join(strings.Fields(s), " ")
 	if max > 0 && len([]rune(s)) > max {

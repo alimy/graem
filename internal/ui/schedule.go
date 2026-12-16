@@ -316,7 +316,7 @@ func (a *App) scheduledRowView(m *model.Message) {
 				label = a.repeatLabel(m.RepeatPeriod) + " · " + label
 			}
 			ui.Text(label).Style(scheduledDate)
-			ui.Text(model.FirstLine(model.PreviewText(m), 140)).Style(scheduledTextStyle)
+			ui.Text(model.FirstLine(a.messagePreview(m), 140)).Style(scheduledTextStyle)
 		})
 		a.iconButtonElement(iconEdit, 30, func() { a.openReschedule(m) }).
 			Label(i18n.T("schedule.reschedule"))

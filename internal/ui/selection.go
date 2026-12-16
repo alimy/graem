@@ -153,7 +153,7 @@ func (a *App) selectionCheck(row model.ChatRow) {
 	}
 	label := i18n.T("selection.toggle")
 	if row.Msg != nil {
-		label += " " + model.FirstLine(model.PreviewText(row.Msg), 60)
+		label += " " + model.FirstLine(a.messagePreview(row.Msg), 60)
 	}
 	ui.Box().Style(
 		s.Width(22), s.Height(22), s.Radius(11),

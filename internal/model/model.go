@@ -873,7 +873,7 @@ func (r *Registry) updateDialogFromMessage(h *History, m *Message) {
 		d.LastDate = m.Date
 		d.LastOut = m.Out
 		d.LastKind = lastKind(m)
-		d.LastText = PreviewText(m)
+		d.LastText = DialogPreviewText(m)
 		d.LastSender = ""
 		d.Touch()
 		r.SortDialogs()
@@ -884,7 +884,7 @@ func (r *Registry) updateDialogFromMessage(h *History, m *Message) {
 		d.LastDate = m.Date
 		d.LastOut = m.Out
 		d.LastKind = lastKind(m)
-		d.LastText = PreviewText(m)
+		d.LastText = DialogPreviewText(m)
 		d.LastSender = ""
 		if !m.Out && h.Peer != nil && h.Peer.IsGroup {
 			if from := r.Peer(m.From); from != nil {
@@ -953,7 +953,7 @@ func (r *Registry) RemoveMessages(peer PeerKey, ids []int) {
 			last := h.Messages[len(h.Messages)-1]
 			d.TopMessageID = last.ID
 			d.LastDate = last.Date
-			d.LastText = PreviewText(last)
+			d.LastText = DialogPreviewText(last)
 			d.LastKind = lastKind(last)
 		} else {
 			d.TopMessageID = 0

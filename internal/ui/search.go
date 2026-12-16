@@ -827,7 +827,7 @@ func (a *App) searchSenderName(m *model.Message) string {
 }
 
 func (a *App) searchResultText(m *model.Message) string {
-	text := model.PreviewText(m)
+	text := a.messagePreview(m)
 	if a.searchScope.Peek() == "global" {
 		from := a.reg.Peer(m.From)
 		if from != nil && from.Key != m.Peer && (a.reg.Self == nil || from.Key != a.reg.Self.Key) {

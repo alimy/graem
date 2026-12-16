@@ -173,7 +173,7 @@ func (a *App) forwardPreview() string {
 		return ""
 	case 1:
 		m := a.forwardMsgs[0]
-		text := model.FirstLine(model.PreviewText(m), 140)
+		text := model.FirstLine(a.messagePreview(m), 140)
 		if from := a.reg.Peer(m.From); from != nil && from.Key != m.Peer {
 			text = from.DisplayName() + ": " + text
 		}

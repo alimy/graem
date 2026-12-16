@@ -2130,7 +2130,7 @@ func (a *App) OnNewMessage(m *model.Message) {
 			existing.Pinned = m.Pinned
 			existing.Touch()
 			if d := a.reg.Dialog(m.Peer); d != nil && d.TopMessageID == m.ID {
-				d.LastText = model.PreviewText(existing)
+				d.LastText = model.DialogPreviewText(existing)
 				d.LastDate = existing.Date
 				d.LastKind = messageKind(existing)
 				d.Touch()
@@ -2164,7 +2164,7 @@ func (a *App) OnNewMessage(m *model.Message) {
 	if !m.Out && !m.Service && (a.selected.Peek() != string(m.Peer) || !active) && a.hooks.Notify != nil {
 		if d := a.reg.Dialog(m.Peer); d == nil || !d.Muted {
 			if peer := a.reg.Peer(m.Peer); peer != nil {
-				a.hooks.Notify(peer, model.PreviewText(m))
+				a.hooks.Notify(peer, a.messagePreview(m))
 			}
 		}
 	}
@@ -2177,7 +2177,7 @@ func (a *App) OnEditMessage(m *model.Message) {
 	h := a.reg.Histories[m.Peer]
 	if h == nil {
 		if d := a.reg.Dialog(m.Peer); d != nil && d.TopMessageID == m.ID {
-			d.LastText = model.PreviewText(m)
+			d.LastText = model.DialogPreviewText(m)
 			d.LastDate = m.Date
 			d.LastKind = messageKind(m)
 			d.Touch()
@@ -2187,7 +2187,7 @@ func (a *App) OnEditMessage(m *model.Message) {
 	existing := h.MessageByID(m.ID)
 	if existing == nil {
 		if d := a.reg.Dialog(m.Peer); d != nil && d.TopMessageID == m.ID {
-			d.LastText = model.PreviewText(m)
+			d.LastText = model.DialogPreviewText(m)
 			d.LastDate = m.Date
 			d.LastKind = messageKind(m)
 			d.Touch()
@@ -2201,7 +2201,7 @@ func (a *App) OnEditMessage(m *model.Message) {
 	existing.Pinned = m.Pinned
 	existing.Touch()
 	if d := a.reg.Dialog(m.Peer); d != nil && d.TopMessageID == m.ID {
-		d.LastText = model.PreviewText(existing)
+		d.LastText = model.DialogPreviewText(existing)
 		d.LastDate = existing.Date
 		d.Touch()
 	}
@@ -2343,7 +2343,7 @@ func (a *App) OnMessageID(randomID int64, id int) {
 				d.TopMessageID = maxInt(d.TopMessageID, id)
 				d.LastDate = m.Date
 				d.LastOut = m.Out
-				d.LastText = model.PreviewText(m)
+				d.LastText = model.DialogPreviewText(m)
 				d.Touch()
 				a.saveDialog(d)
 			}

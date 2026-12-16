@@ -11,7 +11,6 @@ close the gap with tdesktop in layers, without changing the architecture:
 - TGS animated stickers.
 - Cloud themes/wallpapers and finer font/density controls.
 - PAC/auto-config scripts and MTProto proxies.
-- Complete English and Simplified Chinese strings.
 
 ## M3 — communication and platform
 

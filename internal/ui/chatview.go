@@ -199,7 +199,7 @@ func (a *App) pinnedBar(key model.PeerKey) {
 					return ""
 				}
 				m.Rev.Get()
-				return model.FirstLine(model.PreviewText(m), 120)
+				return model.FirstLine(a.messagePreview(m), 120)
 			}).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Grow(1))
 			a.iconButton(iconClose, 28, func() {
 				if m := a.pinnedMessage(key); m != nil {
@@ -417,7 +417,7 @@ func (a *App) composerModeBar() {
 					return model.FirstLine(m.Text, 120)
 				}
 				if m := a.replyTo.Get(); m != nil {
-					return model.FirstLine(model.PreviewText(m), 120)
+					return model.FirstLine(a.messagePreview(m), 120)
 				}
 				return ""
 			}).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
