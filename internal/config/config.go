@@ -24,6 +24,10 @@ type Config struct {
 	UIScale           float64 `json:"ui_scale"`
 	MessageFontScale  float64 `json:"message_font_scale"`
 	MessageDensity    string  `json:"message_density"`
+	CloudThemeID      int64   `json:"cloud_theme_id"`
+	CloudThemeTitle   string  `json:"cloud_theme_title"`
+	CloudThemeMode    string  `json:"cloud_theme_mode"`
+	CloudAccent       int     `json:"cloud_accent"`
 	Language          string  `json:"language"`
 	Notifications     bool    `json:"notifications"`
 	NotificationSound bool    `json:"notification_sound"`
@@ -153,6 +157,11 @@ func (c *Config) normalize() {
 	case 0.85, 1, 1.15, 1.3:
 	default:
 		c.MessageFontScale = 1
+	}
+	switch c.CloudThemeMode {
+	case "light", "dark", "":
+	default:
+		c.CloudThemeMode = ""
 	}
 	switch c.MessageDensity {
 	case "compact", "normal", "relaxed":

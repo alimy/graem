@@ -449,6 +449,18 @@ func (a *App) LoadHistoryAt(peer *model.Peer, topicID, targetID int) {
 	}
 }
 
+func (a *App) LoadThemes() {
+	if c := a.tgClient(); c != nil {
+		c.LoadThemes()
+	}
+}
+
+func (a *App) OnThemes(themes []model.CloudTheme) {
+	a.post(func() {
+		a.ui.OnThemes(themes)
+	})
+}
+
 func (a *App) LoadTopics(peer *model.Peer) {
 	if c := a.tgClient(); c != nil {
 		c.LoadTopics(peer)

@@ -202,6 +202,12 @@ func (a *App) settingsChat() {
 	a.chatBackgroundRow("blue", i18n.T("settings.chatBackground.blue"))
 	a.chatBackgroundRow("warm", i18n.T("settings.chatBackground.warm"))
 	a.chatBackgroundRow("gray", i18n.T("settings.chatBackground.gray"))
+	a.settingsActionRow(iconPhoto, i18n.T("cloudThemes.title"), func() string {
+		if a.cfg.CloudThemeTitle != "" {
+			return a.cfg.CloudThemeTitle
+		}
+		return i18n.T("cloudThemes.none")
+	}, a.openCloudThemes)
 	ui.Text(i18n.T("settings.language")).Style(settingsSectionTitle)
 	a.languageRow("en", "English")
 	a.languageRow("zh", "中文")

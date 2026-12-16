@@ -48,6 +48,7 @@ type Service interface {
 	SetFolderColor(folderID, color int)
 	LoadHistory(peer *model.Peer, topicID, offsetID, limit int)
 	LoadHistoryAt(peer *model.Peer, topicID, targetID int)
+	LoadThemes()
 	LoadTopics(peer *model.Peer)
 	CreateTopic(peer *model.Peer, title string)
 	SearchMessages(query string, opts model.SearchOptions)
@@ -308,6 +309,9 @@ type App struct {
 	uiScale           *ui.Signal[float64]
 	messageFontScale  *ui.Signal[float64]
 	messageDensity    *ui.Signal[string]
+	cloudThemesOpen   *ui.Signal[bool]
+	cloudThemes       *ui.Signal[[]model.CloudTheme]
+	cloudThemeLoading *ui.Signal[bool]
 	language          *ui.Signal[string]
 	notifications     *ui.Signal[bool]
 	notificationSound *ui.Signal[bool]
@@ -533,6 +537,9 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		uiScale:            ui.NewSignal(cfg.UIScale),
 		messageFontScale:   ui.NewSignal(cfg.MessageFontScale),
 		messageDensity:     ui.NewSignal(cfg.MessageDensity),
+		cloudThemesOpen:    ui.NewSignal(false),
+		cloudThemes:        ui.NewSignalFunc[[]model.CloudTheme](nil, nil),
+		cloudThemeLoading:  ui.NewSignal(false),
 		language:           ui.NewSignal(string(i18n.Resolve(cfg.Language))),
 		notifications:      ui.NewSignal(cfg.Notifications),
 		notificationSound:  ui.NewSignal(cfg.NotificationSound),
@@ -548,7 +555,7 @@ func (a *App) View() {
 	c := ui.Current()
 	a.ctx = c
 	i18n.SetLang(i18n.Resolve(a.cfg.Language))
-	theme.Apply(c, a.cfg.Theme)
+	theme.ApplyAccent(c, a.cfg.Theme, a.cloudAccent())
 	c.SetZoom(float32(a.cfg.UIScale))
 	if a.media == nil {
 		a.media = media.New(a.paths.MediaDir, a.service, c.Post)
@@ -597,6 +604,7 @@ func (a *App) View() {
 	a.topicCreateDialog()
 	a.contactDialog()
 	a.passcodeDialog()
+	a.cloudThemesDialog()
 }
 
 func (a *App) titleBarBottom() float32 {
@@ -1198,7 +1206,7 @@ func (a *App) setTheme(mode string) {
 	a.cfg.Theme = mode
 	a.themeMode.Set(mode)
 	if a.ctx != nil {
-		theme.Apply(a.ctx, mode)
+		theme.ApplyAccent(a.ctx, mode, a.cloudAccent())
 	}
 	if a.hooks.SaveConfig != nil {
 		_ = a.hooks.SaveConfig()

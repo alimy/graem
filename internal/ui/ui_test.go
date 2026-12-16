@@ -124,6 +124,8 @@ type fakeService struct {
 	passcodeCurrent       string
 	passcodeNext          string
 	accounts              []model.Account
+	themes                []model.CloudTheme
+	themeLoads            int
 	switchedAccount       int64
 	addAccountCalls       int
 	switchErr             error
@@ -376,6 +378,7 @@ func (f *fakeService) Download(context.Context, model.MediaLocation) ([]byte, er
 func (f *fakeService) AvatarLocation(*model.Peer) (model.MediaLocation, bool) {
 	return model.MediaLocation{}, false
 }
+func (f *fakeService) LoadThemes()               { f.themeLoads++ }
 func (f *fakeService) Accounts() []model.Account { return f.accounts }
 func (f *fakeService) SwitchAccount(id int64) error {
 	if f.switchErr != nil {
@@ -2968,5 +2971,36 @@ func TestMessageAppearanceSettings(t *testing.T) {
 	}
 	if saved == 0 {
 		t.Fatal("settings were not saved")
+	}
+}
+
+func TestCloudThemesApply(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	saved := 0
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{SaveConfig: func() error { saved++; return nil }})
+	tt := ui.NewTester(a.View, 900, 700)
+	a.openCloudThemes()
+	if svc.themeLoads != 1 || !a.cloudThemesOpen.Peek() {
+		t.Fatalf("theme loads = %d open=%v", svc.themeLoads, a.cloudThemesOpen.Peek())
+	}
+	a.OnThemes([]model.CloudTheme{
+		{ID: 1, Title: "Night", Base: "night", Mode: "dark", Accent: 0xff5288c1},
+	})
+	tt.Frame()
+	if !tt.HasText("Night") {
+		t.Fatalf("cloud theme missing: %v", tt.Texts())
+	}
+	if err := tt.Click("Night"); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.CloudThemeID != 1 || cfg.CloudThemeTitle != "Night" || cfg.CloudThemeMode != "dark" ||
+		cfg.CloudAccent != 0xff5288c1 || cfg.Theme != "dark" || a.themeMode.Peek() != "dark" || saved == 0 {
+		t.Fatalf("applied cloud theme = %+v mode=%q saved=%d", cfg, a.themeMode.Peek(), saved)
+	}
+	if a.cloudThemesOpen.Peek() {
+		t.Fatal("cloud themes dialog did not close")
 	}
 }

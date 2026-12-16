@@ -136,13 +136,17 @@ func Dark() *ui.Theme {
 }
 
 func Apply(c *ui.Context, mode string) {
+	ApplyAccent(c, mode, s.Color{})
+}
+
+func ApplyAccent(c *ui.Context, mode string, accent s.Color) {
 	switch mode {
 	case ModeLight:
-		c.SetTheme(Light())
+		c.SetTheme(Light().WithAccent(accent))
 	case ModeDark:
-		c.SetTheme(Dark())
+		c.SetTheme(Dark().WithAccent(accent))
 	default:
-		c.SetThemes(Light(), Dark())
+		c.SetThemes(Light().WithAccent(accent), Dark().WithAccent(accent))
 	}
 }
 

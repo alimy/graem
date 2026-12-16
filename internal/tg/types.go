@@ -51,6 +51,7 @@ type Handler interface {
 	OnUsername(username string)
 	OnPeerInfo(peer model.PeerKey, title, about string)
 	OnLinkResolved(peer *model.Peer, messageID int)
+	OnThemes(themes []model.CloudTheme)
 	OnTopics(peer model.PeerKey, topics []*model.Topic)
 	OnTopicsFailed(peer model.PeerKey)
 	OnTopicCreated(peer model.PeerKey, topic *model.Topic)

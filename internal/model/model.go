@@ -42,6 +42,14 @@ type Folder struct {
 	HasColor bool
 }
 
+type CloudTheme struct {
+	ID     int64
+	Title  string
+	Base   string
+	Mode   string
+	Accent int
+}
+
 type Account struct {
 	ID       int64
 	Title    string
