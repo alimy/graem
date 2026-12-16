@@ -189,6 +189,9 @@ Views are written once and follow signals.
   entities become `ui.RichText` runs; links become `ui.Link`.
 - The composer is a `ui.TextArea` (1–8 lines), Enter/Shift+Enter handling via
   `OnTextKey`, an emoji popover, attachment picker and circular send button.
+- The info panel offers group/channel editing through `channels.editTitle` or
+  `messages.editChatTitle` plus `messages.editChatAbout`; `OnPeerInfo` applies
+  the new name/description and persists the peer.
 - The info panel offers **Add to contacts** (`contacts.importContacts`), and
   **Edit/Delete contact** (`contacts.addContact`/`contacts.deleteContacts`) for
   users. Contact changes come back through `OnPeers`/`OnContact`, update the

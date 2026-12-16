@@ -61,6 +61,9 @@ type fakeService struct {
 	scheduledLoads   []model.PeerKey
 	deletedScheduled []int
 	sentScheduled    []int
+	editedPeer       model.PeerKey
+	editedTitle      string
+	editedAbout      string
 	contactPhone     string
 	contactFirst     string
 	contactLast      string
@@ -156,6 +159,12 @@ func (f *fakeService) UpdateUsername(username string) {
 
 func (f *fakeService) UploadProfilePhoto(path string) {
 	f.profilePhoto = path
+}
+
+func (f *fakeService) EditPeerInfo(p *model.Peer, title, about string) {
+	if p != nil {
+		f.editedPeer, f.editedTitle, f.editedAbout = p.Key, title, about
+	}
 }
 
 func (f *fakeService) AddContact(phone, first, last string) {
@@ -1520,5 +1529,36 @@ func TestScheduledMessagesListActions(t *testing.T) {
 	tt.Frame()
 	if len(a.scheduledMsgs.Peek()) != 0 {
 		t.Fatalf("scheduled after remove = %v", a.scheduledMsgs.Peek())
+	}
+}
+
+func TestEditGroupInfo(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	group := &model.Peer{Key: model.ChatKey(9), Kind: model.PeerChat, ID: 9, Title: "Old Group", Bio: "old about", IsGroup: true}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(group)
+	a.reg.Self = self
+	a.OnReady(self)
+	tt := ui.NewTester(a.View, 900, 700)
+	a.openGroupEditor(group)
+	tt.Advance(60 * time.Millisecond)
+	if !a.groupEditOpen.Peek() || a.groupTitle.Peek() != "Old Group" || a.groupAbout.Peek() != "old about" {
+		t.Fatalf("group form = %v %q %q", a.groupEditOpen.Peek(), a.groupTitle.Peek(), a.groupAbout.Peek())
+	}
+	a.groupTitle.Set("New Group")
+	a.groupAbout.Set("new about")
+	a.saveGroupInfo()
+	tt.Frame()
+	if svc.editedPeer != group.Key || svc.editedTitle != "New Group" || svc.editedAbout != "new about" {
+		t.Fatalf("edited = %q %q %q", svc.editedPeer, svc.editedTitle, svc.editedAbout)
+	}
+	a.OnPeerInfo(group.Key, "New Group", "new about")
+	if group.Title != "New Group" || group.Bio != "new about" {
+		t.Fatalf("peer info = %q %q", group.Title, group.Bio)
 	}
 }

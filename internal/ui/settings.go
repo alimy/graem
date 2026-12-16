@@ -280,6 +280,10 @@ func (a *App) infoView() {
 				}).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center))
 				ui.Dynamic(func() {
 					peer.Sig.Get()
+					if peer.IsGroup || peer.IsChannel {
+						ui.Button(i18n.T("common.edit")).OnClick(func() { a.openGroupEditor(peer) })
+						return
+					}
 					if peer.Kind != model.PeerUser || peer.IsSelf {
 						return
 					}

@@ -55,6 +55,7 @@ type Service interface {
 	UpdateProfile(first, last, bio string)
 	UpdateUsername(username string)
 	UploadProfilePhoto(path string)
+	EditPeerInfo(peer *model.Peer, title, about string)
 	AddContact(phone, first, last string)
 	SaveContact(peer *model.Peer, phone, first, last string)
 	DeleteContact(peer *model.Peer)
@@ -181,6 +182,10 @@ type App struct {
 	profileBio        *ui.Signal[string]
 	profileUsername   *ui.Signal[string]
 	profileErr        *ui.Signal[string]
+	groupEditOpen     *ui.Signal[bool]
+	groupTitle        *ui.Signal[string]
+	groupAbout        *ui.Signal[string]
+	groupErr          *ui.Signal[string]
 	contactOpen       *ui.Signal[bool]
 	contactPhone      *ui.Signal[string]
 	contactFirst      *ui.Signal[string]
@@ -199,9 +204,11 @@ type App struct {
 	forwardEl      ui.Element
 	scheduleEl     ui.Element
 	profileEl      ui.Element
+	groupEl        ui.Element
 	contactEl      ui.Element
 	contactPeer    model.PeerKey
 	contactEdit    bool
+	groupPeer      model.PeerKey
 	forwardMsgs    []*model.Message
 	forwardFrom    model.PeerKey
 	schedulePeer   model.PeerKey
@@ -295,6 +302,10 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		profileBio:        ui.NewSignal(""),
 		profileUsername:   ui.NewSignal(""),
 		profileErr:        ui.NewSignal(""),
+		groupEditOpen:     ui.NewSignal(false),
+		groupTitle:        ui.NewSignal(""),
+		groupAbout:        ui.NewSignal(""),
+		groupErr:          ui.NewSignal(""),
 		contactOpen:       ui.NewSignal(false),
 		contactPhone:      ui.NewSignal(""),
 		contactFirst:      ui.NewSignal(""),
@@ -350,6 +361,7 @@ func (a *App) View() {
 	a.scheduleDialog()
 	a.scheduledDialog()
 	a.profileDialog()
+	a.groupEditDialog()
 	a.contactDialog()
 }
 
@@ -1358,6 +1370,11 @@ func (a *App) OnLoggedOut() {
 	a.profileBio.Set("")
 	a.profileUsername.Set("")
 	a.profileErr.Set("")
+	a.groupEditOpen.Set(false)
+	a.groupTitle.Set("")
+	a.groupAbout.Set("")
+	a.groupErr.Set("")
+	a.groupPeer = ""
 	a.contactOpen.Set(false)
 	a.contactPhone.Set("")
 	a.contactFirst.Set("")

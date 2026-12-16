@@ -43,7 +43,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   Windows settings) plus a manual SOCKS5/HTTP proxy with optional authentication,
   in a tdesktop-style connection dialog in Settings > Advanced.
 - Light, dark and system themes using the classic tdesktop palette.
-- Info panel, settings (account with name/username/bio/photo editing, notifications, theme,
+- Info panel with group/channel name and description editing, settings
+  (account with name/username/bio/photo editing, notifications, theme,
   language, data paths, about, logout), desktop notifications and unread badge.
 - Custom transparent title bar with a compact app menu on the left, keyboard shortcuts and remembered window geometry.
 - zap logging to a rotating file and the console.
