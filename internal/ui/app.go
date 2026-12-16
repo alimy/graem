@@ -50,6 +50,7 @@ type Service interface {
 	EditMessage(peer *model.Peer, id int, text string)
 	UpdateProfile(first, last, bio string)
 	UpdateUsername(username string)
+	UploadProfilePhoto(path string)
 	AddContact(phone, first, last string)
 	SaveContact(peer *model.Peer, phone, first, last string)
 	DeleteContact(peer *model.Peer)

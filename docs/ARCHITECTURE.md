@@ -187,8 +187,9 @@ Views are written once and follow signals.
   users. Contact changes come back through `OnPeers`/`OnContact`, update the
   peer name/flags and persist them.
 - Settings > Account opens a profile dialog (`account.updateProfile` for first
-  name, last name and bio, `account.updateUsername` for the handle); returned
-  users and `OnUsername` update the sidebar, settings and cached self peer.
+  name, last name and bio, `account.updateUsername` for the handle,
+  `photos.uploadProfilePhoto` for the avatar); returned users and `OnUsername`
+  update the sidebar, settings and cached self peer.
 - Search is a `ui.Dialog` with a debounced `TextInput`; results bind to a
   signal list and show the peer/sender, time and one-line preview. A scope
   switch selects global (`messages.searchGlobal`) or the current chat

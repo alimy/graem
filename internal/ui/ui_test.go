@@ -54,6 +54,7 @@ type fakeService struct {
 	profileLast      string
 	profileBio       string
 	profileUsername  string
+	profilePhoto     string
 	contactPhone     string
 	contactFirst     string
 	contactLast      string
@@ -126,6 +127,10 @@ func (f *fakeService) UpdateProfile(first, last, bio string) {
 
 func (f *fakeService) UpdateUsername(username string) {
 	f.profileUsername = username
+}
+
+func (f *fakeService) UploadProfilePhoto(path string) {
+	f.profilePhoto = path
 }
 
 func (f *fakeService) AddContact(phone, first, last string) {
@@ -1394,5 +1399,22 @@ func TestCustomFolderFiltersDialogs(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText("Alice") || tt.HasText("Bob") {
 		t.Fatalf("main folder after custom = %v", tt.Texts())
+	}
+}
+
+func TestUploadProfilePhotoCallsService(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.Self = self
+	a.OnReady(self)
+	ui.NewTester(a.View, 900, 640)
+	a.uploadProfilePhoto("/tmp/avatar.png")
+	if svc.profilePhoto != "/tmp/avatar.png" {
+		t.Fatalf("profile photo = %q", svc.profilePhoto)
 	}
 }

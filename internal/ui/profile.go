@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -46,6 +47,36 @@ func (a *App) openProfileEditor() {
 
 func (a *App) closeProfileEditor() {
 	a.profileOpen.Set(false)
+}
+
+func (a *App) changeProfilePhoto() {
+	if !a.service.IsReady() {
+		a.toast(i18n.T("auth.connecting"))
+		return
+	}
+	ctx := a.ctx
+	go func() {
+		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+			Title: i18n.T("profile.changePhoto"),
+			Filters: []mygo.FileFilter{{
+				Name:       "Images",
+				Extensions: []string{"jpg", "jpeg", "png", "webp"},
+				MIMETypes:  []string{"image/*"},
+			}},
+		})
+		if err != nil || len(paths) == 0 {
+			return
+		}
+		ctx.Post(func() { a.uploadProfilePhoto(paths[0]) })
+	}()
+}
+
+func (a *App) uploadProfilePhoto(path string) {
+	if path == "" {
+		return
+	}
+	a.service.UploadProfilePhoto(path)
+	a.toast(i18n.T("profile.uploading"))
 }
 
 func (a *App) saveProfile() {
@@ -98,6 +129,30 @@ func (a *App) profileDialog() {
 				s.FontSize(19), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.Grow(1),
 			)
 			a.iconButton(iconClose, 32, a.closeProfileEditor)
+		})
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(14), s.PaddingBottom(4)).Children(func() {
+			ui.Dynamic(func() {
+				if self := a.reg.Self; self != nil {
+					self.Sig.Get()
+					a.avatarView(self, 64)
+				}
+			})
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				ui.Text(func() string {
+					if self := a.reg.Self; self != nil {
+						self.Sig.Get()
+						return self.DisplayName()
+					}
+					return ""
+				}).Style(s.FontSize(15), s.FontWeight(s.Semibold), s.SingleLine(true))
+				ui.Text(func() string {
+					if self := a.reg.Self; self != nil && self.Username != "" {
+						return "@" + self.Username
+					}
+					return ""
+				}).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+			})
+			ui.Button(i18n.T("profile.changePhoto")).OnClick(a.changeProfilePhoto)
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {

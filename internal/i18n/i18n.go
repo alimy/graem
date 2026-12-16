@@ -253,6 +253,8 @@ var en = map[string]string{
 	"profile.last":            "Last name",
 	"profile.bio":             "Bio",
 	"profile.username":        "Username",
+	"profile.changePhoto":     "Change photo",
+	"profile.uploading":       "Uploading photo…",
 	"profile.invalidUsername": "Usernames are 5–32 letters, digits or underscores and start with a letter.",
 	"profile.required":        "First name is required.",
 
@@ -528,6 +530,8 @@ var zh = map[string]string{
 	"profile.last":            "姓氏",
 	"profile.bio":             "简介",
 	"profile.username":        "用户名",
+	"profile.changePhoto":     "更换头像",
+	"profile.uploading":       "正在上传头像…",
 	"profile.invalidUsername": "用户名需为 5–32 个字母、数字或下划线，并以字母开头。",
 	"profile.required":        "名字不能为空。",
 

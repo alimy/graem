@@ -126,6 +126,40 @@ func (c *Client) UpdateProfile(first, last, bio string) {
 	}()
 }
 
+func (c *Client) UploadProfilePhoto(path string) {
+	if path == "" {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		u := uploader.NewUploader(c.api).WithThreads(4)
+		file, err := u.FromPath(ctx, path)
+		if err != nil {
+			c.log.Zap.Warn("upload profile photo", zapString("path", path), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		res, err := c.api.PhotosUploadProfilePhoto(ctx, &tg.PhotosUploadProfilePhotoRequest{File: file})
+		if err != nil {
+			c.log.Zap.Warn("set profile photo", zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		es := newEntitySet(0).absorb(res.Users)
+		for _, user := range es.users {
+			if !user.Self {
+				continue
+			}
+			if p := peerFromUser(user); p != nil {
+				c.rememberPeer(p)
+				c.handler.OnPeers([]*model.Peer{p})
+			}
+			break
+		}
+	}()
+}
+
 func (c *Client) UpdateUsername(username string) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)

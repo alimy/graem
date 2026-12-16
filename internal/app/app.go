@@ -448,6 +448,12 @@ func (a *App) UpdateUsername(username string) {
 	}
 }
 
+func (a *App) UploadProfilePhoto(path string) {
+	if c := a.tgClient(); c != nil {
+		c.UploadProfilePhoto(path)
+	}
+}
+
 func (a *App) AddContact(phone, first, last string) {
 	if c := a.tgClient(); c != nil {
 		c.AddContact(phone, first, last)
