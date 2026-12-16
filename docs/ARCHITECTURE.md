@@ -116,6 +116,10 @@ the pending ID with the server ID; the server message update then fills in the
 real date/media. If a server message arrives before the ID mapping, the pending
 message with the same text and reply is removed to avoid a duplicate.
 
+Scheduled messages use a dialog with the app's `Calendar` and `TimeInput`,
+prefilled from the draft; `SendTextScheduled` sets `messages.sendMessage`'s
+`ScheduleDate` and confirms success through `OnScheduled`.
+
 Forwarding is not optimistic: the message menu or the selection bar opens a
 filtered dialog picker, then `messages.forwardMessages` runs with fresh random
 IDs. `consumeUpdates` applies the returned

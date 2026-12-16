@@ -424,6 +424,13 @@ func (a *App) SendText(peer *model.Peer, text string, replyTo int) int64 {
 	return 0
 }
 
+func (a *App) SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo int) int64 {
+	if c := a.tgClient(); c != nil {
+		return c.SendTextScheduled(peer, text, when, replyTo)
+	}
+	return 0
+}
+
 func (a *App) SendFile(peer *model.Peer, path, caption string, replyTo int) {
 	if c := a.tgClient(); c != nil {
 		c.SendFile(peer, path, caption, replyTo)
@@ -737,6 +744,12 @@ func (a *App) OnContact(peer model.PeerKey, contact bool) {
 func (a *App) OnContactFailed(err error) {
 	a.post(func() {
 		a.ui.OnContactFailed(err)
+	})
+}
+
+func (a *App) OnScheduled(peer model.PeerKey) {
+	a.post(func() {
+		a.ui.OnScheduled(peer)
 	})
 }
 

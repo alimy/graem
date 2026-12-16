@@ -46,6 +46,7 @@ type Service interface {
 	SearchChat(peer *model.Peer, query string, filter model.SearchFilter)
 	SearchChatMore(peer *model.Peer, query string, filter model.SearchFilter)
 	SendText(peer *model.Peer, text string, replyTo int) int64
+	SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo int) int64
 	SendFile(peer *model.Peer, path, caption string, replyTo int)
 	EditMessage(peer *model.Peer, id int, text string)
 	UpdateProfile(first, last, bio string)
@@ -164,6 +165,10 @@ type App struct {
 	searchDone        *ui.Signal[bool]
 	forwardOpen       *ui.Signal[bool]
 	forwardQuery      *ui.Signal[string]
+	scheduleOpen      *ui.Signal[bool]
+	scheduleText      *ui.Signal[string]
+	scheduleDate      *ui.Signal[time.Time]
+	scheduleErr       *ui.Signal[string]
 	profileOpen       *ui.Signal[bool]
 	profileFirst      *ui.Signal[string]
 	profileLast       *ui.Signal[string]
@@ -186,12 +191,15 @@ type App struct {
 	searchEl       ui.Element
 	searchDialogEl ui.Element
 	forwardEl      ui.Element
+	scheduleEl     ui.Element
 	profileEl      ui.Element
 	contactEl      ui.Element
 	contactPeer    model.PeerKey
 	contactEdit    bool
 	forwardMsgs    []*model.Message
 	forwardFrom    model.PeerKey
+	schedulePeer   model.PeerKey
+	scheduleReply  int
 	savedDialog    *model.Dialog
 	composer       ui.Element
 	composerArea   *ui.TextAreaElement
@@ -267,6 +275,10 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		searchDone:        ui.NewSignal(true),
 		forwardOpen:       ui.NewSignal(false),
 		forwardQuery:      ui.NewSignal(""),
+		scheduleOpen:      ui.NewSignal(false),
+		scheduleText:      ui.NewSignal(""),
+		scheduleDate:      ui.NewSignal(time.Now().Add(time.Hour)),
+		scheduleErr:       ui.NewSignal(""),
 		profileOpen:       ui.NewSignal(false),
 		profileFirst:      ui.NewSignal(""),
 		profileLast:       ui.NewSignal(""),
@@ -325,6 +337,7 @@ func (a *App) View() {
 	a.viewer()
 	a.searchDialog()
 	a.forwardDialog()
+	a.scheduleDialog()
 	a.profileDialog()
 	a.contactDialog()
 }
@@ -1318,6 +1331,11 @@ func (a *App) OnLoggedOut() {
 	a.forwardQuery.Set("")
 	a.forwardMsgs = nil
 	a.forwardFrom = ""
+	a.scheduleOpen.Set(false)
+	a.scheduleText.Set("")
+	a.scheduleErr.Set("")
+	a.schedulePeer = ""
+	a.scheduleReply = 0
 	a.savedDialog = nil
 	a.profileOpen.Set(false)
 	a.profileFirst.Set("")

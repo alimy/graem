@@ -55,6 +55,9 @@ type fakeService struct {
 	profileBio       string
 	profileUsername  string
 	profilePhoto     string
+	scheduledText    string
+	scheduledWhen    time.Time
+	scheduledReply   int
 	contactPhone     string
 	contactFirst     string
 	contactLast      string
@@ -117,6 +120,11 @@ func (f *fakeService) SearchChatMore(p *model.Peer, query string, _ model.Search
 func (f *fakeService) SendText(_ *model.Peer, text string, _ int) int64 {
 	f.sent = append(f.sent, text)
 	return int64(len(f.sent) + 100)
+}
+
+func (f *fakeService) SendTextScheduled(_ *model.Peer, text string, when time.Time, replyTo int) int64 {
+	f.scheduledText, f.scheduledWhen, f.scheduledReply = text, when, replyTo
+	return 1
 }
 
 func (f *fakeService) SendFile(*model.Peer, string, string, int) { f.files = append(f.files, "file") }
@@ -1416,5 +1424,40 @@ func TestUploadProfilePhotoCallsService(t *testing.T) {
 	a.uploadProfilePhoto("/tmp/avatar.png")
 	if svc.profilePhoto != "/tmp/avatar.png" {
 		t.Fatalf("profile photo = %q", svc.profilePhoto)
+	}
+}
+
+func TestScheduleMessageSendsFutureDate(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	tt := ui.NewTester(a.View, 900, 700)
+	a.draft.Set("later")
+	a.openSchedule()
+	tt.Advance(60 * time.Millisecond)
+	if !a.scheduleOpen.Peek() || a.scheduleText.Peek() != "later" || !a.scheduleDate.Peek().After(time.Now()) {
+		t.Fatalf("schedule dialog = open=%v text=%q date=%v", a.scheduleOpen.Peek(), a.scheduleText.Peek(), a.scheduleDate.Peek())
+	}
+	when := time.Now().Add(2 * time.Hour).Truncate(time.Minute)
+	a.scheduleText.Set("scheduled text")
+	a.scheduleDate.Set(when)
+	a.saveSchedule()
+	tt.Frame()
+	if a.scheduleOpen.Peek() {
+		t.Fatal("schedule dialog did not close")
+	}
+	if svc.scheduledText != "scheduled text" || !svc.scheduledWhen.Equal(when) || a.draft.Peek() != "" {
+		t.Fatalf("scheduled = %q %v draft=%q", svc.scheduledText, svc.scheduledWhen, a.draft.Peek())
 	}
 }

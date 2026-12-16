@@ -48,6 +48,40 @@ func (c *Client) SendText(peer *model.Peer, text string, replyTo int) int64 {
 	return id
 }
 
+func (c *Client) SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo int) int64 {
+	id := randomID()
+	if peer == nil || strings.TrimSpace(text) == "" || when.Unix() <= time.Now().Unix() {
+		return id
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		input, err := inputPeer(peer)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		req := &tg.MessagesSendMessageRequest{
+			Peer:     input,
+			Message:  text,
+			RandomID: id,
+		}
+		req.SetScheduleDate(int(when.Unix()))
+		if replyTo > 0 {
+			req.ReplyTo = &tg.InputReplyToMessage{ReplyToMsgID: replyTo}
+		}
+		res, err := c.api.MessagesSendMessage(ctx, req)
+		if err != nil {
+			c.log.Zap.Warn("schedule message", zapString("peer", string(peer.Key)), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		c.consumeUpdates(res)
+		c.handler.OnScheduled(peer.Key)
+	}()
+	return id
+}
+
 func (c *Client) SendFile(peer *model.Peer, path, caption string, replyTo int) {
 	if peer == nil || path == "" {
 		return
