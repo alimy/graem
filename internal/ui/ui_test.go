@@ -68,6 +68,8 @@ type fakeService struct {
 	resolvedUsername string
 	resolvedMessage  int
 	memberLoads      []model.PeerKey
+	removedMember    model.PeerKey
+	removedFrom      model.PeerKey
 	contactPhone     string
 	contactFirst     string
 	contactLast      string
@@ -178,6 +180,12 @@ func (f *fakeService) ResolveUsername(username string, messageID int) {
 func (f *fakeService) LoadMembers(p *model.Peer) {
 	if p != nil {
 		f.memberLoads = append(f.memberLoads, p.Key)
+	}
+}
+
+func (f *fakeService) RemoveMember(peer, member *model.Peer) {
+	if peer != nil && member != nil {
+		f.removedFrom, f.removedMember = peer.Key, member.Key
 	}
 }
 
@@ -1716,5 +1724,32 @@ func TestContactsCSVRoundTrip(t *testing.T) {
 	}
 	if contacts[0].First != "Alice" || contacts[0].Last != "Cooper" || contacts[0].Phone != "+15550101234" || contacts[0].Username != "alice" {
 		t.Fatalf("contact = %+v", contacts[0])
+	}
+}
+
+func TestRemoveMemberUpdatesList(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	channel := &model.Peer{Key: model.ChannelKey(42), Kind: model.PeerChannel, ID: 42, Title: "Channel", IsChannel: true}
+	bob := &model.Peer{Key: model.UserKey(9), Kind: model.PeerUser, ID: 9, Title: "Bob"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(channel)
+	a.reg.UpsertPeer(bob)
+	a.reg.Self = self
+	a.OnReady(self)
+	a.membersPeer = channel.Key
+	a.membersCount.Set(1)
+	a.members.Set([]*model.Peer{bob})
+	a.removeMemberNow(channel, bob)
+	if svc.removedFrom != channel.Key || svc.removedMember != bob.Key {
+		t.Fatalf("removed = %q %q", svc.removedFrom, svc.removedMember)
+	}
+	a.OnMemberRemoved(channel.Key, bob.Key)
+	if len(a.members.Peek()) != 0 || a.membersCount.Peek() != 0 {
+		t.Fatalf("members = %v count=%d", a.members.Peek(), a.membersCount.Peek())
 	}
 }

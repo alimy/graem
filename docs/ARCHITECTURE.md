@@ -194,7 +194,7 @@ Views are written once and follow signals.
   `OnTextKey`, an emoji popover, attachment picker and circular send button.
 - Channels open a member list through `channels.getParticipants` (first 200
   recent members), with local name/username filtering; selecting a member opens
-  their chat.
+  their chat, and the context menu removes them through `channels.editBanned`.
 - The info panel offers group/channel editing through `channels.editTitle` or
   `messages.editChatTitle` plus `messages.editChatAbout`; `OnPeerInfo` applies
   the new name/description and persists the peer.

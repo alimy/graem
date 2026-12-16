@@ -59,6 +59,7 @@ type Service interface {
 	EditPeerInfo(peer *model.Peer, title, about string)
 	ResolveUsername(username string, messageID int)
 	LoadMembers(peer *model.Peer)
+	RemoveMember(peer, member *model.Peer)
 	AddContact(phone, first, last string)
 	SaveContact(peer *model.Peer, phone, first, last string)
 	DeleteContact(peer *model.Peer)

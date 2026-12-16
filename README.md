@@ -47,7 +47,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   in a tdesktop-style connection dialog in Settings > Advanced.
 - Light, dark and system themes using the classic tdesktop palette, plus four
   local chat-background palettes.
-- Info panel with group/channel name, description and member list, settings
+- Info panel with group/channel name, description and searchable member list,
+  including removing members (where the account is an admin), settings
   (account with name/username/bio/photo editing, notifications and sound, theme,
   language, data paths, about, logout), desktop notifications and unread badge.
 - Custom transparent title bar with a compact app menu on the left, keyboard shortcuts and remembered window geometry.

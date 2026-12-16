@@ -47,6 +47,7 @@ type Handler interface {
 	OnPeerInfo(peer model.PeerKey, title, about string)
 	OnLinkResolved(peer *model.Peer, messageID int)
 	OnMembers(peer model.PeerKey, members []*model.Peer, count int)
+	OnMemberRemoved(peer, member model.PeerKey)
 	OnDialogs(dialogs []*model.Dialog, peers []*model.Peer)
 	OnFolders(folders []model.Folder)
 	OnFolderDialogs(folderID int, dialogs []*model.Dialog, peers []*model.Peer)

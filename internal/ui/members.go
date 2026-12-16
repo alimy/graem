@@ -74,6 +74,41 @@ func (a *App) filteredMembers() []*model.Peer {
 	return out
 }
 
+func (a *App) removeMember(member *model.Peer) {
+	peer := a.reg.Peer(a.membersPeer)
+	if peer == nil || member == nil {
+		return
+	}
+	a.confirmAction(i18n.T("chat.removeMember"), i18n.T("chat.removeMemberDetail"), i18n.T("common.delete"), func() {
+		a.removeMemberNow(peer, member)
+	})
+}
+
+func (a *App) removeMemberNow(peer, member *model.Peer) {
+	if peer == nil || member == nil {
+		return
+	}
+	a.service.RemoveMember(peer, member)
+}
+
+func (a *App) OnMemberRemoved(peer, member model.PeerKey) {
+	if peer != a.membersPeer {
+		return
+	}
+	current := a.members.Peek()
+	out := make([]*model.Peer, 0, len(current))
+	for _, candidate := range current {
+		if candidate != nil && candidate.Key != member {
+			out = append(out, candidate)
+		}
+	}
+	a.members.Set(out)
+	if count := a.membersCount.Peek(); count > 0 {
+		a.membersCount.Set(count - 1)
+	}
+	a.toast(i18n.T("chat.memberRemoved"))
+}
+
 func (a *App) openMember(member *model.Peer) {
 	if member == nil {
 		return
@@ -144,7 +179,8 @@ func (a *App) memberRow(member *model.Peer) {
 	if member == nil {
 		return
 	}
-	ui.Row().Style(memberRowStyle).Children(func() {
+	row := ui.Row().Style(memberRowStyle)
+	row.Children(func() {
 		a.avatarView(member, 36)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			ui.Text(func() string {
@@ -159,5 +195,12 @@ func (a *App) memberRow(member *model.Peer) {
 				return member.Phone
 			}).Style(memberSub)
 		})
-	}).OnClick(func() { a.openMember(member) })
+	})
+	row.OnClick(func() { a.openMember(member) })
+	row.ContextMenu(func(menu *ui.Menu) {
+		if self := a.reg.Self; self != nil && member.Key == self.Key {
+			return
+		}
+		menu.Item(i18n.T("chat.removeMember")).Danger().OnClick(func() { a.removeMember(member) })
+	})
 }

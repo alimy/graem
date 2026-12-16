@@ -51,3 +51,37 @@ func (c *Client) LoadMembers(peer *model.Peer) {
 		c.handler.OnMembers(peer.Key, members, participants.Count)
 	}()
 }
+
+func (c *Client) RemoveMember(peer, member *model.Peer) {
+	if peer == nil || member == nil || !peer.IsChannel || member.Kind != model.PeerUser {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		channel, err := inputChannel(peer)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		user, err := inputPeer(member)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		rights := tg.ChatBannedRights{}
+		rights.SetViewMessages(true)
+		res, err := c.api.ChannelsEditBanned(ctx, &tg.ChannelsEditBannedRequest{
+			Channel:      channel,
+			Participant:  user,
+			BannedRights: rights,
+		})
+		if err != nil {
+			c.log.Zap.Warn("remove member", zapString("peer", string(peer.Key)), zapString("member", string(member.Key)), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		c.consumeUpdates(res)
+		c.handler.OnMemberRemoved(peer.Key, member.Key)
+	}()
+}

@@ -499,6 +499,12 @@ func (a *App) LoadMembers(peer *model.Peer) {
 	}
 }
 
+func (a *App) RemoveMember(peer, member *model.Peer) {
+	if c := a.tgClient(); c != nil {
+		c.RemoveMember(peer, member)
+	}
+}
+
 func (a *App) UploadProfilePhoto(path string) {
 	if c := a.tgClient(); c != nil {
 		c.UploadProfilePhoto(path)
@@ -776,6 +782,12 @@ func (a *App) OnArchived(peer model.PeerKey, archived bool) {
 func (a *App) OnMembers(peer model.PeerKey, members []*model.Peer, count int) {
 	a.post(func() {
 		a.ui.OnMembers(peer, members, count)
+	})
+}
+
+func (a *App) OnMemberRemoved(peer, member model.PeerKey) {
+	a.post(func() {
+		a.ui.OnMemberRemoved(peer, member)
 	})
 }
 
