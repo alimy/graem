@@ -362,7 +362,12 @@ func (a *App) documentView(m *model.Message) {
 		sub = model.DurationLabel(media.Duration)
 	}
 	ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Padding(2, 0, 4, 0), s.MaxWidth(360)).Children(func() {
-		ui.Box().Style(s.Width(38), s.Height(38), s.Radius(19), s.Background(s.Palette.Accent.Alpha(0.14)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+		play := ui.Box().Style(s.Width(38), s.Height(38), s.Radius(19), s.Background(s.Palette.Accent.Alpha(0.14)), s.Align(s.Center), s.Justify(s.Center))
+		if media.Kind == model.MediaVoice || media.Kind == model.MediaAudio {
+			play.Style(s.Cursor(s.CursorPointer))
+			play.OnClick(func() { a.openAudio(m) })
+		}
+		play.Children(func() {
 			ui.Icon(icon).Style(s.Width(19), s.Height(19), s.TextColor(s.Palette.Accent))
 		})
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {

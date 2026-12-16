@@ -211,6 +211,9 @@ Views are written once and follow signals.
   switch selects global (`messages.searchGlobal`) or the current chat
   (`messages.search`). Selecting a result closes the dialog and opens the chat
   at that message.
+- Voice/audio messages open a small `ui.Dialog` with a play/pause button, seek
+  slider and timestamps; downloaded bytes go through `mygo/audio` decoders
+  (MP3, Vorbis, FLAC, AAC, AIFF, MP4) and the player is closed with the dialog.
 - Video messages open a full-window `ui.DialogBase`; the downloaded bytes feed
   `ui/video.OpenData`, with a play/pause button, a position slider, timestamps
   and Space as a shortcut. Closing the dialog closes the player and drops its

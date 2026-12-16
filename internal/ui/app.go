@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/audio"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	xdraw "golang.org/x/image/draw"
@@ -166,6 +167,12 @@ type App struct {
 	videoErr          *ui.Signal[string]
 	videoPos          *ui.Signal[float64]
 	videoDuration     *ui.Signal[float64]
+	audioOpen         *ui.Signal[bool]
+	audioMsg          *ui.Signal[*model.Message]
+	audioLoading      *ui.Signal[bool]
+	audioErr          *ui.Signal[string]
+	audioPos          *ui.Signal[float64]
+	audioDuration     *ui.Signal[float64]
 	searchOpen        *ui.Signal[bool]
 	searchScope       *ui.Signal[string]
 	searchFilter      *ui.Signal[model.SearchFilter]
@@ -235,6 +242,9 @@ type App struct {
 	videoPlayer    *ui.VideoPlayer
 	videoData      []byte
 	videoSync      bool
+	audioPlayer    *audio.Player
+	audioData      []byte
+	audioSync      bool
 	composer       ui.Element
 	composerArea   *ui.TextAreaElement
 	msgList        *ui.ListElement[model.ChatRow, string]
@@ -304,6 +314,12 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		videoErr:          ui.NewSignal(""),
 		videoPos:          ui.NewSignal[float64](0),
 		videoDuration:     ui.NewSignal[float64](0),
+		audioOpen:         ui.NewSignal(false),
+		audioMsg:          ui.NewSignalFunc[*model.Message](nil, nil),
+		audioLoading:      ui.NewSignal(false),
+		audioErr:          ui.NewSignal(""),
+		audioPos:          ui.NewSignal[float64](0),
+		audioDuration:     ui.NewSignal[float64](0),
 		searchOpen:        ui.NewSignal(false),
 		searchScope:       ui.NewSignal("global"),
 		searchFilter:      ui.NewSignal(model.SearchFilterAll),
@@ -390,6 +406,7 @@ func (a *App) View() {
 	a.proxyDialog()
 	a.viewer()
 	a.videoViewer()
+	a.audioViewer()
 	a.searchDialog()
 	a.forwardDialog()
 	a.scheduleDialog()
@@ -1394,6 +1411,7 @@ func (a *App) OnLoggedOut() {
 	a.viewerPhotos = nil
 	a.viewerMsg.Set(nil)
 	a.closeVideo()
+	a.closeAudio()
 	a.searchOpen.Set(false)
 	a.searchScope.Set("global")
 	a.searchFilter.Set(model.SearchFilterAll)

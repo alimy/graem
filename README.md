@@ -40,7 +40,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
 - Media: profile photos, photo messages with album grids, file cards, static
   sticker thumbnails, file downloads and attachment uploads; a photo viewer
   with zoom, scrolling, previous/next navigation, album-aware swiping and
-  saving, plus a video viewer with play/pause, seeking and timestamps.
+  saving, a video viewer with play/pause, seeking and timestamps, and an audio
+  player with seeking for supported formats.
 - Proxy support: automatic system detection (environment, GNOME, macOS and
   Windows settings) plus a manual SOCKS5/HTTP proxy with optional authentication,
   in a tdesktop-style connection dialog in Settings > Advanced.
