@@ -152,8 +152,17 @@ func buildUnits(messages []*Message) [][]*Message {
 }
 
 func albumable(m *Message) bool {
-	return m != nil && !m.Service && m.GroupedID != 0 &&
-		m.Media.Kind == MediaPhoto && m.Media.Location.Kind != LocationNone
+	if m == nil || m.Service || m.GroupedID == 0 {
+		return false
+	}
+	switch m.Media.Kind {
+	case MediaPhoto:
+		return m.Media.Location.Kind != LocationNone
+	case MediaVideo:
+		return m.Media.Thumb.Kind != LocationNone || m.Media.Location.Kind != LocationNone
+	default:
+		return false
+	}
 }
 
 func PreviewText(m *Message) string {

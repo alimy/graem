@@ -10,8 +10,7 @@ close the gap with tdesktop in layers, without changing the architecture:
 - Multiple accounts and a saved-session account switcher.
 - Passkey login and further QR login refinements.
 - Full offline cache parity with tdesktop: sticker/folder/trusted-peer sets, search suggestions and file locations (the M1 cache already supports startup when the last account's session is stored).
-- Ogg Opus voice playback on systems without a decoder, and mixed photo/video
-  album layouts.
+- Ogg Opus voice playback on systems without a decoder.
 - Animated stickers, GIFs and emoji panel categories.
 - Cloud themes/wallpapers and finer font/density controls.
 - PAC/auto-config scripts, MTProto proxies and connection diagnostics.

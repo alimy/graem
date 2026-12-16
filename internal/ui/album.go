@@ -134,8 +134,44 @@ func (a *App) albumGrid(messages []*model.Message) {
 }
 
 func (a *App) albumCell(m *model.Message, width, height float32, extra int) {
-	ui.Box().Style(s.Width(width), s.Height(height), s.Radius(10), s.Overflow(s.Clip)).Children(func() {
-		a.photoView(m.Media, width, height, func() { a.openPhoto(m) })
+	display := m.Media
+	video := m.Media.Kind == model.MediaVideo
+	if video && m.Media.Thumb.Kind != model.LocationNone {
+		display.Location = m.Media.Thumb
+	}
+	open := func() { a.openPhoto(m) }
+	label := i18n.T("chat.photo")
+	if video {
+		open = func() { a.openVideo(m) }
+		label = i18n.T("chat.video")
+	}
+	cell := ui.Box().Style(
+		s.Width(width), s.Height(height), s.Radius(10), s.Overflow(s.Clip),
+		s.Cursor(s.CursorPointer),
+	).Label(label).OnClick(open)
+	cell.Children(func() {
+		a.photoView(display, width, height, nil)
+		if video {
+			ui.Box().Style(
+				s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
+				s.Align(s.Center), s.Justify(s.Center),
+			).Children(func() {
+				ui.Box().Style(
+					s.Width(40), s.Height(40), s.Radius(20),
+					s.Background(s.RGBA(0, 0, 0, 0.45)),
+					s.Align(s.Center), s.Justify(s.Center),
+				).Children(func() {
+					ui.Icon(iconPlay).Style(s.Width(22), s.Height(22), s.TextColor(s.RGB(255, 255, 255)))
+				})
+			})
+			if m.Media.Duration > 0 {
+				ui.Text(model.DurationLabel(m.Media.Duration)).Style(
+					s.Position(s.Absolute), s.Right(6), s.Bottom(6),
+					s.FontSize(11), s.TextColor(s.RGB(255, 255, 255)),
+					s.Background(s.RGBA(0, 0, 0, 0.45)), s.Padding(2, 6), s.Radius(5),
+				)
+			}
+		}
 		if extra > 0 {
 			ui.Box().Style(
 				s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),

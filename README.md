@@ -41,8 +41,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
 - Contacts from `contacts.getContacts`, merged into peers and cached; users can
   be added by phone, renamed, given a private note, removed from the info panel,
   or imported/exported as CSV.
-- Media: profile photos, photo messages with album grids, file cards, static
-  sticker thumbnails, file downloads and attachment uploads; a photo viewer
+- Media: profile photos, mixed photo and video album grids with a play overlay,
+  file cards, static sticker thumbnails, file downloads and attachment uploads; a photo viewer
   with zoom, scrolling, previous/next navigation, album-aware swiping and
   saving, a video viewer with play/pause, seeking and timestamps, and an audio
   player with seeking for supported formats.
@@ -215,8 +215,8 @@ goroutines and posts results back with `Window.Update`. See
   keeps Graem on the connecting screen or on the cached account.
 - Message tails and some fine tdesktop layout details are simplified in M1.
 - Attachments are uploaded as photos or plain documents; captions are supported.
-  The photo viewer stays within an album when the message has one, but the chat
-  still renders album messages one by one; media editing is not implemented.
+  The photo viewer stays within the photos of an album, while video cells open in
+  the video viewer; media editing is not implemented.
 
 ## License
 

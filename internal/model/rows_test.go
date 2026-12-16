@@ -168,3 +168,38 @@ func TestBuildRowsGroupsPhotoAlbums(t *testing.T) {
 		t.Fatal("album is not selected when all its messages are")
 	}
 }
+
+func TestBuildRowsGroupsMixedPhotoVideoAlbums(t *testing.T) {
+	peer := &Peer{Key: ChannelKey(42), Kind: PeerChannel, ID: 42, IsGroup: true}
+	h := NewHistory(peer)
+	photo := NewMessage()
+	photo.ID = 1
+	photo.Peer = peer.Key
+	photo.From = UserKey(7)
+	photo.Date = time.Unix(1700000000, 0)
+	photo.GroupedID = 77
+	photo.Media = Media{Kind: MediaPhoto, Location: MediaLocation{Kind: LocationPhoto, PhotoID: 1, AccessHash: 1}}
+	video := NewMessage()
+	video.ID = 2
+	video.Peer = peer.Key
+	video.From = UserKey(7)
+	video.Date = time.Unix(1700000001, 0)
+	video.GroupedID = 77
+	video.Media = Media{
+		Kind:     MediaVideo,
+		Location: MediaLocation{Kind: LocationDocument, PhotoID: 2, AccessHash: 1},
+		Thumb:    MediaLocation{Kind: LocationDocument, PhotoID: 2, AccessHash: 1, ThumbSize: "m"},
+	}
+	h.Messages = []*Message{photo, video}
+	h.LoadedAll = true
+	rows := BuildRows(h)
+	var albums []ChatRow
+	for _, row := range rows {
+		if row.Kind == RowMessage {
+			albums = append(albums, row)
+		}
+	}
+	if len(albums) != 1 || len(albums[0].Album) != 2 || albums[0].Album[0] != photo || albums[0].Album[1] != video {
+		t.Fatalf("mixed album rows = %+v", albums)
+	}
+}
