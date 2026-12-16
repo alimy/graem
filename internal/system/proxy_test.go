@@ -1,4 +1,4 @@
-package systemproxy
+package system
 
 import (
 	"bufio"

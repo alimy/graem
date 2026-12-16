@@ -19,7 +19,7 @@ import (
 	"github.com/alimy/graem/internal/logging"
 	"github.com/alimy/graem/internal/model"
 	"github.com/alimy/graem/internal/store"
-	"github.com/alimy/graem/internal/systemproxy"
+	"github.com/alimy/graem/internal/system"
 	graemtg "github.com/alimy/graem/internal/tg"
 	"github.com/alimy/graem/internal/theme"
 	appui "github.com/alimy/graem/internal/ui"
@@ -43,7 +43,7 @@ type App struct {
 	dataStore     *store.Store
 	storeUser     int64
 	cachePreview  atomic.Bool
-	proxy         *systemproxy.Proxy
+	proxy         *system.Proxy
 	proxyDetail   string
 	proxyDetected bool
 	tgCancel      context.CancelFunc
@@ -151,12 +151,12 @@ func (a *App) startTG() {
 	}()
 }
 
-func (a *App) detectProxy() *systemproxy.Proxy {
+func (a *App) detectProxy() *system.Proxy {
 	switch a.cfg.ProxyMode {
 	case "disabled":
 		return nil
 	case "manual":
-		proxy, err := systemproxy.Manual(a.cfg.ProxyScheme, a.cfg.ProxyHost, a.cfg.ProxyPort, a.cfg.ProxyUsername, a.cfg.ProxyPassword)
+		proxy, err := system.Manual(a.cfg.ProxyScheme, a.cfg.ProxyHost, a.cfg.ProxyPort, a.cfg.ProxyUsername, a.cfg.ProxyPassword)
 		if err != nil {
 			a.log.Zap.Warn("manual proxy is invalid", zapErr(err))
 			return nil
@@ -165,7 +165,7 @@ func (a *App) detectProxy() *systemproxy.Proxy {
 	}
 	ctx, cancel := context.WithTimeout(a.ctx, 4*time.Second)
 	defer cancel()
-	proxy, err := systemproxy.Detect(ctx)
+	proxy, err := system.Detect(ctx)
 	if err != nil {
 		a.log.Zap.Warn("detect system proxy", zapErr(err))
 		return nil
@@ -212,7 +212,7 @@ func (a *App) checkSystemProxy() {
 	go func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 4*time.Second)
 		defer cancel()
-		detected, err := systemproxy.Detect(ctx)
+		detected, err := system.Detect(ctx)
 		if err != nil || a.cfg.ProxyMode != "system" {
 			return
 		}
@@ -226,14 +226,14 @@ func (a *App) checkSystemProxy() {
 	}()
 }
 
-func proxyKey(p *systemproxy.Proxy) string {
+func proxyKey(p *system.Proxy) string {
 	if p == nil || p.URL == nil {
 		return ""
 	}
 	return p.Display() + "|" + p.Source
 }
 
-func proxyDisplay(p *systemproxy.Proxy) string {
+func proxyDisplay(p *system.Proxy) string {
 	if p == nil {
 		return "direct"
 	}
@@ -615,7 +615,7 @@ func (a *App) SetProxyMode(mode string) {
 }
 
 func (a *App) SetManualProxy(scheme, host string, port int, username, password string) error {
-	proxy, err := systemproxy.Manual(scheme, host, port, username, password)
+	proxy, err := system.Manual(scheme, host, port, username, password)
 	if err != nil {
 		return err
 	}
@@ -644,7 +644,7 @@ func (a *App) ProxyStatus() (string, string, bool) {
 func (a *App) DetectSystemProxy() (string, bool) {
 	ctx, cancel := context.WithTimeout(a.ctx, 4*time.Second)
 	defer cancel()
-	proxy, err := systemproxy.Detect(ctx)
+	proxy, err := system.Detect(ctx)
 	if err != nil || proxy == nil {
 		return "", false
 	}

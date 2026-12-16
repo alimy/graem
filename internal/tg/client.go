@@ -28,7 +28,7 @@ import (
 	"github.com/alimy/graem/internal/config"
 	"github.com/alimy/graem/internal/logging"
 	"github.com/alimy/graem/internal/model"
-	"github.com/alimy/graem/internal/systemproxy"
+	"github.com/alimy/graem/internal/system"
 )
 
 type Client struct {
@@ -36,7 +36,7 @@ type Client struct {
 	paths   config.Paths
 	log     *logging.Logger
 	handler Handler
-	proxy   *systemproxy.Proxy
+	proxy   *system.Proxy
 
 	telegram   *telegram.Client
 	api        *tg.Client
@@ -68,7 +68,7 @@ type Client struct {
 	lastTyping atomic.Int64
 }
 
-func New(cfg *config.Config, paths config.Paths, log *logging.Logger, handler Handler, proxy *systemproxy.Proxy) *Client {
+func New(cfg *config.Config, paths config.Paths, log *logging.Logger, handler Handler, proxy *system.Proxy) *Client {
 	return &Client{
 		cfg:      cfg,
 		paths:    paths,
