@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"image"
+	"strings"
 	"testing"
 	"time"
 
@@ -37,6 +38,7 @@ type fakeService struct {
 	ready                 bool
 	self                  *model.Peer
 	qrStarted             bool
+	resendCodes           int
 	phone                 string
 	code                  string
 	password              string
@@ -125,6 +127,7 @@ type fakeService struct {
 func (f *fakeService) StartQR()                        { f.qrStarted = true }
 func (f *fakeService) UsePhone()                       {}
 func (f *fakeService) SendCode(phone string)           { f.phone = phone }
+func (f *fakeService) ResendCode()                     { f.resendCodes++ }
 func (f *fakeService) SubmitCode(code string)          { f.code = code }
 func (f *fakeService) SubmitPassword(password string)  { f.password = password }
 func (f *fakeService) SubmitSignUp(first, last string) { f.first, f.last = first, last }
@@ -426,6 +429,47 @@ func TestConfigPageAndRetry(t *testing.T) {
 	}
 	if !tt.HasText("Welcome to Græm") {
 		t.Fatalf("welcome not shown after retry: %v", tt.Texts())
+	}
+}
+
+func TestAuthCodeEmailAndResendTimer(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: false}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.OnAuth(graemtg.AuthState{
+		Step: graemtg.StepCode, Phone: "+15551234567",
+		CodeType: "email", CodeLength: 6, EmailPattern: "a***@example.com", ResendIn: 60,
+	})
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	if !tt.HasText("We've sent the code to your email a***@example.com.") {
+		t.Fatalf("email hint missing: %v", tt.Texts())
+	}
+	contains := func(want string) bool {
+		for _, text := range tt.Texts() {
+			if strings.Contains(text, want) {
+				return true
+			}
+		}
+		return false
+	}
+	if !contains("Resend code in") {
+		t.Fatalf("resend timer missing: %v", tt.Texts())
+	}
+	tt.Advance(61 * time.Second)
+	if !tt.HasText("Resend code") {
+		t.Fatalf("resend link missing: %v", tt.Texts())
+	}
+	if err := tt.Click("Resend code"); err != nil {
+		t.Fatal(err)
+	}
+	if svc.resendCodes != 1 {
+		t.Fatalf("resend calls = %d", svc.resendCodes)
+	}
+	if !contains("Resend code in") {
+		t.Fatalf("resend timer did not restart: %v", tt.Texts())
 	}
 }
 

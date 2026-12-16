@@ -16,6 +16,8 @@ func (k authCmdKind) String() string {
 		return "submit_password"
 	case cmdSignUp:
 		return "sign_up"
+	case cmdResendCode:
+		return "resend_code"
 	default:
 		return "unknown"
 	}

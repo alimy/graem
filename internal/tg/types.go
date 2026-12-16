@@ -26,6 +26,10 @@ type AuthState struct {
 	Phone           string
 	Error           string
 	PasswordAfterQR bool
+	CodeType        string
+	CodeLength      int
+	EmailPattern    string
+	ResendIn        int
 }
 
 type QRToken struct {
@@ -99,6 +103,7 @@ const (
 	cmdSubmitCode
 	cmdSubmitPassword
 	cmdSignUp
+	cmdResendCode
 )
 
 type authCommand struct {

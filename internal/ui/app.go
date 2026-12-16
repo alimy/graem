@@ -33,6 +33,7 @@ type Service interface {
 	StartQR()
 	UsePhone()
 	SendCode(phone string)
+	ResendCode()
 	SubmitCode(code string)
 	SubmitPassword(password string)
 	SubmitSignUp(first, last string)
@@ -131,12 +132,13 @@ type App struct {
 	ctx   *ui.Context
 	bar   ui.Reader[ui.TitleBar]
 
-	screen     *ui.Signal[Screen]
-	configured *ui.Signal[bool]
-	auth       *ui.Signal[graemtg.AuthState]
-	qrImage    *ui.Signal[*ui.Bitmap]
-	qrExpires  *ui.Signal[time.Time]
-	qrError    *ui.Signal[string]
+	screen         *ui.Signal[Screen]
+	configured     *ui.Signal[bool]
+	auth           *ui.Signal[graemtg.AuthState]
+	qrImage        *ui.Signal[*ui.Bitmap]
+	qrExpires      *ui.Signal[time.Time]
+	qrError        *ui.Signal[string]
+	codeResendLeft *ui.Signal[int]
 
 	selected          *ui.Signal[string]
 	archive           *ui.Signal[bool]
@@ -342,6 +344,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		qrImage:           ui.NewSignalFunc[*ui.Bitmap](nil, nil),
 		qrExpires:         ui.NewSignal(time.Time{}),
 		qrError:           ui.NewSignal(""),
+		codeResendLeft:    ui.NewSignal(0),
 		selected:          ui.NewSignal(""),
 		archive:           ui.NewSignal(false),
 		folders:           ui.NewSignalFunc[[]model.Folder](nil, nil),
@@ -605,6 +608,13 @@ func (a *App) startTicker() {
 	tick = func() {
 		a.ctx.After(5*time.Second, func() {
 			a.tick.Update(func(v int) int { return v + 1 })
+			if left := a.codeResendLeft.Peek(); left > 0 {
+				if left > 5 {
+					a.codeResendLeft.Set(left - 5)
+				} else {
+					a.codeResendLeft.Set(0)
+				}
+			}
 			tick()
 		})
 	}
@@ -1462,6 +1472,11 @@ func (a *App) removePeer(peer model.PeerKey) {
 func (a *App) OnAuth(state graemtg.AuthState) {
 	if a.authForm != nil && a.auth.Peek().Step != state.Step {
 		a.authForm.err.Set("")
+	}
+	if state.Step == graemtg.StepCode {
+		a.codeResendLeft.Set(state.ResendIn)
+	} else {
+		a.codeResendLeft.Set(0)
 	}
 	a.auth.Set(state)
 	if !a.ready.Get() {

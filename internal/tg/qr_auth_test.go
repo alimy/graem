@@ -42,3 +42,18 @@ func TestHandleQREvent(t *testing.T) {
 		t.Fatalf("error event: ok=%v err=%v state=%+v", ok, err, h.auth)
 	}
 }
+
+func TestSentCodeInfo(t *testing.T) {
+	kind, length, email := sentCodeInfo(&tg.AuthSentCodeTypeEmailCode{Length: 6, EmailPattern: "a***@example.com"})
+	if kind != "email" || length != 6 || email != "a***@example.com" {
+		t.Fatalf("email code = %q %d %q", kind, length, email)
+	}
+	kind, length, email = sentCodeInfo(&tg.AuthSentCodeTypeApp{Length: 5})
+	if kind != "app" || length != 5 || email != "" {
+		t.Fatalf("app code = %q %d %q", kind, length, email)
+	}
+	kind, _, _ = sentCodeInfo(&tg.AuthSentCodeTypeSMS{Length: 5})
+	if kind != "sms" {
+		t.Fatalf("sms code = %q", kind)
+	}
+}

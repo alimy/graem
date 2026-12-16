@@ -152,9 +152,12 @@ func (a *App) authQR() {
 	ui.Show(func() bool { return a.qrError.Get() != "" }, func() {
 		ui.Text(func() string { return a.qrError.Get() }).Style(authError)
 	})
-	ui.Row().Style(s.Justify(s.Center)).Children(func() {
+	ui.Row().Style(s.Justify(s.Center), s.Gap(14)).Children(func() {
 		ui.Text(i18n.T("auth.qr.phone")).Style(authLink).OnClick(func() {
 			a.service.UsePhone()
+		})
+		ui.Text(i18n.T("auth.qr.refresh")).Style(authLink).OnClick(func() {
+			a.service.StartQR()
 		})
 	})
 }
@@ -197,16 +200,35 @@ func (a *App) submitPhone() {
 func (a *App) authCode() {
 	ui.Text(i18n.T("auth.code.title")).Style(authTitle)
 	ui.Text(func() string {
-		phone := a.auth.Get().Phone
-		if phone == "" {
-			phone = a.authForm.phone.Peek()
+		state := a.auth.Get()
+		switch state.CodeType {
+		case "email":
+			if state.EmailPattern != "" {
+				return i18n.Tf("auth.code.emailHint", state.EmailPattern)
+			}
+			return i18n.T("auth.code.emailGeneric")
+		case "app":
+			return i18n.T("auth.code.appHint")
+		case "call":
+			return i18n.T("auth.code.callHint")
+		case "flashcall":
+			return i18n.T("auth.code.flashHint")
+		case "fragment":
+			return i18n.T("auth.code.fragmentHint")
+		case "emailrequired":
+			return i18n.T("auth.code.emailRequired")
+		default:
+			phone := state.Phone
+			if phone == "" {
+				phone = a.authForm.phone.Peek()
+			}
+			return i18n.T("auth.code.hint") + " " + maskPhone(phone)
 		}
-		return i18n.T("auth.code.hint") + " " + maskPhone(phone)
 	}).Style(authHint)
 	ui.Row().Style(s.Justify(s.Center)).Children(func() {
 		ui.TextInput(a.authForm.code).
 			Placeholder(i18n.T("auth.code.placeholder")).
-			MaxLength(6).
+			MaxLength(10).
 			OnSubmit(func() { a.submitCode() }).
 			Style(s.Of(authInput, s.Height(50), s.FontSize(22), s.TextAlign(s.Center), s.LetterSpacing(8)))
 	})
@@ -214,10 +236,29 @@ func (a *App) authCode() {
 		ui.PrimaryButton(i18n.T("auth.next")).Style(authButton).OnClick(func() { a.submitCode() })
 	})
 	ui.Row().Style(s.Justify(s.Center)).Children(func() {
+		ui.Show(func() bool { return a.codeResendRemaining() > 0 }, func() {
+			ui.Text(func() string {
+				return i18n.Tf("auth.code.resendIn", a.codeResendRemaining())
+			}).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+		}, func() {
+			ui.Text(i18n.T("auth.code.resend")).Style(authLink).OnClick(a.resendCode)
+		})
+	})
+	ui.Row().Style(s.Justify(s.Center)).Children(func() {
 		ui.Text(i18n.T("auth.code.qr")).Style(authLink).OnClick(func() {
 			a.service.StartQR()
 		})
 	})
+}
+
+func (a *App) codeResendRemaining() int {
+	return a.codeResendLeft.Get()
+}
+
+func (a *App) resendCode() {
+	a.authForm.err.Set("")
+	a.codeResendLeft.Set(30)
+	a.service.ResendCode()
 }
 
 func (a *App) submitCode() {

@@ -297,16 +297,19 @@ func (c *Client) handleAuthCommand(ctx context.Context, cmd authCommand) (bool, 
 			c.setState(AuthState{Step: StepPhone, Error: friendlyError(err)})
 			return false, err
 		}
-		hash := ""
+		state := AuthState{Step: StepCode, Phone: phone}
 		if code, ok := sent.(*tg.AuthSentCode); ok {
-			hash = code.PhoneCodeHash
+			state.CodeType, state.CodeLength, state.EmailPattern = sentCodeInfo(code.Type)
+			if timeout, ok := code.GetTimeout(); ok {
+				state.ResendIn = timeout
+			}
+			c.stateMu.Lock()
+			c.phone = phone
+			c.phoneHash = code.PhoneCodeHash
+			c.stateMu.Unlock()
 		}
-		c.stateMu.Lock()
-		c.phone = phone
-		c.phoneHash = hash
-		c.stateMu.Unlock()
 		c.cancelQR()
-		c.setState(AuthState{Step: StepCode, Phone: phone})
+		c.setState(state)
 		return false, nil
 	case cmdSubmitCode:
 		phone, hash := c.phoneAndHash()
@@ -329,6 +332,29 @@ func (c *Client) handleAuthCommand(ctx context.Context, cmd authCommand) (bool, 
 		}
 		c.rememberAuthorization(authorization)
 		return true, nil
+	case cmdResendCode:
+		phone, hash := c.phoneAndHash()
+		if phone == "" || hash == "" {
+			c.setState(AuthState{Step: StepCode, Phone: phone, Error: friendlyError(errString("no code to resend"))})
+			return false, nil
+		}
+		sent, err := c.telegram.Auth().ResendCode(ctx, phone, hash)
+		if err != nil {
+			c.setState(AuthState{Step: StepCode, Phone: phone, Error: friendlyError(err)})
+			return false, err
+		}
+		state := AuthState{Step: StepCode, Phone: phone}
+		if code, ok := sent.(*tg.AuthSentCode); ok {
+			state.CodeType, state.CodeLength, state.EmailPattern = sentCodeInfo(code.Type)
+			if timeout, ok := code.GetTimeout(); ok {
+				state.ResendIn = timeout
+			}
+			c.stateMu.Lock()
+			c.phoneHash = code.PhoneCodeHash
+			c.stateMu.Unlock()
+		}
+		c.setState(state)
+		return false, nil
 	case cmdSubmitPassword:
 		authorization, err := c.telegram.Auth().Password(ctx, cmd.password)
 		if err != nil {
@@ -505,6 +531,12 @@ func (c *Client) SubmitPassword(password string) {
 	}
 }
 
+func (c *Client) ResendCode() {
+	if err := c.enqueueAuth(authCommand{kind: cmdResendCode}); err != nil {
+		c.handler.OnError(err)
+	}
+}
+
 func (c *Client) SubmitSignUp(first, last string) {
 	if err := c.enqueueAuth(authCommand{kind: cmdSignUp, first: first, last: last}); err != nil {
 		c.handler.OnError(err)
@@ -595,4 +627,25 @@ func friendlyError(err error) string {
 		}
 	}
 	return err.Error()
+}
+
+func sentCodeInfo(code tg.AuthSentCodeTypeClass) (kind string, length int, email string) {
+	switch value := code.(type) {
+	case *tg.AuthSentCodeTypeApp:
+		return "app", value.Length, ""
+	case *tg.AuthSentCodeTypeSMS:
+		return "sms", value.Length, ""
+	case *tg.AuthSentCodeTypeCall:
+		return "call", value.Length, ""
+	case *tg.AuthSentCodeTypeFlashCall:
+		return "flashcall", 0, ""
+	case *tg.AuthSentCodeTypeEmailCode:
+		return "email", value.Length, value.EmailPattern
+	case *tg.AuthSentCodeTypeFragmentSMS:
+		return "fragment", value.Length, ""
+	case *tg.AuthSentCodeTypeSetUpEmailRequired:
+		return "emailrequired", 0, ""
+	default:
+		return "other", 0, ""
+	}
 }

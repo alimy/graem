@@ -355,6 +355,12 @@ func (a *App) SendCode(phone string) {
 	}
 }
 
+func (a *App) ResendCode() {
+	if c := a.tgClient(); c != nil {
+		c.ResendCode()
+	}
+}
+
 func (a *App) SubmitCode(code string) {
 	if c := a.tgClient(); c != nil {
 		c.SubmitCode(code)
