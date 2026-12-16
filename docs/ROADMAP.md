@@ -6,7 +6,6 @@ close the gap with tdesktop in layers, without changing the architecture:
 
 ## M2 — chat completeness
 
-- Multiple accounts and a saved-session account switcher.
 - Passkey login and further QR login refinements.
 - Full offline cache parity with tdesktop: sticker/trusted-peer sets, search suggestions and file locations (the cache already supports startup with the last account, dialogs and folder tabs).
 - Animated stickers and GIFs.
@@ -35,7 +34,7 @@ close the gap with tdesktop in layers, without changing the architecture:
   section-stack implementation.
 - Settings cover the core account/notification/chat/advanced pages, not every
   tdesktop section.
-- The session and cache are encrypted; without a passcode the cache key file sits beside the database. Manual proxy credentials are stored in the 0600 config file.
+- The session and cache are encrypted; without a passcode the cache key file sits beside the database. Account switching is disabled while a session passcode is set. Manual proxy credentials are stored in the 0600 config file.
 - The cache covers peers, contacts, dialogs, opened-chat messages, media references and drafts, and can show the last account before the network connects. It does not yet mirror tdesktop's sticker, folder, trusted-peer or file-location stores.
 - Search does not yet highlight the query or jump back to the newest messages
   from a context window.

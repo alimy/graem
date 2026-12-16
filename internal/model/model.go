@@ -42,6 +42,13 @@ type Folder struct {
 	HasColor bool
 }
 
+type Account struct {
+	ID       int64
+	Title    string
+	Username string
+	Active   bool
+}
+
 type Topic struct {
 	ID          int
 	Title       string

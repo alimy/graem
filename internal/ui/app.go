@@ -91,6 +91,9 @@ type Service interface {
 
 	Download(ctx context.Context, loc model.MediaLocation) ([]byte, error)
 	AvatarLocation(peer *model.Peer) (model.MediaLocation, bool)
+	Accounts() []model.Account
+	SwitchAccount(id int64) error
+	AddAccount() error
 	SessionLocked() bool
 	SessionPasscodeEnabled() bool
 	UnlockSession(passcode string) error
@@ -146,6 +149,7 @@ type App struct {
 	qrError        *ui.Signal[string]
 	codeResendLeft *ui.Signal[int]
 
+	accounts        *ui.Signal[[]model.Account]
 	locked          *ui.Signal[bool]
 	lockPass        *ui.Signal[string]
 	lockErr         *ui.Signal[string]
@@ -367,6 +371,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		qrExpires:          ui.NewSignal(time.Time{}),
 		qrError:            ui.NewSignal(""),
 		codeResendLeft:     ui.NewSignal(0),
+		accounts:           ui.NewSignalFunc[[]model.Account](service.Accounts(), nil),
 		locked:             ui.NewSignal(service.SessionLocked()),
 		lockPass:           ui.NewSignal(""),
 		lockErr:            ui.NewSignal(""),
@@ -625,6 +630,9 @@ func (a *App) buildMainMenu(m *ui.Menu) {
 	if a.ready.Get() {
 		m.Item(i18n.T("menu.settings")).OnClick(a.openSettings)
 		m.Item(i18n.T("menu.info")).OnClick(a.toggleInfoPanel)
+	}
+	if a.ready.Get() || len(a.accounts.Peek()) > 0 {
+		m.Submenu(i18n.T("accounts.title"), a.accountsMenu)
 	}
 	m.Submenu(i18n.T("menu.theme"), func(m *ui.Menu) {
 		m.Item(i18n.T("settings.theme.system")).Radio(a.cfg.Theme == "system").OnClick(func() { a.setTheme("system") })

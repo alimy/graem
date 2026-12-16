@@ -123,6 +123,10 @@ type fakeService struct {
 	passcodeErr           error
 	passcodeCurrent       string
 	passcodeNext          string
+	accounts              []model.Account
+	switchedAccount       int64
+	addAccountCalls       int
+	switchErr             error
 	manualScheme          string
 	manualHost            string
 	manualPort            int
@@ -371,6 +375,22 @@ func (f *fakeService) Download(context.Context, model.MediaLocation) ([]byte, er
 
 func (f *fakeService) AvatarLocation(*model.Peer) (model.MediaLocation, bool) {
 	return model.MediaLocation{}, false
+}
+func (f *fakeService) Accounts() []model.Account { return f.accounts }
+func (f *fakeService) SwitchAccount(id int64) error {
+	if f.switchErr != nil {
+		return f.switchErr
+	}
+	f.switchedAccount = id
+	for i := range f.accounts {
+		f.accounts[i].Active = f.accounts[i].ID == id
+	}
+	return nil
+}
+
+func (f *fakeService) AddAccount() error {
+	f.addAccountCalls++
+	return nil
 }
 func (f *fakeService) SessionLocked() bool          { return f.locked }
 func (f *fakeService) SessionPasscodeEnabled() bool { return f.passcodeEnabled }
@@ -2792,5 +2812,46 @@ func TestSessionPasscodeDialog(t *testing.T) {
 	a.savePasscode()
 	if a.passcodeErr.Peek() == "" || !a.passcodeOpen.Peek() {
 		t.Fatalf("mismatch = err=%q open=%v", a.passcodeErr.Peek(), a.passcodeOpen.Peek())
+	}
+}
+
+func TestAccountSwitcher(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{
+		ready: true,
+		accounts: []model.Account{
+			{ID: 1, Title: "Alice", Active: true},
+			{ID: 2, Title: "Bob"},
+		},
+	}
+	a := newTestApp(&cfg, svc, Hooks{})
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	if !tt.HasText("Saved accounts") || !tt.HasText("Alice") || !tt.HasText("Bob") {
+		t.Fatalf("saved accounts missing: %v", tt.Texts())
+	}
+	if err := tt.Click("Bob"); err != nil {
+		t.Fatal(err)
+	}
+	if svc.switchedAccount != 2 {
+		t.Fatalf("switched = %d", svc.switchedAccount)
+	}
+	a.passcodeEnabled.Set(true)
+	svc.switchedAccount = 0
+	a.switchAccount(1)
+	if svc.switchedAccount != 0 {
+		t.Fatal("switched accounts with a passcode set")
+	}
+	a.passcodeEnabled.Set(false)
+	a.addAccount()
+	if svc.addAccountCalls != 1 {
+		t.Fatalf("add account calls = %d", svc.addAccountCalls)
+	}
+	accounts := []model.Account{{ID: 2, Title: "Bob", Active: true}}
+	a.OnAccountSwitched(accounts)
+	if len(a.accounts.Peek()) != 1 || !a.accounts.Peek()[0].Active {
+		t.Fatalf("accounts after switch = %+v", a.accounts.Peek())
 	}
 }

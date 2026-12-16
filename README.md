@@ -12,7 +12,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
 
 - QR login (scan with a phone) and phone login with an SMS, app or email code,
   a resend timer, two-step password and sign-up; the session is reused on the
-  next launch.
+  next launch. Saved accounts can be switched from the menu, and a new account
+  can be added without losing the others.
 - Chat list with avatars, unread counters, pinning, mute, online dots, local
   search, Chats/Archive and custom-folder tabs with archive/unarchive,
   folder-create/rename/delete, color tags, drag-to-reorder and move-left/right
@@ -137,8 +138,10 @@ them; fix the environment or the config file and press **Retry**.
 - Per-account cache: `~/.config/graem/accounts/<user_id>/cache.db` (SQLite,
   mode `0600`, encrypted through an XTS VFS) and `cache.key` (mode `0600`; its
   32-byte key is encrypted with the session passcode when one is set).
-- Account index for offline start: `~/.config/graem/account.json` (mode `0600`;
-  user id and display name only, no secrets).
+- Account index: `~/.config/graem/accounts.json` and
+  `~/.config/graem/account.json` (mode `0600`; user ids and names only).
+- Saved sessions: `~/.config/graem/accounts/<user_id>/session.json` (mode
+  `0600`), copied from the active `session.json` on login, switch and quit.
 - Updates state: `~/.config/graem/updates.json`.
 - Logs: `~/.config/graem/logs/graem.log` (rotated, 10 MB × 5, 14 days).
 - Media cache: `~/.cache/graem/media`.
@@ -187,7 +190,8 @@ goroutines and posts results back with `Window.Update`. See
 
 ## Known limitations
 
-- M1 targets one account and a core chat experience. Custom folders are created,
+- M1 targets a core chat experience with a basic account switcher. Switching and
+  adding accounts is disabled while a session passcode is set. Custom folders are created,
   renamed, colored and reordered through `messages.updateDialogFilter`; their
   peer filters are built from selected chats. Voice/video calls, stories, polls,
   bots, mini apps, payments, animated stickers and many menus are not
@@ -217,8 +221,9 @@ goroutines and posts results back with `Window.Update`. See
   background; sending is disabled until the session is ready again.
 - The session is encrypted with a local passcode and the cache key file is
   protected by it, but the cache key is stored in the account directory when no
-  passcode is set; protect that directory. A manual proxy password, if set, is
-  stored in the 0600 config file.
+  passcode is set; protect that directory. Account switching is unavailable
+  while a passcode is set. A manual proxy password, if set, is stored in the
+  0600 config file.
 - System proxy detection covers environment variables and the GNOME, macOS and
   Windows settings. Manual SOCKS5/HTTP proxies are configured in Settings >
   Advanced, with a connection test that reports latency or failure;

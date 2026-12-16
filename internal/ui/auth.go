@@ -119,6 +119,7 @@ func (a *App) authWelcome() {
 			a.service.UsePhone()
 		})
 	})
+	ui.Show(func() bool { return len(a.accounts.Get()) > 0 }, a.savedAccounts)
 	ui.Show(func() bool { return !a.ready.Get() }, func() {
 		ui.Column().Style(s.Align(s.Center), s.Gap(4), s.PaddingTop(4)).Children(func() {
 			ui.Row().Style(s.Justify(s.Center), s.Gap(8)).Children(func() {

@@ -52,6 +52,8 @@ type App struct {
 	sessionStore  *secure.Store
 	sessionMu     sync.Mutex
 	sessionLocked bool
+	accountsMu    sync.Mutex
+	accounts      accountIndex
 	sound         *audio.Sound
 	tray          *mygo.Tray
 }
@@ -70,6 +72,7 @@ func Run() error {
 	a := &App{cfg: cfg, paths: paths, log: log, sound: notificationSound()}
 	a.ctx, a.cancel = context.WithCancel(context.Background())
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
+		a.saveActiveSession()
 		a.cancel()
 	})
 	mygo.App.OnDidBecomeActive(a.checkSystemProxy)
@@ -80,6 +83,7 @@ func Run() error {
 }
 
 func (a *App) start() {
+	a.loadAccounts()
 	a.sessionStore = secure.New(a.paths.SessionFile)
 	a.sessionLocked = a.sessionStore.Encrypted()
 	a.ui = appui.New(a.cfg, a.paths, a, appui.Hooks{
@@ -849,6 +853,7 @@ func (a *App) OnReady(self *model.Peer) {
 	a.cachePreview.Store(false)
 	if self != nil {
 		a.saveAccount(self)
+		a.registerAccount(self)
 	}
 	var snapshot *store.Snapshot
 	if self != nil {
@@ -875,9 +880,11 @@ func (a *App) OnLoggedOut() {
 	a.sessionMu.Lock()
 	a.sessionLocked = false
 	a.sessionMu.Unlock()
+	accounts := a.removeActiveAccount()
 	a.post(func() {
 		mygo.App.SetBadgeCount(0)
 		a.ui.OnLoggedOut()
+		a.ui.OnAccountsChanged(accounts)
 	})
 }
 

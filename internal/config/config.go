@@ -39,16 +39,17 @@ type Config struct {
 }
 
 type Paths struct {
-	ConfigDir   string
-	DataDir     string
-	CacheDir    string
-	ConfigFile  string
-	SessionFile string
-	UpdatesFile string
-	AccountFile string
-	LogDir      string
-	LogFile     string
-	MediaDir    string
+	ConfigDir    string
+	DataDir      string
+	CacheDir     string
+	ConfigFile   string
+	SessionFile  string
+	UpdatesFile  string
+	AccountFile  string
+	AccountsFile string
+	LogDir       string
+	LogFile      string
+	MediaDir     string
 }
 
 func Default() Config {
@@ -115,15 +116,16 @@ func ResolvePaths() (Paths, error) {
 	cache := envOr("GRAEM_CACHE_DIR", filepath.Join(cacheDir, "graem"))
 
 	paths := Paths{
-		ConfigDir:   base,
-		DataDir:     dataDir,
-		CacheDir:    cache,
-		ConfigFile:  filepath.Join(base, "config.json"),
-		SessionFile: envOr("GRAEM_SESSION", filepath.Join(dataDir, "session.json")),
-		UpdatesFile: filepath.Join(dataDir, "updates.json"),
-		AccountFile: filepath.Join(dataDir, "account.json"),
-		LogDir:      filepath.Join(dataDir, "logs"),
-		MediaDir:    filepath.Join(cache, "media"),
+		ConfigDir:    base,
+		DataDir:      dataDir,
+		CacheDir:     cache,
+		ConfigFile:   filepath.Join(base, "config.json"),
+		SessionFile:  envOr("GRAEM_SESSION", filepath.Join(dataDir, "session.json")),
+		UpdatesFile:  filepath.Join(dataDir, "updates.json"),
+		AccountFile:  filepath.Join(dataDir, "account.json"),
+		AccountsFile: filepath.Join(dataDir, "accounts.json"),
+		LogDir:       filepath.Join(dataDir, "logs"),
+		MediaDir:     filepath.Join(cache, "media"),
 	}
 	paths.LogFile = filepath.Join(paths.LogDir, "graem.log")
 	return paths, nil
