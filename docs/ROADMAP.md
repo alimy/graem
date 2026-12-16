@@ -8,7 +8,7 @@ close the gap with tdesktop in layers, without changing the architecture:
 
 - Passkey login.
 - Full offline cache parity with tdesktop: sticker/trusted-peer sets, search suggestions and file locations (the cache already supports startup with the last account, dialogs, folder tabs, notes and forum topics).
-- Animated stickers and GIFs.
+- TGS animated stickers.
 - Cloud themes/wallpapers and finer font/density controls.
 - PAC/auto-config scripts and MTProto proxies.
 - Complete English and Simplified Chinese strings.

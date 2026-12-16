@@ -191,6 +191,11 @@ type App struct {
 	connected          *ui.Signal[bool]
 	emojiOpen          *ui.Signal[bool]
 	emojiCategory      *ui.Signal[int]
+	gifRev             *ui.Signal[int]
+	gifPlayers         map[string]*ui.VideoPlayer
+	gifOrder           []string
+	gifLoading         map[string]bool
+	gifFailed          map[string]bool
 	dialogsLoading     *ui.Signal[bool]
 	connectSlow        *ui.Signal[bool]
 	proxyOpen          *ui.Signal[bool]
@@ -412,6 +417,10 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		connected:          ui.NewSignal(true),
 		emojiOpen:          ui.NewSignal(false),
 		emojiCategory:      ui.NewSignal(0),
+		gifRev:             ui.NewSignal(0),
+		gifPlayers:         map[string]*ui.VideoPlayer{},
+		gifLoading:         map[string]bool{},
+		gifFailed:          map[string]bool{},
 		dialogsLoading:     ui.NewSignal(true),
 		connectSlow:        ui.NewSignal(false),
 		proxyOpen:          ui.NewSignal(false),
@@ -1617,6 +1626,7 @@ func (a *App) resumeOfflineHistories() {
 }
 
 func (a *App) OnLoggedOut() {
+	a.closeGIFs()
 	a.locked.Set(false)
 	a.passcodeEnabled.Set(false)
 	a.lockPass.Set("")

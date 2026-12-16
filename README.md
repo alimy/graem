@@ -45,7 +45,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   be added by phone, renamed, given a private note, removed from the info panel,
   or imported/exported as CSV.
 - Media: profile photos, mixed photo and video album grids with a play overlay,
-  file cards, static sticker thumbnails, file downloads and attachment uploads; a photo viewer
+  inline animated GIF/APNG messages, file cards, static sticker thumbnails, file
+  downloads and attachment uploads; a photo viewer
   with zoom, scrolling, previous/next navigation, album-aware swiping and
   saving, a video viewer with play/pause, seeking and timestamps, and an audio
   player with seeking for supported formats; Ogg Opus is transcoded through
@@ -194,7 +195,7 @@ goroutines and posts results back with `Window.Update`. See
   adding accounts is disabled while a session passcode is set. Custom folders are created,
   renamed, colored and reordered through `messages.updateDialogFilter`; their
   peer filters are built from selected chats. Voice/video calls, stories, polls,
-  bots, mini apps, payments, animated stickers and many menus are not
+  bots, mini apps, payments, TGS animated stickers and many menus are not
   implemented yet.
 - Admin promotion/demotion exposes common rights and a rank; anonymous admins,
   granular per-right editing and basic-group admin tools are simplified.

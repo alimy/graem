@@ -622,6 +622,10 @@ func (c *Client) parseMedia(media tg.MessageMediaClass, es entitySet) model.Medi
 }
 
 func mediaKind(doc *tg.Document, media *tg.MessageMediaDocument) model.MediaKind {
+	mime := strings.ToLower(doc.MimeType)
+	if mime == "image/gif" || mime == "image/apng" {
+		return model.MediaGif
+	}
 	if media != nil {
 		if media.Voice {
 			return model.MediaVoice

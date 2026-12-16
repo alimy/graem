@@ -308,6 +308,7 @@ const (
 	MediaFile
 	MediaWebPage
 	MediaUnsupported
+	MediaGif
 )
 
 type MediaLocationKind uint8
@@ -356,6 +357,8 @@ func (m Media) Label() string {
 		return "Audio"
 	case MediaSticker:
 		return "Sticker"
+	case MediaGif:
+		return "GIF"
 	case MediaFile:
 		return "File"
 	case MediaWebPage:
@@ -914,6 +917,8 @@ func lastKind(m *Message) string {
 		return "audio"
 	case MediaSticker:
 		return "sticker"
+	case MediaGif:
+		return "gif"
 	case MediaFile:
 		return "file"
 	case MediaWebPage:

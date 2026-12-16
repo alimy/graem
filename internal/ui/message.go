@@ -243,6 +243,8 @@ func (a *App) messageMedia(m *model.Message) {
 		a.photoView(media, 430, 430, func() { a.openPhoto(m) })
 	case model.MediaSticker:
 		a.stickerView(media)
+	case model.MediaGif:
+		a.gifView(m)
 	case model.MediaVideo, model.MediaVoice, model.MediaAudio, model.MediaFile:
 		a.documentView(m)
 	case model.MediaUnsupported:

@@ -192,6 +192,8 @@ func PreviewText(m *Message) string {
 		return "Audio"
 	case MediaSticker:
 		return "Sticker"
+	case MediaGif:
+		return "GIF"
 	case MediaFile:
 		if m.Media.FileName != "" {
 			return m.Media.FileName

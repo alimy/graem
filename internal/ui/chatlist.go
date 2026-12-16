@@ -272,6 +272,8 @@ func (a *App) previewText(d *model.Dialog) string {
 			text = i18n.T("chat.audio")
 		case "sticker":
 			text = i18n.T("chat.sticker")
+		case "gif":
+			text = i18n.T("chat.gif")
 		case "file":
 			text = i18n.T("chat.file")
 		case "service":

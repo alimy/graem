@@ -67,6 +67,18 @@ func TestParseForumTopicMessage(t *testing.T) {
 	}
 }
 
+func TestMediaKindGIF(t *testing.T) {
+	if got := mediaKind(&tg.Document{MimeType: "image/gif"}, nil); got != model.MediaGif {
+		t.Fatalf("gif kind = %v", got)
+	}
+	if got := mediaKind(&tg.Document{MimeType: "image/apng"}, nil); got != model.MediaGif {
+		t.Fatalf("apng kind = %v", got)
+	}
+	if got := mediaKind(&tg.Document{MimeType: "image/png"}, nil); got != model.MediaFile {
+		t.Fatalf("png kind = %v", got)
+	}
+}
+
 func TestParseScheduledRepeat(t *testing.T) {
 	c := testClient()
 	msg := &tg.Message{
