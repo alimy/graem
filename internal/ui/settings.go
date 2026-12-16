@@ -183,6 +183,11 @@ func (a *App) settingsChat() {
 	a.themeRow("system", i18n.T("settings.theme.system"))
 	a.themeRow("light", i18n.T("settings.theme.light"))
 	a.themeRow("dark", i18n.T("settings.theme.dark"))
+	ui.Text(i18n.T("settings.scale")).Style(settingsSectionTitle)
+	a.scaleRow(0.9, "90%")
+	a.scaleRow(1, "100%")
+	a.scaleRow(1.1, "110%")
+	a.scaleRow(1.25, "125%")
 	ui.Text(i18n.T("settings.chatBackground")).Style(settingsSectionTitle)
 	a.chatBackgroundRow("default", i18n.T("settings.chatBackground.default"))
 	a.chatBackgroundRow("blue", i18n.T("settings.chatBackground.blue"))
@@ -385,5 +390,16 @@ func (a *App) chatBackgroundRow(name, label string) {
 		})
 	}).OnClick(func() {
 		a.setChatBackground(name)
+	})
+}
+
+func (a *App) scaleRow(scale float64, label string) {
+	ui.Row().Style(settingsRowStyle).Children(func() {
+		ui.Text(label).Style(settingsLabel)
+		ui.Show(func() bool { return a.uiScale.Get() == scale }, func() {
+			ui.Icon(iconCheck).Style(s.Width(17), s.Height(17), s.TextColor(s.Palette.Accent))
+		})
+	}).OnClick(func() {
+		a.setUIScale(scale)
 	})
 }

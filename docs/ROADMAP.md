@@ -18,7 +18,7 @@ close the gap with tdesktop in layers, without changing the architecture:
 - Ogg Opus voice playback on systems without a decoder, and mixed photo/video
   album layouts.
 - Animated stickers, GIFs and emoji panel categories.
-- Cloud themes/wallpapers; font-size and density settings.
+- Cloud themes/wallpapers and finer font/density controls.
 - PAC/auto-config scripts, MTProto proxies and connection diagnostics.
 - Complete English and Simplified Chinese strings; time/date localization.
 

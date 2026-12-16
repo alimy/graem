@@ -1753,3 +1753,23 @@ func TestRemoveMemberUpdatesList(t *testing.T) {
 		t.Fatalf("members = %v count=%d", a.members.Peek(), a.membersCount.Peek())
 	}
 }
+
+func TestInterfaceScaleSetting(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	saved := 0
+	a := newTestApp(&cfg, &fakeService{ready: true}, Hooks{SaveConfig: func() error { saved++; return nil }})
+	ui.NewTester(a.View, 900, 640)
+	a.setUIScale(1.1)
+	if cfg.UIScale != 1.1 || a.uiScale.Peek() != 1.1 || saved == 0 {
+		t.Fatalf("scale = %v signal=%v saved=%d", cfg.UIScale, a.uiScale.Peek(), saved)
+	}
+	if a.ctx == nil || a.ctx.Zoom() < 1.09 || a.ctx.Zoom() > 1.11 {
+		t.Fatalf("zoom = %v", a.ctx.Zoom())
+	}
+	a.setUIScale(4)
+	if cfg.UIScale != 1 {
+		t.Fatalf("normalized scale = %v", cfg.UIScale)
+	}
+}

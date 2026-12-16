@@ -17,21 +17,22 @@ const (
 )
 
 type Config struct {
-	APIID             int    `json:"api_id"`
-	APIHash           string `json:"api_hash"`
-	Theme             string `json:"theme"`
-	ChatBackground    string `json:"chat_background"`
-	Language          string `json:"language"`
-	Notifications     bool   `json:"notifications"`
-	NotificationSound bool   `json:"notification_sound"`
-	SendOnEnter       bool   `json:"send_on_enter"`
-	ProxyMode         string `json:"proxy_mode"`
-	ProxyScheme       string `json:"proxy_scheme"`
-	ProxyHost         string `json:"proxy_host"`
-	ProxyPort         int    `json:"proxy_port"`
-	ProxyUsername     string `json:"proxy_username"`
-	ProxyPassword     string `json:"proxy_password"`
-	LogLevel          string `json:"log_level"`
+	APIID             int     `json:"api_id"`
+	APIHash           string  `json:"api_hash"`
+	Theme             string  `json:"theme"`
+	ChatBackground    string  `json:"chat_background"`
+	UIScale           float64 `json:"ui_scale"`
+	Language          string  `json:"language"`
+	Notifications     bool    `json:"notifications"`
+	NotificationSound bool    `json:"notification_sound"`
+	SendOnEnter       bool    `json:"send_on_enter"`
+	ProxyMode         string  `json:"proxy_mode"`
+	ProxyScheme       string  `json:"proxy_scheme"`
+	ProxyHost         string  `json:"proxy_host"`
+	ProxyPort         int     `json:"proxy_port"`
+	ProxyUsername     string  `json:"proxy_username"`
+	ProxyPassword     string  `json:"proxy_password"`
+	LogLevel          string  `json:"log_level"`
 
 	apiIDFromEnv   bool
 	apiHashFromEnv bool
@@ -54,6 +55,7 @@ func Default() Config {
 	return Config{
 		Theme:             "system",
 		ChatBackground:    "default",
+		UIScale:           1,
 		Language:          "",
 		Notifications:     true,
 		NotificationSound: true,
@@ -137,6 +139,9 @@ func (c *Config) normalize() {
 	case "default", "blue", "warm", "gray":
 	default:
 		c.ChatBackground = "default"
+	}
+	if c.UIScale < 0.8 || c.UIScale > 1.5 {
+		c.UIScale = 1
 	}
 	switch c.Language {
 	case "en", "zh", "":

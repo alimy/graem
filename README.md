@@ -50,6 +50,7 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
 - Info panel with group/channel name, description and searchable member list,
   including removing members (where the account is an admin), settings
   (account with name/username/bio/photo editing, notifications and sound, theme,
+  interface scale,
   language, data paths, about, logout), desktop notifications and unread badge.
 - Custom transparent title bar with a compact app menu on the left, keyboard shortcuts and remembered window geometry.
 - zap logging to a rotating file and the console.
@@ -77,6 +78,7 @@ Credentials are read from the environment or from
   "api_hash": "0123456789abcdef0123456789abcdef",
   "theme": "system",
   "chat_background": "default",
+  "ui_scale": 1,
   "language": "",
   "notifications": true,
   "notification_sound": true,

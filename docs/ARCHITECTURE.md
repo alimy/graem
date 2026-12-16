@@ -230,7 +230,8 @@ Views are written once and follow signals.
 - Theme colors are `s.LightDark(light, dark)`, so switching the window theme
   repaints without a custom palette signal. `Theme.Font` is "Open Sans" with
   the system fallback. Chat backgrounds are local gradient presets selected by
-  `chat_background`; a dynamic style attr follows the config signal.
+  `chat_background`; a dynamic style attr follows the config signal. `ui_scale`
+  maps to `Context.SetZoom` for 90–125% interface scaling.
 
 ## Search
 

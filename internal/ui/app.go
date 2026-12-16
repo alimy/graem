@@ -217,6 +217,7 @@ type App struct {
 
 	themeMode         *ui.Signal[string]
 	chatBackground    *ui.Signal[string]
+	uiScale           *ui.Signal[float64]
 	language          *ui.Signal[string]
 	notifications     *ui.Signal[bool]
 	notificationSound *ui.Signal[bool]
@@ -363,6 +364,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		proxyDetected:     ui.NewSignal(false),
 		themeMode:         ui.NewSignal(cfg.Theme),
 		chatBackground:    ui.NewSignal(cfg.ChatBackground),
+		uiScale:           ui.NewSignal(cfg.UIScale),
 		language:          ui.NewSignal(string(i18n.Resolve(cfg.Language))),
 		notifications:     ui.NewSignal(cfg.Notifications),
 		notificationSound: ui.NewSignal(cfg.NotificationSound),
@@ -378,6 +380,7 @@ func (a *App) View() {
 	a.ctx = c
 	i18n.SetLang(i18n.Resolve(a.cfg.Language))
 	theme.Apply(c, a.cfg.Theme)
+	c.SetZoom(float32(a.cfg.UIScale))
 	if a.media == nil {
 		a.media = media.New(a.paths.MediaDir, a.service, c.Post)
 	}
@@ -990,6 +993,20 @@ func (a *App) setChatBackground(name string) {
 	}
 	a.cfg.ChatBackground = name
 	a.chatBackground.Set(name)
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+}
+
+func (a *App) setUIScale(scale float64) {
+	if scale < 0.8 || scale > 1.5 {
+		scale = 1
+	}
+	a.cfg.UIScale = scale
+	a.uiScale.Set(scale)
+	if a.ctx != nil {
+		a.ctx.SetZoom(float32(scale))
+	}
 	if a.hooks.SaveConfig != nil {
 		_ = a.hooks.SaveConfig()
 	}
