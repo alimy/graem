@@ -24,7 +24,10 @@ func (a *App) albumBubble(row model.ChatRow) {
 	}
 	outer := s.Of(
 		s.Width(s.Fill),
-		s.Padding(bubbleTop(row.Group), 16, 6, 16),
+		s.PaddingTop(func() float32 { return bubbleTop(row.Group) * a.messageDensityScale() }),
+		s.PaddingRight(16),
+		s.PaddingBottom(func() float32 { return 6 * a.messageDensityScale() }),
+		s.PaddingLeft(16),
 	)
 	ui.Row().Style(outer, s.Justify(justify), s.Align(s.End), s.Gap(7)).Children(func() {
 		if !out {
@@ -50,7 +53,8 @@ func (a *App) albumBubble(row model.ChatRow) {
 		bubble := ui.Column().Style(
 			s.MaxWidth(theme.BubbleMaxWidth),
 			s.MinWidth(theme.BubbleMinWidth),
-			s.Padding(theme.BubblePadY, theme.BubblePadX),
+			s.PaddingY(func() float32 { return theme.BubblePadY * a.messageDensityScale() }),
+			s.PaddingX(theme.BubblePadX),
 			s.Radius(bubbleCorners(row.Group, out)),
 			s.Background(bg),
 		)

@@ -62,8 +62,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   settings
   (account with name/username/bio/photo editing, notifications and sound, theme,
   interface scale,
-  language, session passcode, data paths, about, logout), desktop notifications
-  and unread badge.
+  language, message text size/density, session passcode, data paths, about,
+  logout), desktop notifications and unread badge.
 - Custom transparent title bar with a compact app menu on the left, keyboard
   shortcuts, a Show/Quit tray icon and remembered window geometry.
 - zap logging to a rotating file and the console.
@@ -92,6 +92,8 @@ Credentials are read from the environment or from
   "theme": "system",
   "chat_background": "default",
   "ui_scale": 1,
+  "message_font_scale": 1,
+  "message_density": "normal",
   "language": "",
   "notifications": true,
   "notification_sound": true,

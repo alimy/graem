@@ -306,6 +306,8 @@ type App struct {
 	themeMode         *ui.Signal[string]
 	chatBackground    *ui.Signal[string]
 	uiScale           *ui.Signal[float64]
+	messageFontScale  *ui.Signal[float64]
+	messageDensity    *ui.Signal[string]
 	language          *ui.Signal[string]
 	notifications     *ui.Signal[bool]
 	notificationSound *ui.Signal[bool]
@@ -529,6 +531,8 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		themeMode:          ui.NewSignal(cfg.Theme),
 		chatBackground:     ui.NewSignal(cfg.ChatBackground),
 		uiScale:            ui.NewSignal(cfg.UIScale),
+		messageFontScale:   ui.NewSignal(cfg.MessageFontScale),
+		messageDensity:     ui.NewSignal(cfg.MessageDensity),
 		language:           ui.NewSignal(string(i18n.Resolve(cfg.Language))),
 		notifications:      ui.NewSignal(cfg.Notifications),
 		notificationSound:  ui.NewSignal(cfg.NotificationSound),
@@ -1211,6 +1215,43 @@ func (a *App) setChatBackground(name string) {
 	a.chatBackground.Set(name)
 	if a.hooks.SaveConfig != nil {
 		_ = a.hooks.SaveConfig()
+	}
+}
+
+func (a *App) setMessageFontScale(scale float64) {
+	switch scale {
+	case 0.85, 1, 1.15, 1.3:
+	default:
+		scale = 1
+	}
+	a.cfg.MessageFontScale = scale
+	a.messageFontScale.Set(scale)
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+}
+
+func (a *App) setMessageDensity(density string) {
+	switch density {
+	case "compact", "normal", "relaxed":
+	default:
+		density = "normal"
+	}
+	a.cfg.MessageDensity = density
+	a.messageDensity.Set(density)
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+}
+
+func (a *App) messageDensityScale() float32 {
+	switch a.messageDensity.Get() {
+	case "compact":
+		return 0.75
+	case "relaxed":
+		return 1.3
+	default:
+		return 1
 	}
 }
 

@@ -2942,3 +2942,31 @@ func TestForumCachedTopics(t *testing.T) {
 		t.Fatalf("persisted topics = %+v", store.topics[forum.Key])
 	}
 }
+
+func TestMessageAppearanceSettings(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	saved := 0
+	a := newTestApp(&cfg, &fakeService{ready: true}, Hooks{SaveConfig: func() error { saved++; return nil }})
+	ui.NewTester(a.View, 900, 640)
+	a.setMessageFontScale(1.15)
+	if cfg.MessageFontScale != 1.15 || a.messageFontScale.Peek() != 1.15 {
+		t.Fatalf("font scale = %v %v", cfg.MessageFontScale, a.messageFontScale.Peek())
+	}
+	a.setMessageFontScale(2)
+	if cfg.MessageFontScale != 1 || a.messageFontScale.Peek() != 1 {
+		t.Fatalf("normalized font scale = %v %v", cfg.MessageFontScale, a.messageFontScale.Peek())
+	}
+	a.setMessageDensity("compact")
+	if cfg.MessageDensity != "compact" || a.messageDensity.Peek() != "compact" {
+		t.Fatalf("density = %q %q", cfg.MessageDensity, a.messageDensity.Peek())
+	}
+	a.setMessageDensity("other")
+	if cfg.MessageDensity != "normal" || a.messageDensity.Peek() != "normal" {
+		t.Fatalf("normalized density = %q %q", cfg.MessageDensity, a.messageDensity.Peek())
+	}
+	if saved == 0 {
+		t.Fatal("settings were not saved")
+	}
+}

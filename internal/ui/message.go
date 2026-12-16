@@ -36,7 +36,10 @@ func (a *App) messageBubble(row model.ChatRow) {
 	bg, ink, link, date := bubbleColors(out)
 	outer := s.Of(
 		s.Width(s.Fill),
-		s.Padding(bubbleTop(row.Group), 16, 6, 16),
+		s.PaddingTop(func() float32 { return bubbleTop(row.Group) * a.messageDensityScale() }),
+		s.PaddingRight(16),
+		s.PaddingBottom(func() float32 { return 6 * a.messageDensityScale() }),
+		s.PaddingLeft(16),
 	)
 	justify := s.Start
 	if out {
@@ -66,7 +69,8 @@ func (a *App) messageBubble(row model.ChatRow) {
 		bubble := ui.Column().Style(
 			s.MaxWidth(theme.BubbleMaxWidth),
 			s.MinWidth(theme.BubbleMinWidth),
-			s.Padding(theme.BubblePadY, theme.BubblePadX),
+			s.PaddingY(func() float32 { return theme.BubblePadY * a.messageDensityScale() }),
+			s.PaddingX(theme.BubblePadX),
 			s.Radius(bubbleCorners(row.Group, out)),
 			s.Background(bg),
 		)
@@ -473,7 +477,10 @@ func bubbleCorners(group model.GroupPosition, out bool) (float32, float32, float
 func (a *App) messageText(m *model.Message, ink, link s.Color) {
 	ui.RichText(func() {
 		a.textRuns(m.Text, m.Entities, ink, link)
-	}).Selectable().Style(s.FontSize(13), s.LineHeight(1.32), s.TextColor(ink))
+	}).Selectable().Style(
+		s.FontSize(func() float32 { return 13 * float32(a.messageFontScale.Get()) }),
+		s.LineHeight(1.32), s.TextColor(ink),
+	)
 }
 
 func (a *App) textRuns(text string, entities []model.Entity, ink, link s.Color) {

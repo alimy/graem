@@ -188,6 +188,15 @@ func (a *App) settingsChat() {
 	a.scaleRow(1, "100%")
 	a.scaleRow(1.1, "110%")
 	a.scaleRow(1.25, "125%")
+	ui.Text(i18n.T("settings.messageFont")).Style(settingsSectionTitle)
+	a.fontScaleRow(0.85, "85%")
+	a.fontScaleRow(1, "100%")
+	a.fontScaleRow(1.15, "115%")
+	a.fontScaleRow(1.3, "130%")
+	ui.Text(i18n.T("settings.messageDensity")).Style(settingsSectionTitle)
+	a.densityRow("compact", i18n.T("settings.density.compact"))
+	a.densityRow("normal", i18n.T("settings.density.normal"))
+	a.densityRow("relaxed", i18n.T("settings.density.relaxed"))
 	ui.Text(i18n.T("settings.chatBackground")).Style(settingsSectionTitle)
 	a.chatBackgroundRow("default", i18n.T("settings.chatBackground.default"))
 	a.chatBackgroundRow("blue", i18n.T("settings.chatBackground.blue"))
@@ -412,5 +421,27 @@ func (a *App) scaleRow(scale float64, label string) {
 		})
 	}).OnClick(func() {
 		a.setUIScale(scale)
+	})
+}
+
+func (a *App) fontScaleRow(scale float64, label string) {
+	ui.Row().Style(settingsRowStyle).Children(func() {
+		ui.Text(label).Style(settingsLabel)
+		ui.Show(func() bool { return a.messageFontScale.Get() == scale }, func() {
+			ui.Icon(iconCheck).Style(s.Width(17), s.Height(17), s.TextColor(s.Palette.Accent))
+		})
+	}).OnClick(func() {
+		a.setMessageFontScale(scale)
+	})
+}
+
+func (a *App) densityRow(density, label string) {
+	ui.Row().Style(settingsRowStyle).Children(func() {
+		ui.Text(label).Style(settingsLabel)
+		ui.Show(func() bool { return a.messageDensity.Get() == density }, func() {
+			ui.Icon(iconCheck).Style(s.Width(17), s.Height(17), s.TextColor(s.Palette.Accent))
+		})
+	}).OnClick(func() {
+		a.setMessageDensity(density)
 	})
 }

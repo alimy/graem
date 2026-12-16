@@ -22,6 +22,8 @@ type Config struct {
 	Theme             string  `json:"theme"`
 	ChatBackground    string  `json:"chat_background"`
 	UIScale           float64 `json:"ui_scale"`
+	MessageFontScale  float64 `json:"message_font_scale"`
+	MessageDensity    string  `json:"message_density"`
 	Language          string  `json:"language"`
 	Notifications     bool    `json:"notifications"`
 	NotificationSound bool    `json:"notification_sound"`
@@ -57,6 +59,8 @@ func Default() Config {
 		Theme:             "system",
 		ChatBackground:    "default",
 		UIScale:           1,
+		MessageFontScale:  1,
+		MessageDensity:    "normal",
 		Language:          "",
 		Notifications:     true,
 		NotificationSound: true,
@@ -144,6 +148,16 @@ func (c *Config) normalize() {
 	}
 	if c.UIScale < 0.8 || c.UIScale > 1.5 {
 		c.UIScale = 1
+	}
+	switch c.MessageFontScale {
+	case 0.85, 1, 1.15, 1.3:
+	default:
+		c.MessageFontScale = 1
+	}
+	switch c.MessageDensity {
+	case "compact", "normal", "relaxed":
+	default:
+		c.MessageDensity = "normal"
 	}
 	switch c.Language {
 	case "en", "zh", "":
