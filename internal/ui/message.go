@@ -249,6 +249,10 @@ func (a *App) messageMedia(m *model.Message) {
 		a.stickerView(m)
 	case model.MediaGif:
 		a.gifView(m)
+	case model.MediaPoll:
+		a.pollView(m)
+	case model.MediaGeo, model.MediaVenue, model.MediaContact:
+		a.placeView(m)
 	case model.MediaVideo, model.MediaVoice, model.MediaAudio, model.MediaFile:
 		a.documentView(m)
 	case model.MediaUnsupported:

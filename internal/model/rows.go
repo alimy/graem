@@ -194,6 +194,23 @@ func PreviewText(m *Message) string {
 		return "Sticker"
 	case MediaGif:
 		return "GIF"
+	case MediaPoll:
+		if m.Media.Poll != nil {
+			return m.Media.Poll.Question
+		}
+		return "Poll"
+	case MediaGeo:
+		return "Location"
+	case MediaVenue:
+		if m.Media.VenueTitle != "" {
+			return m.Media.VenueTitle
+		}
+		return "Venue"
+	case MediaContact:
+		if m.Media.ContactName != "" {
+			return m.Media.ContactName
+		}
+		return "Contact"
 	case MediaFile:
 		if m.Media.FileName != "" {
 			return m.Media.FileName
@@ -228,6 +245,17 @@ func DialogPreviewText(m *Message) string {
 		return m.Media.FileName
 	case MediaWebPage:
 		return m.Media.Title
+	case MediaPoll:
+		if m.Media.Poll != nil {
+			return m.Media.Poll.Question
+		}
+		return "Poll"
+	case MediaGeo:
+		return "Location"
+	case MediaVenue:
+		return m.Media.VenueTitle
+	case MediaContact:
+		return m.Media.ContactName
 	default:
 		return ""
 	}

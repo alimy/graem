@@ -20,7 +20,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   actions, context menus and selection.
 - Chat view with date separators, unread divider, message grouping, incoming and
   outgoing bubbles, sender names in groups, reply headers, service messages,
-  timestamps and read ticks. Forum supergroups show topic tabs with unread
+  polls with voting and results, location/venue/contact cards, timestamps and
+  read ticks. Forum supergroups show topic tabs with unread
   counters, General, topic creation and topic-scoped history and sending.
 - Sending text (Enter sends, Shift+Enter adds a line), optimistic pending
   messages, replies, forwarding, scheduled messages with date/caption editing
@@ -212,6 +213,9 @@ goroutines and posts results back with `Window.Update`. See
   player reports the format as unsupported.
 - Cloud themes apply their base theme, accent, message gradient and wallpaper;
   animated or pattern wallpapers are shown as a still cover image.
+- Polls can be viewed and voted in, including multiple-choice and quiz results;
+  creating polls/checklists, sending locations/contacts and maps are not
+  implemented.
 - Animated stickers use the mygo Lottie player when it supports the file and a
   ThorVG WebAssembly renderer otherwise; downloaded stickers, GIFs, voice,
   audio, video and saved media files are kept in the media cache and survive

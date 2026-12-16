@@ -81,6 +81,9 @@ type fakeService struct {
 	deletedScheduled      []int
 	sentScheduled         []int
 	editedPeer            model.PeerKey
+	votePeer              model.PeerKey
+	voteMsgID             int
+	voteOptions           [][]byte
 	editedTitle           string
 	editedAbout           string
 	peerPhotoPath         string
@@ -364,13 +367,19 @@ func (f *fakeService) ForwardMessages(to, from *model.Peer, ids []int) {
 }
 func (f *fakeService) DeleteMessages(*model.Peer, []int) {}
 func (f *fakeService) PinMessage(*model.Peer, int, bool) {}
-func (f *fakeService) ReadHistory(*model.Peer, int)      {}
-func (f *fakeService) SetTyping(*model.Peer, int)        {}
-func (f *fakeService) SetMuted(*model.Peer, bool)        {}
-func (f *fakeService) PinDialog(*model.Peer, bool)       {}
-func (f *fakeService) DeleteChat(*model.Peer, bool)      {}
-func (f *fakeService) ClearHistory(*model.Peer)          {}
-func (f *fakeService) GetFullPeer(*model.Peer)           {}
+func (f *fakeService) VotePoll(peer *model.Peer, msgID int, options [][]byte) {
+	if peer != nil {
+		f.votePeer, f.voteMsgID = peer.Key, msgID
+	}
+	f.voteOptions = append([][]byte(nil), options...)
+}
+func (f *fakeService) ReadHistory(*model.Peer, int) {}
+func (f *fakeService) SetTyping(*model.Peer, int)   {}
+func (f *fakeService) SetMuted(*model.Peer, bool)   {}
+func (f *fakeService) PinDialog(*model.Peer, bool)  {}
+func (f *fakeService) DeleteChat(*model.Peer, bool) {}
+func (f *fakeService) ClearHistory(*model.Peer)     {}
+func (f *fakeService) GetFullPeer(*model.Peer)      {}
 func (f *fakeService) Download(context.Context, model.MediaLocation) ([]byte, error) {
 	if f.download == nil {
 		return nil, errors.New("no media in test")
@@ -3084,5 +3093,82 @@ func TestAnimatedStickerNativeRuntime(t *testing.T) {
 	a.OnLoggedOut()
 	if len(a.stickerRuntimes) != 0 {
 		t.Fatal("sticker runtimes were not closed")
+	}
+}
+
+func TestPollVoting(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	tt := ui.NewTester(a.View, 900, 700)
+	poll := model.NewMessage()
+	poll.ID = 30
+	poll.Peer = alice.Key
+	poll.From = alice.Key
+	poll.Date = time.Now()
+	poll.Media = model.Media{Kind: model.MediaPoll, Poll: &model.Poll{
+		ID: 1, Question: "Lunch?", Total: 0,
+		Answers: []model.PollAnswer{
+			{Text: "Yes", Option: []byte("a")},
+			{Text: "No", Option: []byte("b")},
+		},
+	}}
+	multi := model.NewMessage()
+	multi.ID = 31
+	multi.Peer = alice.Key
+	multi.From = alice.Key
+	multi.Date = time.Now().Add(time.Second)
+	multi.Media = model.Media{Kind: model.MediaPoll, Poll: &model.Poll{
+		ID: 2, Question: "Pick", Multiple: true,
+		Answers: []model.PollAnswer{
+			{Text: "Alpha", Option: []byte("x")},
+			{Text: "Beta", Option: []byte("y")},
+		},
+	}}
+	a.OnHistory(alice.Key, 0, []*model.Message{poll, multi}, true, false)
+	tt.Frame()
+	if err := tt.Click("Yes"); err != nil {
+		t.Fatal(err)
+	}
+	if svc.voteMsgID != 30 || len(svc.voteOptions) != 1 || string(svc.voteOptions[0]) != "a" {
+		t.Fatalf("single vote = %d %q", svc.voteMsgID, svc.voteOptions)
+	}
+	if !poll.Media.Poll.Answers[0].Chosen || poll.Media.Poll.Answers[1].Chosen {
+		t.Fatalf("optimistic chosen = %+v", poll.Media.Poll.Answers)
+	}
+	a.OnPollUpdate(alice.Key, 30, &model.Poll{
+		Total: 10,
+		Answers: []model.PollAnswer{
+			{Option: []byte("a"), Voters: 7, Chosen: true},
+			{Option: []byte("b"), Voters: 3},
+		},
+	})
+	tt.Frame()
+	if poll.Media.Poll.Total != 10 || poll.Media.Poll.Answers[0].Voters != 7 {
+		t.Fatalf("poll update = %+v", poll.Media.Poll)
+	}
+	if err := tt.Click("Alpha"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("Beta"); err != nil {
+		t.Fatal(err)
+	}
+	svc.voteOptions = nil
+	if err := tt.Click("Vote"); err != nil {
+		t.Fatal(err)
+	}
+	if len(svc.voteOptions) != 2 {
+		t.Fatalf("multiple vote options = %q", svc.voteOptions)
 	}
 }

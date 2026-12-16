@@ -320,6 +320,10 @@ const (
 	MediaWebPage
 	MediaUnsupported
 	MediaGif
+	MediaPoll
+	MediaGeo
+	MediaVenue
+	MediaContact
 )
 
 type MediaLocationKind uint8
@@ -341,19 +345,46 @@ type MediaLocation struct {
 	DCID          int
 }
 
+type PollAnswer struct {
+	Text    string
+	Option  []byte
+	Voters  int
+	Chosen  bool
+	Correct bool
+}
+
+type Poll struct {
+	ID       int64
+	Question string
+	Closed   bool
+	Multiple bool
+	Quiz     bool
+	Public   bool
+	Total    int
+	Answers  []PollAnswer
+	Solution string
+}
+
 type Media struct {
-	Kind        MediaKind
-	Location    MediaLocation
-	Thumb       MediaLocation
-	FileName    string
-	MimeType    string
-	Size        int64
-	Width       int
-	Height      int
-	Duration    int
-	Title       string
-	Description string
-	SiteName    string
+	Kind         MediaKind
+	Poll         *Poll
+	GeoLat       float64
+	GeoLong      float64
+	VenueTitle   string
+	VenueAddress string
+	ContactName  string
+	ContactPhone string
+	Location     MediaLocation
+	Thumb        MediaLocation
+	FileName     string
+	MimeType     string
+	Size         int64
+	Width        int
+	Height       int
+	Duration     int
+	Title        string
+	Description  string
+	SiteName     string
 }
 
 func (m Media) Label() string {
@@ -370,6 +401,14 @@ func (m Media) Label() string {
 		return "Sticker"
 	case MediaGif:
 		return "GIF"
+	case MediaPoll:
+		return "Poll"
+	case MediaGeo:
+		return "Location"
+	case MediaVenue:
+		return "Venue"
+	case MediaContact:
+		return "Contact"
 	case MediaFile:
 		return "File"
 	case MediaWebPage:
@@ -930,6 +969,14 @@ func lastKind(m *Message) string {
 		return "sticker"
 	case MediaGif:
 		return "gif"
+	case MediaPoll:
+		return "poll"
+	case MediaGeo:
+		return "location"
+	case MediaVenue:
+		return "venue"
+	case MediaContact:
+		return "contact"
 	case MediaFile:
 		return "file"
 	case MediaWebPage:

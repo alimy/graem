@@ -655,6 +655,12 @@ func (a *App) PinMessage(peer *model.Peer, id int, unpin bool) {
 	}
 }
 
+func (a *App) VotePoll(peer *model.Peer, msgID int, options [][]byte) {
+	if c := a.tgClient(); c != nil {
+		c.VotePoll(peer, msgID, options)
+	}
+}
+
 func (a *App) ReadHistory(peer *model.Peer, maxID int) {
 	if c := a.tgClient(); c != nil {
 		c.ReadHistory(peer, maxID)
@@ -1173,6 +1179,12 @@ func (a *App) OnDialogPinned(peer model.PeerKey, pinned bool) {
 func (a *App) OnChatDeleted(peer model.PeerKey) {
 	a.post(func() {
 		a.ui.OnChatDeleted(peer)
+	})
+}
+
+func (a *App) OnPollUpdate(peer model.PeerKey, msgID int, poll *model.Poll) {
+	a.post(func() {
+		a.ui.OnPollUpdate(peer, msgID, poll)
 	})
 }
 

@@ -79,6 +79,39 @@ func TestMediaKindGIF(t *testing.T) {
 	}
 }
 
+func TestParsePollMedia(t *testing.T) {
+	c := testClient()
+	media := &tg.MessageMediaPoll{
+		Poll: tg.Poll{
+			ID:             7,
+			Question:       tg.TextWithEntities{Text: "Lunch?"},
+			MultipleChoice: true,
+			Answers: []tg.PollAnswerClass{
+				&tg.PollAnswer{Text: tg.TextWithEntities{Text: "Yes"}, Option: []byte("a")},
+				&tg.PollAnswer{Text: tg.TextWithEntities{Text: "No"}, Option: []byte("b")},
+			},
+		},
+		Results: tg.PollResults{
+			Results:     []tg.PollAnswerVoters{{Option: []byte("a"), Voters: 7, Chosen: true}},
+			TotalVoters: 10,
+		},
+	}
+	media.Results.SetTotalVoters(10)
+	if total, ok := media.Results.GetTotalVoters(); !ok || total != 10 {
+		t.Fatalf("media total = %d %v", total, ok)
+	}
+	direct := pollFromTG(media.Poll, media.Results)
+	if direct.Total != 10 {
+		t.Fatalf("direct poll total = %d", direct.Total)
+	}
+	got := c.parseMedia(media, newEntitySet(0))
+	if got.Kind != model.MediaPoll || got.Poll == nil || got.Poll.Question != "Lunch?" ||
+		!got.Poll.Multiple || got.Poll.Total != 10 || len(got.Poll.Answers) != 2 ||
+		!got.Poll.Answers[0].Chosen || got.Poll.Answers[0].Voters != 7 {
+		t.Fatalf("poll = %+v", got.Poll)
+	}
+}
+
 func TestParseScheduledRepeat(t *testing.T) {
 	c := testClient()
 	msg := &tg.Message{

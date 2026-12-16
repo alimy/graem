@@ -81,6 +81,7 @@ type Service interface {
 	ForwardMessages(to, from *model.Peer, ids []int)
 	DeleteMessages(peer *model.Peer, ids []int)
 	PinMessage(peer *model.Peer, id int, unpin bool)
+	VotePoll(peer *model.Peer, msgID int, options [][]byte)
 	ReadHistory(peer *model.Peer, maxID int)
 	SetTyping(peer *model.Peer, topicID int)
 	SetMuted(peer *model.Peer, muted bool)
@@ -366,15 +367,16 @@ type App struct {
 	composerArea          *ui.TextAreaElement
 	msgList               *ui.ListElement[model.ChatRow, string]
 
-	searchSeq   int
-	searchPeer  model.PeerKey
-	jumpID      int
-	jumpPeer    model.PeerKey
-	jumpContext model.PeerKey
-	drafts      map[model.PeerKey]string
-	topicByPeer map[model.PeerKey]int
-	msgPeer     map[int]model.PeerKey
-	authForm    *authForm
+	searchSeq    int
+	searchPeer   model.PeerKey
+	jumpID       int
+	jumpPeer     model.PeerKey
+	jumpContext  model.PeerKey
+	drafts       map[model.PeerKey]string
+	topicByPeer  map[model.PeerKey]int
+	msgPeer      map[int]model.PeerKey
+	pollSelected map[string]map[string]bool
+	authForm     *authForm
 }
 
 func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *App {
@@ -558,6 +560,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		drafts:             map[model.PeerKey]string{},
 		topicByPeer:        map[model.PeerKey]int{},
 		msgPeer:            map[int]model.PeerKey{},
+		pollSelected:       map[string]map[string]bool{},
 		authForm:           newAuthForm(),
 	}
 }

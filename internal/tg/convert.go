@@ -614,8 +614,22 @@ func (c *Client) parseMedia(media tg.MessageMediaClass, es entitySet) model.Medi
 		return model.Media{}
 	case *tg.MessageMediaUnsupported:
 		return model.Media{Kind: model.MediaUnsupported}
-	case *tg.MessageMediaGeo, *tg.MessageMediaVenue, *tg.MessageMediaContact, *tg.MessageMediaPoll:
-		return model.Media{Kind: model.MediaUnsupported}
+	case *tg.MessageMediaGeo:
+		return model.Media{Kind: model.MediaGeo, GeoLat: geoLat(v.Geo), GeoLong: geoLong(v.Geo)}
+	case *tg.MessageMediaVenue:
+		return model.Media{
+			Kind: model.MediaVenue, GeoLat: geoLat(v.Geo), GeoLong: geoLong(v.Geo),
+			VenueTitle: v.Title, VenueAddress: v.Address,
+		}
+	case *tg.MessageMediaContact:
+		return model.Media{
+			Kind:         model.MediaContact,
+			ContactName:  strings.TrimSpace(v.FirstName + " " + v.LastName),
+			ContactPhone: v.PhoneNumber,
+		}
+	case *tg.MessageMediaPoll:
+		poll := pollFromTG(v.Poll, v.Results)
+		return model.Media{Kind: model.MediaPoll, Poll: &poll}
 	default:
 		return model.Media{Kind: model.MediaUnsupported}
 	}
@@ -723,4 +737,67 @@ func documentThumb(thumbs []tg.PhotoSizeClass) (w, h int, size string) {
 		}
 	}
 	return w, h, size
+}
+
+func geoLat(point tg.GeoPointClass) float64 {
+	if p, ok := point.(*tg.GeoPoint); ok {
+		return p.Lat
+	}
+	return 0
+}
+
+func geoLong(point tg.GeoPointClass) float64 {
+	if p, ok := point.(*tg.GeoPoint); ok {
+		return p.Long
+	}
+	return 0
+}
+
+func pollFromTG(poll tg.Poll, results tg.PollResults) model.Poll {
+	out := model.Poll{
+		ID:       poll.ID,
+		Question: poll.Question.Text,
+		Closed:   poll.Closed,
+		Multiple: poll.MultipleChoice,
+		Quiz:     poll.Quiz,
+		Public:   poll.PublicVoters,
+		Solution: results.Solution,
+	}
+	if total, ok := results.GetTotalVoters(); ok {
+		out.Total = total
+	}
+	voters := make(map[string]tg.PollAnswerVoters, len(results.Results))
+	for _, result := range results.Results {
+		voters[string(result.Option)] = result
+	}
+	for _, raw := range poll.Answers {
+		answer, ok := raw.(*tg.PollAnswer)
+		if !ok {
+			continue
+		}
+		entry := model.PollAnswer{Text: answer.Text.Text, Option: append([]byte(nil), answer.Option...)}
+		if result, ok := voters[string(answer.Option)]; ok {
+			entry.Voters = result.Voters
+			entry.Chosen = result.Chosen
+			entry.Correct = result.Correct
+		}
+		out.Answers = append(out.Answers, entry)
+	}
+	return out
+}
+
+func pollResultsFromTG(results tg.PollResults) model.Poll {
+	out := model.Poll{Solution: results.Solution}
+	if total, ok := results.GetTotalVoters(); ok {
+		out.Total = total
+	}
+	for _, result := range results.Results {
+		out.Answers = append(out.Answers, model.PollAnswer{
+			Option:  append([]byte(nil), result.Option...),
+			Voters:  result.Voters,
+			Chosen:  result.Chosen,
+			Correct: result.Correct,
+		})
+	}
+	return out
 }

@@ -44,6 +44,23 @@ func (a *App) messagePreview(m *model.Message) string {
 			return m.Media.Title
 		}
 		return i18n.T("chat.webpage")
+	case model.MediaPoll:
+		if m.Media.Poll != nil && m.Media.Poll.Question != "" {
+			return m.Media.Poll.Question
+		}
+		return i18n.T("chat.poll.anonymous")
+	case model.MediaGeo:
+		return i18n.T("chat.location")
+	case model.MediaVenue:
+		if m.Media.VenueTitle != "" {
+			return m.Media.VenueTitle
+		}
+		return i18n.T("chat.venue")
+	case model.MediaContact:
+		if m.Media.ContactName != "" {
+			return m.Media.ContactName
+		}
+		return i18n.T("chat.contact")
 	default:
 		return model.PreviewText(m)
 	}

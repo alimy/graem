@@ -276,6 +276,14 @@ func (a *App) previewText(d *model.Dialog) string {
 			text = i18n.T("chat.gif")
 		case "webpage":
 			text = i18n.T("chat.webpage")
+		case "poll":
+			text = i18n.T("chat.poll.anonymous")
+		case "location":
+			text = i18n.T("chat.location")
+		case "venue":
+			text = i18n.T("chat.venue")
+		case "contact":
+			text = i18n.T("chat.contact")
 		case "file":
 			text = i18n.T("chat.file")
 		case "service":

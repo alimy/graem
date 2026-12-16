@@ -671,3 +671,29 @@ func inputReply(replyTo, topicID int) *tg.InputReplyToMessage {
 	}
 	return nil
 }
+
+func (c *Client) VotePoll(peer *model.Peer, msgID int, options [][]byte) {
+	if peer == nil || msgID <= 0 || len(options) == 0 || !c.ready.Load() {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		input, err := inputPeer(peer)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		res, err := c.api.MessagesSendVote(ctx, &tg.MessagesSendVoteRequest{
+			Peer:    input,
+			MsgID:   msgID,
+			Options: options,
+		})
+		if err != nil {
+			c.log.Zap.Warn("vote poll", zapString("peer", string(peer.Key)), zapInt("message", msgID), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		c.consumeUpdates(res)
+	}()
+}

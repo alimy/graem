@@ -85,6 +85,7 @@ type Handler interface {
 	OnDialogPinned(peer model.PeerKey, pinned bool)
 	OnArchived(peer model.PeerKey, archived bool)
 	OnPinnedMessages(peer model.PeerKey, ids []int, pinned bool)
+	OnPollUpdate(peer model.PeerKey, msgID int, poll *model.Poll)
 	OnChatDeleted(peer model.PeerKey)
 	OnMessageID(randomID int64, id int)
 	OnSendFailed(randomID int64, err error)
