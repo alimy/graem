@@ -1674,3 +1674,20 @@ func TestMemberListLoadsAndFilters(t *testing.T) {
 		t.Fatalf("selected member = %q", a.selected.Peek())
 	}
 }
+
+func TestChatBackgroundSetting(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	saved := 0
+	a := newTestApp(&cfg, &fakeService{ready: true}, Hooks{SaveConfig: func() error { saved++; return nil }})
+	ui.NewTester(a.View, 900, 640)
+	a.setChatBackground("blue")
+	if cfg.ChatBackground != "blue" || a.chatBackground.Peek() != "blue" || saved == 0 {
+		t.Fatalf("background = %q signal=%q saved=%d", cfg.ChatBackground, a.chatBackground.Peek(), saved)
+	}
+	a.setChatBackground("unknown")
+	if cfg.ChatBackground != "default" {
+		t.Fatalf("normalized background = %q", cfg.ChatBackground)
+	}
+}

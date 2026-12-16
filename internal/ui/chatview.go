@@ -74,7 +74,7 @@ func (a *App) chatArea() {
 }
 
 func (a *App) emptyChat() {
-	ui.Column().Style(chatPage, ui.GradientFill(theme.ChatGradient()), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
+	ui.Column().Style(chatPage, s.Dynamic(func() s.Attr { return ui.GradientFill(theme.ChatGradientNamed(a.chatBackground.Get())) }), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
 		ui.Box().Style(s.Width(84), s.Height(84), s.Radius(42), s.Background(s.Palette.Background.Alpha(0.7)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 			ui.Text("G").Style(s.FontSize(40), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Accent))
 		})
@@ -103,7 +103,7 @@ func (a *App) chatWithPeer(key model.PeerKey) {
 		}, func() {
 			a.pinnedBar(key)
 		})
-		ui.Box().Style(s.Grow(1), s.MinHeight(0), ui.GradientFill(theme.ChatGradient())).Children(func() {
+		ui.Box().Style(s.Grow(1), s.MinHeight(0), s.Dynamic(func() s.Attr { return ui.GradientFill(theme.ChatGradientNamed(a.chatBackground.Get())) })).Children(func() {
 			a.messageListView(key)
 		})
 		a.composerView(key, peer)

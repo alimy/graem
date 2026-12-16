@@ -174,6 +174,11 @@ func (a *App) settingsChat() {
 	a.themeRow("system", i18n.T("settings.theme.system"))
 	a.themeRow("light", i18n.T("settings.theme.light"))
 	a.themeRow("dark", i18n.T("settings.theme.dark"))
+	ui.Text(i18n.T("settings.chatBackground")).Style(settingsSectionTitle)
+	a.chatBackgroundRow("default", i18n.T("settings.chatBackground.default"))
+	a.chatBackgroundRow("blue", i18n.T("settings.chatBackground.blue"))
+	a.chatBackgroundRow("warm", i18n.T("settings.chatBackground.warm"))
+	a.chatBackgroundRow("gray", i18n.T("settings.chatBackground.gray"))
 	ui.Text(i18n.T("settings.language")).Style(settingsSectionTitle)
 	a.languageRow("en", "English")
 	a.languageRow("zh", "中文")
@@ -357,5 +362,16 @@ func (a *App) infoRow(label, value string) {
 	ui.Column().Style(s.Width(s.Fill), s.Padding(8, 4), s.Gap(2)).Children(func() {
 		ui.Text(label).Style(s.FontSize(12), s.TextColor(s.Palette.Accent))
 		ui.Text(value).Selectable().Style(s.FontSize(14), s.TextColor(s.Palette.Text))
+	})
+}
+
+func (a *App) chatBackgroundRow(name, label string) {
+	ui.Row().Style(settingsRowStyle).Children(func() {
+		ui.Text(label).Style(settingsLabel)
+		ui.Show(func() bool { return a.chatBackground.Get() == name }, func() {
+			ui.Icon(iconCheck).Style(s.Width(17), s.Height(17), s.TextColor(s.Palette.Accent))
+		})
+	}).OnClick(func() {
+		a.setChatBackground(name)
 	})
 }

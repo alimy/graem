@@ -158,5 +158,18 @@ func BackgroundColorCSS(mode string) string {
 }
 
 func ChatGradient() ui.LinearGradient {
-	return ui.LinearGradient{From: ChatTop, To: ChatBottom, Angle: 180}
+	return ChatGradientNamed("default")
+}
+
+func ChatGradientNamed(name string) ui.LinearGradient {
+	switch name {
+	case "blue":
+		return ui.LinearGradient{From: LD("#d7e8f5", "#0f2433"), To: LD("#a9c8dd", "#16344a"), Angle: 180}
+	case "warm":
+		return ui.LinearGradient{From: LD("#f3e1d3", "#2a1e18"), To: LD("#d9b79a", "#3a2a20"), Angle: 180}
+	case "gray":
+		return ui.LinearGradient{From: LD("#e8e8e8", "#101820"), To: LD("#c5c5c5", "#1c2733"), Angle: 180}
+	default:
+		return ui.LinearGradient{From: ChatTop, To: ChatBottom, Angle: 180}
+	}
 }

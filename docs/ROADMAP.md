@@ -17,7 +17,7 @@ close the gap with tdesktop in layers, without changing the architecture:
 - Full offline cache parity with tdesktop: sticker/folder/trusted-peer sets, search suggestions and file locations (the M1 cache already supports startup when the last account's session is stored).
 - Voice/audio playback with seek; mixed photo/video album layouts.
 - Animated stickers, GIFs and emoji panel categories.
-- Wallpapers and cloud themes; font-size and density settings.
+- Cloud themes/wallpapers; font-size and density settings.
 - PAC/auto-config scripts, MTProto proxies and connection diagnostics.
 - Complete English and Simplified Chinese strings; time/date localization.
 

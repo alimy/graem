@@ -207,10 +207,11 @@ type App struct {
 	proxyDetail       *ui.Signal[string]
 	proxyDetected     *ui.Signal[bool]
 
-	themeMode     *ui.Signal[string]
-	language      *ui.Signal[string]
-	notifications *ui.Signal[bool]
-	sendOnEnter   *ui.Signal[bool]
+	themeMode      *ui.Signal[string]
+	chatBackground *ui.Signal[string]
+	language       *ui.Signal[string]
+	notifications  *ui.Signal[bool]
+	sendOnEnter    *ui.Signal[bool]
 
 	searchEl       ui.Element
 	searchDialogEl ui.Element
@@ -343,6 +344,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		proxyDetail:       ui.NewSignal(""),
 		proxyDetected:     ui.NewSignal(false),
 		themeMode:         ui.NewSignal(cfg.Theme),
+		chatBackground:    ui.NewSignal(cfg.ChatBackground),
 		language:          ui.NewSignal(string(i18n.Resolve(cfg.Language))),
 		notifications:     ui.NewSignal(cfg.Notifications),
 		sendOnEnter:       ui.NewSignal(cfg.SendOnEnter),
@@ -955,6 +957,19 @@ func (a *App) setTheme(mode string) {
 	if a.ctx != nil {
 		theme.Apply(a.ctx, mode)
 	}
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+}
+
+func (a *App) setChatBackground(name string) {
+	switch name {
+	case "default", "blue", "warm", "gray":
+	default:
+		name = "default"
+	}
+	a.cfg.ChatBackground = name
+	a.chatBackground.Set(name)
 	if a.hooks.SaveConfig != nil {
 		_ = a.hooks.SaveConfig()
 	}

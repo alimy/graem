@@ -226,7 +226,8 @@ Views are written once and follow signals.
   through the loaded chat photos.
 - Theme colors are `s.LightDark(light, dark)`, so switching the window theme
   repaints without a custom palette signal. `Theme.Font` is "Open Sans" with
-  the system fallback.
+  the system fallback. Chat backgrounds are local gradient presets selected by
+  `chat_background`; a dynamic style attr follows the config signal.
 
 ## Search
 
