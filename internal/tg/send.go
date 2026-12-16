@@ -49,7 +49,7 @@ func (c *Client) SendText(peer *model.Peer, text string, replyTo, topicID int) i
 	return id
 }
 
-func (c *Client) SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo, topicID int) int64 {
+func (c *Client) SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo, topicID, repeat int) int64 {
 	id := randomID()
 	if peer == nil || strings.TrimSpace(text) == "" || when.Unix() <= time.Now().Unix() {
 		return id
@@ -68,6 +68,9 @@ func (c *Client) SendTextScheduled(peer *model.Peer, text string, when time.Time
 			RandomID: id,
 		}
 		req.SetScheduleDate(int(when.Unix()))
+		if repeat > 0 {
+			req.SetScheduleRepeatPeriod(repeat)
+		}
 		if reply := inputReply(replyTo, topicID); reply != nil {
 			req.ReplyTo = reply
 		}
@@ -83,49 +86,36 @@ func (c *Client) SendTextScheduled(peer *model.Peer, text string, when time.Time
 	return id
 }
 
-func (c *Client) RescheduleText(peer *model.Peer, oldID int, text string, when time.Time, replyTo, topicID int) int64 {
-	id := randomID()
-	if peer == nil || oldID <= 0 || strings.TrimSpace(text) == "" || when.Unix() <= time.Now().Unix() {
-		return id
+func (c *Client) EditScheduled(peer *model.Peer, id int, text string, when time.Time, repeat int) {
+	if peer == nil || id <= 0 || !c.ready.Load() {
+		return
 	}
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		input, err := inputPeer(peer)
 		if err != nil {
 			c.handler.OnError(err)
 			return
 		}
-		res, err := c.api.MessagesDeleteScheduledMessages(ctx, &tg.MessagesDeleteScheduledMessagesRequest{
-			Peer: input,
-			ID:   []int{oldID},
-		})
-		if err != nil {
-			c.log.Zap.Warn("reschedule delete", zapString("peer", string(peer.Key)), zapErr(err))
-			c.handler.OnError(err)
-			return
-		}
-		c.consumeUpdates(res)
-		c.handler.OnScheduledRemoved(peer.Key, []int{oldID})
-		req := &tg.MessagesSendMessageRequest{
-			Peer:     input,
-			Message:  text,
-			RandomID: id,
+		req := &tg.MessagesEditMessageRequest{
+			Peer:    input,
+			ID:      id,
+			Message: text,
 		}
 		req.SetScheduleDate(int(when.Unix()))
-		if reply := inputReply(replyTo, topicID); reply != nil {
-			req.ReplyTo = reply
+		if repeat > 0 {
+			req.SetScheduleRepeatPeriod(repeat)
 		}
-		res, err = c.api.MessagesSendMessage(ctx, req)
+		res, err := c.api.MessagesEditMessage(ctx, req)
 		if err != nil {
-			c.log.Zap.Warn("reschedule send", zapString("peer", string(peer.Key)), zapErr(err))
+			c.log.Zap.Warn("edit scheduled message", zapString("peer", string(peer.Key)), zapInt("id", id), zapErr(err))
 			c.handler.OnError(err)
 			return
 		}
 		c.consumeUpdates(res)
 		c.handler.OnScheduled(peer.Key)
 	}()
-	return id
 }
 
 func (c *Client) SendFile(peer *model.Peer, path, caption string, replyTo, topicID int) {

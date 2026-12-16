@@ -67,6 +67,21 @@ func TestParseForumTopicMessage(t *testing.T) {
 	}
 }
 
+func TestParseScheduledRepeat(t *testing.T) {
+	c := testClient()
+	msg := &tg.Message{
+		ID:      9,
+		PeerID:  &tg.PeerUser{UserID: 7},
+		Date:    1700000000,
+		Message: "repeat",
+	}
+	msg.SetScheduleRepeatPeriod(86400)
+	got := c.parseUserMessage(msg, newEntitySet(0))
+	if got == nil || got.RepeatPeriod != 86400 {
+		t.Fatalf("repeat = %+v", got)
+	}
+}
+
 func TestParseDocumentAndService(t *testing.T) {
 	es := newEntitySet(0)
 	c := testClient()

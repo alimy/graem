@@ -359,30 +359,31 @@ func (m Media) Label() string {
 }
 
 type Message struct {
-	ID          int
-	Peer        PeerKey
-	From        PeerKey
-	Date        time.Time
-	Text        string
-	Entities    []Entity
-	Out         bool
-	ReplyToID   int
-	TopicID     int
-	EditDate    time.Time
-	Pinned      bool
-	Views       int
-	Forwards    int
-	FwdFrom     string
-	PostAuthor  string
-	GroupedID   int64
-	Media       Media
-	Service     bool
-	ServiceKind string
-	ServiceText string
-	TTLPeriod   int
-	State       MessageState
-	RandomID    int64
-	Rev         *ui.Signal[int]
+	ID           int
+	Peer         PeerKey
+	From         PeerKey
+	Date         time.Time
+	Text         string
+	Entities     []Entity
+	Out          bool
+	ReplyToID    int
+	TopicID      int
+	RepeatPeriod int
+	EditDate     time.Time
+	Pinned       bool
+	Views        int
+	Forwards     int
+	FwdFrom      string
+	PostAuthor   string
+	GroupedID    int64
+	Media        Media
+	Service      bool
+	ServiceKind  string
+	ServiceText  string
+	TTLPeriod    int
+	State        MessageState
+	RandomID     int64
+	Rev          *ui.Signal[int]
 }
 
 func NewMessage() *Message {

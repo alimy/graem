@@ -31,11 +31,13 @@ func (a *App) openSchedule() {
 	a.schedulePeer = peer.Key
 	a.scheduleReply = 0
 	a.scheduleExistingID = 0
+	a.scheduleExistingMedia = model.MediaNone
 	if m := a.replyTo.Peek(); m != nil {
 		a.scheduleReply = m.ID
 	}
 	a.scheduleText.Set(a.draft.Peek())
 	a.scheduleDate.Set(time.Now().Add(time.Hour).Truncate(time.Minute))
+	a.scheduleRepeat.Set(0)
 	a.scheduleErr.Set("")
 	a.scheduleOpen.Set(true)
 	if a.ctx != nil {
@@ -52,7 +54,7 @@ func (a *App) closeSchedule() {
 }
 
 func (a *App) openReschedule(m *model.Message) {
-	if m == nil || m.ID <= 0 || m.Text == "" || m.Media.Kind != model.MediaNone {
+	if m == nil || m.ID <= 0 {
 		return
 	}
 	peer := a.reg.Peer(a.scheduledPeer)
@@ -66,8 +68,10 @@ func (a *App) openReschedule(m *model.Message) {
 	a.schedulePeer = peer.Key
 	a.scheduleReply = m.ReplyToID
 	a.scheduleExistingID = m.ID
+	a.scheduleExistingMedia = m.Media.Kind
 	a.scheduleText.Set(m.Text)
 	a.scheduleDate.Set(m.Date)
+	a.scheduleRepeat.Set(m.RepeatPeriod)
 	a.scheduleErr.Set("")
 	a.scheduleOpen.Set(true)
 	if a.ctx != nil {
@@ -81,7 +85,8 @@ func (a *App) openReschedule(m *model.Message) {
 
 func (a *App) saveSchedule() {
 	text := strings.TrimSpace(a.scheduleText.Peek())
-	if text == "" {
+	existing := a.scheduleExistingID
+	if text == "" && !(existing > 0 && a.scheduleExistingMedia != model.MediaNone) {
 		a.scheduleErr.Set(i18n.T("schedule.required"))
 		return
 	}
@@ -96,12 +101,13 @@ func (a *App) saveSchedule() {
 		return
 	}
 	topicID := a.topicIDFor(peer)
-	existing := a.scheduleExistingID
+	repeat := a.scheduleRepeat.Peek()
 	if existing > 0 {
-		a.service.RescheduleText(peer, existing, text, when, a.scheduleReply, topicID)
+		a.service.EditScheduled(peer, existing, text, when, repeat)
 		a.scheduleExistingID = 0
+		a.scheduleExistingMedia = model.MediaNone
 	} else {
-		a.service.SendTextScheduled(peer, text, when, a.scheduleReply, topicID)
+		a.service.SendTextScheduled(peer, text, when, a.scheduleReply, topicID, repeat)
 	}
 	a.scheduleOpen.Set(false)
 	if existing == 0 {
@@ -128,15 +134,23 @@ func (a *App) OnScheduled(peer model.PeerKey) {
 	}
 }
 
+func (a *App) scheduleTitle() string {
+	if a.scheduleExistingID > 0 {
+		return i18n.T("schedule.editTitle")
+	}
+	return i18n.T("schedule.title")
+}
+
 func (a *App) scheduleDialog() {
 	ui.Dialog(a.scheduleOpen, func(panel ui.Element) {
-		panel.Label(i18n.T("schedule.title"))
+		title := a.scheduleTitle()
+		panel.Label(title)
 		panel.Style(
 			s.Width(s.Percent(92)), s.MaxWidth(620),
 			s.Padding(20), s.Gap(10),
 		)
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
-			ui.Text(i18n.T("schedule.title")).Style(
+			ui.Text(title).Style(
 				s.FontSize(19), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.Grow(1),
 			)
 			a.iconButton(iconClose, 32, a.closeSchedule)
@@ -152,6 +166,12 @@ func (a *App) scheduleDialog() {
 			ui.Column().Style(s.Gap(6)).Children(func() {
 				ui.Text(i18n.T("schedule.time")).Style(profileLabel)
 				ui.TimeInput(a.scheduleDate)
+			})
+		})
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(10)).Children(func() {
+			ui.Text(i18n.T("schedule.repeat")).Style(profileLabel)
+			ui.Dynamic(func() {
+				ui.MenuButton(a.repeatLabel(a.scheduleRepeat.Get()), a.openRepeatMenu)
 			})
 		})
 		ui.Show(func() bool { return a.scheduleErr.Get() != "" }, func() {
@@ -291,16 +311,54 @@ func (a *App) scheduledRowView(m *model.Message) {
 	}
 	ui.Row().Style(scheduledRow).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
-			ui.Text(model.DateLabel(m.Date, time.Now()) + " · " + model.ClockLabel(m.Date)).Style(scheduledDate)
+			label := model.DateLabel(m.Date, time.Now()) + " · " + model.ClockLabel(m.Date)
+			if m.RepeatPeriod > 0 {
+				label = a.repeatLabel(m.RepeatPeriod) + " · " + label
+			}
+			ui.Text(label).Style(scheduledDate)
 			ui.Text(model.FirstLine(model.PreviewText(m), 140)).Style(scheduledTextStyle)
 		})
-		if m.Text != "" && m.Media.Kind == model.MediaNone {
-			a.iconButtonElement(iconEdit, 30, func() { a.openReschedule(m) }).
-				Label(i18n.T("schedule.reschedule"))
-		}
+		a.iconButtonElement(iconEdit, 30, func() { a.openReschedule(m) }).
+			Label(i18n.T("schedule.reschedule"))
 		a.iconButtonElement(iconSend, 30, func() { a.sendScheduledNow(m) }).
 			Label(i18n.T("schedule.sendNow"))
 		a.iconButtonElement(iconDelete, 30, func() { a.deleteScheduled(m) }).
 			Label(i18n.T("schedule.delete"))
 	})
+}
+
+func (a *App) repeatLabel(seconds int) string {
+	switch seconds {
+	case 0:
+		return i18n.T("schedule.repeatNever")
+	case 86400:
+		return i18n.T("schedule.repeatDaily")
+	case 7 * 86400:
+		return i18n.T("schedule.repeatWeekly")
+	case 30 * 86400:
+		return i18n.T("schedule.repeatMonthly")
+	}
+	if seconds%86400 == 0 {
+		return i18n.Tf("schedule.repeatDays", seconds/86400)
+	}
+	return i18n.Tf("schedule.repeatHours", maxInt(seconds/3600, 1))
+}
+
+func (a *App) openRepeatMenu(menu *ui.Menu) {
+	options := []struct {
+		seconds int
+		label   string
+	}{
+		{0, i18n.T("schedule.repeatNever")},
+		{86400, i18n.T("schedule.repeatDaily")},
+		{7 * 86400, i18n.T("schedule.repeatWeekly")},
+		{30 * 86400, i18n.T("schedule.repeatMonthly")},
+	}
+	current := a.scheduleRepeat.Peek()
+	for _, option := range options {
+		option := option
+		menu.Item(option.label).
+			Radio(current == option.seconds).
+			OnClick(func() { a.scheduleRepeat.Set(option.seconds) })
+	}
 }

@@ -54,8 +54,8 @@ type Service interface {
 	SearchChat(peer *model.Peer, query string, opts model.SearchOptions)
 	SearchChatMore(peer *model.Peer, query string, opts model.SearchOptions)
 	SendText(peer *model.Peer, text string, replyTo, topicID int) int64
-	SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo, topicID int) int64
-	RescheduleText(peer *model.Peer, oldID int, text string, when time.Time, replyTo, topicID int) int64
+	SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo, topicID, repeat int) int64
+	EditScheduled(peer *model.Peer, id int, text string, when time.Time, repeat int)
 	LoadScheduled(peer *model.Peer)
 	DeleteScheduled(peer *model.Peer, ids []int)
 	SendScheduledNow(peer *model.Peer, ids []int)
@@ -217,6 +217,7 @@ type App struct {
 	scheduleOpen      *ui.Signal[bool]
 	scheduleText      *ui.Signal[string]
 	scheduleDate      *ui.Signal[time.Time]
+	scheduleRepeat    *ui.Signal[int]
 	scheduleErr       *ui.Signal[string]
 	scheduledOpen     *ui.Signal[bool]
 	scheduledMsgs     *ui.Signal[[]*model.Message]
@@ -276,45 +277,46 @@ type App struct {
 	notificationSound *ui.Signal[bool]
 	sendOnEnter       *ui.Signal[bool]
 
-	searchEl           ui.Element
-	searchDialogEl     ui.Element
-	searchFromEl       ui.Element
-	searchFromPeer     model.PeerKey
-	searchFromSeq      int
-	forwardEl          ui.Element
-	scheduleEl         ui.Element
-	profileEl          ui.Element
-	groupEl            ui.Element
-	membersEl          ui.Element
-	contactEl          ui.Element
-	folderEditEl       ui.Element
-	folderCreateEl     ui.Element
-	topicCreateEl      ui.Element
-	contactPeer        model.PeerKey
-	contactEdit        bool
-	groupPeer          model.PeerKey
-	membersPeer        model.PeerKey
-	promotePeer        model.PeerKey
-	promoteMember      model.PeerKey
-	promoteEditing     bool
-	joinPeer           model.PeerKey
-	folderEditID       int
-	forwardMsgs        []*model.Message
-	forwardFrom        model.PeerKey
-	schedulePeer       model.PeerKey
-	scheduleReply      int
-	scheduleExistingID int
-	scheduledPeer      model.PeerKey
-	savedDialog        *model.Dialog
-	videoPlayer        *ui.VideoPlayer
-	videoData          []byte
-	videoSync          bool
-	audioPlayer        *audio.Player
-	audioData          []byte
-	audioSync          bool
-	composer           ui.Element
-	composerArea       *ui.TextAreaElement
-	msgList            *ui.ListElement[model.ChatRow, string]
+	searchEl              ui.Element
+	searchDialogEl        ui.Element
+	searchFromEl          ui.Element
+	searchFromPeer        model.PeerKey
+	searchFromSeq         int
+	forwardEl             ui.Element
+	scheduleEl            ui.Element
+	profileEl             ui.Element
+	groupEl               ui.Element
+	membersEl             ui.Element
+	contactEl             ui.Element
+	folderEditEl          ui.Element
+	folderCreateEl        ui.Element
+	topicCreateEl         ui.Element
+	contactPeer           model.PeerKey
+	contactEdit           bool
+	groupPeer             model.PeerKey
+	membersPeer           model.PeerKey
+	promotePeer           model.PeerKey
+	promoteMember         model.PeerKey
+	promoteEditing        bool
+	joinPeer              model.PeerKey
+	folderEditID          int
+	forwardMsgs           []*model.Message
+	forwardFrom           model.PeerKey
+	schedulePeer          model.PeerKey
+	scheduleReply         int
+	scheduleExistingID    int
+	scheduleExistingMedia model.MediaKind
+	scheduledPeer         model.PeerKey
+	savedDialog           *model.Dialog
+	videoPlayer           *ui.VideoPlayer
+	videoData             []byte
+	videoSync             bool
+	audioPlayer           *audio.Player
+	audioData             []byte
+	audioSync             bool
+	composer              ui.Element
+	composerArea          *ui.TextAreaElement
+	msgList               *ui.ListElement[model.ChatRow, string]
 
 	searchSeq   int
 	searchPeer  model.PeerKey
@@ -418,6 +420,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		scheduleOpen:      ui.NewSignal(false),
 		scheduleText:      ui.NewSignal(""),
 		scheduleDate:      ui.NewSignal(time.Now().Add(time.Hour)),
+		scheduleRepeat:    ui.NewSignal(0),
 		scheduleErr:       ui.NewSignal(""),
 		scheduledOpen:     ui.NewSignal(false),
 		scheduledMsgs:     ui.NewSignalFunc[[]*model.Message](nil, nil),

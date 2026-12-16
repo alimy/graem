@@ -34,90 +34,92 @@ type forwardedMessage struct {
 }
 
 type fakeService struct {
-	ready              bool
-	self               *model.Peer
-	qrStarted          bool
-	phone              string
-	code               string
-	password           string
-	first              string
-	last               string
-	sent               []string
-	files              []string
-	historyLoads       []model.PeerKey
-	historyTopics      []int
-	historyAt          []searchTarget
-	topicLoads         []model.PeerKey
-	createdTopicPeer   model.PeerKey
-	createdTopicTitle  string
-	sentTopics         []int
-	searches           []string
-	searchFilters      []model.SearchFilter
-	searchOptions      []model.SearchOptions
-	chatSearchOptions  []model.SearchOptions
-	searchesMore       []string
-	chatSearches       []chatSearch
-	chatSearchesMore   []chatSearch
-	forwards           []forwardedMessage
-	profileFirst       string
-	profileLast        string
-	profileBio         string
-	profileUsername    string
-	profilePhoto       string
-	scheduledText      string
-	scheduledWhen      time.Time
-	scheduledReply     int
-	rescheduledOldID   int
-	rescheduledText    string
-	rescheduledWhen    time.Time
-	scheduledLoads     []model.PeerKey
-	deletedScheduled   []int
-	sentScheduled      []int
-	editedPeer         model.PeerKey
-	editedTitle        string
-	editedAbout        string
-	peerPhotoPath      string
-	resolvedUsername   string
-	resolvedMessage    int
-	memberLoads        []model.PeerKey
-	removedMember      model.PeerKey
-	removedFrom        model.PeerKey
-	joinLoads          []model.PeerKey
-	resolvedJoinUser   model.PeerKey
-	resolvedJoinOK     bool
-	contactPhone       string
-	contactFirst       string
-	contactLast        string
-	contactNote        string
-	contactSaved       bool
-	promotedPeer       model.PeerKey
-	promotedMember     model.PeerKey
-	promotedRights     model.AdminRights
-	promotedRank       string
-	demotedPeer        model.PeerKey
-	demotedMember      model.PeerKey
-	deletedContact     model.PeerKey
-	archivedPeer       model.PeerKey
-	archived           bool
-	folderLoads        []int
-	deletedFolder      int
-	renamedFolderID    int
-	renamedTitle       string
-	renamedEmoji       string
-	createdFolderTitle string
-	createdFolderEmoji string
-	createdFolderPeers []model.PeerKey
-	folderOrder        []int
-	folderColorID      int
-	folderColor        int
-	proxyMode          string
-	manualScheme       string
-	manualHost         string
-	manualPort         int
-	manualUser         string
-	manualPass         string
-	manualErr          error
-	download           []byte
+	ready                 bool
+	self                  *model.Peer
+	qrStarted             bool
+	phone                 string
+	code                  string
+	password              string
+	first                 string
+	last                  string
+	sent                  []string
+	files                 []string
+	historyLoads          []model.PeerKey
+	historyTopics         []int
+	historyAt             []searchTarget
+	topicLoads            []model.PeerKey
+	createdTopicPeer      model.PeerKey
+	createdTopicTitle     string
+	sentTopics            []int
+	searches              []string
+	searchFilters         []model.SearchFilter
+	searchOptions         []model.SearchOptions
+	chatSearchOptions     []model.SearchOptions
+	searchesMore          []string
+	chatSearches          []chatSearch
+	chatSearchesMore      []chatSearch
+	forwards              []forwardedMessage
+	profileFirst          string
+	profileLast           string
+	profileBio            string
+	profileUsername       string
+	profilePhoto          string
+	scheduledText         string
+	scheduledWhen         time.Time
+	scheduledReply        int
+	scheduledRepeat       int
+	editedScheduledID     int
+	editedScheduledText   string
+	editedScheduledWhen   time.Time
+	editedScheduledRepeat int
+	scheduledLoads        []model.PeerKey
+	deletedScheduled      []int
+	sentScheduled         []int
+	editedPeer            model.PeerKey
+	editedTitle           string
+	editedAbout           string
+	peerPhotoPath         string
+	resolvedUsername      string
+	resolvedMessage       int
+	memberLoads           []model.PeerKey
+	removedMember         model.PeerKey
+	removedFrom           model.PeerKey
+	joinLoads             []model.PeerKey
+	resolvedJoinUser      model.PeerKey
+	resolvedJoinOK        bool
+	contactPhone          string
+	contactFirst          string
+	contactLast           string
+	contactNote           string
+	contactSaved          bool
+	promotedPeer          model.PeerKey
+	promotedMember        model.PeerKey
+	promotedRights        model.AdminRights
+	promotedRank          string
+	demotedPeer           model.PeerKey
+	demotedMember         model.PeerKey
+	deletedContact        model.PeerKey
+	archivedPeer          model.PeerKey
+	archived              bool
+	folderLoads           []int
+	deletedFolder         int
+	renamedFolderID       int
+	renamedTitle          string
+	renamedEmoji          string
+	createdFolderTitle    string
+	createdFolderEmoji    string
+	createdFolderPeers    []model.PeerKey
+	folderOrder           []int
+	folderColorID         int
+	folderColor           int
+	proxyMode             string
+	manualScheme          string
+	manualHost            string
+	manualPort            int
+	manualUser            string
+	manualPass            string
+	manualErr             error
+	download              []byte
 }
 
 func (f *fakeService) StartQR()                        { f.qrStarted = true }
@@ -190,14 +192,14 @@ func (f *fakeService) SendText(_ *model.Peer, text string, _ int, topicID int) i
 	return int64(len(f.sent) + 100)
 }
 
-func (f *fakeService) SendTextScheduled(_ *model.Peer, text string, when time.Time, replyTo, topicID int) int64 {
-	f.scheduledText, f.scheduledWhen, f.scheduledReply = text, when, replyTo
+func (f *fakeService) SendTextScheduled(_ *model.Peer, text string, when time.Time, replyTo, _, repeat int) int64 {
+	f.scheduledText, f.scheduledWhen, f.scheduledReply, f.scheduledRepeat = text, when, replyTo, repeat
 	return 1
 }
 
-func (f *fakeService) RescheduleText(_ *model.Peer, oldID int, text string, when time.Time, _, _ int) int64 {
-	f.rescheduledOldID, f.rescheduledText, f.rescheduledWhen = oldID, text, when
-	return 1
+func (f *fakeService) EditScheduled(_ *model.Peer, id int, text string, when time.Time, repeat int) {
+	f.editedScheduledID, f.editedScheduledText = id, text
+	f.editedScheduledWhen, f.editedScheduledRepeat = when, repeat
 }
 
 func (f *fakeService) LoadScheduled(p *model.Peer) {
@@ -1617,6 +1619,15 @@ func TestScheduleMessageSendsFutureDate(t *testing.T) {
 	if !a.scheduleOpen.Peek() || a.scheduleText.Peek() != "later" || !a.scheduleDate.Peek().After(time.Now()) {
 		t.Fatalf("schedule dialog = open=%v text=%q date=%v", a.scheduleOpen.Peek(), a.scheduleText.Peek(), a.scheduleDate.Peek())
 	}
+	if err := tt.Click("Never"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("Every day"); err != nil {
+		t.Fatal(err)
+	}
+	if a.scheduleRepeat.Peek() != 86400 {
+		t.Fatalf("repeat = %d", a.scheduleRepeat.Peek())
+	}
 	when := time.Now().Add(2 * time.Hour).Truncate(time.Minute)
 	a.scheduleText.Set("scheduled text")
 	a.scheduleDate.Set(when)
@@ -1625,8 +1636,8 @@ func TestScheduleMessageSendsFutureDate(t *testing.T) {
 	if a.scheduleOpen.Peek() {
 		t.Fatal("schedule dialog did not close")
 	}
-	if svc.scheduledText != "scheduled text" || !svc.scheduledWhen.Equal(when) || a.draft.Peek() != "" {
-		t.Fatalf("scheduled = %q %v draft=%q", svc.scheduledText, svc.scheduledWhen, a.draft.Peek())
+	if svc.scheduledText != "scheduled text" || !svc.scheduledWhen.Equal(when) || svc.scheduledRepeat != 86400 || a.draft.Peek() != "" {
+		t.Fatalf("scheduled = %q %v repeat=%d draft=%q", svc.scheduledText, svc.scheduledWhen, svc.scheduledRepeat, a.draft.Peek())
 	}
 }
 
@@ -1927,11 +1938,55 @@ func TestRescheduleScheduledMessage(t *testing.T) {
 	a.scheduleDate.Set(when)
 	a.saveSchedule()
 	tt.Frame()
-	if svc.rescheduledOldID != 14 || svc.rescheduledText != "reschedule me" || !svc.rescheduledWhen.Equal(when) {
-		t.Fatalf("rescheduled = %d %q %v", svc.rescheduledOldID, svc.rescheduledText, svc.rescheduledWhen)
+	if svc.editedScheduledID != 14 || svc.editedScheduledText != "reschedule me" || !svc.editedScheduledWhen.Equal(when) {
+		t.Fatalf("rescheduled = %d %q %v", svc.editedScheduledID, svc.editedScheduledText, svc.editedScheduledWhen)
 	}
 	if a.scheduleExistingID != 0 {
 		t.Fatalf("existing id = %d", a.scheduleExistingID)
+	}
+}
+
+func TestEditScheduledMediaCaption(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	a.scheduledPeer = alice.Key
+	tt := ui.NewTester(a.View, 900, 700)
+	m := model.NewMessage()
+	m.ID = 15
+	m.Peer = alice.Key
+	m.From = self.Key
+	m.Out = true
+	m.Date = time.Now().Add(time.Hour)
+	m.Text = "old caption"
+	m.RepeatPeriod = 86400
+	m.Media = model.Media{Kind: model.MediaPhoto, Width: 640, Height: 480}
+	a.openReschedule(m)
+	tt.Frame()
+	if !a.scheduleOpen.Peek() || a.scheduleExistingID != 15 || a.scheduleExistingMedia != model.MediaPhoto {
+		t.Fatalf("edit form = open=%v id=%d media=%v", a.scheduleOpen.Peek(), a.scheduleExistingID, a.scheduleExistingMedia)
+	}
+	if a.scheduleText.Peek() != "old caption" || a.scheduleRepeat.Peek() != 86400 {
+		t.Fatalf("edit fields = %q repeat=%d", a.scheduleText.Peek(), a.scheduleRepeat.Peek())
+	}
+	when := time.Now().Add(5 * time.Hour).Truncate(time.Minute)
+	a.scheduleText.Set("new caption")
+	a.scheduleDate.Set(when)
+	a.saveSchedule()
+	tt.Frame()
+	if svc.editedScheduledID != 15 || svc.editedScheduledText != "new caption" || !svc.editedScheduledWhen.Equal(when) || svc.editedScheduledRepeat != 86400 {
+		t.Fatalf("edited media = %d %q %v repeat=%d", svc.editedScheduledID, svc.editedScheduledText, svc.editedScheduledWhen, svc.editedScheduledRepeat)
 	}
 }
 

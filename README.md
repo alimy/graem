@@ -21,8 +21,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   timestamps and read ticks. Forum supergroups show topic tabs with unread
   counters, General, topic creation and topic-scoped history and sending.
 - Sending text (Enter sends, Shift+Enter adds a line), optimistic pending
-  messages, replies, forwarding, scheduled messages, editing, deleting, copying
-  and pinning messages; multi-select supports batch forwarding, copying and
+  messages, replies, forwarding, scheduled messages with date/caption editing
+  and repeat periods, editing, deleting, copying and pinning messages; multi-select supports batch forwarding, copying and
   deleting, and message links can be copied from the context menu; t.me links
   in messages open the target chat at the linked message.
 - Real-time updates: new/edit/delete, read receipts, typing and online status,
@@ -196,8 +196,9 @@ goroutines and posts results back with `Window.Update`. See
   implemented; the sender picker lists the two sides of a private chat or recent
   channel members, not basic-group members.
 - Multi-select covers batch forwarding, copying and deleting; Saved Messages is
-  available from the forward picker. Scheduled text messages can be listed, sent
-  now, cancelled or rescheduled; scheduled media editing is not implemented.
+  available from the forward picker. Scheduled text and media messages can be
+  listed, sent now, cancelled, given a new date or caption and repeated; replacing
+  the media file itself is not implemented.
 - The SQLite cache stores the subset of tdesktop's cache needed by M1 (no
   stickers, folders, trusted peers, search suggestions or file locations). It
   is not encrypted, unlike tdesktop's local storage.

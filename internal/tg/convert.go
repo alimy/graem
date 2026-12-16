@@ -363,6 +363,9 @@ func (c *Client) parseUserMessage(m *tg.Message, es entitySet) *model.Message {
 		msg.ReplyToID = header.ReplyToMsgID
 		msg.TopicID = replyTopicID(header)
 	}
+	if repeat, ok := m.GetScheduleRepeatPeriod(); ok {
+		msg.RepeatPeriod = repeat
+	}
 	if m.EditDate > 0 {
 		msg.EditDate = time.Unix(int64(m.EditDate), 0)
 	}
