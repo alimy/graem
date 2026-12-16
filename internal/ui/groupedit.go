@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -35,6 +36,37 @@ func (a *App) openGroupEditor(peer *model.Peer) {
 
 func (a *App) closeGroupEditor() {
 	a.groupEditOpen.Set(false)
+}
+
+func (a *App) changeGroupPhoto() {
+	peer := a.reg.Peer(a.groupPeer)
+	if peer == nil || !a.service.IsReady() {
+		return
+	}
+	ctx := a.ctx
+	go func() {
+		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+			Title: i18n.T("profile.changePhoto"),
+			Filters: []mygo.FileFilter{{
+				Name:       "Images",
+				Extensions: []string{"jpg", "jpeg", "png", "webp"},
+				MIMETypes:  []string{"image/*"},
+			}},
+		})
+		if err != nil || len(paths) == 0 {
+			return
+		}
+		ctx.Post(func() { a.uploadGroupPhoto(paths[0]) })
+	}()
+}
+
+func (a *App) uploadGroupPhoto(path string) {
+	peer := a.reg.Peer(a.groupPeer)
+	if peer == nil || path == "" {
+		return
+	}
+	a.service.UploadPeerPhoto(peer, path)
+	a.toast(i18n.T("profile.uploading"))
 }
 
 func (a *App) saveGroupInfo() {
@@ -81,6 +113,24 @@ func (a *App) groupEditDialog() {
 				s.FontSize(19), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.Grow(1),
 			)
 			a.iconButton(iconClose, 32, a.closeGroupEditor)
+		})
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(14), s.PaddingBottom(4)).Children(func() {
+			ui.Dynamic(func() {
+				if peer := a.reg.Peer(a.groupPeer); peer != nil {
+					peer.Sig.Get()
+					a.avatarView(peer, 64)
+				}
+			})
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				ui.Text(func() string {
+					if peer := a.reg.Peer(a.groupPeer); peer != nil {
+						peer.Sig.Get()
+						return peer.DisplayName()
+					}
+					return ""
+				}).Style(s.FontSize(15), s.FontWeight(s.Semibold), s.SingleLine(true))
+			})
+			ui.Button(i18n.T("profile.changePhoto")).OnClick(a.changeGroupPhoto)
 		})
 		ui.Column().Style(s.Width(s.Fill), s.Gap(3)).Children(func() {
 			ui.Text(i18n.T("chat.groupTitle")).Style(profileLabel)

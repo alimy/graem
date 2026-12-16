@@ -59,6 +59,7 @@ type Service interface {
 	UpdateUsername(username string)
 	UploadProfilePhoto(path string)
 	EditPeerInfo(peer *model.Peer, title, about string)
+	UploadPeerPhoto(peer *model.Peer, path string)
 	ResolveUsername(username string, messageID int)
 	LoadMembers(peer *model.Peer)
 	RemoveMember(peer, member *model.Peer)

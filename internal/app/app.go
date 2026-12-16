@@ -502,6 +502,12 @@ func (a *App) EditPeerInfo(peer *model.Peer, title, about string) {
 	}
 }
 
+func (a *App) UploadPeerPhoto(peer *model.Peer, path string) {
+	if c := a.tgClient(); c != nil {
+		c.UploadPeerPhoto(peer, path)
+	}
+}
+
 func (a *App) ResolveUsername(username string, messageID int) {
 	if c := a.tgClient(); c != nil {
 		c.ResolveUsername(username, messageID)

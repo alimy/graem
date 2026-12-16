@@ -198,8 +198,9 @@ Views are written once and follow signals.
   recent members), with local name/username filtering; selecting a member opens
   their chat, and the context menu removes them through `channels.editBanned`.
 - The info panel offers group/channel editing through `channels.editTitle` or
-  `messages.editChatTitle` plus `messages.editChatAbout`; `OnPeerInfo` applies
-  the new name/description and persists the peer.
+  `messages.editChatTitle`, `messages.editChatAbout` and
+  `channels.editPhoto`/`messages.editChatPhoto`; `OnPeerInfo` applies the new
+  name/description and a full-chat refresh updates the photo peer.
 - The info panel offers **Add to contacts** (`contacts.importContacts`), and
   **Edit/Delete contact** (`contacts.addContact`/`contacts.deleteContacts`) for
   users. Contact changes come back through `OnPeers`/`OnContact`, update the

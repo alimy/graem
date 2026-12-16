@@ -68,6 +68,7 @@ type fakeService struct {
 	editedPeer       model.PeerKey
 	editedTitle      string
 	editedAbout      string
+	peerPhotoPath    string
 	resolvedUsername string
 	resolvedMessage  int
 	memberLoads      []model.PeerKey
@@ -177,6 +178,12 @@ func (f *fakeService) UpdateUsername(username string) {
 
 func (f *fakeService) UploadProfilePhoto(path string) {
 	f.profilePhoto = path
+}
+
+func (f *fakeService) UploadPeerPhoto(p *model.Peer, path string) {
+	if p != nil {
+		f.peerPhotoPath = path
+	}
 }
 
 func (f *fakeService) EditPeerInfo(p *model.Peer, title, about string) {
@@ -1896,5 +1903,25 @@ func TestDeleteCustomFolder(t *testing.T) {
 	a.OnFolderDeleted(2)
 	if len(a.folders.Peek()) != 0 || a.customFolder.Peek() != 0 {
 		t.Fatalf("folders = %v current=%d", a.folders.Peek(), a.customFolder.Peek())
+	}
+}
+
+func TestUploadGroupPhotoCallsService(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	group := &model.Peer{Key: model.ChatKey(9), Kind: model.PeerChat, ID: 9, Title: "Group", IsGroup: true}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(group)
+	a.reg.Self = self
+	a.OnReady(self)
+	ui.NewTester(a.View, 900, 700)
+	a.groupPeer = group.Key
+	a.uploadGroupPhoto("/tmp/group.png")
+	if svc.peerPhotoPath != "/tmp/group.png" {
+		t.Fatalf("peer photo = %q", svc.peerPhotoPath)
 	}
 }
