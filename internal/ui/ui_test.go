@@ -1,6 +1,7 @@
 package appui
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"image"
@@ -1702,5 +1703,18 @@ func TestNotificationSoundSetting(t *testing.T) {
 	a.setNotificationSound(false)
 	if cfg.NotificationSound || a.notificationSound.Peek() || saved == 0 {
 		t.Fatalf("sound = %v signal=%v saved=%d", cfg.NotificationSound, a.notificationSound.Peek(), saved)
+	}
+}
+
+func TestContactsCSVRoundTrip(t *testing.T) {
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice", FirstName: "Alice", LastName: "Cooper", Phone: "+15550101234", Username: "alice", IsContact: true}
+	bob := &model.Peer{Key: model.UserKey(9), Kind: model.PeerUser, ID: 9, Title: "Bob", FirstName: "Bob", Phone: "+15550109999"}
+	data := contactsToCSV([]*model.Peer{alice, bob})
+	contacts, err := parseContactsCSV(bytes.NewReader(data))
+	if err != nil || len(contacts) != 1 {
+		t.Fatalf("contacts = %+v err=%v", contacts, err)
+	}
+	if contacts[0].First != "Alice" || contacts[0].Last != "Cooper" || contacts[0].Phone != "+15550101234" || contacts[0].Username != "alice" {
+		t.Fatalf("contact = %+v", contacts[0])
 	}
 }

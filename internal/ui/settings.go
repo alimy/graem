@@ -231,6 +231,9 @@ func (a *App) settingsAdvanced() {
 	ui.Text(i18n.T("proxy.aboutShort")).Style(
 		s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(4, 12, 10, 12),
 	)
+	ui.Text(i18n.T("settings.contacts")).Style(settingsSectionTitle)
+	a.settingsActionRow(iconUser, i18n.T("settings.contacts.import"), func() string { return i18n.T("settings.contacts.hint") }, a.importContacts)
+	a.settingsActionRow(iconUser, i18n.T("settings.contacts.export"), func() string { return i18n.T("settings.contacts.hint") }, a.exportContacts)
 	a.settingsValueRow(i18n.T("settings.dataPath"), a.paths.DataDir)
 	a.settingsValueRow(i18n.T("settings.logPath"), a.paths.LogFile)
 	a.settingsValueRow(i18n.T("settings.sessionPath"), a.paths.SessionFile)

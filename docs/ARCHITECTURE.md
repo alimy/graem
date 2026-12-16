@@ -314,6 +314,10 @@ Read path:
 
 ## Settings and proxy UI
 
+Settings > Advanced also imports/exports contacts as CSV (header
+`first_name,last_name,phone,username`); import reuses `contacts.importContacts`,
+and export writes the cached contact peers with mode `0600`.
+
 Settings > Advanced has a tdesktop-style **Connection** section. Its
 **Connection type** row shows the detected or manual proxy and opens a dialog
 with three choices:
