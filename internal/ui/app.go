@@ -43,6 +43,7 @@ type Service interface {
 	DeleteFolder(folderID int)
 	RenameFolder(folderID int, title, emoticon string)
 	CreateFolder(title, emoticon string, peers []*model.Peer)
+	ReorderFolders(ids []int)
 	LoadHistory(peer *model.Peer, offsetID, limit int)
 	LoadHistoryAt(peer *model.Peer, targetID int)
 	SearchMessages(query string, filter model.SearchFilter)

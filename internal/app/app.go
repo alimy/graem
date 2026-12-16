@@ -403,6 +403,12 @@ func (a *App) CreateFolder(title, emoticon string, peers []*model.Peer) {
 	}
 }
 
+func (a *App) ReorderFolders(ids []int) {
+	if c := a.tgClient(); c != nil {
+		c.ReorderFolders(ids)
+	}
+}
+
 func (a *App) LoadFolderDialogs(folderID int) {
 	if c := a.tgClient(); c != nil {
 		c.LoadFolderDialogs(folderID)
@@ -785,6 +791,12 @@ func (a *App) OnDialogs(dialogs []*model.Dialog, peers []*model.Peer) {
 func (a *App) OnFolders(folders []model.Folder) {
 	a.post(func() {
 		a.ui.OnFolders(folders)
+	})
+}
+
+func (a *App) OnFoldersOrder(ids []int) {
+	a.post(func() {
+		a.ui.OnFoldersOrder(ids)
 	})
 }
 

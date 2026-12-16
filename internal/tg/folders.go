@@ -178,3 +178,19 @@ func (c *Client) CreateFolder(title, emoticon string, peers []*model.Peer) {
 		c.loadFolders(ctx)
 	}()
 }
+
+func (c *Client) ReorderFolders(ids []int) {
+	if len(ids) < 2 || !c.ready.Load() {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		if _, err := c.api.MessagesUpdateDialogFiltersOrder(ctx, ids); err != nil {
+			c.log.Zap.Warn("reorder folders", zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		c.handler.OnFoldersOrder(ids)
+	}()
+}

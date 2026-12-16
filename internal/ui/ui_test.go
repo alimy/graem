@@ -92,6 +92,7 @@ type fakeService struct {
 	createdFolderTitle string
 	createdFolderEmoji string
 	createdFolderPeers []model.PeerKey
+	folderOrder        []int
 	proxyMode          string
 	manualScheme       string
 	manualHost         string
@@ -257,6 +258,10 @@ func (f *fakeService) DeleteFolder(folderID int) {
 
 func (f *fakeService) RenameFolder(folderID int, title, emoticon string) {
 	f.renamedFolderID, f.renamedTitle, f.renamedEmoji = folderID, title, emoticon
+}
+
+func (f *fakeService) ReorderFolders(ids []int) {
+	f.folderOrder = append([]int(nil), ids...)
 }
 
 func (f *fakeService) CreateFolder(title, emoticon string, peers []*model.Peer) {
@@ -2000,5 +2005,28 @@ func TestCreateCustomFolder(t *testing.T) {
 	}
 	if svc.createdFolderTitle != "Work" || svc.createdFolderEmoji != "💼" || len(svc.createdFolderPeers) != 2 {
 		t.Fatalf("created folder = %q %q %v", svc.createdFolderTitle, svc.createdFolderEmoji, svc.createdFolderPeers)
+	}
+}
+
+func TestReorderCustomFolders(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	ui.NewTester(a.View, 900, 640)
+	a.OnFolders([]model.Folder{{ID: 2, Title: "Work"}, {ID: 3, Title: "Friends"}})
+	a.moveFolder(3, -1)
+	folders := a.folders.Peek()
+	if len(folders) != 2 || folders[0].ID != 3 || folders[1].ID != 2 {
+		t.Fatalf("folders = %+v", folders)
+	}
+	if len(svc.folderOrder) != 2 || svc.folderOrder[0] != 3 || svc.folderOrder[1] != 2 {
+		t.Fatalf("order = %v", svc.folderOrder)
+	}
+	a.OnFoldersOrder([]int{2, 3})
+	folders = a.folders.Peek()
+	if folders[0].ID != 2 || folders[1].ID != 3 {
+		t.Fatalf("canonical folders = %+v", folders)
 	}
 }

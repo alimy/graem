@@ -364,14 +364,21 @@ func (a *App) folderChip(id int, label string) {
 	el.OnClick(func() { a.setFolderID(id) })
 	if id > 1 {
 		el.ContextMenu(func(menu *ui.Menu) {
+			folders := a.folders.Peek()
+			index := -1
+			for i, folder := range folders {
+				if folder.ID == id {
+					index = i
+					break
+				}
+			}
 			menu.Item(i18n.T("chats.renameFolder")).OnClick(func() {
-				for _, folder := range a.folders.Peek() {
-					if folder.ID == id {
-						a.openFolderEditor(id, folder.Title, folder.Emoticon)
-						return
-					}
+				if index >= 0 {
+					a.openFolderEditor(id, folders[index].Title, folders[index].Emoticon)
 				}
 			})
+			menu.Item(i18n.T("chats.moveFolderLeft")).Disabled(index <= 0).OnClick(func() { a.moveFolder(id, -1) })
+			menu.Item(i18n.T("chats.moveFolderRight")).Disabled(index < 0 || index >= len(folders)-1).OnClick(func() { a.moveFolder(id, 1) })
 			menu.Separator()
 			menu.Item(i18n.T("chats.deleteFolder")).Danger().OnClick(func() { a.deleteFolder(id, label) })
 		})
@@ -417,4 +424,48 @@ func (a *App) OnFolderDeleted(folderID int) {
 		a.setFolderID(0)
 	}
 	a.toast(i18n.T("chats.folderDeleted"))
+}
+
+func (a *App) moveFolder(id, delta int) {
+	folders := a.folders.Peek()
+	index := -1
+	for i, folder := range folders {
+		if folder.ID == id {
+			index = i
+			break
+		}
+	}
+	target := index + delta
+	if index < 0 || target < 0 || target >= len(folders) {
+		return
+	}
+	out := append([]model.Folder(nil), folders...)
+	out[index], out[target] = out[target], out[index]
+	a.folders.Set(out)
+	ids := make([]int, 0, len(out))
+	for _, folder := range out {
+		ids = append(ids, folder.ID)
+	}
+	a.service.ReorderFolders(ids)
+}
+
+func (a *App) OnFoldersOrder(ids []int) {
+	current := a.folders.Peek()
+	byID := make(map[int]model.Folder, len(current))
+	for _, folder := range current {
+		byID[folder.ID] = folder
+	}
+	out := make([]model.Folder, 0, len(current))
+	for _, id := range ids {
+		if folder, ok := byID[id]; ok {
+			out = append(out, folder)
+			delete(byID, id)
+		}
+	}
+	for _, folder := range current {
+		if _, ok := byID[folder.ID]; ok {
+			out = append(out, folder)
+		}
+	}
+	a.folders.Set(out)
 }
