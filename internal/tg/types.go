@@ -56,6 +56,7 @@ type Handler interface {
 	OnFolderDeleted(folderID int)
 	OnFolderRenamed(folderID int, title, emoticon string)
 	OnFoldersOrder(ids []int)
+	OnFolderColor(folderID int, color int)
 	OnHistory(peer model.PeerKey, messages []*model.Message, done bool, older bool)
 	OnHistoryFailed(peer model.PeerKey, older bool)
 	OnHistoryAt(peer model.PeerKey, messages []*model.Message, targetID int)

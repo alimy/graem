@@ -14,8 +14,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   sign-up; the session is reused on the next launch.
 - Chat list with avatars, unread counters, pinning, mute, online dots, local
   search, Chats/Archive and custom-folder tabs with archive/unarchive,
-  folder-create/rename/delete and move-left/right actions, context menus and
-  selection.
+  folder-create/rename/delete, color tags and move-left/right actions, context
+  menus and selection.
 - Chat view with date separators, unread divider, message grouping, incoming and
   outgoing bubbles, sender names in groups, reply headers, service messages,
   timestamps and read ticks.

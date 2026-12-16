@@ -34,10 +34,13 @@ func (c *Client) loadFolders(ctx context.Context) {
 			continue
 		}
 		emoticon, _ := f.GetEmoticon()
+		color, hasColor := f.GetColor()
 		folders = append(folders, model.Folder{
 			ID:       f.ID,
 			Title:    f.Title.Text,
 			Emoticon: emoticon,
+			Color:    color,
+			HasColor: hasColor,
 		})
 	}
 	c.handler.OnFolders(folders)
@@ -192,5 +195,40 @@ func (c *Client) ReorderFolders(ids []int) {
 			return
 		}
 		c.handler.OnFoldersOrder(ids)
+	}()
+}
+
+func (c *Client) SetFolderColor(folderID, color int) {
+	if folderID <= 1 || color < 0 || color > 7 || !c.ready.Load() {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		res, err := c.api.MessagesGetDialogFilters(ctx)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		var filter *tg.DialogFilter
+		for _, raw := range res.Filters {
+			if candidate, ok := raw.(*tg.DialogFilter); ok && candidate.ID == folderID {
+				filter = candidate
+				break
+			}
+		}
+		if filter == nil {
+			c.handler.OnError(errString("folder not found"))
+			return
+		}
+		filter.SetColor(color)
+		req := &tg.MessagesUpdateDialogFilterRequest{ID: folderID}
+		req.SetFilter(filter)
+		if _, err := c.api.MessagesUpdateDialogFilter(ctx, req); err != nil {
+			c.log.Zap.Warn("set folder color", zapInt("folder", folderID), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		c.handler.OnFolderColor(folderID, color)
 	}()
 }

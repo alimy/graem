@@ -11,7 +11,7 @@ close the gap with tdesktop in layers, without changing the architecture:
 - QR/Passkey login refinements, login email handling and code resend timers.
 - Contact notes and member promotion/demotion.
 - Sender/date/folder search filters.
-- Folder tags and drag-to-reorder polish.
+- Drag-to-reorder polish.
 - Forums/topics, topic creation and topic tabs.
 - Editing scheduled media/captions and repeating schedules.
 - Full offline cache parity with tdesktop: sticker/folder/trusted-peer sets, search suggestions and file locations (the M1 cache already supports startup when the last account's session is stored).

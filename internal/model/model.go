@@ -30,6 +30,8 @@ type Folder struct {
 	ID       int
 	Title    string
 	Emoticon string
+	Color    int
+	HasColor bool
 }
 
 type PeerKind uint8

@@ -409,6 +409,12 @@ func (a *App) ReorderFolders(ids []int) {
 	}
 }
 
+func (a *App) SetFolderColor(folderID, color int) {
+	if c := a.tgClient(); c != nil {
+		c.SetFolderColor(folderID, color)
+	}
+}
+
 func (a *App) LoadFolderDialogs(folderID int) {
 	if c := a.tgClient(); c != nil {
 		c.LoadFolderDialogs(folderID)
@@ -791,6 +797,12 @@ func (a *App) OnDialogs(dialogs []*model.Dialog, peers []*model.Peer) {
 func (a *App) OnFolders(folders []model.Folder) {
 	a.post(func() {
 		a.ui.OnFolders(folders)
+	})
+}
+
+func (a *App) OnFolderColor(folderID int, color int) {
+	a.post(func() {
+		a.ui.OnFolderColor(folderID, color)
 	})
 }
 

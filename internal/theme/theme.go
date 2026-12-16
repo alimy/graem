@@ -157,6 +157,24 @@ func BackgroundColorCSS(mode string) string {
 	}
 }
 
+var folderTagColors = []s.Color{
+	LD("#4a90d9", "#5f9fd8"),
+	LD("#4caf50", "#63b06a"),
+	LD("#e6b800", "#d8b34a"),
+	LD("#f28c28", "#dd9550"),
+	LD("#e05252", "#d56b6b"),
+	LD("#9b59b6", "#a77ac8"),
+	LD("#e56ba5", "#d77cae"),
+	LD("#7f8c8d", "#8a9aa0"),
+}
+
+func FolderTagColor(id int) s.Color {
+	if id < 0 || id >= len(folderTagColors) {
+		return folderTagColors[0]
+	}
+	return folderTagColors[id]
+}
+
 func ChatGradient() ui.LinearGradient {
 	return ChatGradientNamed("default")
 }

@@ -93,6 +93,8 @@ type fakeService struct {
 	createdFolderEmoji string
 	createdFolderPeers []model.PeerKey
 	folderOrder        []int
+	folderColorID      int
+	folderColor        int
 	proxyMode          string
 	manualScheme       string
 	manualHost         string
@@ -258,6 +260,10 @@ func (f *fakeService) DeleteFolder(folderID int) {
 
 func (f *fakeService) RenameFolder(folderID int, title, emoticon string) {
 	f.renamedFolderID, f.renamedTitle, f.renamedEmoji = folderID, title, emoticon
+}
+
+func (f *fakeService) SetFolderColor(folderID, color int) {
+	f.folderColorID, f.folderColor = folderID, color
 }
 
 func (f *fakeService) ReorderFolders(ids []int) {
@@ -2028,5 +2034,24 @@ func TestReorderCustomFolders(t *testing.T) {
 	folders = a.folders.Peek()
 	if folders[0].ID != 2 || folders[1].ID != 3 {
 		t.Fatalf("canonical folders = %+v", folders)
+	}
+}
+
+func TestFolderColorTag(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	ui.NewTester(a.View, 900, 640)
+	a.OnFolders([]model.Folder{{ID: 2, Title: "Work"}})
+	a.setFolderColor(2, 3)
+	if svc.folderColorID != 2 || svc.folderColor != 3 {
+		t.Fatalf("folder color = %d %d", svc.folderColorID, svc.folderColor)
+	}
+	a.OnFolderColor(2, 3)
+	folders := a.folders.Peek()
+	if len(folders) != 1 || !folders[0].HasColor || folders[0].Color != 3 {
+		t.Fatalf("folders = %+v", folders)
 	}
 }

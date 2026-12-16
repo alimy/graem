@@ -68,15 +68,15 @@ func (a *App) sidebar() {
 				Ref(&a.searchEl)
 		})
 		ui.Row().Style(folderRow).Children(func() {
-			a.folderChip(0, i18n.T("chats.title"))
-			a.folderChip(1, i18n.T("chats.archive"))
+			a.folderChip(0, i18n.T("chats.title"), 0, false)
+			a.folderChip(1, i18n.T("chats.archive"), 0, false)
 			ui.Dynamic(func() {
 				for _, folder := range a.folders.Get() {
 					label := folder.Title
 					if folder.Emoticon != "" {
 						label = folder.Emoticon + " " + label
 					}
-					a.folderChip(folder.ID, label)
+					a.folderChip(folder.ID, label, folder.Color, folder.HasColor)
 				}
 			})
 			ui.Box().Style(
@@ -330,7 +330,7 @@ func (a *App) avatarBitmap(p *model.Peer, maxSide int) *ui.Bitmap {
 	return a.media.Get(loc, maxSide).Get()
 }
 
-func (a *App) folderChip(id int, label string) {
+func (a *App) folderChip(id int, label string, color int, hasColor bool) {
 	active := func() bool { return a.folderID() == id }
 	width := float32(30)
 	for _, r := range label {
@@ -339,6 +339,9 @@ func (a *App) folderChip(id int, label string) {
 		} else {
 			width += 14
 		}
+	}
+	if hasColor {
+		width += 10
 	}
 	el := ui.Box().Style(
 		folderTab,
@@ -351,15 +354,20 @@ func (a *App) folderChip(id int, label string) {
 		}),
 	)
 	el.Children(func() {
-		ui.Text(label).Style(
-			s.FontSize(12), s.FontWeight(s.Semibold), s.SingleLine(true),
-			s.TextColor(func() s.Color {
-				if active() {
-					return s.Palette.Text
-				}
-				return s.Palette.TextMuted
-			}),
-		)
+		ui.Row().Style(s.Align(s.Center), s.Gap(4)).Children(func() {
+			if hasColor {
+				ui.Box().Style(s.Width(7), s.Height(7), s.Radius(4), s.Background(theme.FolderTagColor(color)))
+			}
+			ui.Text(label).Style(
+				s.FontSize(12), s.FontWeight(s.Semibold), s.SingleLine(true),
+				s.TextColor(func() s.Color {
+					if active() {
+						return s.Palette.Text
+					}
+					return s.Palette.TextMuted
+				}),
+			)
+		})
 	})
 	el.OnClick(func() { a.setFolderID(id) })
 	if id > 1 {
@@ -379,6 +387,17 @@ func (a *App) folderChip(id int, label string) {
 			})
 			menu.Item(i18n.T("chats.moveFolderLeft")).Disabled(index <= 0).OnClick(func() { a.moveFolder(id, -1) })
 			menu.Item(i18n.T("chats.moveFolderRight")).Disabled(index < 0 || index >= len(folders)-1).OnClick(func() { a.moveFolder(id, 1) })
+			if index >= 0 {
+				current := folders[index]
+				menu.Submenu(i18n.T("chats.folderColor"), func(sub *ui.Menu) {
+					for i := 0; i < 8; i++ {
+						color := i
+						sub.Item(i18n.Tf("chats.folderColorName", color+1)).
+							Radio(current.HasColor && current.Color == color).
+							OnClick(func() { a.setFolderColor(id, color) })
+					}
+				})
+			}
 			menu.Separator()
 			menu.Item(i18n.T("chats.deleteFolder")).Danger().OnClick(func() { a.deleteFolder(id, label) })
 		})
@@ -466,6 +485,23 @@ func (a *App) OnFoldersOrder(ids []int) {
 		if _, ok := byID[folder.ID]; ok {
 			out = append(out, folder)
 		}
+	}
+	a.folders.Set(out)
+}
+
+func (a *App) setFolderColor(id, color int) {
+	a.service.SetFolderColor(id, color)
+}
+
+func (a *App) OnFolderColor(folderID int, color int) {
+	current := a.folders.Peek()
+	out := make([]model.Folder, 0, len(current))
+	for _, folder := range current {
+		if folder.ID == folderID {
+			folder.Color = color
+			folder.HasColor = true
+		}
+		out = append(out, folder)
 	}
 	a.folders.Set(out)
 }
