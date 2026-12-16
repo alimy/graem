@@ -1691,3 +1691,16 @@ func TestChatBackgroundSetting(t *testing.T) {
 		t.Fatalf("normalized background = %q", cfg.ChatBackground)
 	}
 }
+
+func TestNotificationSoundSetting(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	saved := 0
+	a := newTestApp(&cfg, &fakeService{ready: true}, Hooks{SaveConfig: func() error { saved++; return nil }})
+	ui.NewTester(a.View, 900, 640)
+	a.setNotificationSound(false)
+	if cfg.NotificationSound || a.notificationSound.Peek() || saved == 0 {
+		t.Fatalf("sound = %v signal=%v saved=%d", cfg.NotificationSound, a.notificationSound.Peek(), saved)
+	}
+}

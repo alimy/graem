@@ -17,20 +17,21 @@ const (
 )
 
 type Config struct {
-	APIID          int    `json:"api_id"`
-	APIHash        string `json:"api_hash"`
-	Theme          string `json:"theme"`
-	ChatBackground string `json:"chat_background"`
-	Language       string `json:"language"`
-	Notifications  bool   `json:"notifications"`
-	SendOnEnter    bool   `json:"send_on_enter"`
-	ProxyMode      string `json:"proxy_mode"`
-	ProxyScheme    string `json:"proxy_scheme"`
-	ProxyHost      string `json:"proxy_host"`
-	ProxyPort      int    `json:"proxy_port"`
-	ProxyUsername  string `json:"proxy_username"`
-	ProxyPassword  string `json:"proxy_password"`
-	LogLevel       string `json:"log_level"`
+	APIID             int    `json:"api_id"`
+	APIHash           string `json:"api_hash"`
+	Theme             string `json:"theme"`
+	ChatBackground    string `json:"chat_background"`
+	Language          string `json:"language"`
+	Notifications     bool   `json:"notifications"`
+	NotificationSound bool   `json:"notification_sound"`
+	SendOnEnter       bool   `json:"send_on_enter"`
+	ProxyMode         string `json:"proxy_mode"`
+	ProxyScheme       string `json:"proxy_scheme"`
+	ProxyHost         string `json:"proxy_host"`
+	ProxyPort         int    `json:"proxy_port"`
+	ProxyUsername     string `json:"proxy_username"`
+	ProxyPassword     string `json:"proxy_password"`
+	LogLevel          string `json:"log_level"`
 
 	apiIDFromEnv   bool
 	apiHashFromEnv bool
@@ -51,14 +52,15 @@ type Paths struct {
 
 func Default() Config {
 	return Config{
-		Theme:          "system",
-		ChatBackground: "default",
-		Language:       "",
-		Notifications:  true,
-		SendOnEnter:    true,
-		ProxyMode:      "system",
-		ProxyScheme:    "socks5",
-		LogLevel:       "info",
+		Theme:             "system",
+		ChatBackground:    "default",
+		Language:          "",
+		Notifications:     true,
+		NotificationSound: true,
+		SendOnEnter:       true,
+		ProxyMode:         "system",
+		ProxyScheme:       "socks5",
+		LogLevel:          "info",
 	}
 }
 

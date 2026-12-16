@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/audio"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/alimy/graem/internal/config"
@@ -47,6 +48,7 @@ type App struct {
 	proxyDetected bool
 	tgCancel      context.CancelFunc
 	tgDone        chan struct{}
+	sound         *audio.Sound
 }
 
 func Run() error {
@@ -60,7 +62,7 @@ func Run() error {
 	}
 	defer func() { _ = log.Close() }()
 
-	a := &App{cfg: cfg, paths: paths, log: log}
+	a := &App{cfg: cfg, paths: paths, log: log, sound: notificationSound()}
 	a.ctx, a.cancel = context.WithCancel(context.Background())
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
 		a.cancel()
@@ -296,10 +298,16 @@ func (a *App) showAbout() {
 }
 
 func (a *App) notify(peer *model.Peer, body string) {
-	if peer == nil || !a.cfg.Notifications || !mygo.NotificationsSupported() {
+	if peer == nil || !a.cfg.Notifications {
 		return
 	}
 	if a.win != nil && a.win.IsFocused() {
+		return
+	}
+	if a.cfg.NotificationSound && a.sound != nil {
+		a.sound.Play()
+	}
+	if !mygo.NotificationsSupported() {
 		return
 	}
 	if body == "" {

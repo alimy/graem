@@ -165,6 +165,15 @@ func (a *App) settingsNotifications() {
 		ui.Text(i18n.T("settings.notifications.desktop")).Style(settingsLabel)
 		ui.Switch(a.notifications, "")
 	})
+	ui.Watch(func() bool { return a.notificationSound.Get() }, func(v, prev bool) {
+		if v != prev {
+			a.setNotificationSound(v)
+		}
+	})
+	ui.Row().Style(settingsRowStyle).Children(func() {
+		ui.Text(i18n.T("settings.notifications.sound")).Style(settingsLabel)
+		ui.Switch(a.notificationSound, "")
+	})
 	ui.Text("Notifications appear when a new message arrives while Græm is in the background.").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(8))
 }
 

@@ -207,11 +207,12 @@ type App struct {
 	proxyDetail       *ui.Signal[string]
 	proxyDetected     *ui.Signal[bool]
 
-	themeMode      *ui.Signal[string]
-	chatBackground *ui.Signal[string]
-	language       *ui.Signal[string]
-	notifications  *ui.Signal[bool]
-	sendOnEnter    *ui.Signal[bool]
+	themeMode         *ui.Signal[string]
+	chatBackground    *ui.Signal[string]
+	language          *ui.Signal[string]
+	notifications     *ui.Signal[bool]
+	notificationSound *ui.Signal[bool]
+	sendOnEnter       *ui.Signal[bool]
 
 	searchEl       ui.Element
 	searchDialogEl ui.Element
@@ -347,6 +348,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		chatBackground:    ui.NewSignal(cfg.ChatBackground),
 		language:          ui.NewSignal(string(i18n.Resolve(cfg.Language))),
 		notifications:     ui.NewSignal(cfg.Notifications),
+		notificationSound: ui.NewSignal(cfg.NotificationSound),
 		sendOnEnter:       ui.NewSignal(cfg.SendOnEnter),
 		drafts:            map[model.PeerKey]string{},
 		msgPeer:           map[int]model.PeerKey{},
@@ -987,6 +989,14 @@ func (a *App) setLanguage(lang string) {
 func (a *App) setNotifications(on bool) {
 	a.cfg.Notifications = on
 	a.notifications.Set(on)
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+}
+
+func (a *App) setNotificationSound(on bool) {
+	a.cfg.NotificationSound = on
+	a.notificationSound.Set(on)
 	if a.hooks.SaveConfig != nil {
 		_ = a.hooks.SaveConfig()
 	}

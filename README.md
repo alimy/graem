@@ -46,7 +46,7 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
 - Light, dark and system themes using the classic tdesktop palette, plus four
   local chat-background palettes.
 - Info panel with group/channel name, description and member list, settings
-  (account with name/username/bio/photo editing, notifications, theme,
+  (account with name/username/bio/photo editing, notifications and sound, theme,
   language, data paths, about, logout), desktop notifications and unread badge.
 - Custom transparent title bar with a compact app menu on the left, keyboard shortcuts and remembered window geometry.
 - zap logging to a rotating file and the console.
@@ -76,6 +76,7 @@ Credentials are read from the environment or from
   "chat_background": "default",
   "language": "",
   "notifications": true,
+  "notification_sound": true,
   "send_on_enter": true,
   "proxy_mode": "system",
   "proxy_scheme": "socks5",

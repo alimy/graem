@@ -9,7 +9,7 @@ main.go
   internal/model     session registry and chat-row model (main-thread only)
   internal/media     media disk cache and bitmap signals
   internal/store     SQLite cache for peers, dialogs, messages and drafts
-  internal/systemproxy system proxy detection and SOCKS/HTTP tunnels
+  internal/system    system proxy detection and SOCKS/HTTP tunnels
   internal/tg        gotd client, auth, updates and RPC
   internal/theme     tdesktop palette, metrics, colors
   internal/i18n      English / Simplified Chinese strings
@@ -338,6 +338,11 @@ No secrets are compiled in. `api_id`/`api_hash` come from the environment or
 the config file, and environment-sourced values are not written back when the
 settings UI saves. The session and update state live under the data directory,
 with mode 0600 for the session.
+
+Desktop notifications are posted through MyGo when the window is unfocused and
+notifications are enabled; `notification_sound` plays a generated two-tone sound
+through `mygo/audio` before the system notification. Per-chat rules and the tray
+are still M2.
 
 zap writes JSON to a rotating file and a console encoder to stderr. gotd gets a
 `logzap` bridge named `gotd`. Graem itself never logs passcodes, login codes or
