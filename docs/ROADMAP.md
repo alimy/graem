@@ -13,7 +13,7 @@ close the gap with tdesktop in layers, without changing the architecture:
 - Sender/date/folder search filters.
 - Folder creation/editing, folder tags and drag-to-reorder.
 - Forums/topics, topic creation and topic tabs.
-- Opening t.me message links in-app and scheduled-message management.
+- Opening t.me message links in-app and rescheduling/editing scheduled messages.
 - Full offline cache parity with tdesktop: sticker/folder/trusted-peer sets, search suggestions and file locations (the M1 cache already supports startup when the last account's session is stored).
 - Video/voice playback with seek; mixed photo/video album layouts.
 - Animated stickers, GIFs and emoji panel categories.
@@ -47,5 +47,5 @@ close the gap with tdesktop in layers, without changing the architecture:
 - Search does not yet highlight the query or jump back to the newest messages
   from a context window.
 - Multi-select supports forward/copy/delete, including forwarding to Saved
-  Messages from the picker. Scheduled messages are created from the chat menu,
-  but cannot yet be listed, edited or cancelled.
+  Messages from the picker. Scheduled messages can be listed, sent now or
+  cancelled, but not rescheduled or edited.

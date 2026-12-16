@@ -58,6 +58,9 @@ type fakeService struct {
 	scheduledText    string
 	scheduledWhen    time.Time
 	scheduledReply   int
+	scheduledLoads   []model.PeerKey
+	deletedScheduled []int
+	sentScheduled    []int
 	contactPhone     string
 	contactFirst     string
 	contactLast      string
@@ -125,6 +128,20 @@ func (f *fakeService) SendText(_ *model.Peer, text string, _ int) int64 {
 func (f *fakeService) SendTextScheduled(_ *model.Peer, text string, when time.Time, replyTo int) int64 {
 	f.scheduledText, f.scheduledWhen, f.scheduledReply = text, when, replyTo
 	return 1
+}
+
+func (f *fakeService) LoadScheduled(p *model.Peer) {
+	if p != nil {
+		f.scheduledLoads = append(f.scheduledLoads, p.Key)
+	}
+}
+
+func (f *fakeService) DeleteScheduled(_ *model.Peer, ids []int) {
+	f.deletedScheduled = append(f.deletedScheduled, ids...)
+}
+
+func (f *fakeService) SendScheduledNow(_ *model.Peer, ids []int) {
+	f.sentScheduled = append(f.sentScheduled, ids...)
 }
 
 func (f *fakeService) SendFile(*model.Peer, string, string, int) { f.files = append(f.files, "file") }
@@ -1459,5 +1476,49 @@ func TestScheduleMessageSendsFutureDate(t *testing.T) {
 	}
 	if svc.scheduledText != "scheduled text" || !svc.scheduledWhen.Equal(when) || a.draft.Peek() != "" {
 		t.Fatalf("scheduled = %q %v draft=%q", svc.scheduledText, svc.scheduledWhen, a.draft.Peek())
+	}
+}
+
+func TestScheduledMessagesListActions(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	tt := ui.NewTester(a.View, 900, 700)
+	a.openScheduledMessages()
+	tt.Frame()
+	if len(svc.scheduledLoads) != 1 || svc.scheduledLoads[0] != alice.Key {
+		t.Fatalf("scheduled loads = %v", svc.scheduledLoads)
+	}
+	m := model.NewMessage()
+	m.ID = 12
+	m.Peer = alice.Key
+	m.From = self.Key
+	m.Out = true
+	m.Date = time.Now().Add(2 * time.Hour)
+	m.Text = "scheduled later"
+	a.OnScheduledMessages(alice.Key, []*model.Message{m})
+	tt.Frame()
+	if !tt.HasText("scheduled later") {
+		t.Fatalf("scheduled message missing: %v", tt.Texts())
+	}
+	a.sendScheduledNow(m)
+	if len(svc.sentScheduled) != 1 || svc.sentScheduled[0] != 12 {
+		t.Fatalf("sent scheduled = %v", svc.sentScheduled)
+	}
+	a.OnScheduledRemoved(alice.Key, []int{12})
+	tt.Frame()
+	if len(a.scheduledMsgs.Peek()) != 0 {
+		t.Fatalf("scheduled after remove = %v", a.scheduledMsgs.Peek())
 	}
 }

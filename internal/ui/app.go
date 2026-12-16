@@ -47,6 +47,9 @@ type Service interface {
 	SearchChatMore(peer *model.Peer, query string, filter model.SearchFilter)
 	SendText(peer *model.Peer, text string, replyTo int) int64
 	SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo int) int64
+	LoadScheduled(peer *model.Peer)
+	DeleteScheduled(peer *model.Peer, ids []int)
+	SendScheduledNow(peer *model.Peer, ids []int)
 	SendFile(peer *model.Peer, path, caption string, replyTo int)
 	EditMessage(peer *model.Peer, id int, text string)
 	UpdateProfile(first, last, bio string)
@@ -169,6 +172,9 @@ type App struct {
 	scheduleText      *ui.Signal[string]
 	scheduleDate      *ui.Signal[time.Time]
 	scheduleErr       *ui.Signal[string]
+	scheduledOpen     *ui.Signal[bool]
+	scheduledMsgs     *ui.Signal[[]*model.Message]
+	scheduledLoading  *ui.Signal[bool]
 	profileOpen       *ui.Signal[bool]
 	profileFirst      *ui.Signal[string]
 	profileLast       *ui.Signal[string]
@@ -200,6 +206,7 @@ type App struct {
 	forwardFrom    model.PeerKey
 	schedulePeer   model.PeerKey
 	scheduleReply  int
+	scheduledPeer  model.PeerKey
 	savedDialog    *model.Dialog
 	composer       ui.Element
 	composerArea   *ui.TextAreaElement
@@ -279,6 +286,9 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		scheduleText:      ui.NewSignal(""),
 		scheduleDate:      ui.NewSignal(time.Now().Add(time.Hour)),
 		scheduleErr:       ui.NewSignal(""),
+		scheduledOpen:     ui.NewSignal(false),
+		scheduledMsgs:     ui.NewSignalFunc[[]*model.Message](nil, nil),
+		scheduledLoading:  ui.NewSignal(false),
 		profileOpen:       ui.NewSignal(false),
 		profileFirst:      ui.NewSignal(""),
 		profileLast:       ui.NewSignal(""),
@@ -338,6 +348,7 @@ func (a *App) View() {
 	a.searchDialog()
 	a.forwardDialog()
 	a.scheduleDialog()
+	a.scheduledDialog()
 	a.profileDialog()
 	a.contactDialog()
 }
@@ -1336,6 +1347,10 @@ func (a *App) OnLoggedOut() {
 	a.scheduleErr.Set("")
 	a.schedulePeer = ""
 	a.scheduleReply = 0
+	a.scheduledOpen.Set(false)
+	a.scheduledMsgs.Set(nil)
+	a.scheduledLoading.Set(false)
+	a.scheduledPeer = ""
 	a.savedDialog = nil
 	a.profileOpen.Set(false)
 	a.profileFirst.Set("")

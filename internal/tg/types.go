@@ -69,6 +69,8 @@ type Handler interface {
 	OnSendFailed(randomID int64, err error)
 	OnForwarded(peer model.PeerKey)
 	OnScheduled(peer model.PeerKey)
+	OnScheduledMessages(peer model.PeerKey, messages []*model.Message)
+	OnScheduledRemoved(peer model.PeerKey, ids []int)
 	OnError(err error)
 }
 

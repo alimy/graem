@@ -536,3 +536,47 @@ func TestCaptureScheduleDialog(t *testing.T) {
 	tt.Advance(100 * time.Millisecond)
 	saveImage(t, dir, "schedule.png", tt)
 }
+
+func TestCaptureScheduledList(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true, Sig: ui.NewSignal(0)}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice", Sig: ui.NewSignal(0)}
+	a := newTestApp(&cfg, &fakeService{ready: true, self: self}, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	a.narrowChat.Set(true)
+	tt := ui.NewTester(a.View, 1000, 700)
+	tt.Frame()
+	a.openScheduledMessages()
+	m1 := model.NewMessage()
+	m1.ID = 1
+	m1.Peer = alice.Key
+	m1.From = self.Key
+	m1.Out = true
+	m1.Date = time.Now().Add(3 * time.Hour)
+	m1.Text = "send the report before lunch"
+	m2 := model.NewMessage()
+	m2.ID = 2
+	m2.Peer = alice.Key
+	m2.From = self.Key
+	m2.Out = true
+	m2.Date = time.Now().Add(26 * time.Hour)
+	m2.Text = "follow up tomorrow"
+	a.OnScheduledMessages(alice.Key, []*model.Message{m1, m2})
+	tt.Frame()
+	saveImage(t, dir, "scheduled-list.png", tt)
+}

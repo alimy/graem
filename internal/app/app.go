@@ -431,6 +431,24 @@ func (a *App) SendTextScheduled(peer *model.Peer, text string, when time.Time, r
 	return 0
 }
 
+func (a *App) LoadScheduled(peer *model.Peer) {
+	if c := a.tgClient(); c != nil {
+		c.LoadScheduled(peer)
+	}
+}
+
+func (a *App) DeleteScheduled(peer *model.Peer, ids []int) {
+	if c := a.tgClient(); c != nil {
+		c.DeleteScheduled(peer, ids)
+	}
+}
+
+func (a *App) SendScheduledNow(peer *model.Peer, ids []int) {
+	if c := a.tgClient(); c != nil {
+		c.SendScheduledNow(peer, ids)
+	}
+}
+
 func (a *App) SendFile(peer *model.Peer, path, caption string, replyTo int) {
 	if c := a.tgClient(); c != nil {
 		c.SendFile(peer, path, caption, replyTo)
@@ -744,6 +762,18 @@ func (a *App) OnContact(peer model.PeerKey, contact bool) {
 func (a *App) OnContactFailed(err error) {
 	a.post(func() {
 		a.ui.OnContactFailed(err)
+	})
+}
+
+func (a *App) OnScheduledMessages(peer model.PeerKey, messages []*model.Message) {
+	a.post(func() {
+		a.ui.OnScheduledMessages(peer, messages)
+	})
+}
+
+func (a *App) OnScheduledRemoved(peer model.PeerKey, ids []int) {
+	a.post(func() {
+		a.ui.OnScheduledRemoved(peer, ids)
 	})
 }
 
