@@ -283,6 +283,8 @@ func (a *App) previewText(d *model.Dialog) string {
 			text = i18n.T("chat.venue")
 		case "contact":
 			text = i18n.T("chat.contact")
+		case "todo":
+			text = i18n.T("chat.todo")
 		case "file":
 			text = i18n.T("chat.file")
 		case "service":

@@ -49,6 +49,11 @@ func (a *App) messagePreview(m *model.Message) string {
 			return m.Media.Poll.Question
 		}
 		return i18n.T("chat.poll.anonymous")
+	case model.MediaTodo:
+		if m.Media.Todo != nil && m.Media.Todo.Title != "" {
+			return m.Media.Todo.Title
+		}
+		return i18n.T("chat.todo")
 	case model.MediaGeo:
 		return i18n.T("chat.location")
 	case model.MediaVenue:

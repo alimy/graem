@@ -361,6 +361,7 @@ const (
 	MediaGeo
 	MediaVenue
 	MediaContact
+	MediaTodo
 )
 
 type MediaLocationKind uint8
@@ -402,9 +403,40 @@ type Poll struct {
 	Solution string
 }
 
+type TodoItem struct {
+	ID   int
+	Text string
+	Done bool
+}
+
+type TodoList struct {
+	Title             string
+	Items             []TodoItem
+	OthersCanAppend   bool
+	OthersCanComplete bool
+}
+
+type PollDraft struct {
+	Question       string
+	Options        []string
+	Anonymous      bool
+	Multiple       bool
+	Quiz           bool
+	CorrectAnswers []int
+	Solution       string
+}
+
+type TodoDraft struct {
+	Title             string
+	Items             []string
+	OthersCanAppend   bool
+	OthersCanComplete bool
+}
+
 type Media struct {
 	Kind         MediaKind
 	Poll         *Poll
+	Todo         *TodoList
 	GeoLat       float64
 	GeoLong      float64
 	VenueTitle   string
@@ -446,6 +478,8 @@ func (m Media) Label() string {
 		return "Venue"
 	case MediaContact:
 		return "Contact"
+	case MediaTodo:
+		return "To-do list"
 	case MediaFile:
 		return "File"
 	case MediaWebPage:
@@ -1014,6 +1048,8 @@ func lastKind(m *Message) string {
 		return "venue"
 	case MediaContact:
 		return "contact"
+	case MediaTodo:
+		return "todo"
 	case MediaFile:
 		return "file"
 	case MediaWebPage:

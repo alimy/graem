@@ -125,6 +125,17 @@ type fakeService struct {
 	contactSendCaption    string
 	contactSendReply      int
 	contactSendTopic      int
+	pollPeer              model.PeerKey
+	pollDraft             model.PollDraft
+	pollReply             int
+	pollTopic             int
+	todoPeer              model.PeerKey
+	todoDraft             model.TodoDraft
+	todoReply             int
+	todoTopic             int
+	todoToggleMsg         int
+	todoToggleIDs         []int
+	todoToggleDone        bool
 	folderLoads           []int
 	deletedFolder         int
 	renamedFolderID       int
@@ -406,6 +417,28 @@ func (f *fakeService) SendLocation(peer *model.Peer, lat, lon float64, title, ad
 	f.locationTitle, f.locationAddress = title, address
 	f.locationCaption = caption
 	f.locationReply, f.locationTopic = replyTo, topicID
+}
+
+func (f *fakeService) CreatePoll(peer *model.Peer, draft model.PollDraft, replyTo, topicID int) {
+	if peer != nil {
+		f.pollPeer = peer.Key
+	}
+	f.pollDraft = draft
+	f.pollReply, f.pollTopic = replyTo, topicID
+}
+
+func (f *fakeService) CreateTodo(peer *model.Peer, draft model.TodoDraft, replyTo, topicID int) {
+	if peer != nil {
+		f.todoPeer = peer.Key
+	}
+	f.todoDraft = draft
+	f.todoReply, f.todoTopic = replyTo, topicID
+}
+
+func (f *fakeService) ToggleTodo(peer *model.Peer, msgID int, ids []int, done bool) {
+	f.todoToggleMsg = msgID
+	f.todoToggleIDs = append([]int(nil), ids...)
+	f.todoToggleDone = done
 }
 
 func (f *fakeService) SendContact(peer, contact *model.Peer, caption string, replyTo, topicID int) {

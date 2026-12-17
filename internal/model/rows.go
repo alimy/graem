@@ -211,6 +211,11 @@ func PreviewText(m *Message) string {
 			return m.Media.ContactName
 		}
 		return "Contact"
+	case MediaTodo:
+		if m.Media.Todo != nil && m.Media.Todo.Title != "" {
+			return m.Media.Todo.Title
+		}
+		return "To-do list"
 	case MediaFile:
 		if m.Media.FileName != "" {
 			return m.Media.FileName
@@ -256,6 +261,11 @@ func DialogPreviewText(m *Message) string {
 		return m.Media.VenueTitle
 	case MediaContact:
 		return m.Media.ContactName
+	case MediaTodo:
+		if m.Media.Todo != nil {
+			return m.Media.Todo.Title
+		}
+		return "To-do list"
 	default:
 		return ""
 	}

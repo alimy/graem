@@ -200,3 +200,31 @@ func TestNotifySettingsFrom(t *testing.T) {
 		t.Fatalf("expired mute = %v", until)
 	}
 }
+
+func TestParseTodoMedia(t *testing.T) {
+	c := testClient()
+	media := c.parseMedia(&tg.MessageMediaToDo{
+		Todo: tg.TodoList{
+			Title: tg.TextWithEntities{Text: "Groceries"},
+			List: []tg.TodoItem{
+				{ID: 1, Title: tg.TextWithEntities{Text: "Milk"}},
+				{ID: 2, Title: tg.TextWithEntities{Text: "Bread"}},
+			},
+			OthersCanAppend:   true,
+			OthersCanComplete: true,
+		},
+		Completions: []tg.TodoCompletion{{ID: 2}},
+	}, newEntitySet(0))
+	if media.Kind != model.MediaTodo || media.Todo == nil {
+		t.Fatalf("media = %+v", media)
+	}
+	if media.Todo.Title != "Groceries" || len(media.Todo.Items) != 2 {
+		t.Fatalf("todo = %+v", media.Todo)
+	}
+	if media.Todo.Items[0].Text != "Milk" || media.Todo.Items[0].Done {
+		t.Fatalf("first item = %+v", media.Todo.Items[0])
+	}
+	if !media.Todo.Items[1].Done || !media.Todo.OthersCanAppend || !media.Todo.OthersCanComplete {
+		t.Fatalf("todo fields = %+v", media.Todo)
+	}
+}

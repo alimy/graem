@@ -14,7 +14,7 @@ close the gap with tdesktop in layers, without changing the architecture:
 
 - One-to-one voice/video calls, group calls and screen sharing.
 - Stories: viewer, posting, reactions and archives.
-- Poll/checklist creation and map previews in messages.
+- Map previews in messages.
 - Bot inline results, mini apps/web views, payments and Stars.
 - Premium, gifts, TON, Business pages and giveaways.
 - Export, auto-download rules, download manager and file archive support.

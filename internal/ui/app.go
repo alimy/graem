@@ -64,6 +64,9 @@ type Service interface {
 	SendFile(peer *model.Peer, path, caption string, replyTo, topicID int)
 	SendLocation(peer *model.Peer, lat, lon float64, title, address, caption string, replyTo, topicID int)
 	SendContact(peer, contact *model.Peer, caption string, replyTo, topicID int)
+	CreatePoll(peer *model.Peer, draft model.PollDraft, replyTo, topicID int)
+	CreateTodo(peer *model.Peer, draft model.TodoDraft, replyTo, topicID int)
+	ToggleTodo(peer *model.Peer, msgID int, ids []int, done bool)
 	EditMessage(peer *model.Peer, id int, text string)
 	UpdateProfile(first, last, bio string)
 	UpdateUsername(username string)
@@ -275,6 +278,23 @@ type App struct {
 	locationErr        *ui.Signal[string]
 	contactSendOpen    *ui.Signal[bool]
 	contactSendQuery   *ui.Signal[string]
+	pollOpen           *ui.Signal[bool]
+	pollQuestion       *ui.Signal[string]
+	pollAnonymous      *ui.Signal[bool]
+	pollMultiple       *ui.Signal[bool]
+	pollQuiz           *ui.Signal[bool]
+	pollSolution       *ui.Signal[string]
+	pollErr            *ui.Signal[string]
+	pollCount          *ui.Signal[int]
+	pollOptions        [maxPollOptions]*ui.Signal[string]
+	pollCorrect        [maxPollOptions]*ui.Signal[bool]
+	todoOpen           *ui.Signal[bool]
+	todoTitle          *ui.Signal[string]
+	todoOthersAppend   *ui.Signal[bool]
+	todoOthersComplete *ui.Signal[bool]
+	todoErr            *ui.Signal[string]
+	todoCount          *ui.Signal[int]
+	todoItems          [maxTodoItems]*ui.Signal[string]
 	profileOpen        *ui.Signal[bool]
 	profileFirst       *ui.Signal[string]
 	profileLast        *ui.Signal[string]
@@ -353,6 +373,8 @@ type App struct {
 	scheduleEl            ui.Element
 	locationEl            ui.Element
 	contactSendEl         ui.Element
+	pollEl                ui.Element
+	todoEl                ui.Element
 	profileEl             ui.Element
 	groupEl               ui.Element
 	membersEl             ui.Element
@@ -380,6 +402,8 @@ type App struct {
 	scheduledPeer         model.PeerKey
 	locationPeer          model.PeerKey
 	contactSendPeer       model.PeerKey
+	pollPeer              model.PeerKey
+	todoPeer              model.PeerKey
 	savedDialog           *model.Dialog
 	videoPlayer           *ui.VideoPlayer
 	videoData             []byte
@@ -404,7 +428,7 @@ type App struct {
 }
 
 func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *App {
-	return &App{
+	a := &App{
 		cfg:                cfg,
 		paths:              paths,
 		service:            service,
@@ -527,6 +551,20 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		locationErr:        ui.NewSignal(""),
 		contactSendOpen:    ui.NewSignal(false),
 		contactSendQuery:   ui.NewSignal(""),
+		pollOpen:           ui.NewSignal(false),
+		pollQuestion:       ui.NewSignal(""),
+		pollAnonymous:      ui.NewSignal(true),
+		pollMultiple:       ui.NewSignal(false),
+		pollQuiz:           ui.NewSignal(false),
+		pollSolution:       ui.NewSignal(""),
+		pollErr:            ui.NewSignal(""),
+		pollCount:          ui.NewSignal(2),
+		todoOpen:           ui.NewSignal(false),
+		todoTitle:          ui.NewSignal(""),
+		todoOthersAppend:   ui.NewSignal(false),
+		todoOthersComplete: ui.NewSignal(false),
+		todoErr:            ui.NewSignal(""),
+		todoCount:          ui.NewSignal(1),
 		profileOpen:        ui.NewSignal(false),
 		profileFirst:       ui.NewSignal(""),
 		profileLast:        ui.NewSignal(""),
@@ -598,6 +636,14 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		pollSelected:       map[string]map[string]bool{},
 		authForm:           newAuthForm(),
 	}
+	for i := range a.pollOptions {
+		a.pollOptions[i] = ui.NewSignal("")
+		a.pollCorrect[i] = ui.NewSignal(false)
+	}
+	for i := range a.todoItems {
+		a.todoItems[i] = ui.NewSignal("")
+	}
+	return a
 }
 
 func (a *App) View() {
@@ -646,6 +692,8 @@ func (a *App) View() {
 	a.scheduledDialog()
 	a.locationDialog()
 	a.sendContactDialog()
+	a.createPollDialog()
+	a.createTodoDialog()
 	a.profileDialog()
 	a.groupEditDialog()
 	a.membersDialog()
@@ -1174,6 +1222,8 @@ func (a *App) attachMenu(m *ui.Menu) {
 	m.Item(i18n.T("chat.attach.photoFile")).OnClick(a.attachFile)
 	m.Item(i18n.T("chat.attach.location")).OnClick(a.openLocation)
 	m.Item(i18n.T("chat.attach.contact")).OnClick(a.openSendContact)
+	m.Item(i18n.T("chat.attach.poll")).OnClick(a.openCreatePoll)
+	m.Item(i18n.T("chat.attach.todo")).OnClick(a.openCreateTodo)
 }
 
 func (a *App) attachFile() {

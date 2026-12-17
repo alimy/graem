@@ -562,6 +562,24 @@ func (a *App) SendContact(peer, contact *model.Peer, caption string, replyTo, to
 	}
 }
 
+func (a *App) CreatePoll(peer *model.Peer, draft model.PollDraft, replyTo, topicID int) {
+	if c := a.tgClient(); c != nil {
+		c.CreatePoll(peer, draft, replyTo, topicID)
+	}
+}
+
+func (a *App) CreateTodo(peer *model.Peer, draft model.TodoDraft, replyTo, topicID int) {
+	if c := a.tgClient(); c != nil {
+		c.CreateTodo(peer, draft, replyTo, topicID)
+	}
+}
+
+func (a *App) ToggleTodo(peer *model.Peer, msgID int, ids []int, done bool) {
+	if c := a.tgClient(); c != nil {
+		c.ToggleTodo(peer, msgID, ids, done)
+	}
+}
+
 func (a *App) EditMessage(peer *model.Peer, id int, text string) {
 	if c := a.tgClient(); c != nil {
 		c.EditMessage(peer, id, text)

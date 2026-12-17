@@ -658,6 +658,22 @@ func (c *Client) parseMedia(media tg.MessageMediaClass, es entitySet) model.Medi
 	case *tg.MessageMediaPoll:
 		poll := pollFromTG(v.Poll, v.Results)
 		return model.Media{Kind: model.MediaPoll, Poll: &poll}
+	case *tg.MessageMediaToDo:
+		todo := &model.TodoList{
+			Title:             v.Todo.Title.Text,
+			OthersCanAppend:   v.Todo.OthersCanAppend,
+			OthersCanComplete: v.Todo.OthersCanComplete,
+		}
+		done := make(map[int]bool, len(v.Completions))
+		for _, completion := range v.Completions {
+			done[completion.ID] = true
+		}
+		for _, item := range v.Todo.List {
+			todo.Items = append(todo.Items, model.TodoItem{
+				ID: item.ID, Text: item.Title.Text, Done: done[item.ID],
+			})
+		}
+		return model.Media{Kind: model.MediaTodo, Todo: todo}
 	default:
 		return model.Media{Kind: model.MediaUnsupported}
 	}

@@ -251,6 +251,8 @@ func (a *App) messageMedia(m *model.Message) {
 		a.gifView(m)
 	case model.MediaPoll:
 		a.pollView(m)
+	case model.MediaTodo:
+		a.todoView(m)
 	case model.MediaGeo, model.MediaVenue, model.MediaContact:
 		a.placeView(m)
 	case model.MediaVideo, model.MediaVoice, model.MediaAudio, model.MediaFile:

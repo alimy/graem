@@ -27,8 +27,9 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   messages, replies, forwarding, scheduled messages with date/caption editing
   and   repeat periods, editing, deleting, copying and pinning messages, and an
   emoji panel with categories; the attach menu sends files, locations/venues
-  with a manual coordinate picker and contacts from the address book;
-  multi-select supports batch forwarding, copying and
+  with a manual coordinate picker, contacts from the address book, polls
+  (anonymous, multiple-choice or quiz with explanation) and to-do lists with
+  completion toggles; multi-select supports batch forwarding, copying and
   deleting, and message links can be copied from the context menu; t.me links
   in messages open the target chat at the linked message.
 - Real-time updates: new/edit/delete, read receipts, typing and online status,
@@ -225,7 +226,7 @@ goroutines and posts results back with `Window.Update`. See
 - M1 targets a core chat experience with a basic account switcher. Switching and
   adding accounts is disabled while a session passcode is set. Custom folders are created,
   renamed, colored and reordered through `messages.updateDialogFilter`; their
-  peer filters are built from selected chats. Voice/video calls, stories, polls,
+  peer filters are built from selected chats. Voice/video calls, stories,
   bots, mini apps, payments and many menus are not implemented yet.
 - Admin promotion/demotion exposes common rights and a rank; anonymous admins,
   granular per-right editing and basic-group admin tools are simplified.
@@ -233,8 +234,9 @@ goroutines and posts results back with `Window.Update`. See
   player reports the format as unsupported.
 - Cloud themes apply their base theme, accent, message gradient and wallpaper;
   animated or pattern wallpapers are shown as a still cover image.
-- Polls can be viewed and voted in, including multiple-choice and quiz results;
-  creating polls/checklists and map previews are not implemented.
+- Polls can be viewed, voted in and created, including multiple-choice, quiz
+  and explanation modes; to-do lists can be created, rendered and their items
+  completed. Map previews in messages are not implemented.
 - Animated stickers use tlottie exclusively. The Rust source is vendored in
   `third_party/tlottie` (this repository uses SHA-256 Git object IDs, which
   cannot reference a SHA-1 submodule commit) and `just native` builds its

@@ -2,6 +2,7 @@ package tg
 
 import (
 	"context"
+	"encoding/binary"
 	"fmt"
 	"mime"
 	"path/filepath"
@@ -214,6 +215,138 @@ func (c *Client) SendLocation(peer *model.Peer, lat, lon float64, title, address
 		res, err := c.api.MessagesSendMedia(ctx, req)
 		if err != nil {
 			c.log.Zap.Warn("send location", zapString("peer", string(peer.Key)), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		c.consumeUpdates(res)
+	}()
+}
+
+func (c *Client) CreatePoll(peer *model.Peer, draft model.PollDraft, replyTo, topicID int) {
+	if peer == nil || len(draft.Options) < 2 || !c.ready.Load() {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		input, err := inputPeer(peer)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		answers := make([]tg.PollAnswerClass, 0, len(draft.Options))
+		for _, text := range draft.Options {
+			var option [4]byte
+			binary.LittleEndian.PutUint32(option[:], uint32(randomID()))
+			answers = append(answers, &tg.PollAnswer{
+				Text:   tg.TextWithEntities{Text: text},
+				Option: option[:],
+			})
+		}
+		poll := tg.Poll{
+			ID:             randomID(),
+			Question:       tg.TextWithEntities{Text: draft.Question},
+			PublicVoters:   !draft.Anonymous,
+			MultipleChoice: draft.Multiple,
+			Quiz:           draft.Quiz,
+			Answers:        answers,
+		}
+		media := &tg.InputMediaPoll{Poll: poll}
+		if draft.Quiz {
+			media.SetCorrectAnswers(draft.CorrectAnswers)
+			if draft.Solution != "" {
+				media.SetSolution(draft.Solution)
+			}
+		}
+		req := &tg.MessagesSendMediaRequest{
+			Peer:     input,
+			Media:    media,
+			RandomID: randomID(),
+		}
+		if reply := inputReply(replyTo, topicID); reply != nil {
+			req.ReplyTo = reply
+		}
+		res, err := c.api.MessagesSendMedia(ctx, req)
+		if err != nil {
+			c.log.Zap.Warn("create poll", zapString("peer", string(peer.Key)), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		c.consumeUpdates(res)
+	}()
+}
+
+func (c *Client) CreateTodo(peer *model.Peer, draft model.TodoDraft, replyTo, topicID int) {
+	if peer == nil || len(draft.Items) == 0 || !c.ready.Load() {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		input, err := inputPeer(peer)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		items := make([]tg.TodoItem, 0, len(draft.Items))
+		for i, text := range draft.Items {
+			items = append(items, tg.TodoItem{
+				ID:    i + 1,
+				Title: tg.TextWithEntities{Text: text},
+			})
+		}
+		list := tg.TodoList{
+			Title: tg.TextWithEntities{Text: draft.Title},
+			List:  items,
+		}
+		if draft.OthersCanAppend {
+			list.SetOthersCanAppend(true)
+		}
+		if draft.OthersCanComplete {
+			list.SetOthersCanComplete(true)
+		}
+		req := &tg.MessagesSendMediaRequest{
+			Peer:     input,
+			Media:    &tg.InputMediaTodo{Todo: list},
+			RandomID: randomID(),
+		}
+		if reply := inputReply(replyTo, topicID); reply != nil {
+			req.ReplyTo = reply
+		}
+		res, err := c.api.MessagesSendMedia(ctx, req)
+		if err != nil {
+			c.log.Zap.Warn("create todo list", zapString("peer", string(peer.Key)), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		c.consumeUpdates(res)
+	}()
+}
+
+func (c *Client) ToggleTodo(peer *model.Peer, msgID int, ids []int, done bool) {
+	if peer == nil || msgID <= 0 || len(ids) == 0 || !c.ready.Load() {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		input, err := inputPeer(peer)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		req := &tg.MessagesToggleTodoCompletedRequest{
+			Peer:  input,
+			MsgID: msgID,
+		}
+		if done {
+			req.Completed = ids
+		} else {
+			req.Incompleted = ids
+		}
+		res, err := c.api.MessagesToggleTodoCompleted(ctx, req)
+		if err != nil {
+			c.log.Zap.Warn("toggle todo item", zapString("peer", string(peer.Key)), zapErr(err))
 			c.handler.OnError(err)
 			return
 		}
