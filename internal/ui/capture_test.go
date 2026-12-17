@@ -205,6 +205,28 @@ func TestCaptureScreens(t *testing.T) {
 			downloadsTester := ui.NewTester(downloadsWindowView, 760, 620)
 			save("downloads.png", downloadsTester)
 		}
+		var filesWindowView func()
+		filesSvc := &fakeService{ready: true, download: []byte("hello")}
+		filesPaths := testPaths()
+		filesPaths.DataDir = t.TempDir()
+		filesApp := New(&cfg, filesPaths, filesSvc, Hooks{
+			OpenWindow: func(o WindowSpec, v func()) WindowHandle {
+				filesWindowView = v
+				return &fakeWindowHandle{}
+			},
+		})
+		filesApp.reg.UpsertPeer(alice)
+		filesApp.downloadMedia(downloadTestMessage(alice.Key))
+		waitDownload(t, filesApp, DownloadDone)
+		filesApp.openFileArchive()
+		deadlineFiles := time.Now().Add(2 * time.Second)
+		for len(filesApp.fileArchive.Peek()) == 0 && time.Now().Before(deadlineFiles) {
+			time.Sleep(5 * time.Millisecond)
+		}
+		if filesWindowView != nil {
+			filesTester := ui.NewTester(filesWindowView, 820, 640)
+			save("files.png", filesTester)
+		}
 	}
 	mainApp.settingsPage.Set("advanced")
 	mainTester.Frame()

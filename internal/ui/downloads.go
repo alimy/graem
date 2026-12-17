@@ -30,17 +30,19 @@ const (
 )
 
 type DownloadTask struct {
-	ID       string
-	Name     string
-	Peer     model.PeerKey
-	Location model.MediaLocation
-	Path     string
-	Total    int64
-	Done     int64
-	State    DownloadState
-	Err      string
-	Sig      *ui.Signal[int]
-	cancel   context.CancelFunc
+	ID        string
+	Name      string
+	Peer      model.PeerKey
+	MessageID int
+	MIME      string
+	Location  model.MediaLocation
+	Path      string
+	Total     int64
+	Done      int64
+	State     DownloadState
+	Err       string
+	Sig       *ui.Signal[int]
+	cancel    context.CancelFunc
 }
 
 func (t *DownloadTask) Touch() {
@@ -289,12 +291,14 @@ func (a *App) downloadMedia(m *model.Message) {
 	}
 	a.downloadSeq++
 	task := &DownloadTask{
-		ID:       strconv.Itoa(a.downloadSeq),
-		Name:     name,
-		Peer:     m.Peer,
-		Location: m.Media.Location,
-		Path:     uniqueDownloadPath(dir, name),
-		Sig:      ui.NewSignal(0),
+		ID:        strconv.Itoa(a.downloadSeq),
+		Name:      name,
+		Peer:      m.Peer,
+		MessageID: m.ID,
+		MIME:      m.Media.MimeType,
+		Location:  m.Media.Location,
+		Path:      uniqueDownloadPath(dir, name),
+		Sig:       ui.NewSignal(0),
 	}
 	tasks := append([]*DownloadTask(nil), a.downloads.Peek()...)
 	a.downloads.Set(append(tasks, task))
@@ -368,6 +372,7 @@ func (a *App) runDownload(ctx context.Context, task *DownloadTask) {
 		})
 		return
 	}
+	a.saveFileArchiveEntry(task)
 	a.postDownload(func() {
 		task.cancel = nil
 		task.State = DownloadDone

@@ -311,6 +311,11 @@ Chat export runs in `internal/ui/export.go`: `Client.ExportHistory` pages
 with `messages.html` or `messages.json`, `contacts.csv` and optional media
 entries, downloading media with the same progress-aware client path.
 
+Saved downloads get a `<file>.graem.json` sidecar with peer, message, MIME and
+size metadata. The Files window in `internal/ui/files.go` scans
+`<data>/downloads`, verifies each sidecar, groups entries by chat, and offers
+open, reveal and delete; files without a sidecar appear under "Other files".
+
 The downloads window tracks explicit saves as `DownloadTask` values in
 `internal/ui/downloads.go`. `tg.DownloadWithProgress` reports gotd's byte
 progress, throttled to UI updates; tasks can be canceled, retried, opened with

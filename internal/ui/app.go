@@ -260,6 +260,9 @@ type App struct {
 	exportStatus       *ui.Signal[string]
 	exportErr          *ui.Signal[string]
 	downloadsWin       WindowHandle
+	filesOpen          *ui.Signal[bool]
+	fileArchive        *ui.Signal[[]*FileArchiveEntry]
+	filesWin           WindowHandle
 	downloadSeq        int
 	viewerOpen         *ui.Signal[bool]
 	viewerMsg          *ui.Signal[*model.Message]
@@ -558,6 +561,8 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		proxyFormErr:       ui.NewSignal(""),
 		downloadsOpen:      ui.NewSignal(false),
 		downloads:          ui.NewSignalFunc[[]*DownloadTask](nil, nil),
+		filesOpen:          ui.NewSignal(false),
+		fileArchive:        ui.NewSignalFunc[[]*FileArchiveEntry](nil, nil),
 		exportOpen:         ui.NewSignal(false),
 		exportFormat:       ui.NewSignal("html"),
 		exportRange:        ui.NewSignal("all"),
@@ -771,6 +776,7 @@ func (a *App) View() {
 	a.viewer()
 	a.videoViewer()
 	a.downloadsDialog()
+	a.filesDialog()
 	a.audioViewer()
 	a.searchDialog()
 	a.searchFromDialog()
@@ -859,6 +865,7 @@ func (a *App) buildMainMenu(m *ui.Menu) {
 	if a.ready.Get() {
 		m.Item(i18n.T("menu.settings")).OnClick(a.openSettings)
 		m.Item(i18n.T("menu.downloads")).OnClick(a.openDownloads)
+		m.Item(i18n.T("menu.files")).OnClick(a.openFileArchive)
 	}
 	if a.ready.Get() || len(a.accounts.Peek()) > 0 {
 		m.Submenu(i18n.T("accounts.title"), a.accountsMenu)
@@ -2025,6 +2032,8 @@ func (a *App) OnLoggedOut() {
 	a.closeVideo()
 	a.closeDownloads()
 	a.cancelDownloads()
+	a.closeFileArchive()
+	a.fileArchive.Set(nil)
 	a.closeAudio()
 	a.searchOpen.Set(false)
 	a.searchScope.Set("global")
