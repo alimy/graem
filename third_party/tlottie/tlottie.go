@@ -17,6 +17,8 @@ var manifest []byte
 
 var lib = ffi.New("tlottie", manifest)
 
+var apiMu sync.Mutex
+
 var fns struct {
 	New            func(json unsafe.Pointer, size uintptr) unsafe.Pointer                                                                                                                  `ffi:"tlottie_new"`
 	NewWithOptions func(json unsafe.Pointer, size uintptr, fitz uint32, layers unsafe.Pointer, layersLen uintptr, colors unsafe.Pointer, colorsLen uintptr, channel uint32) unsafe.Pointer `ffi:"tlottie_new_with_options"`
@@ -86,6 +88,8 @@ func NewWithOptions(data []byte, opts Options) (*Renderer, error) {
 }
 
 func newRenderer(data []byte, opts Options) (*Renderer, error) {
+	apiMu.Lock()
+	defer apiMu.Unlock()
 	if len(data) == 0 {
 		return nil, errors.New("tlottie: empty animation")
 	}
@@ -194,8 +198,10 @@ func (r *Renderer) Render(frame float32, width, height int) (*image.RGBA, error)
 	if r.buf == nil || r.buf.Rect.Dx() != width || r.buf.Rect.Dy() != height {
 		r.buf = image.NewRGBA(image.Rect(0, 0, width, height))
 	}
+	apiMu.Lock()
 	status := fns.Render(r.ptr, frame, uint32(width), uint32(height),
 		unsafe.Pointer(&r.buf.Pix[0]), uintptr(width*height), 1)
+	apiMu.Unlock()
 	if status != 0 {
 		return nil, fmt.Errorf("tlottie: render failed (%d)", status)
 	}
@@ -212,7 +218,9 @@ func (r *Renderer) Close() error {
 		return nil
 	}
 	r.closed = true
+	apiMu.Lock()
 	fns.Drop(r.ptr)
+	apiMu.Unlock()
 	r.ptr = nil
 	r.buf = nil
 	return nil

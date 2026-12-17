@@ -15,7 +15,7 @@ import (
 	"github.com/alimy/graem/internal/tgs"
 )
 
-const stickerCacheSize = 8
+const stickerCacheSize = 24
 
 type stickerRuntime struct {
 	video   *ui.VideoPlayer
@@ -49,8 +49,7 @@ func (a *App) stickerView(m *model.Message) {
 		s.Width(180), s.Height(180),
 		s.Align(s.Center), s.Justify(s.Center),
 	).Children(func() {
-		ui.Dynamic(func() {
-			a.stickerRev.Get()
+		ui.DynamicOn(func() int { return a.stickerSignal(key).Get() }, func(_ int) {
 			if runtime := a.stickerRuntimes[key]; runtime != nil {
 				if runtime.video != nil {
 					ui.Video(runtime.video).
@@ -76,7 +75,6 @@ func (a *App) loadSticker(m *model.Message) {
 		return
 	}
 	a.stickerLoading[key] = true
-	a.stickerRev.Update(func(v int) int { return v + 1 })
 	loc := m.Media.Location
 	mime := strings.ToLower(m.Media.MimeType)
 	go func() {
@@ -133,7 +131,7 @@ func (a *App) loadSticker(m *model.Message) {
 					_ = decoder.Close()
 				}
 				a.stickerFailed[key] = true
-				a.stickerRev.Update(func(v int) int { return v + 1 })
+				a.setStickerState(key, 2)
 				return
 			}
 			player.SetLoop(true)
@@ -141,7 +139,7 @@ func (a *App) loadSticker(m *model.Message) {
 			a.stickerRuntimes[key] = &stickerRuntime{video: player, decoder: decoder}
 			a.stickerOrder = append(a.stickerOrder, key)
 			a.evictStickers()
-			a.stickerRev.Update(func(v int) int { return v + 1 })
+			a.setStickerState(key, 1)
 		})
 	}()
 }
@@ -149,27 +147,32 @@ func (a *App) loadSticker(m *model.Message) {
 func (a *App) resetSticker(peer model.PeerKey, id int) {
 	key := fmt.Sprintf("%s:%d", peer, id)
 	delete(a.stickerFailed, key)
-	delete(a.stickerLoading, key)
-	a.stickerRev.Update(func(v int) int { return v + 1 })
+	a.setStickerState(key, 0)
 }
 
 func (a *App) resetStickerFailures(peer model.PeerKey) {
 	prefix := string(peer) + ":"
-	changed := false
 	for key := range a.stickerFailed {
 		if strings.HasPrefix(key, prefix) {
 			delete(a.stickerFailed, key)
-			changed = true
+			a.setStickerState(key, 0)
 		}
 	}
-	for key := range a.stickerLoading {
-		if strings.HasPrefix(key, prefix) {
-			delete(a.stickerLoading, key)
-			changed = true
-		}
+}
+
+func (a *App) stickerSignal(key string) *ui.Signal[int] {
+	sig := a.stickerSignals[key]
+	if sig == nil {
+		sig = ui.NewSignal(0)
+		a.stickerSignals[key] = sig
 	}
-	if changed {
-		a.stickerRev.Update(func(v int) int { return v + 1 })
+	return sig
+}
+
+func (a *App) setStickerState(key string, state int) {
+	sig := a.stickerSignal(key)
+	if sig.Peek() != state {
+		sig.Set(state)
 	}
 }
 
@@ -189,7 +192,7 @@ func animatedSticker(media model.Media) bool {
 func (a *App) failSticker(key string) {
 	delete(a.stickerLoading, key)
 	a.stickerFailed[key] = true
-	a.stickerRev.Update(func(v int) int { return v + 1 })
+	a.setStickerState(key, 2)
 }
 
 func (a *App) evictStickers() {
@@ -201,6 +204,7 @@ func (a *App) evictStickers() {
 		}
 		delete(a.stickerRuntimes, key)
 		delete(a.stickerFailed, key)
+		a.setStickerState(key, 0)
 	}
 }
 
@@ -212,4 +216,5 @@ func (a *App) closeStickers() {
 	a.stickerOrder = nil
 	a.stickerLoading = map[string]bool{}
 	a.stickerFailed = map[string]bool{}
+	a.stickerSignals = map[string]*ui.Signal[int]{}
 }

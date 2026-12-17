@@ -255,7 +255,7 @@ type App struct {
 	gifOrder           []string
 	gifLoading         map[string]bool
 	gifFailed          map[string]bool
-	stickerRev         *ui.Signal[int]
+	stickerSignals     map[string]*ui.Signal[int]
 	stickerRuntimes    map[string]*stickerRuntime
 	stickerOrder       []string
 	stickerLoading     map[string]bool
@@ -579,7 +579,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		gifPlayers:         map[string]*ui.VideoPlayer{},
 		gifLoading:         map[string]bool{},
 		gifFailed:          map[string]bool{},
-		stickerRev:         ui.NewSignal(0),
+		stickerSignals:     map[string]*ui.Signal[int]{},
 		stickerRuntimes:    map[string]*stickerRuntime{},
 		stickerLoading:     map[string]bool{},
 		stickerFailed:      map[string]bool{},

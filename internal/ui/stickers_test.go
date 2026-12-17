@@ -102,7 +102,7 @@ func TestOnEditResetsStickerFailure(t *testing.T) {
 	fresh.Media = m.Media
 	fresh.Media.Location.FileReference = []byte{9, 9}
 	a.OnEditMessage(&fresh)
-	if a.stickerFailed[key] || a.stickerLoading[key] {
-		t.Fatalf("sticker state after refresh = failed %v loading %v", a.stickerFailed[key], a.stickerLoading[key])
+	if a.stickerFailed[key] {
+		t.Fatal("sticker failure was not cleared after refresh")
 	}
 }
