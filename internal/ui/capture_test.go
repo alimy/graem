@@ -816,3 +816,47 @@ func TestCaptureScheduledList(t *testing.T) {
 	tt.Frame()
 	saveImage(t, dir, "scheduled-list.png", tt)
 }
+
+func TestCaptureCloudBubbles(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	cfg.Theme = "dark"
+	cfg.CloudThemeMode = "light"
+	cfg.CloudMessageColors = []int{0xe6f5d5, 0xf0f6d1}
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true, Sig: ui.NewSignal(0)}
+	roo := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Roo", Sig: ui.NewSignal(0)}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(roo)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(roo)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(roo.Key))
+	m1 := model.NewMessage()
+	m1.ID = 1
+	m1.Peer = roo.Key
+	m1.From = self.Key
+	m1.Out = true
+	m1.State = model.StateRead
+	m1.Date = time.Now().Add(-2 * time.Minute)
+	m1.Text = "Outgoing bubble on a pale cloud theme"
+	m2 := model.NewMessage()
+	m2.ID = 2
+	m2.Peer = roo.Key
+	m2.From = self.Key
+	m2.Out = true
+	m2.State = model.StateRead
+	m2.Date = time.Now().Add(-time.Minute)
+	m2.Media = model.Media{Kind: model.MediaSticker}
+	a.OnHistory(roo.Key, 0, []*model.Message{m1, m2}, true, false)
+	tt := ui.NewTester(a.View, 800, 600)
+	tt.Frame()
+	saveImage(t, dir, "cloud-dark.png", tt)
+}

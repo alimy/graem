@@ -17,7 +17,7 @@ func (a *App) albumBubble(row model.ChatRow) {
 	}
 	m := row.Msg
 	out := m.Out
-	bg, ink, link, date := bubbleColors(out)
+	bg, ink, link, date, tick := a.bubbleColors(out)
 	justify := s.Start
 	if out {
 		justify = s.End
@@ -69,7 +69,7 @@ func (a *App) albumBubble(row model.ChatRow) {
 			if caption := albumCaption(row.Album); caption != nil {
 				a.messageText(caption, ink, link)
 			}
-			a.messageFooter(row.Album[len(row.Album)-1], date)
+			a.messageFooter(row.Album[len(row.Album)-1], date, tick)
 			if row.Selecting {
 				ui.Box().Style(
 					s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),

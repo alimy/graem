@@ -3540,3 +3540,28 @@ func TestComposerControlsCentered(t *testing.T) {
 		}
 	}
 }
+
+func TestCloudBubbleContrast(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	cfg.CloudMessageColors = []int{0xe6f5d5, 0xf0f6d1}
+	cfg.CloudThemeMode = "light"
+	cfg.Theme = "light"
+	a := newTestApp(&cfg, &fakeService{ready: true}, Hooks{})
+	if _, ink, _, _, _ := a.bubbleColors(true); ink.R != 0 || ink.G != 0 || ink.B != 0 {
+		t.Fatalf("pale cloud bubble ink = %v, want black", ink)
+	}
+	cfg.CloudMessageColors = []int{0x1f2a44, 0x2b5278}
+	cfg.CloudThemeMode = "dark"
+	cfg.Theme = "dark"
+	if _, ink, _, _, _ := a.bubbleColors(true); ink.R != 255 || ink.G != 255 || ink.B != 255 {
+		t.Fatalf("dark cloud bubble ink = %v, want white", ink)
+	}
+	cfg.CloudMessageColors = []int{0xe6f5d5, 0xf0f6d1}
+	cfg.CloudThemeMode = "light"
+	cfg.Theme = "dark"
+	if a.cloudBubblesActive() {
+		t.Fatal("light cloud bubbles still active in the dark theme")
+	}
+}

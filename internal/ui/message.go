@@ -1,6 +1,7 @@
 package appui
 
 import (
+	"math"
 	"sort"
 	"strings"
 
@@ -29,7 +30,11 @@ func (a *App) messageBubble(row model.ChatRow) {
 	}
 
 	out := m.Out
-	bg, ink, link, date := bubbleColors(out)
+	bg, ink, link, date, tick := a.bubbleColors(out)
+	if m.Media.Kind == model.MediaSticker {
+		date = s.Palette.Text.Alpha(0.7)
+		tick = date
+	}
 	outer := s.Of(
 		s.Width(s.Fill),
 		s.PaddingTop(func() float32 { return bubbleTop(row.Group) * a.messageDensityScale() }),
@@ -68,17 +73,19 @@ func (a *App) messageBubble(row model.ChatRow) {
 			s.PaddingY(func() float32 { return theme.BubblePadY * a.messageDensityScale() }),
 			s.PaddingX(theme.BubblePadX),
 			s.Radius(bubbleCorners(row.Group, out)),
-			a.bubbleFill(out, bg),
 		)
 		if m.Media.Kind == model.MediaSticker {
 			bubble.Style(s.Background(s.Transparent), s.Padding(0), s.MinWidth(0))
 		} else {
-			bubble.Style(s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: theme.BubbleShadow}))
+			bubble.Style(
+				a.bubbleFill(out, bg),
+				s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: theme.BubbleShadow}),
+			)
 		}
 		bubble.Children(func() {
 			ui.Dynamic(func() {
 				m.Rev.Get()
-				a.messageBody(m, row, ink, link, date)
+				a.messageBody(m, row, ink, link, date, tick)
 			})
 			if row.Selecting {
 				ui.Box().Style(
@@ -138,7 +145,7 @@ func (a *App) messageBubble(row model.ChatRow) {
 	})
 }
 
-func (a *App) messageBody(m *model.Message, row model.ChatRow, ink, link, date s.Color) {
+func (a *App) messageBody(m *model.Message, row model.ChatRow, ink, link, date, tick s.Color) {
 	if row.ShowSender && !m.Out {
 		from := a.reg.Peer(m.From)
 		name := ""
@@ -170,7 +177,7 @@ func (a *App) messageBody(m *model.Message, row model.ChatRow, ink, link, date s
 	if m.Media.Kind == model.MediaWebPage {
 		a.webPageCard(m, ink, link, date)
 	}
-	a.messageFooter(m, date)
+	a.messageFooter(m, date, tick)
 }
 
 func (a *App) replyHeader(m *model.Message, ink, link, date s.Color) {
@@ -243,7 +250,7 @@ func (a *App) peerName(key model.PeerKey) string {
 	return ""
 }
 
-func (a *App) messageFooter(m *model.Message, date s.Color) {
+func (a *App) messageFooter(m *model.Message, date, tick s.Color) {
 	ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Align(s.Center), s.Gap(3), s.PaddingTop(2)).Children(func() {
 		if m.Pinned {
 			ui.Icon(iconPin).Style(s.Width(12), s.Height(12), s.TextColor(date))
@@ -259,7 +266,7 @@ func (a *App) messageFooter(m *model.Message, date s.Color) {
 			case model.StateFailed:
 				ui.Text("!").Style(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(s.Palette.Danger))
 			case model.StateRead:
-				ui.Icon(iconChecks).Style(s.Width(15), s.Height(13), s.TextColor(theme.Tick))
+				ui.Icon(iconChecks).Style(s.Width(15), s.Height(13), s.TextColor(tick))
 			default:
 				ui.Icon(iconCheck).Style(s.Width(13), s.Height(13), s.TextColor(date))
 			}
@@ -454,11 +461,56 @@ func (a *App) webPageCard(m *model.Message, ink, link, date s.Color) {
 	})
 }
 
-func bubbleColors(out bool) (bg, ink, link, date s.Color) {
+func (a *App) bubbleColors(out bool) (bg, ink, link, date, tick s.Color) {
 	if out {
-		return theme.OutBubble, theme.OutText, theme.OutLink, theme.OutDate
+		if a.cloudBubblesActive() {
+			if cloudBubbleLight(a.cfg.CloudMessageColors) {
+				return theme.OutBubble, theme.CloudLightText, theme.CloudLightLink, theme.CloudLightDate, theme.CloudLightTick
+			}
+			return theme.OutBubble, theme.CloudDarkText, theme.CloudDarkLink, theme.CloudDarkDate, theme.CloudDarkTick
+		}
+		return theme.OutBubble, theme.OutText, theme.OutLink, theme.OutDate, theme.Tick
 	}
-	return theme.InBubble, theme.InText, theme.InLink, theme.InDate
+	return theme.InBubble, theme.InText, theme.InLink, theme.InDate, theme.Tick
+}
+
+func (a *App) cloudBubblesActive() bool {
+	if len(a.cfg.CloudMessageColors) < 2 {
+		return false
+	}
+	if a.cfg.CloudThemeMode == "" {
+		return true
+	}
+	return (a.cfg.CloudThemeMode == "dark") == a.effectiveDark()
+}
+
+func (a *App) effectiveDark() bool {
+	if a.ctx != nil {
+		return a.ctx.Theme().Dark
+	}
+	return a.cfg.Theme == "dark"
+}
+
+func cloudBubbleLight(colors []int) bool {
+	minBlack, minWhite := math.MaxFloat64, math.MaxFloat64
+	for i := 0; i < len(colors) && i < 2; i++ {
+		value := colors[i]
+		l := relativeLuminance(uint8(value>>16), uint8(value>>8), uint8(value))
+		minWhite = min(minWhite, 1.05/(l+0.05))
+		minBlack = min(minBlack, (l+0.05)/0.05)
+	}
+	return minBlack >= minWhite
+}
+
+func relativeLuminance(r, g, b uint8) float64 {
+	channel := func(v uint8) float64 {
+		c := float64(v) / 255
+		if c <= 0.04045 {
+			return c / 12.92
+		}
+		return math.Pow((c+0.055)/1.055, 2.4)
+	}
+	return 0.2126*channel(r) + 0.7152*channel(g) + 0.0722*channel(b)
 }
 
 func bubbleTop(group model.GroupPosition) float32 {

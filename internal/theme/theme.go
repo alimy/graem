@@ -54,6 +54,15 @@ var (
 
 	BubbleShadow = s.LightDark(s.RGBA(0, 0, 0, 0.1), s.RGBA(0, 0, 0, 0.28))
 
+	CloudLightText = s.RGB(0, 0, 0)
+	CloudLightLink = s.RGB(31, 111, 58)
+	CloudLightDate = s.RGBA(0, 0, 0, 0.5)
+	CloudLightTick = s.RGB(40, 126, 62)
+	CloudDarkText  = s.RGB(255, 255, 255)
+	CloudDarkLink  = s.RGB(255, 255, 255)
+	CloudDarkDate  = s.RGBA(255, 255, 255, 0.72)
+	CloudDarkTick  = s.RGBA(255, 255, 255, 0.9)
+
 	ChatTop    = LD("#dbe4d1", "#0e1621")
 	ChatBottom = LD("#a9c3b4", "#17212b")
 
