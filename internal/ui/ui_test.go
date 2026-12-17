@@ -203,6 +203,8 @@ func (f *fakeService) LoadHistory(p *model.Peer, topicID, _, _ int) {
 	}
 }
 
+func (f *fakeService) RefreshMessages(*model.Peer, []int) {}
+
 func (f *fakeService) LoadHistoryAt(p *model.Peer, topicID, targetID int) {
 	if p != nil {
 		f.historyAt = append(f.historyAt, searchTarget{peer: p.Key, topic: topicID, id: targetID})

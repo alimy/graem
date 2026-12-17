@@ -65,6 +65,13 @@ func (c *Client) LoadStickerSet(set model.StickerSet) ([]model.Sticker, error) {
 			AccessHash:    doc.AccessHash,
 			FileReference: append([]byte(nil), doc.FileReference...),
 			MimeType:      doc.MimeType,
+			Location: model.MediaLocation{
+				Kind:          model.LocationDocument,
+				PhotoID:       doc.ID,
+				AccessHash:    doc.AccessHash,
+				FileReference: append([]byte(nil), doc.FileReference...),
+				DCID:          doc.DCID,
+			},
 		}
 		if w, h, thumb := documentThumb(doc.Thumbs); thumb != "" {
 			sticker.Thumb = model.MediaLocation{

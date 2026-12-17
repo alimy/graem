@@ -408,6 +408,7 @@ type Sticker struct {
 	Width         int
 	Height        int
 	Thumb         MediaLocation
+	Location      MediaLocation
 }
 
 type InlineResult struct {

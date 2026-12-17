@@ -3,6 +3,7 @@ package media
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"image"
 	"image/color"
 	"image/png"
@@ -124,5 +125,39 @@ func TestStoreLazyAndRequest(t *testing.T) {
 	}
 	if sig.Peek() == nil {
 		t.Fatal("requested bitmap is nil")
+	}
+}
+
+func TestStoreDecodesWebP(t *testing.T) {
+	data, err := base64.StdEncoding.DecodeString("UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{}, 1)
+	store := New(t.TempDir(), &fakeFetcher{data: data}, func(fn func()) {
+		fn()
+		select {
+		case done <- struct{}{}:
+		default:
+		}
+	})
+	loc := model.MediaLocation{Kind: model.LocationDocument, PhotoID: 5, AccessHash: 6, ThumbSize: "m"}
+	sig := store.Get(loc, 32)
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out decoding webp")
+	}
+	if sig.Peek() == nil {
+		t.Fatal("webp bitmap is nil")
+	}
+}
+
+func TestCacheKeyIncludesFileReference(t *testing.T) {
+	a := model.MediaLocation{Kind: model.LocationDocument, PhotoID: 1, AccessHash: 2, FileReference: []byte{1, 2}}
+	b := a
+	b.FileReference = []byte{1, 3}
+	if cacheKey(a, 320) == cacheKey(b, 320) {
+		t.Fatal("file reference not part of the cache key")
 	}
 }

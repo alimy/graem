@@ -51,6 +51,7 @@ type Service interface {
 	SetFolderColor(folderID, color int)
 	LoadHistory(peer *model.Peer, topicID, offsetID, limit int)
 	LoadHistoryAt(peer *model.Peer, topicID, targetID int)
+	RefreshMessages(peer *model.Peer, ids []int)
 	LoadThemes()
 	LoadTopics(peer *model.Peer)
 	CreateTopic(peer *model.Peer, title string)
@@ -2433,6 +2434,7 @@ func (a *App) OnHistory(peer model.PeerKey, topicID int, messages []*model.Messa
 	h.LoadedAll = done
 	if !older {
 		h.Primed = true
+		a.resetStickerFailures(peer)
 	}
 	if len(h.Messages) > 0 {
 		h.TopID = h.Messages[len(h.Messages)-1].ID
@@ -2648,6 +2650,7 @@ func (a *App) OnEditMessage(m *model.Message) {
 	existing.EditDate = m.EditDate
 	existing.Pinned = m.Pinned
 	existing.Touch()
+	a.resetSticker(m.Peer, m.ID)
 	if d := a.reg.Dialog(m.Peer); d != nil && d.TopMessageID == m.ID {
 		d.LastText = model.DialogPreviewText(existing)
 		d.LastDate = existing.Date

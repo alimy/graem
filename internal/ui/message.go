@@ -2,6 +2,7 @@ package appui
 
 import (
 	"sort"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -349,11 +350,15 @@ func (a *App) staticStickerView(media model.Media) {
 				ui.Text(i18n.T("chat.sticker")).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 				return
 			}
-			if media.Thumb.Kind == model.LocationNone {
+			location := media.Thumb
+			if location.Kind == model.LocationNone && strings.HasPrefix(strings.ToLower(media.MimeType), "image/") {
+				location = media.Location
+			}
+			if location.Kind == model.LocationNone {
 				ui.Text(i18n.T("chat.sticker")).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 				return
 			}
-			sig := a.media.Get(media.Thumb, 320)
+			sig := a.media.Get(location, 320)
 			if bitmap := sig.Get(); bitmap != nil {
 				ui.Image(bitmap).Fit(ui.Contain).Style(s.Width(180), s.Height(180))
 			} else {

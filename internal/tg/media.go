@@ -60,10 +60,13 @@ func (c *Client) DownloadWithProgress(ctx context.Context, loc model.MediaLocati
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	var buf bytes.Buffer
-	builder := downloader.NewDownloader().
-		Download(c.api, location).
-		WithThreads(2).
-		WithVerify(true)
+	var builder *downloader.Builder
+	if c.telegram != nil {
+		builder = c.telegram.Download(location)
+	} else {
+		builder = downloader.NewDownloader().Download(c.api, location)
+	}
+	builder = builder.WithThreads(2)
 	if progress != nil {
 		builder = builder.WithProgress(progress)
 	}

@@ -2,10 +2,13 @@ package appui
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	myvideo "github.com/egoist/mygo/ui/video"
 
 	"github.com/alimy/graem/internal/i18n"
 	"github.com/alimy/graem/internal/model"
@@ -37,7 +40,7 @@ func (a *App) stickerView(m *model.Message) {
 	if m == nil {
 		return
 	}
-	if !tgs.IsTGS(m.Media.MimeType) || m.Media.Location.Kind == model.LocationNone {
+	if !animatedSticker(m.Media) || m.Media.Location.Kind == model.LocationNone {
 		a.staticStickerView(m.Media)
 		return
 	}
@@ -75,54 +78,112 @@ func (a *App) loadSticker(m *model.Message) {
 	a.stickerLoading[key] = true
 	a.stickerRev.Update(func(v int) int { return v + 1 })
 	loc := m.Media.Location
+	mime := strings.ToLower(m.Media.MimeType)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		data, err := a.downloadBytes(ctx, loc)
 		cancel()
 		if err != nil || len(data) == 0 {
+			if err != nil && stickerLocationError(err) {
+				if peer := a.reg.Peer(m.Peer); peer != nil {
+					a.service.RefreshMessages(peer, []int{m.ID})
+				}
+			}
 			if a.ctx != nil {
 				a.ctx.Post(func() { a.failSticker(key) })
 			}
 			return
 		}
-		jsonData, err := tgs.Decode(data)
-		if err != nil {
-			if a.ctx != nil {
-				a.ctx.Post(func() { a.failSticker(key) })
+		var (
+			decoder *tgs.Decoder
+			player  *ui.VideoPlayer
+		)
+		if tgs.IsTGS(mime) {
+			jsonData, decodeErr := tgs.Decode(data)
+			if decodeErr != nil {
+				err = decodeErr
+			} else {
+				decodeCtx, decodeCancel := context.WithTimeout(context.Background(), 30*time.Second)
+				decoder, err = tgs.NewDecoder(decodeCtx, jsonData, tgs.DefaultSize)
+				decodeCancel()
+				if err == nil {
+					player, err = ui.NewVideoPlayer(decoder)
+					if err != nil {
+						_ = decoder.Close()
+						decoder = nil
+					}
+				}
 			}
-			return
+		} else {
+			player, err = myvideo.OpenData(data)
 		}
-		decodeCtx, decodeCancel := context.WithTimeout(context.Background(), 30*time.Second)
-		decoder, err := tgs.NewDecoder(decodeCtx, jsonData, tgs.DefaultSize)
-		decodeCancel()
 		if a.ctx == nil {
 			if decoder != nil {
 				_ = decoder.Close()
+			}
+			if player != nil {
+				player.Close()
 			}
 			return
 		}
 		a.ctx.Post(func() {
 			delete(a.stickerLoading, key)
-			if err != nil || decoder == nil {
+			if err != nil || player == nil {
+				if decoder != nil {
+					_ = decoder.Close()
+				}
 				a.stickerFailed[key] = true
 				a.stickerRev.Update(func(v int) int { return v + 1 })
 				return
 			}
-			video, playerErr := ui.NewVideoPlayer(decoder)
-			if playerErr != nil {
-				_ = decoder.Close()
-				a.stickerFailed[key] = true
-				a.stickerRev.Update(func(v int) int { return v + 1 })
-				return
-			}
-			video.SetLoop(true)
-			video.Play()
-			a.stickerRuntimes[key] = &stickerRuntime{video: video, decoder: decoder}
+			player.SetLoop(true)
+			player.Play()
+			a.stickerRuntimes[key] = &stickerRuntime{video: player, decoder: decoder}
 			a.stickerOrder = append(a.stickerOrder, key)
 			a.evictStickers()
 			a.stickerRev.Update(func(v int) int { return v + 1 })
 		})
 	}()
+}
+
+func (a *App) resetSticker(peer model.PeerKey, id int) {
+	key := fmt.Sprintf("%s:%d", peer, id)
+	delete(a.stickerFailed, key)
+	delete(a.stickerLoading, key)
+	a.stickerRev.Update(func(v int) int { return v + 1 })
+}
+
+func (a *App) resetStickerFailures(peer model.PeerKey) {
+	prefix := string(peer) + ":"
+	changed := false
+	for key := range a.stickerFailed {
+		if strings.HasPrefix(key, prefix) {
+			delete(a.stickerFailed, key)
+			changed = true
+		}
+	}
+	for key := range a.stickerLoading {
+		if strings.HasPrefix(key, prefix) {
+			delete(a.stickerLoading, key)
+			changed = true
+		}
+	}
+	if changed {
+		a.stickerRev.Update(func(v int) int { return v + 1 })
+	}
+}
+
+func stickerLocationError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToUpper(err.Error())
+	return strings.Contains(msg, "LOCATION_INVALID") || strings.Contains(msg, "FILE_REFERENCE")
+}
+
+func animatedSticker(media model.Media) bool {
+	mime := strings.ToLower(media.MimeType)
+	return tgs.IsTGS(mime) || strings.HasPrefix(mime, "video/webm")
 }
 
 func (a *App) failSticker(key string) {

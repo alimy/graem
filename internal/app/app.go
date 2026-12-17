@@ -655,6 +655,12 @@ func (a *App) ResolveUsername(username string, messageID int) {
 	}
 }
 
+func (a *App) RefreshMessages(peer *model.Peer, ids []int) {
+	if c := a.tgClient(); c != nil {
+		c.RefreshMessages(peer, ids)
+	}
+}
+
 func (a *App) LoadMembers(peer *model.Peer) {
 	if c := a.tgClient(); c != nil {
 		c.LoadMembers(peer)

@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	_ "golang.org/x/image/webp"
+
 	"github.com/egoist/mygo/ui"
 
 	"github.com/alimy/graem/internal/model"
@@ -205,8 +207,9 @@ func (s *Store) cleanup() {
 }
 
 func cacheKey(loc model.MediaLocation, maxSide int) string {
-	h := sha1.Sum([]byte(fmt.Sprintf("%d|%s|%d|%d|%s|%d|%d",
-		loc.Kind, loc.Peer, loc.PhotoID, loc.AccessHash, loc.ThumbSize, maxSide, len(loc.FileReference))))
+	ref := sha1.Sum(loc.FileReference)
+	h := sha1.Sum([]byte(fmt.Sprintf("%d|%s|%d|%d|%s|%d|%d|%x",
+		loc.Kind, loc.Peer, loc.PhotoID, loc.AccessHash, loc.ThumbSize, maxSide, len(loc.FileReference), ref)))
 	return hex.EncodeToString(h[:])
 }
 

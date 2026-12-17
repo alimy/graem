@@ -1,6 +1,8 @@
 package appui
 
 import (
+	"strings"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -203,7 +205,11 @@ func (a *App) stickerCell(sticker model.Sticker) {
 		if emoji == "" {
 			emoji = "🙂"
 		}
-		if sticker.Thumb.Kind == model.LocationNone {
+		location := sticker.Thumb
+		if location.Kind == model.LocationNone && strings.HasPrefix(strings.ToLower(sticker.MimeType), "image/") {
+			location = sticker.Location
+		}
+		if location.Kind == model.LocationNone {
 			ui.Text(emoji).Style(s.FontSize(24))
 			return
 		}
@@ -212,7 +218,7 @@ func (a *App) stickerCell(sticker model.Sticker) {
 				ui.Text(emoji).Style(s.FontSize(24))
 				return
 			}
-			if bitmap := a.media.Get(sticker.Thumb, 128).Get(); bitmap != nil {
+			if bitmap := a.media.Get(location, 128).Get(); bitmap != nil {
 				ui.Image(bitmap).Fit(ui.Contain).Style(s.Width(58), s.Height(58))
 				return
 			}

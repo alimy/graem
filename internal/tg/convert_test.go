@@ -228,3 +228,21 @@ func TestParseTodoMedia(t *testing.T) {
 		t.Fatalf("todo fields = %+v", media.Todo)
 	}
 }
+
+func TestParseTGSStickerWithoutAttributes(t *testing.T) {
+	c := testClient()
+	doc := &tg.Document{
+		ID: 7, AccessHash: 8, FileReference: []byte{1, 2},
+		MimeType: "application/x-tgsticker",
+		DCID:     2,
+	}
+	media := c.parseMedia(&tg.MessageMediaDocument{
+		Document: doc,
+	}, newEntitySet(0))
+	if media.Kind != model.MediaSticker || media.Location.Kind != model.LocationDocument {
+		t.Fatalf("media = %+v", media)
+	}
+	if media.Location.PhotoID != 7 || string(media.Location.FileReference) != string([]byte{1, 2}) {
+		t.Fatalf("location = %+v", media.Location)
+	}
+}
