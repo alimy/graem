@@ -253,6 +253,14 @@ func TestCaptureScreens(t *testing.T) {
 	}
 	mainTester.Frame()
 	save("map.png", mainTester)
+	mainApp.attachOpen.Set(true)
+	mainTester.Frame()
+	save("attach-hover.png", mainTester)
+	mainApp.CloseComposerPopovers()
+	mainApp.emojiOpen.Set(true)
+	mainTester.Frame()
+	save("emoji-hover.png", mainTester)
+	mainApp.CloseComposerPopovers()
 }
 
 func TestCaptureAuthScreens(t *testing.T) {

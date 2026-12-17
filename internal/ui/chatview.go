@@ -361,7 +361,15 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 			})
 		})
 		ui.Row().Style(composerBar, s.Align(s.End), s.Gap(6)).Children(func() {
-			a.menuIconButton(iconAttach, theme.ComposerButton, a.attachMenu)
+			attach := a.iconButtonElement(iconAttach, theme.ComposerButton, func() {
+				a.attachOpen.Update(func(open bool) bool { return !open })
+			})
+			attach.Label(i18n.T("chat.attach"))
+			attach.OnHover(a.hoverAttach)
+			ui.Popover(attach, a.attachOpen, func(panel ui.Element) {
+				panel.OnHover(a.hoverAttachPanel)
+				a.attachPanel(panel)
+			})
 			area := ui.TextArea(a.draft).
 				Placeholder(i18n.T("chat.placeholder")).
 				Lines(1, 8).
@@ -402,7 +410,10 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 			emoji := a.iconButtonElement(iconEmoji, theme.ComposerButton, func() {
 				a.emojiOpen.Update(func(open bool) bool { return !open })
 			})
+			emoji.Label(i18n.T("chat.emoji"))
+			emoji.OnHover(a.hoverEmoji)
 			ui.Popover(emoji, a.emojiOpen, func(panel ui.Element) {
+				panel.OnHover(a.hoverEmojiPanel)
 				a.emojiPanel(panel)
 			})
 			send := ui.Button("").Style(sendButton).

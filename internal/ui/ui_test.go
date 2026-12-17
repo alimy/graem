@@ -3269,3 +3269,46 @@ func TestPollVoting(t *testing.T) {
 		t.Fatalf("multiple vote options = %q", svc.voteOptions)
 	}
 }
+
+func TestComposerHoverPopovers(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	tt := ui.NewTester(a.View, 900, 700)
+	tt.Frame()
+	if err := tt.Hover("Attach"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !a.attachOpen.Peek() || !tt.HasText("Photo or file") {
+		t.Fatalf("attach hover = %v %v", a.attachOpen.Peek(), tt.Texts())
+	}
+	tt.MoveTo(ui.Point{X: 20, Y: 20})
+	tt.Advance(400 * time.Millisecond)
+	tt.Frame()
+	if a.attachOpen.Peek() {
+		t.Fatal("attach panel stayed open after the pointer left")
+	}
+	if err := tt.Hover("Emoji"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !a.emojiOpen.Peek() {
+		t.Fatalf("emoji hover did not open the panel: %v", tt.Texts())
+	}
+	a.CloseComposerPopovers()
+	tt.Frame()
+	if a.emojiOpen.Peek() || a.attachOpen.Peek() {
+		t.Fatal("popovers stayed open after losing focus")
+	}
+}

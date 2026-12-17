@@ -225,6 +225,9 @@ type App struct {
 	connected          *ui.Signal[bool]
 	emojiOpen          *ui.Signal[bool]
 	emojiCategory      *ui.Signal[int]
+	attachOpen         *ui.Signal[bool]
+	attachClose        int
+	emojiClose         int
 	gifRev             *ui.Signal[int]
 	gifPlayers         map[string]*ui.VideoPlayer
 	gifOrder           []string
@@ -533,6 +536,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		connected:          ui.NewSignal(true),
 		emojiOpen:          ui.NewSignal(false),
 		emojiCategory:      ui.NewSignal(0),
+		attachOpen:         ui.NewSignal(false),
 		gifRev:             ui.NewSignal(0),
 		gifPlayers:         map[string]*ui.VideoPlayer{},
 		gifLoading:         map[string]bool{},
@@ -1348,15 +1352,97 @@ func (a *App) cacheableMessage(m *model.Message) bool {
 	return true
 }
 
-func (a *App) attachMenu(m *ui.Menu) {
-	if m == nil {
+func (a *App) attachPanel(panel ui.Element) {
+	panel.Label(i18n.T("chat.attach"))
+	panel.Style(s.Padding(4))
+	panel.Children(func() {
+		a.attachAction(i18n.T("chat.attach.photoFile"), a.attachFile)
+		a.attachAction(i18n.T("chat.attach.location"), a.openLocation)
+		a.attachAction(i18n.T("chat.attach.contact"), a.openSendContact)
+		a.attachAction(i18n.T("chat.attach.poll"), a.openCreatePoll)
+		a.attachAction(i18n.T("chat.attach.todo"), a.openCreateTodo)
+	})
+}
+
+func (a *App) attachAction(label string, action func()) {
+	ui.Row().Style(
+		s.Width(s.Fill), s.MinHeight(34), s.Padding(6, 12), s.Radius(6),
+		s.Cursor(s.CursorPointer), s.Hover(s.Background(s.Palette.SurfaceHover)),
+	).Children(func() {
+		ui.Text(label).Style(s.FontSize(13), s.TextColor(s.Palette.Text))
+	}).OnClick(func() {
+		a.attachOpen.Set(false)
+		action()
+	})
+}
+
+func (a *App) hoverAttach(inside bool) {
+	if inside {
+		a.attachClose++
+		a.emojiOpen.Set(false)
+		a.attachOpen.Set(true)
 		return
 	}
-	m.Item(i18n.T("chat.attach.photoFile")).OnClick(a.attachFile)
-	m.Item(i18n.T("chat.attach.location")).OnClick(a.openLocation)
-	m.Item(i18n.T("chat.attach.contact")).OnClick(a.openSendContact)
-	m.Item(i18n.T("chat.attach.poll")).OnClick(a.openCreatePoll)
-	m.Item(i18n.T("chat.attach.todo")).OnClick(a.openCreateTodo)
+	a.scheduleAttachClose()
+}
+
+func (a *App) hoverAttachPanel(inside bool) {
+	if inside {
+		a.attachClose++
+		return
+	}
+	a.scheduleAttachClose()
+}
+
+func (a *App) scheduleAttachClose() {
+	a.attachClose++
+	seq := a.attachClose
+	if a.ctx == nil {
+		return
+	}
+	a.ctx.After(300*time.Millisecond, func() {
+		if seq == a.attachClose {
+			a.attachOpen.Set(false)
+		}
+	})
+}
+
+func (a *App) hoverEmoji(inside bool) {
+	if inside {
+		a.emojiClose++
+		a.attachOpen.Set(false)
+		a.emojiOpen.Set(true)
+		return
+	}
+	a.scheduleEmojiClose()
+}
+
+func (a *App) hoverEmojiPanel(inside bool) {
+	if inside {
+		a.emojiClose++
+		return
+	}
+	a.scheduleEmojiClose()
+}
+
+func (a *App) scheduleEmojiClose() {
+	a.emojiClose++
+	seq := a.emojiClose
+	if a.ctx == nil {
+		return
+	}
+	a.ctx.After(300*time.Millisecond, func() {
+		if seq == a.emojiClose {
+			a.emojiOpen.Set(false)
+		}
+	})
+}
+
+func (a *App) CloseComposerPopovers() {
+	a.attachClose++
+	a.emojiClose++
+	a.attachOpen.Set(false)
+	a.emojiOpen.Set(false)
 }
 
 func (a *App) attachFile() {

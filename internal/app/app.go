@@ -79,6 +79,11 @@ func Run() error {
 		a.cancel()
 	})
 	mygo.App.OnDidBecomeActive(a.checkSystemProxy)
+	mygo.App.OnDidResignActive(func() {
+		if a.ui != nil {
+			a.ui.CloseComposerPopovers()
+		}
+	})
 	mygo.App.WhenReady(a.start)
 	err = mygo.App.Run()
 	a.closeStore()
