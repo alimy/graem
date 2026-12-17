@@ -49,6 +49,14 @@ func New(dir string, fetcher Fetcher, post func(func())) *Store {
 }
 
 func (s *Store) Get(loc model.MediaLocation, maxSide int) *ui.Signal[*ui.Bitmap] {
+	return s.get(loc, maxSide, true)
+}
+
+func (s *Store) GetLazy(loc model.MediaLocation, maxSide int) *ui.Signal[*ui.Bitmap] {
+	return s.get(loc, maxSide, false)
+}
+
+func (s *Store) get(loc model.MediaLocation, maxSide int, auto bool) *ui.Signal[*ui.Bitmap] {
 	if loc.Kind == model.LocationNone {
 		return ui.NewSignalFunc[*ui.Bitmap](nil, nil)
 	}
@@ -70,14 +78,39 @@ func (s *Store) Get(loc model.MediaLocation, maxSide int) *ui.Signal[*ui.Bitmap]
 	if loading {
 		return sig
 	}
-	go s.load(key, loc, maxSide, sig)
+	go s.load(key, loc, maxSide, sig, auto)
 	return sig
 }
 
-func (s *Store) load(key string, loc model.MediaLocation, maxSide int, sig *ui.Signal[*ui.Bitmap]) {
+func (s *Store) Request(loc model.MediaLocation, maxSide int) {
+	if s == nil || loc.Kind == model.LocationNone {
+		return
+	}
+	key := cacheKey(loc, maxSide)
+	s.mu.Lock()
+	sig, ok := s.signals[key]
+	if !ok {
+		sig = ui.NewSignalFunc[*ui.Bitmap](nil, nil)
+		s.signals[key] = sig
+		s.used[key] = s.clock
+	}
+	if s.loading[key] || sig.Peek() != nil {
+		s.mu.Unlock()
+		return
+	}
+	s.loading[key] = true
+	s.mu.Unlock()
+	go s.load(key, loc, maxSide, sig, true)
+}
+
+func (s *Store) load(key string, loc model.MediaLocation, maxSide int, sig *ui.Signal[*ui.Bitmap], auto bool) {
 	path := filepath.Join(s.dir, key)
 	data, err := os.ReadFile(path)
 	if err != nil {
+		if !auto {
+			s.finishLoading(key)
+			return
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
 		data, err = s.fetcher.Download(ctx, loc)

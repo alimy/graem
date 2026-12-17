@@ -119,6 +119,10 @@ func (a *App) start() {
 	}
 
 	a.createTray()
+	a.ui.SetNetworkMetered(mygo.Network.Status().Metered)
+	mygo.Network.OnChanged(func(status mygo.NetworkStatus) {
+		a.ui.SetNetworkMetered(status.Metered)
+	})
 	a.log.Zap.Info("Graem started",
 		zapString("config", a.paths.ConfigFile),
 		zapString("data", a.paths.DataDir),

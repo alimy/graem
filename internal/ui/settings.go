@@ -302,6 +302,31 @@ func (a *App) settingsAdvanced() {
 		}
 		return i18n.T("settings.passcodeOff")
 	}, a.openPasscodeDialog)
+	ui.Text(i18n.T("settings.autoDownload")).Style(settingsSectionTitle)
+	a.autoDownloadRow(a.autoPrivate, i18n.T("settings.autoDownload.private"))
+	a.autoDownloadRow(a.autoGroups, i18n.T("settings.autoDownload.groups"))
+	a.autoDownloadRow(a.autoChannels, i18n.T("settings.autoDownload.channels"))
+	a.autoDownloadRow(a.autoPhotos, i18n.T("settings.autoDownload.photos"))
+	a.autoDownloadRow(a.autoVideos, i18n.T("settings.autoDownload.videos"))
+	a.autoDownloadRow(a.autoFiles, i18n.T("settings.autoDownload.files"))
+	a.autoDownloadRow(a.autoAudio, i18n.T("settings.autoDownload.audio"))
+	ui.Row().Style(settingsRowStyle).Children(func() {
+		ui.Text(i18n.T("settings.autoDownload.maxSize")).Style(settingsLabel)
+		ui.Dynamic(func() {
+			ui.MenuButton(autoDownloadSizeLabel(a.autoMaxMB.Get()), func(m *ui.Menu) {
+				for _, size := range autoDownloadSizes {
+					value := size
+					m.Item(autoDownloadSizeLabel(value)).
+						Radio(a.autoMaxMB.Get() == value).
+						OnClick(func() {
+							a.autoMaxMB.Set(value)
+							a.saveAutoDownload()
+						})
+				}
+			})
+		})
+	})
+	a.autoDownloadRow(a.autoMetered, i18n.T("settings.autoDownload.metered"))
 	ui.Text(i18n.T("settings.contacts")).Style(settingsSectionTitle)
 	a.settingsActionRow(iconUser, i18n.T("settings.contacts.import"), func() string { return i18n.T("settings.contacts.hint") }, a.importContacts)
 	a.settingsActionRow(iconUser, i18n.T("settings.contacts.export"), func() string { return i18n.T("settings.contacts.hint") }, a.exportContacts)
@@ -321,6 +346,18 @@ func (a *App) settingsAbout() {
 	ui.Row().Style(s.PaddingTop(18)).Children(func() {
 		ui.Button(i18n.T("settings.logout")).Style(s.Width(160), s.Height(38)).OnClick(a.logout)
 		ui.Button(i18n.T("menu.quit")).Style(s.Width(110), s.Height(38), s.MarginLeft(10)).OnClick(func() { mygo.App.Quit() })
+	})
+}
+
+func (a *App) autoDownloadRow(signal *ui.Signal[bool], label string) {
+	ui.Watch(func() bool { return signal.Get() }, func(v, prev bool) {
+		if v != prev {
+			a.saveAutoDownload()
+		}
+	})
+	ui.Row().Style(settingsRowStyle).Children(func() {
+		ui.Text(label).Style(settingsLabel)
+		ui.Switch(signal, "")
 	})
 }
 

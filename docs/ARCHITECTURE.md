@@ -293,6 +293,13 @@ plus a toast.
 `InputPeerPhotoFileLocation` and streams it with gotd's downloader. Attachments
 use gotd's uploader and `message.Sender` (`UploadedPhoto` / `File`).
 
+Automatic downloads are decided in `internal/ui/autodownload.go` from the
+config's per-chat-type and per-media-type switches, the size limit and
+`mygo.Network`'s metered flag. Photos that the rules deny use
+`media.Store.GetLazy` and download when tapped; videos, audio and files are
+fetched once per message in the background with `media.Store.Bytes`, which
+also feeds the manual viewers from the same cache.
+
 The photo and video viewers, and Settings, are child windows with native UI,
 not overlays: `internal/app` implements the UI's `OpenWindow` hook with
 `mygo.NewWindow`, passing the main window as parent, and each window builds a

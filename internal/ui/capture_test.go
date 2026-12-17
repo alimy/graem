@@ -179,6 +179,9 @@ func TestCaptureScreens(t *testing.T) {
 		windowApp.settingsPage.Set("about")
 		settingsWindowTester.Frame()
 		save("settings-about.png", settingsWindowTester)
+		windowApp.settingsPage.Set("advanced")
+		settingsWindowTester.Frame()
+		save("settings-advanced-window.png", settingsWindowTester)
 	}
 	mainApp.settingsPage.Set("advanced")
 	mainTester.Frame()

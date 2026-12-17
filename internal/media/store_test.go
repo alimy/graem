@@ -95,3 +95,34 @@ func TestStoreCachesRawBytes(t *testing.T) {
 		t.Fatalf("downloads = %d, want 1", calls)
 	}
 }
+
+func TestStoreLazyAndRequest(t *testing.T) {
+	dir := t.TempDir()
+	fetcher := &fakeFetcher{data: pngBytes(t)}
+	done := make(chan struct{}, 1)
+	store := New(dir, fetcher, func(fn func()) {
+		fn()
+		select {
+		case done <- struct{}{}:
+		default:
+		}
+	})
+	loc := model.MediaLocation{Kind: model.LocationPhoto, PhotoID: 9, AccessHash: 3}
+	sig := store.GetLazy(loc, 32)
+	time.Sleep(50 * time.Millisecond)
+	fetcher.mu.Lock()
+	calls := fetcher.calls
+	fetcher.mu.Unlock()
+	if calls != 0 || sig.Peek() != nil {
+		t.Fatalf("lazy load fetched %d times, bitmap %v", calls, sig.Peek())
+	}
+	store.Request(loc, 32)
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for requested bitmap")
+	}
+	if sig.Peek() == nil {
+		t.Fatal("requested bitmap is nil")
+	}
+}

@@ -244,7 +244,7 @@ func (a *App) messageMedia(m *model.Message) {
 	media := m.Media
 	switch media.Kind {
 	case model.MediaPhoto:
-		a.photoView(media, 430, 430, func() { a.openPhoto(m) })
+		a.photoView(media, 430, 430, a.autoDownloadAllowed(a.reg.Peer(m.Peer), media), func() { a.openPhoto(m) })
 	case model.MediaSticker:
 		a.stickerView(m)
 	case model.MediaGif:
@@ -262,7 +262,7 @@ func (a *App) messageMedia(m *model.Message) {
 	}
 }
 
-func (a *App) photoView(media model.Media, maxW, maxH float32, onClick func()) {
+func (a *App) photoView(media model.Media, maxW, maxH float32, auto bool, onClick func()) {
 	if media.Location.Kind == model.LocationNone {
 		ui.Text(i18n.T("chat.photo")).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 		return
@@ -294,12 +294,29 @@ func (a *App) photoView(media model.Media, maxW, maxH float32, onClick func()) {
 			if a.media == nil {
 				return
 			}
-			sig := a.media.Get(media.Location, 900)
+			var sig *ui.Signal[*ui.Bitmap]
+			if auto {
+				sig = a.media.Get(media.Location, 900)
+			} else {
+				sig = a.media.GetLazy(media.Location, 900)
+			}
 			if bitmap := sig.Get(); bitmap != nil {
 				ui.Image(bitmap).Fit(ui.Cover).Style(s.Width(s.Fill), s.Height(s.Fill))
-			} else {
+			} else if auto {
 				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 					ui.Spinner()
+				})
+			} else {
+				ui.Column().Style(
+					s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center),
+					s.Gap(6), s.Cursor(s.CursorPointer),
+					s.Background(s.Palette.Surface),
+					s.Hover(s.Background(s.Palette.SurfaceHover)),
+				).Children(func() {
+					ui.Icon(iconDownload).Style(s.Width(22), s.Height(22), s.TextColor(s.Palette.TextMuted))
+					ui.Text(i18n.T("chat.photo")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+				}).OnClick(func() {
+					a.media.Request(media.Location, 900)
 				})
 			}
 		})
@@ -330,6 +347,7 @@ func (a *App) staticStickerView(media model.Media) {
 }
 
 func (a *App) documentView(m *model.Message) {
+	a.maybeAutoDownload(m)
 	media := m.Media
 	if media.Thumb.Kind != model.LocationNone && (media.Kind == model.MediaVideo || media.Kind == model.MediaFile) && media.Width > 0 && media.Height > 0 {
 		ui.Box().Style(s.Width(300), s.Height(200)).Children(func() {
@@ -337,7 +355,7 @@ func (a *App) documentView(m *model.Message) {
 			if media.Kind == model.MediaVideo {
 				onClick = func() { a.openVideo(m) }
 			}
-			a.photoView(model.Media{Location: media.Thumb, Width: media.Width, Height: media.Height}, 300, 200, onClick)
+			a.photoView(model.Media{Location: media.Thumb, Width: media.Width, Height: media.Height}, 300, 200, true, onClick)
 			ui.Row().Style(
 				s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0),
 				s.Height(28), s.PaddingX(8), s.Align(s.Center), s.Gap(4),

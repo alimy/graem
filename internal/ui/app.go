@@ -6,6 +6,7 @@ import (
 	"image"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -380,6 +381,17 @@ type App struct {
 	notifyOpen        *ui.Signal[bool]
 	notifyPreviews    *ui.Signal[bool]
 	notifySound       *ui.Signal[bool]
+	autoPrivate       *ui.Signal[bool]
+	autoGroups        *ui.Signal[bool]
+	autoChannels      *ui.Signal[bool]
+	autoPhotos        *ui.Signal[bool]
+	autoVideos        *ui.Signal[bool]
+	autoFiles         *ui.Signal[bool]
+	autoAudio         *ui.Signal[bool]
+	autoMaxMB         *ui.Signal[int]
+	autoMetered       *ui.Signal[bool]
+	metered           atomic.Bool
+	autoDownloads     map[string]bool
 	sendOnEnter       *ui.Signal[bool]
 
 	lockEl                ui.Element
@@ -649,6 +661,16 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		notifyOpen:         ui.NewSignal(false),
 		notifyPreviews:     ui.NewSignal(true),
 		notifySound:        ui.NewSignal(true),
+		autoPrivate:        ui.NewSignal(cfg.AutoDownloadPrivate),
+		autoGroups:         ui.NewSignal(cfg.AutoDownloadGroups),
+		autoChannels:       ui.NewSignal(cfg.AutoDownloadChannels),
+		autoPhotos:         ui.NewSignal(cfg.AutoDownloadPhotos),
+		autoVideos:         ui.NewSignal(cfg.AutoDownloadVideos),
+		autoFiles:          ui.NewSignal(cfg.AutoDownloadFiles),
+		autoAudio:          ui.NewSignal(cfg.AutoDownloadAudio),
+		autoMaxMB:          ui.NewSignal(cfg.AutoDownloadMaxMB),
+		autoMetered:        ui.NewSignal(cfg.AutoDownloadMetered),
+		autoDownloads:      map[string]bool{},
 		sendOnEnter:        ui.NewSignal(cfg.SendOnEnter),
 		drafts:             map[model.PeerKey]string{},
 		topicByPeer:        map[model.PeerKey]int{},
@@ -1840,6 +1862,7 @@ func (a *App) OnLoggedOut() {
 	a.reg.DialogsSig.Set([]*model.Dialog{})
 	a.msgPeer = map[int]model.PeerKey{}
 	a.drafts = map[model.PeerKey]string{}
+	a.autoDownloads = map[string]bool{}
 	a.selected.Set("")
 	a.archive.Set(false)
 	a.folders.Set(nil)

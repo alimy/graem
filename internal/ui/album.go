@@ -148,13 +148,18 @@ func (a *App) albumCell(m *model.Message, width, height float32, extra int) {
 	if video {
 		open = func() { a.openVideo(m) }
 		label = i18n.T("chat.video")
+		a.maybeAutoDownload(m)
 	}
 	cell := ui.Box().Style(
 		s.Width(width), s.Height(height), s.Radius(10), s.Overflow(s.Clip),
 		s.Cursor(s.CursorPointer),
 	).Label(label).OnClick(open)
+	auto := true
+	if !video {
+		auto = a.autoDownloadAllowed(a.reg.Peer(m.Peer), m.Media)
+	}
 	cell.Children(func() {
-		a.photoView(display, width, height, nil)
+		a.photoView(display, width, height, auto, nil)
 		if video {
 			ui.Box().Style(
 				s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
