@@ -225,3 +225,26 @@ func (c *Client) SetArchived(peer *model.Peer, archived bool) {
 		c.handler.OnArchived(peer.Key, archived)
 	}()
 }
+
+func (c *Client) MarkDialogUnread(peer *model.Peer, unread bool) {
+	if peer == nil || !c.ready.Load() {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		input, err := inputPeer(peer)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		_, err = c.api.MessagesMarkDialogUnread(ctx, &tg.MessagesMarkDialogUnreadRequest{
+			Unread: unread,
+			Peer:   &tg.InputDialogPeer{Peer: input},
+		})
+		if err != nil {
+			c.log.Zap.Warn("mark dialog unread", zapString("peer", string(peer.Key)), zapBool("unread", unread), zapErr(err))
+			c.handler.OnError(err)
+		}
+	}()
+}

@@ -17,7 +17,7 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
 - Chat list with avatars, unread counters, pinning, mute, online dots, local
   search, Chats/Archive and custom-folder tabs with archive/unarchive,
   folder-create/rename/delete, color tags, drag-to-reorder and move-left/right
-  actions, context menus and selection.
+  actions, mark as read/unread, context menus and selection.
 - Chat view with date separators, unread divider, message grouping, incoming and
   outgoing bubbles, sender names in groups, reply headers, service messages,
   polls with voting and results, location/venue/contact cards, timestamps and
@@ -32,8 +32,10 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   the address book, polls
   (anonymous, multiple-choice or quiz with explanation) and to-do lists with
   completion toggles; multi-select supports batch forwarding, copying and
-  deleting, message links can be copied from the context menu, and chats export
-  to an HTML/JSON ZIP with contacts and optional media; t.me links in messages
+  deleting, message links can be copied from the context menu, which also plays
+  videos, saves attachments and jumps to replies; Up in the empty composer
+  edits the last message, and chats export to an HTML/JSON ZIP with contacts
+  and optional media; t.me links in messages
   open the target chat at the linked message.
 - Real-time updates: new/edit/delete, read receipts, typing and online status,
   dialog pinning.

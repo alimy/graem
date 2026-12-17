@@ -745,6 +745,12 @@ func (a *App) ReadHistory(peer *model.Peer, maxID int) {
 	}
 }
 
+func (a *App) MarkDialogUnread(peer *model.Peer, unread bool) {
+	if c := a.tgClient(); c != nil {
+		c.MarkDialogUnread(peer, unread)
+	}
+}
+
 func (a *App) SetTyping(peer *model.Peer, topicID int) {
 	if c := a.tgClient(); c != nil {
 		c.SetTyping(peer, topicID)

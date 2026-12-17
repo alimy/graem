@@ -158,6 +158,7 @@ var en = map[string]string{
 	"chats.deleteDetail":              "This chat will be removed from your chat list.",
 
 	"chat.placeholder":            "Message",
+	"chat.messageField":           "Message field",
 	"chat.messagesCount":          "Messages",
 	"emoji.smileys":               "Smileys & people",
 	"emoji.people":                "People & gestures",
@@ -741,6 +742,7 @@ var zh = map[string]string{
 	"chats.deleteDetail":              "该会话将从会话列表中移除。",
 
 	"chat.placeholder":            "消息",
+	"chat.messageField":           "消息输入框",
 	"chat.messagesCount":          "消息数",
 	"emoji.smileys":               "表情与人物",
 	"emoji.people":                "人物与手势",

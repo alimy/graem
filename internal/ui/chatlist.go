@@ -227,7 +227,11 @@ func (a *App) dialogRow(d *model.Dialog, r ui.ListRow) {
 			})
 		})
 	}).ContextMenu(func(m *ui.Menu) {
-		m.Item(i18n.T("chats.markRead")).OnClick(func() { a.markDialogRead(d) })
+		if d.Unread > 0 {
+			m.Item(i18n.T("chats.markRead")).OnClick(func() { a.markDialogRead(d) })
+		} else {
+			m.Item(i18n.T("chats.markUnread")).OnClick(func() { a.markDialogUnread(d) })
+		}
 		if d.Pinned {
 			m.Item(i18n.T("chats.unpin")).OnClick(func() { a.pinDialog(d) })
 		} else {

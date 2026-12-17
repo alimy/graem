@@ -92,6 +92,14 @@ func (a *App) messageBubble(row model.ChatRow) {
 		bubble.ContextMenu(func(menu *ui.Menu) {
 			if m.Media.Kind == model.MediaPhoto && m.Media.Location.Kind != model.LocationNone {
 				menu.Item(i18n.T("chat.viewPhoto")).OnClick(func() { a.openPhoto(m) })
+			}
+			if m.Media.Kind == model.MediaVideo && m.Media.Location.Kind != model.LocationNone {
+				menu.Item(i18n.T("chat.viewVideo")).OnClick(func() { a.openVideo(m) })
+			}
+			if m.Media.Location.Kind != model.LocationNone {
+				menu.Item(i18n.T("chat.saveAs")).OnClick(func() { a.downloadMedia(m) })
+			}
+			if m.Media.Kind == model.MediaPhoto || m.Media.Kind == model.MediaVideo {
 				menu.Separator()
 			}
 			menu.Item(i18n.T("chat.copy")).Disabled(m.Text == "").OnClick(func() { a.copyMessage(m) })
@@ -99,6 +107,9 @@ func (a *App) messageBubble(row model.ChatRow) {
 				menu.Item(i18n.T("chat.copyLink")).OnClick(func() { a.copyMessageLink(m) })
 			}
 			menu.Item(i18n.T("chat.reply")).OnClick(func() { a.replyToMessage(m) })
+			if m.ReplyToID > 0 {
+				menu.Item(i18n.T("chat.goToReply")).OnClick(func() { a.goToReply(m) })
+			}
 			if !m.Service && m.ID > 0 {
 				menu.Item(i18n.T("chat.forward")).OnClick(func() { a.openForward(m) })
 				if !a.selecting(m.Peer) {
@@ -180,6 +191,19 @@ func (a *App) replyHeader(m *model.Message, ink, link, date s.Color) {
 	}).OnClick(func() {
 		a.scrollToMessage(m.ReplyToID)
 	})
+}
+
+func (a *App) goToReply(m *model.Message) {
+	if m == nil || m.ReplyToID <= 0 {
+		return
+	}
+	if h := a.reg.Histories[m.Peer]; h != nil && h.MessageByID(m.ReplyToID) != nil {
+		a.scrollToMessage(m.ReplyToID)
+		return
+	}
+	if peer := a.reg.Peer(m.Peer); peer != nil {
+		a.startHistoryAt(peer, m.ReplyToID)
+	}
 }
 
 func (a *App) scrollToMessage(id int) {

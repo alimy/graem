@@ -1115,6 +1115,25 @@ func (r *Registry) MarkReadInbox(peer PeerKey, maxID, stillUnread int) {
 	r.SortDialogs()
 }
 
+func (r *Registry) MarkUnreadInbox(peer PeerKey) {
+	if d := r.Dialog(peer); d != nil && d.TopMessageID > 0 {
+		if d.Unread < 1 {
+			d.Unread = 1
+		}
+		if d.ReadInboxMaxID >= d.TopMessageID {
+			d.ReadInboxMaxID = d.TopMessageID - 1
+		}
+		d.Touch()
+		if h := r.Histories[peer]; h != nil {
+			if h.ReadInboxMaxID >= d.TopMessageID {
+				h.ReadInboxMaxID = d.TopMessageID - 1
+			}
+			h.Rebuild()
+		}
+	}
+	r.SortDialogs()
+}
+
 func (r *Registry) MarkReadOutbox(peer PeerKey, maxID int) {
 	if d := r.Dialog(peer); d != nil && maxID > d.ReadOutboxMaxID {
 		d.ReadOutboxMaxID = maxID

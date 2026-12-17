@@ -139,7 +139,7 @@ func (a *App) chatWithPeer(key model.PeerKey) {
 func (a *App) chatHeaderView(key model.PeerKey, peer *model.Peer, dialog *model.Dialog) {
 	ui.Row().Style(chatHeader).Children(func() {
 		ui.Show(func() bool { return a.isNarrow() }, func() {
-			a.iconButton(iconBack, 36, a.closeChat)
+			a.iconButtonElement(iconBack, 36, a.closeChat).Label(i18n.T("chat.back"))
 		})
 		ui.Box().Style(s.Width(theme.AvatarHeader), s.Height(theme.AvatarHeader)).Children(func() {
 			a.avatarView(peer, theme.AvatarHeader)
@@ -160,10 +160,10 @@ func (a *App) chatHeaderView(key model.PeerKey, peer *model.Peer, dialog *model.
 				return a.statusText(peer, dialog)
 			}).Style(chatStatus)
 		})
-		a.iconButton(iconSearch, 36, a.openChatSearch)
-		a.iconButton(iconInfo, 36, func() {
+		a.iconButtonElement(iconSearch, 36, a.openChatSearch).Label(i18n.T("chat.search"))
+		a.iconButtonElement(iconInfo, 36, func() {
 			a.infoOpen.Update(func(open bool) bool { return !open })
-		})
+		}).Label(i18n.T("chat.info"))
 		a.menuIconButton(iconMenu, 36, func(m *ui.Menu) {
 			m.Item(i18n.T("chat.info")).OnClick(func() { a.infoOpen.Set(true) })
 			if dialog != nil {
@@ -390,8 +390,15 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 					}
 				}).
 				OnSubmit(a.send)
-			area.Label("Message field")
+			area.Label(i18n.T("chat.messageField"))
 			area.OnTextKey(func(ev ui.TextKey) bool {
+				if ev.Key == ui.KeyUp && ev.Mods == 0 && strings.TrimSpace(a.draft.Peek()) == "" &&
+					a.editing.Peek() == nil && a.replyTo.Peek() == nil {
+					if last := a.lastEditableOutgoing(); last != nil {
+						a.editMessage(last)
+						return true
+					}
+				}
 				if ev.Key == ui.KeyEscape && (a.replyTo.Peek() != nil || a.editing.Peek() != nil) {
 					a.cancelComposerMode()
 					return true
@@ -417,6 +424,7 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 				a.emojiPanel(panel)
 			})
 			send := ui.Button("").Style(sendButton).
+				Label(i18n.T("chat.send")).
 				Disabled(func() bool {
 					return strings.TrimSpace(a.draft.Get()) == "" && a.editing.Get() == nil
 				})

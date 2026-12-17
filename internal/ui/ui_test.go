@@ -110,6 +110,8 @@ type fakeService struct {
 	deletedContact        model.PeerKey
 	archivedPeer          model.PeerKey
 	archived              bool
+	unreadPeer            model.PeerKey
+	unreadState           bool
 	notifyPeer            model.PeerKey
 	notifySettings        []model.NotifySettings
 	locationPeer          model.PeerKey
@@ -406,6 +408,13 @@ func (f *fakeService) VotePoll(peer *model.Peer, msgID int, options [][]byte) {
 }
 func (f *fakeService) ReadHistory(*model.Peer, int) {}
 func (f *fakeService) SetTyping(*model.Peer, int)   {}
+func (f *fakeService) MarkDialogUnread(peer *model.Peer, unread bool) {
+	if peer != nil {
+		f.unreadPeer = peer.Key
+	}
+	f.unreadState = unread
+}
+
 func (f *fakeService) SetNotifySettings(peer *model.Peer, settings model.NotifySettings) {
 	if peer != nil {
 		f.notifyPeer = peer.Key
@@ -3310,5 +3319,69 @@ func TestComposerHoverPopovers(t *testing.T) {
 	tt.Frame()
 	if a.emojiOpen.Peek() || a.attachOpen.Peek() {
 		t.Fatal("popovers stayed open after losing focus")
+	}
+}
+
+func TestComposerUpEditsLastMessage(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	a := newTestApp(&cfg, &fakeService{ready: true, self: self}, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	in := model.NewMessage()
+	in.ID = 1
+	in.Peer = alice.Key
+	in.From = alice.Key
+	in.Date = time.Now().Add(-time.Minute)
+	in.Text = "incoming"
+	out := model.NewMessage()
+	out.ID = 2
+	out.Peer = alice.Key
+	out.From = self.Key
+	out.Out = true
+	out.State = model.StateRead
+	out.Date = time.Now()
+	out.Text = "outgoing"
+	a.OnHistory(alice.Key, 0, []*model.Message{in, out}, true, false)
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	if err := tt.Focus("Message field"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Key(0, ui.KeyUp)
+	tt.Frame()
+	if a.editing.Peek() != out || a.draft.Peek() != "outgoing" {
+		t.Fatalf("up edit = %+v %q", a.editing.Peek(), a.draft.Peek())
+	}
+}
+
+func TestMarkDialogUnread(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(alice)
+	d := model.NewDialog(alice)
+	d.TopMessageID = 10
+	d.ReadInboxMaxID = 10
+	h := model.NewHistory(alice)
+	h.ReadInboxMaxID = 10
+	a.reg.Histories[alice.Key] = h
+	a.reg.Dialogs = []*model.Dialog{d}
+	a.markDialogUnread(d)
+	if svc.unreadPeer != alice.Key || !svc.unreadState {
+		t.Fatalf("service unread = %s %v", svc.unreadPeer, svc.unreadState)
+	}
+	if d.Unread != 1 || d.ReadInboxMaxID != 9 || h.ReadInboxMaxID != 9 {
+		t.Fatalf("dialog read state = %d %d %d", d.Unread, d.ReadInboxMaxID, h.ReadInboxMaxID)
 	}
 }

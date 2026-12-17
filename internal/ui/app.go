@@ -91,6 +91,7 @@ type Service interface {
 	PinMessage(peer *model.Peer, id int, unpin bool)
 	VotePoll(peer *model.Peer, msgID int, options [][]byte)
 	ReadHistory(peer *model.Peer, maxID int)
+	MarkDialogUnread(peer *model.Peer, unread bool)
 	SetTyping(peer *model.Peer, topicID int)
 	SetNotifySettings(peer *model.Peer, settings model.NotifySettings)
 	PinDialog(peer *model.Peer, pinned bool)
@@ -1264,6 +1265,24 @@ func (a *App) send() {
 	a.updateBadge()
 }
 
+func (a *App) lastEditableOutgoing() *model.Message {
+	h := a.currentHistory()
+	if h == nil {
+		return nil
+	}
+	for i := len(h.Messages) - 1; i >= 0; i-- {
+		m := h.Messages[i]
+		if m == nil || !m.Out || m.Service || m.ID <= 0 || m.Text == "" {
+			continue
+		}
+		if m.State == model.StatePending || m.State == model.StateFailed {
+			continue
+		}
+		return m
+	}
+	return nil
+}
+
 func (a *App) self() *model.Peer {
 	if a.reg.Self != nil {
 		return a.reg.Self
@@ -1704,6 +1723,15 @@ func (a *App) markDialogRead(d *model.Dialog) {
 	}
 	a.service.ReadHistory(d.Peer, maxID)
 	a.reg.MarkReadInbox(d.Peer.Key, maxID, 0)
+	a.updateBadge()
+}
+
+func (a *App) markDialogUnread(d *model.Dialog) {
+	if d == nil || d.Peer == nil {
+		return
+	}
+	a.service.MarkDialogUnread(d.Peer, true)
+	a.reg.MarkUnreadInbox(d.Peer.Key)
 	a.updateBadge()
 }
 
