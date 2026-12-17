@@ -91,6 +91,7 @@ func (a *App) start() {
 	a.sessionLocked = a.sessionStore.Encrypted()
 	a.ui = appui.New(a.cfg, a.paths, a, appui.Hooks{
 		Notify:       a.notify,
+		OpenWindow:   a.openWindowHandle,
 		Badge:        func(n int) { mygo.App.SetBadgeCount(n) },
 		ReloadConfig: a.reloadConfig,
 		SaveConfig:   a.saveConfig,
@@ -313,6 +314,34 @@ func (a *App) showAbout() {
 			Buttons: []string{"OK"},
 		})
 	}()
+}
+
+func (a *App) openWindowHandle(opts appui.WindowSpec, view func()) appui.WindowHandle {
+	width, height := opts.Width, opts.Height
+	if width <= 0 {
+		width = 960
+	}
+	if height <= 0 {
+		height = 640
+	}
+	w := mygo.NewWindow(mygo.WindowOptions{
+		Title:             opts.Title,
+		Width:             width,
+		Height:            height,
+		MinWidth:          480,
+		MinHeight:         360,
+		UseContentSize:    true,
+		Parent:            a.win,
+		Modal:             opts.Modal,
+		TitleBarStyle:     mygo.TitleBarHidden,
+		HideWindowButtons: true,
+		BackgroundColor:   theme.BackgroundColorCSS(a.cfg.Theme),
+		Content:           ui.View(view),
+	})
+	if opts.OnClosed != nil {
+		w.OnClosed(opts.OnClosed)
+	}
+	return w
 }
 
 func (a *App) notify(peer *model.Peer, body string, opts appui.NotifyOptions) {

@@ -136,8 +136,22 @@ type NotifyOptions struct {
 	ShowPreviews bool
 }
 
+type WindowHandle interface {
+	Close()
+	Focus()
+}
+
+type WindowSpec struct {
+	Title    string
+	Width    int
+	Height   int
+	Modal    bool
+	OnClosed func()
+}
+
 type Hooks struct {
 	Notify       func(peer *model.Peer, text string, opts NotifyOptions)
+	OpenWindow   func(opts WindowSpec, view func()) WindowHandle
 	Badge        func(unread int)
 	ReloadConfig func() error
 	SaveConfig   func() error
@@ -196,6 +210,8 @@ type App struct {
 	topicCreateErr     *ui.Signal[string]
 	settingsOpen       *ui.Signal[bool]
 	settingsPage       *ui.Signal[string]
+	settingsCtx        *ui.Context
+	settingsWin        WindowHandle
 	narrowChat         *ui.Signal[bool]
 	tick               *ui.Signal[int]
 	uploading          *ui.Signal[bool]
@@ -226,6 +242,8 @@ type App struct {
 	proxyFormErr       *ui.Signal[string]
 	viewerOpen         *ui.Signal[bool]
 	viewerMsg          *ui.Signal[*model.Message]
+	viewerCtx          *ui.Context
+	photoWin           WindowHandle
 	viewerIndex        *ui.Signal[int]
 	viewerCount        *ui.Signal[int]
 	viewerZoom         *ui.Signal[float32]
@@ -233,6 +251,8 @@ type App struct {
 	viewerScroll       *ui.ScrollState
 	videoOpen          *ui.Signal[bool]
 	videoMsg           *ui.Signal[*model.Message]
+	videoCtx           *ui.Context
+	videoWin           WindowHandle
 	videoLoading       *ui.Signal[bool]
 	videoErr           *ui.Signal[string]
 	videoPos           *ui.Signal[float64]
@@ -681,7 +701,9 @@ func (a *App) View() {
 			a.titleBar()
 		})
 	})
-	a.proxyDialog()
+	if a.hooks.OpenWindow == nil {
+		a.proxyDialog()
+	}
 	a.viewer()
 	a.videoViewer()
 	a.audioViewer()
@@ -694,7 +716,9 @@ func (a *App) View() {
 	a.sendContactDialog()
 	a.createPollDialog()
 	a.createTodoDialog()
-	a.profileDialog()
+	if a.hooks.OpenWindow == nil {
+		a.profileDialog()
+	}
 	a.groupEditDialog()
 	a.membersDialog()
 	a.promoteDialog()
@@ -704,8 +728,10 @@ func (a *App) View() {
 	a.notifyDialog()
 	a.topicCreateDialog()
 	a.contactDialog()
-	a.passcodeDialog()
-	a.cloudThemesDialog()
+	if a.hooks.OpenWindow == nil {
+		a.passcodeDialog()
+		a.cloudThemesDialog()
+	}
 }
 
 func (a *App) titleBarBottom() float32 {
@@ -751,10 +777,8 @@ func (a *App) titleBar() {
 }
 
 func (a *App) buildMainMenu(m *ui.Menu) {
-	m.Item(i18n.T("proxy.settings")).OnClick(a.openProxySettings)
 	if a.ready.Get() {
 		m.Item(i18n.T("menu.settings")).OnClick(a.openSettings)
-		m.Item(i18n.T("menu.info")).OnClick(a.toggleInfoPanel)
 	}
 	if a.ready.Get() || len(a.accounts.Peek()) > 0 {
 		m.Submenu(i18n.T("accounts.title"), a.accountsMenu)
@@ -815,7 +839,7 @@ func (a *App) registerShortcuts() {
 func (a *App) mainView() {
 	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
 		ui.Show(func() bool {
-			return !a.settingsOpen.Get() && (!a.isNarrow() || !a.narrowChat.Get())
+			return !a.inlineSettings() && (!a.isNarrow() || !a.narrowChat.Get())
 		}, func() {
 			a.sidebar()
 		})
@@ -824,7 +848,7 @@ func (a *App) mainView() {
 				s.Grow(1), s.Height(s.Fill), s.MinWidth(0),
 				s.PaddingTop(func() float32 { return a.titleBarBottom() }),
 			).Children(func() {
-				ui.Show(func() bool { return a.settingsOpen.Get() }, func() {
+				ui.Show(func() bool { return a.inlineSettings() }, func() {
 					a.settingsView()
 				}, func() {
 					a.chatWithInfo()
@@ -957,12 +981,45 @@ func (a *App) openSettings() {
 		return
 	}
 	a.settingsOpen.Set(true)
-	a.infoOpen.Set(false)
-	a.narrowChat.Set(true)
+	if a.hooks.OpenWindow == nil {
+		a.infoOpen.Set(false)
+		a.narrowChat.Set(true)
+		return
+	}
+	if a.settingsWin == nil {
+		a.settingsWin = a.hooks.OpenWindow(WindowSpec{
+			Title:    config.AppDisplay + " · " + i18n.T("settings.title"),
+			Width:    960,
+			Height:   720,
+			OnClosed: a.settingsWindowClosed,
+		}, a.settingsWindowView)
+	} else {
+		a.settingsWin.Focus()
+	}
 }
 
 func (a *App) closeSettings() {
 	a.settingsOpen.Set(false)
+	win := a.settingsWin
+	a.settingsWin = nil
+	a.settingsCtx = nil
+	if win != nil {
+		win.Close()
+	}
+}
+
+func (a *App) settingsWindowClosed() {
+	a.settingsWin = nil
+	a.settingsCtx = nil
+	a.settingsOpen.Set(false)
+	a.profileOpen.Set(false)
+	a.proxyOpen.Set(false)
+	a.passcodeOpen.Set(false)
+	a.cloudThemesOpen.Set(false)
+}
+
+func (a *App) inlineSettings() bool {
+	return a.settingsOpen.Get() && a.hooks.OpenWindow == nil
 }
 
 func (a *App) toggleInfoPanel() {
@@ -1309,11 +1366,17 @@ func (a *App) setTheme(mode string) {
 	}
 	a.cfg.Theme = mode
 	a.themeMode.Set(mode)
-	if a.ctx != nil {
-		theme.ApplyAccent(a.ctx, mode, a.cloudAccent())
-	}
+	a.applyThemeToWindows()
 	if a.hooks.SaveConfig != nil {
 		_ = a.hooks.SaveConfig()
+	}
+}
+
+func (a *App) applyThemeToWindows() {
+	for _, c := range []*ui.Context{a.ctx, a.settingsCtx, a.viewerCtx, a.videoCtx} {
+		if c != nil {
+			theme.ApplyAccent(c, a.cfg.Theme, a.cloudAccent())
+		}
 	}
 }
 
@@ -1789,7 +1852,7 @@ func (a *App) OnLoggedOut() {
 	a.settingsOpen.Set(false)
 	a.infoOpen.Set(false)
 	a.narrowChat.Set(false)
-	a.viewerOpen.Set(false)
+	a.closePhotoViewer()
 	a.viewerPhotos = nil
 	a.viewerMsg.Set(nil)
 	a.closeVideo()
@@ -2555,7 +2618,7 @@ func (a *App) OpenSearch()              { a.openGlobalSearch() }
 func (a *App) Logout()                  { a.logout() }
 func (a *App) SetThemeMode(mode string) { a.setTheme(mode) }
 func (a *App) OpenChatKey(key model.PeerKey) {
-	a.settingsOpen.Set(false)
+	a.closeSettings()
 	a.openChat(key)
 }
 func (a *App) ShowToast(msg string) { a.toast(msg) }

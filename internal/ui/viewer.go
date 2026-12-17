@@ -7,8 +7,10 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/alimy/graem/internal/config"
 	"github.com/alimy/graem/internal/i18n"
 	"github.com/alimy/graem/internal/model"
+	"github.com/alimy/graem/internal/theme"
 )
 
 const viewerHeaderHeight float32 = 54
@@ -41,9 +43,38 @@ func (a *App) openPhoto(m *model.Message) {
 			break
 		}
 	}
+	a.closeVideo()
 	a.viewerPhotos = photos
-	a.viewerOpen.Set(true)
 	a.viewerShow(index)
+	a.viewerOpen.Set(true)
+	if a.hooks.OpenWindow != nil {
+		if a.photoWin == nil {
+			a.photoWin = a.hooks.OpenWindow(WindowSpec{
+				Title:    config.AppDisplay + " · " + i18n.T("viewer.photo"),
+				Width:    960,
+				Height:   720,
+				OnClosed: a.photoWindowClosed,
+			}, a.photoWindowView)
+		} else {
+			a.photoWin.Focus()
+		}
+	}
+}
+
+func (a *App) closePhotoViewer() {
+	a.viewerOpen.Set(false)
+	win := a.photoWin
+	a.photoWin = nil
+	a.viewerCtx = nil
+	if win != nil {
+		win.Close()
+	}
+}
+
+func (a *App) photoWindowClosed() {
+	a.photoWin = nil
+	a.viewerOpen.Set(false)
+	a.viewerCtx = nil
 }
 
 func (a *App) viewerShow(index int) {
@@ -99,12 +130,20 @@ func (a *App) viewerResetZoom() {
 }
 
 func (a *App) resetViewerScroll() {
-	if a.ctx == nil {
+	ctx := a.viewerContext()
+	if ctx == nil {
 		return
 	}
-	a.ctx.After(10*time.Millisecond, func() {
+	ctx.After(10*time.Millisecond, func() {
 		a.viewerScroll.ScrollTo(0, 0)
 	})
+}
+
+func (a *App) viewerContext() *ui.Context {
+	if a.viewerCtx != nil {
+		return a.viewerCtx
+	}
+	return a.ctx
 }
 
 func (a *App) centerViewerScroll() {
@@ -112,10 +151,11 @@ func (a *App) centerViewerScroll() {
 }
 
 func (a *App) centerViewerScrollTry(attempt int) {
-	if a.ctx == nil {
+	ctx := a.viewerContext()
+	if ctx == nil {
 		return
 	}
-	a.ctx.After(16*time.Millisecond, func() {
+	ctx.After(16*time.Millisecond, func() {
 		maxX, maxY := a.viewerScroll.MaxX(), a.viewerScroll.MaxY()
 		if maxX <= 0 && maxY <= 0 && attempt < 4 {
 			a.centerViewerScrollTry(attempt + 1)
@@ -126,12 +166,13 @@ func (a *App) centerViewerScrollTry(attempt int) {
 }
 
 func (a *App) viewerArea() (float32, float32) {
-	if a.ctx == nil {
+	ctx := a.viewerContext()
+	if ctx == nil {
 		return 800, 500
 	}
-	size := a.ctx.Size().Get()
+	size := ctx.Size().Get()
 	width := max(size.Width, 320)
-	height := max(size.Height-viewerHeaderHeight, 240)
+	height := max(size.Height, 240)
 	return width, height
 }
 
@@ -143,6 +184,9 @@ func (a *App) viewerBitmap(m *model.Message) *ui.Bitmap {
 }
 
 func (a *App) viewer() {
+	if a.hooks.OpenWindow != nil {
+		return
+	}
 	ui.DialogBase(a.viewerOpen, func(backdrop, panel ui.Element) {
 		backdrop.Style(s.Background(s.RGBA(0, 0, 0, 0.92)))
 		panel.Style(
@@ -157,11 +201,38 @@ func (a *App) viewer() {
 		panel.OverlayShortcut(0, ui.KeyMinus, a.viewerZoomOut)
 		panel.OverlayShortcut(0, ui.Key0, a.viewerResetZoom)
 		panel.OverlayShortcut(ui.Ctrl, ui.KeyS, a.viewerSave)
-		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(0)).Children(func() {
+		a.viewerContent()
+	})
+}
+
+func (a *App) photoWindowView() {
+	c := ui.Current()
+	a.viewerCtx = c
+	theme.ApplyAccent(c, a.cfg.Theme, a.cloudAccent())
+	c.SetZoom(float32(a.cfg.UIScale))
+	ui.Shortcut(0, ui.KeyEscape, a.closePhotoViewer)
+	ui.Shortcut(0, ui.KeyLeft, a.viewerPrev)
+	ui.Shortcut(0, ui.KeyRight, a.viewerNext)
+	ui.Shortcut(0, ui.KeyEqual, a.viewerZoomIn)
+	ui.Shortcut(ui.Shift, ui.KeyEqual, a.viewerZoomIn)
+	ui.Shortcut(0, ui.KeyMinus, a.viewerZoomOut)
+	ui.Shortcut(0, ui.Key0, a.viewerResetZoom)
+	ui.Shortcut(ui.Ctrl, ui.KeyS, a.viewerSave)
+	a.viewerContent()
+}
+
+func (a *App) viewerContent() {
+	ui.ZStack().Style(
+		s.Width(s.Fill), s.Height(s.Fill),
+		s.Background(s.RGBA(0, 0, 0, 0.96)),
+	).Children(func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			a.viewerCanvas()
+		})
+		ui.Box().Style(
+			s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0),
+		).Children(func() {
 			a.viewerHeader()
-			ui.Box().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
-				a.viewerCanvas()
-			})
 		})
 	})
 }
@@ -172,9 +243,8 @@ func (a *App) viewerHeader() {
 	ui.Row().Style(
 		s.Width(s.Fill), s.Height(viewerHeaderHeight), s.PaddingX(14), s.Gap(8),
 		s.Align(s.Center),
-		s.Background(s.RGBA(0, 0, 0, 0.55)),
-		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.RGBA(255, 255, 255, 0.12)),
-	).Children(func() {
+		s.Background(s.Transparent),
+	).DragWindow().Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 			ui.Text(func() string {
 				m := a.viewerMsg.Get()
@@ -206,9 +276,7 @@ func (a *App) viewerHeader() {
 		a.viewerTextButton("−", i18n.T("viewer.zoomOut"), a.viewerZoomOut)
 		a.viewerTextButton("+", i18n.T("viewer.zoomIn"), a.viewerZoomIn)
 		a.viewerIconButton(iconDownload, i18n.T("viewer.download"), a.viewerSave)
-		a.viewerIconButton(iconClose, i18n.T("viewer.close"), func() {
-			a.viewerOpen.Set(false)
-		})
+		a.viewerIconButton(iconClose, i18n.T("viewer.close"), a.closePhotoViewer)
 	})
 }
 

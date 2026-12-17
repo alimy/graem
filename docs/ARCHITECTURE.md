@@ -293,6 +293,15 @@ plus a toast.
 `InputPeerPhotoFileLocation` and streams it with gotd's downloader. Attachments
 use gotd's uploader and `message.Sender` (`UploadedPhoto` / `File`).
 
+The photo and video viewers, and Settings, are child windows with native UI,
+not overlays: `internal/app` implements the UI's `OpenWindow` hook with
+`mygo.NewWindow`, passing the main window as parent, and each window builds a
+separate `ui.View`. Their native title bars are hidden; a transparent top row
+with `DragWindow` carries the title and close control and keeps the window
+movable. Viewer signals are shared with the main window, so navigation, zoom,
+playback position and window close stay in sync; Settings mounts its profile,
+proxy, passcode and cloud-theme dialogs in its own window.
+
 Animated TGS stickers are rendered by tlottie, a Rust Lottie renderer with
 SIMD backends. Its source is vendored in `third_party/tlottie`, the package
 there names the crate in `mygo-plugin.json`, and `mygo native build -target

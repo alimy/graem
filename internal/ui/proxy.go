@@ -81,6 +81,10 @@ func manualProxyDisplay(cfg *config.Config) string {
 }
 
 func (a *App) openProxySettings() {
+	if a.hooks.OpenWindow != nil {
+		a.settingsPage.Set("advanced")
+		a.openSettings()
+	}
 	a.proxyOpen.Set(true)
 	a.proxyChoice.Set(a.proxyMode.Peek())
 	a.proxyFormErr.Set("")

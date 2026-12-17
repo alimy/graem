@@ -9,14 +9,17 @@ import (
 	"github.com/egoist/mygo/ui"
 	myvideo "github.com/egoist/mygo/ui/video"
 
+	"github.com/alimy/graem/internal/config"
 	"github.com/alimy/graem/internal/i18n"
 	"github.com/alimy/graem/internal/model"
+	"github.com/alimy/graem/internal/theme"
 )
 
 func (a *App) openVideo(m *model.Message) {
 	if m == nil || m.Media.Kind != model.MediaVideo || m.Media.Location.Kind == model.LocationNone {
 		return
 	}
+	a.closePhotoViewer()
 	a.stopVideo()
 	a.videoMsg.Set(m)
 	a.videoOpen.Set(true)
@@ -24,6 +27,18 @@ func (a *App) openVideo(m *model.Message) {
 	a.videoErr.Set("")
 	a.videoPos.Set(0)
 	a.videoDuration.Set(0)
+	if a.hooks.OpenWindow != nil {
+		if a.videoWin == nil {
+			a.videoWin = a.hooks.OpenWindow(WindowSpec{
+				Title:    config.AppDisplay + " · " + i18n.T("chat.video"),
+				Width:    960,
+				Height:   640,
+				OnClosed: a.videoWindowClosed,
+			}, a.videoWindowView)
+		} else {
+			a.videoWin.Focus()
+		}
+	}
 	loc := m.Media.Location
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
@@ -69,6 +84,19 @@ func (a *App) stopVideo() {
 func (a *App) closeVideo() {
 	a.videoOpen.Set(false)
 	a.stopVideo()
+	win := a.videoWin
+	a.videoWin = nil
+	a.videoCtx = nil
+	if win != nil {
+		win.Close()
+	}
+}
+
+func (a *App) videoWindowClosed() {
+	a.videoWin = nil
+	a.videoCtx = nil
+	a.videoOpen.Set(false)
+	a.stopVideo()
 }
 
 func (a *App) tickVideo() {
@@ -104,6 +132,31 @@ func (a *App) toggleVideo() {
 }
 
 func (a *App) videoViewer() {
+	if a.hooks.OpenWindow != nil {
+		return
+	}
+	ui.DialogBase(a.videoOpen, func(backdrop, panel ui.Element) {
+		backdrop.Style(s.Background(s.RGBA(0, 0, 0, 0.92)))
+		panel.Style(
+			s.Width(s.Fill), s.Height(s.Fill), s.Padding(0), s.Gap(0),
+			s.Background(s.RGBA(0, 0, 0, 0.96)),
+		)
+		panel.OverlayShortcut(0, ui.KeySpace, a.toggleVideo)
+		a.videoViewerContent()
+	})
+}
+
+func (a *App) videoWindowView() {
+	c := ui.Current()
+	a.videoCtx = c
+	theme.ApplyAccent(c, a.cfg.Theme, a.cloudAccent())
+	c.SetZoom(float32(a.cfg.UIScale))
+	ui.Shortcut(0, ui.KeyEscape, a.closeVideo)
+	ui.Shortcut(0, ui.KeySpace, a.toggleVideo)
+	a.videoViewerContent()
+}
+
+func (a *App) videoViewerContent() {
 	ui.Watch(func() bool { return a.videoOpen.Get() }, func(open, _ bool) {
 		if !open {
 			a.stopVideo()
@@ -115,15 +168,11 @@ func (a *App) videoViewer() {
 		}
 		a.videoPlayer.Seek(time.Duration(pos * float64(time.Second)))
 	})
-	ui.DialogBase(a.videoOpen, func(backdrop, panel ui.Element) {
-		backdrop.Style(s.Background(s.RGBA(0, 0, 0, 0.92)))
-		panel.Style(
-			s.Width(s.Fill), s.Height(s.Fill), s.Padding(0), s.Gap(0),
-			s.Background(s.RGBA(0, 0, 0, 0.96)),
-		)
-		panel.OverlayShortcut(0, ui.KeySpace, a.toggleVideo)
+	ui.ZStack().Style(
+		s.Width(s.Fill), s.Height(s.Fill),
+		s.Background(s.RGBA(0, 0, 0, 0.96)),
+	).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(0)).Children(func() {
-			a.videoHeader()
 			ui.Box().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Background(s.RGBA(0, 0, 0, 0.96))).Children(func() {
 				ui.Show(func() bool { return a.videoLoading.Get() }, func() {
 					ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
@@ -147,15 +196,19 @@ func (a *App) videoViewer() {
 			})
 			a.videoControls()
 		})
+		ui.Box().Style(
+			s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0),
+		).Children(func() {
+			a.videoHeader()
+		})
 	})
 }
 
 func (a *App) videoHeader() {
 	ui.Row().Style(
 		s.Width(s.Fill), s.Height(54), s.PaddingX(14), s.Gap(10), s.Align(s.Center),
-		s.Background(s.RGBA(0, 0, 0, 0.55)),
-		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.RGBA(255, 255, 255, 0.12)),
-	).Children(func() {
+		s.Background(s.Transparent),
+	).DragWindow().Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 			ui.Text(func() string {
 				m := a.videoMsg.Peek()

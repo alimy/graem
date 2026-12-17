@@ -55,8 +55,10 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   downloads and attachment uploads; a photo viewer
   with zoom, scrolling, previous/next navigation, album-aware swiping and
   saving, a video viewer with play/pause, seeking and timestamps, and an audio
-  player with seeking for supported formats; Ogg Opus is transcoded through
-  `ffmpeg` when the built-in decoders cannot play it.
+  player with seeking for supported formats; the photo and video viewers open
+  in their own native dialog windows over the chat, with a transparent title
+  area that doubles as the window drag handle. Ogg Opus is transcoded
+  through `ffmpeg` when the built-in decoders cannot play it.
 - Proxy support: automatic system detection (environment, GNOME, macOS and
   Windows settings) plus a manual SOCKS5/HTTP proxy with optional authentication,
   in a tdesktop-style connection dialog in Settings > Advanced.
@@ -66,7 +68,7 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
 - Info panel with group/channel name, description/photo editing, searchable
   member list, join requests, member removal and admin promotion/demotion with
   rank and common rights (where the account is an admin), contact notes,
-  settings
+  settings in its own window
   (account with name/username/bio/photo editing, notifications and sound, theme,
   interface scale,
   language, message text size/density, session passcode, data paths, about,

@@ -9,7 +9,6 @@ import (
 
 	"github.com/alimy/graem/internal/i18n"
 	"github.com/alimy/graem/internal/model"
-	"github.com/alimy/graem/internal/theme"
 )
 
 func (a *App) cloudAccent() s.Color {
@@ -50,9 +49,7 @@ func (a *App) applyCloudTheme(cloud model.CloudTheme) {
 		a.cfg.Theme = cloud.Mode
 		a.themeMode.Set(cloud.Mode)
 	}
-	if a.ctx != nil {
-		theme.ApplyAccent(a.ctx, a.cfg.Theme, a.cloudAccent())
-	}
+	a.applyThemeToWindows()
 	if a.hooks.SaveConfig != nil {
 		_ = a.hooks.SaveConfig()
 	}

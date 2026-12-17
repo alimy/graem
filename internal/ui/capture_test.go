@@ -159,6 +159,27 @@ func TestCaptureScreens(t *testing.T) {
 	mainApp.OpenSettings()
 	mainTester.Frame()
 	save("settings.png", mainTester)
+	var settingsWindowView func()
+	windowApp := newTestApp(&cfg, svc, Hooks{
+		OpenWindow: func(o WindowSpec, v func()) WindowHandle {
+			settingsWindowView = v
+			return &fakeWindowHandle{}
+		},
+	})
+	windowApp.reg.UpsertPeer(self)
+	windowApp.reg.UpsertPeer(alice)
+	windowApp.reg.Self = self
+	windowApp.reg.Dialogs = []*model.Dialog{dialog, bobDialog}
+	windowApp.OnReady(self)
+	windowApp.ready.Set(true)
+	windowApp.OpenSettings()
+	if settingsWindowView != nil {
+		settingsWindowTester := ui.NewTester(settingsWindowView, 960, 720)
+		save("settings-window.png", settingsWindowTester)
+		windowApp.settingsPage.Set("about")
+		settingsWindowTester.Frame()
+		save("settings-about.png", settingsWindowTester)
+	}
 	mainApp.settingsPage.Set("advanced")
 	mainTester.Frame()
 	save("advanced.png", mainTester)

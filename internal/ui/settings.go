@@ -53,23 +53,67 @@ func (a *App) settingsView() {
 			a.settingsNavItem("about", i18n.T("settings.about"))
 		})
 		ui.ScrollView().Style(s.Grow(1), s.Height(s.Fill)).Children(func() {
-			ui.Column().Style(settingsContent).Children(func() {
-				ui.DynamicOn(func() string { return a.settingsPage.Get() }, func(page string) {
-					switch page {
-					case "notifications":
-						a.settingsNotifications()
-					case "chat":
-						a.settingsChat()
-					case "advanced":
-						a.settingsAdvanced()
-					case "about":
-						a.settingsAbout()
-					default:
-						a.settingsAccount()
-					}
-				})
+			a.settingsPages()
+		})
+	})
+}
+
+func (a *App) settingsPages() {
+	ui.Column().Style(settingsContent).Children(func() {
+		ui.DynamicOn(func() string { return a.settingsPage.Get() }, func(page string) {
+			switch page {
+			case "notifications":
+				a.settingsNotifications()
+			case "chat":
+				a.settingsChat()
+			case "advanced":
+				a.settingsAdvanced()
+			case "about":
+				a.settingsAbout()
+			default:
+				a.settingsAccount()
+			}
+		})
+	})
+}
+
+func (a *App) settingsWindowView() {
+	c := ui.Current()
+	a.settingsCtx = c
+	theme.ApplyAccent(c, a.cfg.Theme, a.cloudAccent())
+	c.SetZoom(float32(a.cfg.UIScale))
+	ui.Shortcut(0, ui.KeyEscape, a.closeSettings)
+	ui.Column().Style(settingsPageStyle).Children(func() {
+		a.settingsTitleBar()
+		ui.Row().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
+			ui.Column().Style(settingsNavStyle).Children(func() {
+				a.settingsNavItem("account", i18n.T("settings.account"))
+				a.settingsNavItem("notifications", i18n.T("settings.notifications"))
+				a.settingsNavItem("chat", i18n.T("settings.chat"))
+				a.settingsNavItem("advanced", i18n.T("settings.advanced"))
+				a.settingsNavItem("about", i18n.T("settings.about"))
+			})
+			ui.ScrollView().Style(s.Grow(1), s.Height(s.Fill)).Children(func() {
+				a.settingsPages()
 			})
 		})
+	})
+	a.profileDialog()
+	a.proxyDialog()
+	a.passcodeDialog()
+	a.cloudThemesDialog()
+}
+
+func (a *App) settingsTitleBar() {
+	ui.Row().Style(
+		s.Width(s.Fill), s.Height(theme.HeaderHeight), s.PaddingX(12), s.Gap(8),
+		s.Direction(s.Horizontal), s.Align(s.Center),
+		s.Background(s.Transparent),
+	).DragWindow().Children(func() {
+		ui.Text(i18n.T("settings.title")).Style(
+			s.FontSize(16), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.Grow(1),
+		)
+		a.iconButton(iconClose, 32, a.closeSettings)
 	})
 }
 
