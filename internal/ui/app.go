@@ -103,6 +103,11 @@ type Service interface {
 	Download(ctx context.Context, loc model.MediaLocation) ([]byte, error)
 	DownloadWithProgress(ctx context.Context, loc model.MediaLocation, progress func(done, total int64)) ([]byte, error)
 	ExportHistory(peer *model.Peer, since time.Time) ([]*model.Message, []*model.Peer, error)
+	InlineQuery(peer *model.Peer, username, query string) (*model.InlineResults, error)
+	SendInlineResult(peer *model.Peer, queryID int64, resultID string, replyTo, topicID int) int64
+	LoadStickerSets() ([]model.StickerSet, error)
+	LoadStickerSet(set model.StickerSet) ([]model.Sticker, error)
+	SendSticker(peer *model.Peer, sticker model.Sticker, replyTo, topicID int) int64
 	AvatarLocation(peer *model.Peer) (model.MediaLocation, bool)
 	Accounts() []model.Account
 	SwitchAccount(id int64) error
@@ -226,7 +231,22 @@ type App struct {
 	connected          *ui.Signal[bool]
 	emojiOpen          *ui.Signal[bool]
 	emojiCategory      *ui.Signal[int]
+	emojiTab           *ui.Signal[string]
+	stickerSets        *ui.Signal[[]model.StickerSet]
+	stickerSetIndex    *ui.Signal[int]
+	stickers           *ui.Signal[[]model.Sticker]
+	stickerSetsLoading *ui.Signal[bool]
+	stickersLoading    *ui.Signal[bool]
+	stickerErr         *ui.Signal[string]
+	stickerCache       map[int64][]model.Sticker
 	attachOpen         *ui.Signal[bool]
+	inlineOpen         *ui.Signal[bool]
+	inlineResults      *ui.Signal[*model.InlineResults]
+	inlineLoading      *ui.Signal[bool]
+	inlineErr          *ui.Signal[string]
+	inlineSeq          int
+	inlineBot          string
+	inlineQuery        string
 	attachClose        int
 	emojiClose         int
 	gifRev             *ui.Signal[int]
@@ -541,7 +561,19 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		connected:          ui.NewSignal(true),
 		emojiOpen:          ui.NewSignal(false),
 		emojiCategory:      ui.NewSignal(0),
+		emojiTab:           ui.NewSignal("emoji"),
+		stickerSets:        ui.NewSignalFunc[[]model.StickerSet](nil, nil),
+		stickerSetIndex:    ui.NewSignal(0),
+		stickers:           ui.NewSignalFunc[[]model.Sticker](nil, nil),
+		stickerSetsLoading: ui.NewSignal(false),
+		stickersLoading:    ui.NewSignal(false),
+		stickerErr:         ui.NewSignal(""),
+		stickerCache:       map[int64][]model.Sticker{},
 		attachOpen:         ui.NewSignal(false),
+		inlineOpen:         ui.NewSignal(false),
+		inlineResults:      ui.NewSignalFunc[*model.InlineResults](nil, nil),
+		inlineLoading:      ui.NewSignal(false),
+		inlineErr:          ui.NewSignal(""),
 		gifRev:             ui.NewSignal(0),
 		gifPlayers:         map[string]*ui.VideoPlayer{},
 		gifLoading:         map[string]bool{},
@@ -989,6 +1021,7 @@ func (a *App) openChat(key model.PeerKey) {
 	}
 	a.selected.Set(string(key))
 	a.narrowChat.Set(true)
+	a.closeInline()
 	a.replyTo.Set(nil)
 	a.editing.Set(nil)
 	a.draft.Set(a.drafts[key])
@@ -1409,6 +1442,7 @@ func (a *App) hoverAttach(inside bool) {
 	if inside {
 		a.attachClose++
 		a.emojiOpen.Set(false)
+		a.closeInline()
 		a.attachOpen.Set(true)
 		return
 	}
@@ -1440,6 +1474,7 @@ func (a *App) hoverEmoji(inside bool) {
 	if inside {
 		a.emojiClose++
 		a.attachOpen.Set(false)
+		a.closeInline()
 		a.emojiOpen.Set(true)
 		return
 	}

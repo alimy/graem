@@ -1,0 +1,66 @@
+package appui
+
+import (
+	"testing"
+	"time"
+
+	"github.com/alimy/graem/internal/config"
+	"github.com/alimy/graem/internal/model"
+)
+
+func TestParseInlineQuery(t *testing.T) {
+	for _, tc := range []struct {
+		text, user, query string
+		ok                bool
+	}{
+		{"@gif cat", "gif", "cat", true},
+		{"@gif", "", "", false},
+		{"hello", "", "", false},
+		{"@gif ", "gif", "", true},
+		{"@gif@bad x", "", "", false},
+		{" @Gif_2 dogs and cats ", "Gif_2", "dogs and cats", true},
+	} {
+		user, query, ok := parseInlineQuery(tc.text)
+		if ok != tc.ok || user != tc.user || query != tc.query {
+			t.Fatalf("parse %q = %q %q %v", tc.text, user, query, ok)
+		}
+	}
+}
+
+func TestInlineBotFlow(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	svc := &fakeService{ready: true, inlineResults: &model.InlineResults{
+		QueryID: 42,
+		Results: []model.InlineResult{{ID: "r1", Type: "gif", Title: "Cat"}},
+	}}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(alice)
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.ready.Set(true)
+	a.selected.Set(string(alice.Key))
+	a.draft.Set("@gif cat")
+	a.inlineQueryChanged("@gif cat")
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if results := a.inlineResults.Peek(); results != nil && len(results.Results) > 0 {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if svc.inlineUser != "gif" || svc.inlineText != "cat" {
+		t.Fatalf("inline query = %q %q", svc.inlineUser, svc.inlineText)
+	}
+	if !a.inlineOpen.Peek() || a.inlineResults.Peek() == nil || a.inlineResults.Peek().QueryID != 42 {
+		t.Fatalf("inline state = %v %+v", a.inlineOpen.Peek(), a.inlineResults.Peek())
+	}
+	a.sendInlineResult(a.inlineResults.Peek().Results[0])
+	if svc.inlineSentQuery != 42 || svc.inlineSentResult != "r1" {
+		t.Fatalf("sent inline = %d %q", svc.inlineSentQuery, svc.inlineSentResult)
+	}
+	if a.inlineOpen.Peek() || a.draft.Peek() != "" {
+		t.Fatalf("after send = %v %q", a.inlineOpen.Peek(), a.draft.Peek())
+	}
+}

@@ -175,6 +175,16 @@ type fakeService struct {
 	exportMessages        []*model.Message
 	exportPeers           []*model.Peer
 	exportErr             error
+	inlineResults         *model.InlineResults
+	inlineErr             error
+	inlineUser            string
+	inlineText            string
+	inlineSentQuery       int64
+	inlineSentResult      string
+	stickerSets           []model.StickerSet
+	stickerSetDocs        map[int64][]model.Sticker
+	stickerErr            error
+	sentSticker           model.Sticker
 }
 
 func (f *fakeService) StartQR()                        { f.qrStarted = true }
@@ -488,6 +498,29 @@ func (f *fakeService) DownloadWithProgress(ctx context.Context, loc model.MediaL
 
 func (f *fakeService) ExportHistory(peer *model.Peer, since time.Time) ([]*model.Message, []*model.Peer, error) {
 	return f.exportMessages, f.exportPeers, f.exportErr
+}
+
+func (f *fakeService) InlineQuery(peer *model.Peer, username, query string) (*model.InlineResults, error) {
+	f.inlineUser, f.inlineText = username, query
+	return f.inlineResults, f.inlineErr
+}
+
+func (f *fakeService) SendInlineResult(peer *model.Peer, queryID int64, resultID string, replyTo, topicID int) int64 {
+	f.inlineSentQuery, f.inlineSentResult = queryID, resultID
+	return 1
+}
+
+func (f *fakeService) LoadStickerSets() ([]model.StickerSet, error) {
+	return f.stickerSets, f.stickerErr
+}
+
+func (f *fakeService) LoadStickerSet(set model.StickerSet) ([]model.Sticker, error) {
+	return f.stickerSetDocs[set.ID], f.stickerErr
+}
+
+func (f *fakeService) SendSticker(peer *model.Peer, sticker model.Sticker, replyTo, topicID int) int64 {
+	f.sentSticker = sticker
+	return 1
 }
 
 func (f *fakeService) AvatarLocation(*model.Peer) (model.MediaLocation, bool) {

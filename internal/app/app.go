@@ -807,6 +807,41 @@ func (a *App) ExportHistory(peer *model.Peer, since time.Time) ([]*model.Message
 	return nil, nil, errors.New("telegram client is not ready")
 }
 
+func (a *App) InlineQuery(peer *model.Peer, username, query string) (*model.InlineResults, error) {
+	if c := a.tgClient(); c != nil {
+		return c.InlineQuery(peer, username, query)
+	}
+	return nil, errors.New("telegram client is not ready")
+}
+
+func (a *App) SendInlineResult(peer *model.Peer, queryID int64, resultID string, replyTo, topicID int) int64 {
+	if c := a.tgClient(); c != nil {
+		return c.SendInlineResult(peer, queryID, resultID, replyTo, topicID)
+	}
+	return 0
+}
+
+func (a *App) LoadStickerSets() ([]model.StickerSet, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadStickerSets()
+	}
+	return nil, errors.New("telegram client is not ready")
+}
+
+func (a *App) LoadStickerSet(set model.StickerSet) ([]model.Sticker, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadStickerSet(set)
+	}
+	return nil, errors.New("telegram client is not ready")
+}
+
+func (a *App) SendSticker(peer *model.Peer, sticker model.Sticker, replyTo, topicID int) int64 {
+	if c := a.tgClient(); c != nil {
+		return c.SendSticker(peer, sticker, replyTo, topicID)
+	}
+	return 0
+}
+
 func (a *App) saveFile(title, name string) (string, error) {
 	return mygo.Dialog.Save(mygo.SaveDialogOptions{
 		Parent:      a.win,

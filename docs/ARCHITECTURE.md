@@ -306,6 +306,17 @@ come from OpenStreetMap with an identifying User-Agent, are cached under
 Web-Mercator math. The bubble shows the required attribution and opens the
 coordinate in the system browser when clicked.
 
+The emoji panel's Stickers tab loads `messages.getAllStickers`, then each
+chosen set with `messages.getStickerSet`; stickers show document thumbnails
+through the media cache and are sent with `messages.sendMedia` and
+`inputMediaDocument`. Loaded sets and documents are kept in memory for the
+session.
+
+Inline mode: a draft that starts with `@username query` triggers
+`messages.getInlineBotResults` after a 300ms debounce; results appear in a
+popover above the composer, and choosing one calls
+`messages.sendInlineBotResult` with its query ID and result ID.
+
 Search keeps up to ten recent queries in the config and shows them when the
 global search field is empty. While typing, `localSearchSuggestions` ranks
 cached peers by name, username or phone and offers the first five as

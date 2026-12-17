@@ -388,6 +388,7 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 						}
 						a.hooks.Store.PersistDraft(key, text, nil, reply)
 					}
+					a.inlineQueryChanged(text)
 				}).
 				OnSubmit(a.send)
 			area.Label(i18n.T("chat.messageField"))
@@ -398,6 +399,10 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 						a.editMessage(last)
 						return true
 					}
+				}
+				if ev.Key == ui.KeyEscape && a.inlineOpen.Peek() {
+					a.closeInline()
+					return true
 				}
 				if ev.Key == ui.KeyEscape && (a.replyTo.Peek() != nil || a.editing.Peek() != nil) {
 					a.cancelComposerMode()
@@ -414,6 +419,9 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 			a.composerArea = area
 			area.Style(composerField)
 			area.Ref(&a.composer)
+			ui.Popover(area.Element, a.inlineOpen, func(panel ui.Element) {
+				a.inlinePanel(panel)
+			}, ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: 6})
 			emoji := a.iconButtonElement(iconEmoji, theme.ComposerButton, func() {
 				a.emojiOpen.Update(func(open bool) bool { return !open })
 			})
@@ -574,42 +582,73 @@ func (a *App) emojiPanel(panel ui.Element) {
 		s.Width(300), s.Padding(8), s.Gap(6), s.Radius(10),
 		s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 	)
-	ui.Row().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
-		for i, category := range emojiCategories {
-			index := i
-			symbol := category.symbol
-			ui.Box().Style(
-				s.Grow(1), s.Height(30), s.Radius(6),
-				s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-				s.Background(func() s.Color {
-					if a.emojiCategory.Get() == index {
-						return s.Palette.SurfacePressed
-					}
-					return s.Transparent
-				}),
-				s.Hover(s.Background(s.Palette.SurfaceHover)),
-			).Label(i18n.T(category.label)).Children(func() {
-				ui.Text(symbol).Style(s.FontSize(16))
-			}).OnClick(func() { a.emojiCategory.Set(index) })
-		}
+	ui.Row().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+		a.emojiTabButton("emoji", i18n.T("emoji.tab"))
+		a.emojiTabButton("stickers", i18n.T("stickers.tab"))
 	})
-	ui.Dynamic(func() {
-		category := emojiCategories[a.emojiCategory.Get()]
-		for i := 0; i < len(category.emojis); i += 8 {
-			ui.Row().Style(s.Width(s.Fill)).Children(func() {
-				for _, emoji := range category.emojis[i:min(i+8, len(category.emojis))] {
-					e := emoji
-					ui.Box().Style(
-						s.Width(33), s.Height(33), s.Radius(6),
-						s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-						s.Hover(s.Background(s.Palette.SurfaceHover)),
-					).Children(func() {
-						ui.Text(e).Style(s.FontSize(20))
-					}).OnClick(func() {
-						a.insertEmoji(e)
-					})
-				}
-			})
+	ui.DynamicOn(func() string { return a.emojiTab.Get() }, func(tab string) {
+		if tab == "stickers" {
+			a.stickerPanel()
+			return
+		}
+		ui.Row().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+			for i, category := range emojiCategories {
+				index := i
+				symbol := category.symbol
+				ui.Box().Style(
+					s.Grow(1), s.Height(30), s.Radius(6),
+					s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+					s.Background(func() s.Color {
+						if a.emojiCategory.Get() == index {
+							return s.Palette.SurfacePressed
+						}
+						return s.Transparent
+					}),
+					s.Hover(s.Background(s.Palette.SurfaceHover)),
+				).Label(i18n.T(category.label)).Children(func() {
+					ui.Text(symbol).Style(s.FontSize(16))
+				}).OnClick(func() { a.emojiCategory.Set(index) })
+			}
+		})
+		ui.Dynamic(func() {
+			category := emojiCategories[a.emojiCategory.Get()]
+			for i := 0; i < len(category.emojis); i += 8 {
+				ui.Row().Style(s.Width(s.Fill)).Children(func() {
+					for _, emoji := range category.emojis[i:min(i+8, len(category.emojis))] {
+						e := emoji
+						ui.Box().Style(
+							s.Width(33), s.Height(33), s.Radius(6),
+							s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+							s.Hover(s.Background(s.Palette.SurfaceHover)),
+						).Children(func() {
+							ui.Text(e).Style(s.FontSize(20))
+						}).OnClick(func() {
+							a.insertEmoji(e)
+						})
+					}
+				})
+			}
+		})
+	})
+}
+
+func (a *App) emojiTabButton(tab, label string) {
+	ui.Box().Style(
+		s.Grow(1), s.Height(30), s.Radius(6),
+		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+		s.Background(func() s.Color {
+			if a.emojiTab.Get() == tab {
+				return s.Palette.SurfacePressed
+			}
+			return s.Transparent
+		}),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	).Children(func() {
+		ui.Text(label).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text))
+	}).OnClick(func() {
+		a.emojiTab.Set(tab)
+		if tab == "stickers" {
+			a.openStickerTab()
 		}
 	})
 }

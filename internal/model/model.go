@@ -391,6 +391,39 @@ type PollAnswer struct {
 	Correct bool
 }
 
+type StickerSet struct {
+	ID         int64
+	AccessHash int64
+	Title      string
+	ShortName  string
+	Count      int
+}
+
+type Sticker struct {
+	DocumentID    int64
+	AccessHash    int64
+	FileReference []byte
+	Emoji         string
+	MimeType      string
+	Width         int
+	Height        int
+	Thumb         MediaLocation
+}
+
+type InlineResult struct {
+	ID          string
+	Type        string
+	Title       string
+	Description string
+	ThumbURL    string
+}
+
+type InlineResults struct {
+	QueryID    int64
+	NextOffset string
+	Results    []InlineResult
+}
+
 type Poll struct {
 	ID       int64
 	Question string

@@ -292,6 +292,40 @@ func TestCaptureScreens(t *testing.T) {
 	mainTester.Frame()
 	save("search-suggestions.png", mainTester)
 	mainApp.closeGlobalSearch()
+	svc.inlineResults = &model.InlineResults{
+		QueryID: 42,
+		Results: []model.InlineResult{
+			{ID: "a", Type: "gif", Title: "Dancing cat", Description: "GIF · Tenor"},
+			{ID: "b", Type: "photo", Title: "Cat photo", Description: "Photo"},
+			{ID: "c", Type: "article", Title: "Cat facts", Description: "Article"},
+		},
+	}
+	mainApp.draft.Set("@gif cat")
+	mainApp.inlineQueryChanged("@gif cat")
+	mainTester.Advance(400 * time.Millisecond)
+	mainTester.Frame()
+	save("inline-bot.png", mainTester)
+	mainApp.closeInline()
+	svc.stickerSets = []model.StickerSet{{ID: 1, AccessHash: 2, Title: "Cats", Count: 12}}
+	emojis := []string{"😺", "😸", "😹", "😻", "😼", "😽", "🙀", "😿", "😾", "🐱", "🐈", "🐈‍⬛"}
+	stickerDocs := make([]model.Sticker, 0, len(emojis))
+	for i, emoji := range emojis {
+		stickerDocs = append(stickerDocs, model.Sticker{DocumentID: int64(100 + i), AccessHash: 2, Emoji: emoji})
+	}
+	svc.stickerSetDocs = map[int64][]model.Sticker{1: stickerDocs}
+	mainApp.emojiOpen.Set(true)
+	mainApp.openStickerTab()
+	deadlineStickers := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadlineStickers) {
+		if len(mainApp.stickers.Peek()) > 0 && !mainApp.stickersLoading.Peek() {
+			break
+		}
+		mainTester.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	mainTester.Frame()
+	save("stickers.png", mainTester)
+	mainApp.CloseComposerPopovers()
 }
 
 func TestCaptureAuthScreens(t *testing.T) {

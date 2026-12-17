@@ -26,8 +26,9 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
 - Sending text (Enter sends, Shift+Enter adds a line), optimistic pending
   messages, replies, forwarding, scheduled messages with date/caption editing
   and   repeat periods, editing, deleting, copying and pinning messages, and an
-  emoji panel with categories, both opened by hover or click and closed when
-  the pointer leaves or the window loses focus; the attach menu sends files, locations/venues
+  emoji/sticker panel with categories and installed sticker sets, both opened
+  by hover or click and closed when the pointer leaves or the window loses
+  focus; the attach menu sends files, locations/venues
   with a manual coordinate picker and OpenStreetMap previews, contacts from
   the address book, polls
   (anonymous, multiple-choice or quiz with explanation) and to-do lists with
@@ -35,7 +36,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   deleting, message links can be copied from the context menu, which also plays
   videos, saves attachments and jumps to replies; Up in the empty composer
   edits the last message, and chats export to an HTML/JSON ZIP with contacts
-  and optional media; t.me links in messages
+  and optional media; typing `@bot query` shows inline bot results and sends
+  the selected one; t.me links in messages
   open the target chat at the linked message.
 - Real-time updates: new/edit/delete, read receipts, typing and online status,
   dialog pinning.
