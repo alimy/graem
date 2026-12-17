@@ -54,21 +54,31 @@ var (
 	)
 	authCard = s.Of(
 		s.Width(theme.AuthColumnWidth+56),
-		s.Padding(28),
-		s.Gap(10),
-		s.Radius(14),
+		s.Padding(32, 28),
+		s.Gap(12),
+		s.Radius(16),
+		s.Align(s.Center),
 		s.Background(s.Palette.Background),
 		s.BorderWidth(1),
 		s.BorderColor(s.Palette.Border),
+		s.Shadow(s.BoxShadow{Y: 10, Blur: 28, Spread: -6, Color: s.RGBA(0, 0, 0, 0.16)}),
 	)
-	authTitle  = s.Of(s.FontSize(20), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.TextAlign(s.Center))
-	authHint   = s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center), s.LineHeight(1.4))
-	authError  = s.Of(s.FontSize(13), s.TextColor(s.Palette.Danger), s.TextAlign(s.Center))
-	authInput  = s.Of(s.Width(theme.AuthFieldWidth), s.Height(theme.AuthFieldHeight), s.PaddingX(12), s.FontSize(16), s.Radius(8))
-	authButton = s.Of(s.Width(theme.AuthButtonWidth), s.Height(theme.AuthButtonHeight), s.FontSize(15), s.FontWeight(s.Semibold))
-	authLink   = s.Of(s.FontSize(13), s.TextColor(s.Palette.Accent), s.Cursor(s.CursorPointer), s.Hover(s.Underline(true)))
-	authSpacer = s.Of(s.Height(6))
-	qrBox      = s.Of(s.Padding(12), s.Radius(12), s.Background(s.RGB(255, 255, 255)))
+	authTitle          = s.Of(s.FontSize(20), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.TextAlign(s.Center))
+	authHint           = s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center), s.LineHeight(1.4))
+	authError          = s.Of(s.FontSize(13), s.TextColor(s.Palette.Danger), s.TextAlign(s.Center))
+	authInput          = s.Of(s.Width(theme.AuthFieldWidth), s.Height(theme.AuthFieldHeight), s.PaddingX(12), s.FontSize(16), s.Radius(8))
+	authButton         = s.Of(s.Width(theme.AuthButtonWidth), s.Height(theme.AuthButtonHeight), s.FontSize(15), s.FontWeight(s.Semibold))
+	authLink           = s.Of(s.FontSize(13), s.TextColor(s.Palette.Accent), s.Cursor(s.CursorPointer), s.Hover(s.Underline(true)))
+	authSpacer         = s.Of(s.Height(6))
+	authDivider        = s.Of(s.Width(theme.AuthButtonWidth), s.Height(1), s.Background(s.Palette.Border))
+	savedAccountButton = s.Of(
+		s.Width(theme.AuthButtonWidth), s.MinHeight(52), s.Padding(7, 10), s.Radius(10),
+		s.Background(s.Palette.Surface),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		s.Cursor(s.CursorPointer),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	)
+	qrBox = s.Of(s.Padding(12), s.Radius(12), s.Background(s.RGB(255, 255, 255)))
 )
 
 func (a *App) startupView() {
@@ -124,8 +134,10 @@ func (a *App) authWelcome() {
 	ui.Text(i18n.T("auth.welcome.title")).Style(authTitle)
 	ui.Text(i18n.T("auth.welcome.subtitle")).Style(authHint)
 	ui.Box().Style(authSpacer)
-	ui.PrimaryButton(i18n.T("auth.start")).Style(authButton).OnClick(func() {
-		a.service.StartQR()
+	ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center)).Children(func() {
+		ui.PrimaryButton(i18n.T("auth.start")).Style(authButton).OnClick(func() {
+			a.service.StartQR()
+		})
 	})
 	ui.Row().Style(s.Justify(s.Center)).Children(func() {
 		ui.Text(i18n.T("auth.qr.phone")).Style(authLink).OnClick(func() {
@@ -133,17 +145,6 @@ func (a *App) authWelcome() {
 		})
 	})
 	ui.Show(func() bool { return len(a.accounts.Get()) > 0 }, a.savedAccounts)
-	ui.Show(func() bool { return !a.ready.Get() }, func() {
-		ui.Column().Style(s.Align(s.Center), s.Gap(4), s.PaddingTop(4)).Children(func() {
-			ui.Row().Style(s.Justify(s.Center), s.Gap(8)).Children(func() {
-				ui.Spinner()
-				ui.Text(i18n.T("auth.connecting")).Style(authHint)
-			})
-			ui.Show(func() bool { return a.connectSlow.Get() }, func() {
-				ui.Text(i18n.T("auth.slowConnection")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center), s.MaxWidth(360))
-			})
-		})
-	})
 }
 
 func (a *App) authQR() {

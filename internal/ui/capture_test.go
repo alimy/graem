@@ -75,6 +75,16 @@ func TestCaptureScreens(t *testing.T) {
 	configTester := ui.NewTester(configApp.View, 900, 640)
 	save("config.png", configTester)
 
+	welcomeSvc := &fakeService{ready: true, accounts: []model.Account{
+		{ID: 7050681931, Title: "Kin", Username: "kin", Active: true},
+		{ID: 6990010046, Title: "Bee"},
+	}}
+	welcomeApp := newTestApp(&cfg, welcomeSvc, Hooks{})
+	welcomeApp.OnAccountsChanged(welcomeSvc.accounts)
+	welcomeApp.OnAuth(graemtg.AuthState{Step: graemtg.StepWelcome})
+	welcomeTester := ui.NewTester(welcomeApp.View, 900, 640)
+	save("welcome.png", welcomeTester)
+
 	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true, Sig: ui.NewSignal(0)}
 	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice", Username: "alice", Sig: ui.NewSignal(0)}
 	bob := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Bob", Sig: ui.NewSignal(0)}

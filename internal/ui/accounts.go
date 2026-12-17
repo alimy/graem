@@ -2,7 +2,9 @@ package appui
 
 import (
 	"fmt"
+	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/alimy/graem/internal/i18n"
@@ -49,15 +51,42 @@ func accountLabel(account model.Account) string {
 }
 
 func (a *App) savedAccounts() {
+	ui.Box().Style(authDivider)
 	ui.Text(i18n.T("accounts.saved")).Style(authHint)
 	ui.Dynamic(func() {
 		for _, account := range a.accounts.Get() {
 			account := account
-			ui.PrimaryButton(accountLabel(account)).Style(authButton).OnClick(func() {
-				a.switchAccount(account.ID)
+			label := accountLabel(account)
+			button := ui.Button("").Style(savedAccountButton).Label(label)
+			button.Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(10)).Children(func() {
+					ui.Box().Style(
+						s.Width(32), s.Height(32), s.Radius(16),
+						s.Align(s.Center), s.Justify(s.Center),
+						s.Background(s.Palette.Accent.Alpha(0.16)),
+					).Children(func() {
+						ui.Text(accountInitial(label)).Style(
+							s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Accent),
+						)
+					})
+					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+						ui.Text(label).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.SingleLine(true))
+						if account.Username != "" {
+							ui.Text("@"+account.Username).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+						}
+					})
+				})
 			})
+			button.OnClick(func() { a.switchAccount(account.ID) })
 		}
 	})
+}
+
+func accountInitial(label string) string {
+	for _, r := range strings.ToUpper(label) {
+		return string(r)
+	}
+	return "?"
 }
 
 func (a *App) accountsMenu(menu *ui.Menu) {
