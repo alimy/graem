@@ -31,7 +31,7 @@ const (
 	BubbleMarginB  = 2
 	MsgAvatarSkip  = 40
 
-	ComposerMinHeight = 36
+	ComposerMinHeight = 40
 	ComposerMaxHeight = 224
 	ComposerButton    = 44
 

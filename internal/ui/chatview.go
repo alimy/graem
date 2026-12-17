@@ -28,23 +28,24 @@ var (
 		s.Hover(s.Background(s.Palette.SurfaceHover)),
 	)
 	composerBar = s.Of(
-		s.Width(s.Fill), s.Padding(6, 8, 8, 8),
+		s.Width(s.Fill), s.MinHeight(60), s.Padding(8, 10),
+		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8),
 		s.Background(s.Palette.Background),
 		s.BorderWidth(1, 0, 0, 0), s.BorderColor(s.Palette.Border),
 	)
 	composerField = s.Of(
-		s.Width(s.Fill), s.MinHeight(0), s.MaxHeight(theme.ComposerMaxHeight),
-		s.Padding(9, 12), s.FontSize(13), s.Radius(9),
-		s.Background(s.Palette.Surface), s.BorderWidth(0),
+		s.Width(s.Fill), s.MinHeight(theme.ComposerMinHeight), s.MaxHeight(theme.ComposerMaxHeight),
+		s.Padding(9, 14), s.FontSize(13), s.Radius(10),
+		s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 	)
 	sendButton = s.Of(
 		s.Width(theme.ComposerButton), s.Height(theme.ComposerButton),
-		s.Radius(theme.ComposerButton/2),
+		s.Radius(theme.ComposerButton/2), s.Padding(0), s.Gap(0),
 		s.Background(theme.Accent), s.BorderWidth(0),
-		s.Align(s.Center), s.Justify(s.Center),
+		s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
 		s.Hover(s.Background(theme.AccentHover)),
 		s.Pressed(s.Background(theme.AccentPressed)),
-		ui.Animate(&ui.Transition{Animation: ui.Snappy, Colors: true}),
+		ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 90 * time.Millisecond}, Colors: true}),
 	)
 	replyBar = s.Of(
 		s.Width(s.Fill), s.Height(49), s.Padding(6, 10),
@@ -369,11 +370,17 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 				ui.Text(i18n.T("chat.uploading")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 			})
 		})
-		ui.Row().Style(composerBar, s.Align(s.End), s.Gap(6)).Children(func() {
-			attach := a.iconButtonElement(iconAttach, theme.ComposerButton, func() {
+		ui.Row().Style(composerBar).Children(func() {
+			attach := a.iconButtonElement(iconAttach, 40, func() {
 				a.attachOpen.Update(func(open bool) bool { return !open })
 			})
 			attach.Label(i18n.T("chat.attach"))
+			attach.Style(s.Background(func() s.Color {
+				if a.attachOpen.Get() {
+					return s.Palette.SurfaceHover
+				}
+				return s.Transparent
+			}))
 			attach.OnHover(a.hoverAttach)
 			ui.Popover(attach, a.attachOpen, func(panel ui.Element) {
 				panel.OnHover(a.hoverAttachPanel)
@@ -431,10 +438,16 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 			ui.Popover(area.Element, a.inlineOpen, func(panel ui.Element) {
 				a.inlinePanel(panel)
 			}, ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: 6})
-			emoji := a.iconButtonElement(iconEmoji, theme.ComposerButton, func() {
+			emoji := a.iconButtonElement(iconEmoji, 40, func() {
 				a.emojiOpen.Update(func(open bool) bool { return !open })
 			})
 			emoji.Label(i18n.T("chat.emoji"))
+			emoji.Style(s.Background(func() s.Color {
+				if a.emojiOpen.Get() {
+					return s.Palette.SurfaceHover
+				}
+				return s.Transparent
+			}))
 			emoji.OnHover(a.hoverEmoji)
 			ui.Popover(emoji, a.emojiOpen, func(panel ui.Element) {
 				panel.OnHover(a.hoverEmojiPanel)
@@ -446,7 +459,9 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 					return strings.TrimSpace(a.draft.Get()) == "" && a.editing.Get() == nil
 				})
 			send.Children(func() {
-				ui.Icon(iconSend).Style(s.Width(21), s.Height(21), s.TextColor(theme.ServiceFG))
+				ui.Box().Style(s.Width(24), s.Height(24), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					ui.Icon(iconSendFill).Style(s.Width(21), s.Height(21), s.TextColor(theme.ServiceFG))
+				})
 			})
 			send.OnClick(a.send)
 		})
@@ -491,7 +506,7 @@ func (a *App) menuIconButton(icon *ui.SVG, size float32, build func(*ui.Menu)) u
 		s.Width(size), s.Height(size), s.Radius(size/2),
 		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
 		s.Background(s.Transparent), s.Hover(s.Background(s.Palette.SurfaceHover)),
-		ui.Animate(&ui.Transition{Animation: ui.Snappy, Colors: true}),
+		ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 90 * time.Millisecond}, Colors: true}),
 	).Children(func() {
 		ui.Icon(icon).Style(s.Width(19), s.Height(19), s.TextColor(s.Palette.TextMuted))
 	})
@@ -504,7 +519,7 @@ func (a *App) iconButtonElement(icon *ui.SVG, size float32, onClick func()) ui.E
 		s.Width(size), s.Height(size), s.Radius(size/2),
 		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
 		s.Background(s.Transparent), s.Hover(s.Background(s.Palette.SurfaceHover)),
-		ui.Animate(&ui.Transition{Animation: ui.Snappy, Colors: true}),
+		ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 90 * time.Millisecond}, Colors: true}),
 	).Children(func() {
 		ui.Icon(icon).Style(s.Width(20), s.Height(20), s.TextColor(s.Palette.TextMuted))
 	}).OnClick(onClick)

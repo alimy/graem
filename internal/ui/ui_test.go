@@ -3501,3 +3501,42 @@ func TestChatInfoDialogShowsDetails(t *testing.T) {
 		t.Fatal("info dialog did not close")
 	}
 }
+
+func TestComposerControlsCentered(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	tt := ui.NewTester(a.View, 800, 600)
+	a.openChat(alice.Key)
+	tt.Frame()
+	labels := []string{"Attach", "Message field", "Emoji", "Send"}
+	var middle float32
+	for i, label := range labels {
+		r, ok := tt.Find(label)
+		if !ok {
+			t.Fatalf("%s not found", label)
+		}
+		center := r.Y + r.H/2
+		if i == 0 {
+			middle = center
+			continue
+		}
+		diff := center - middle
+		if diff < 0 {
+			diff = -diff
+		}
+		if diff > 2 {
+			t.Fatalf("%s center %.1f differs from %.1f", label, center, middle)
+		}
+	}
+}

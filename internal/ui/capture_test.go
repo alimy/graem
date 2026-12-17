@@ -154,7 +154,7 @@ func TestCaptureScreens(t *testing.T) {
 	mainApp.attachOpen.Set(false)
 	mainTester.Frame()
 	mainApp.SetThemeMode("dark")
-	mainTester.Frame()
+	mainTester.Advance(200 * time.Millisecond)
 	save("main-dark.png", mainTester)
 	if err := mainTester.Click("Main menu"); err != nil {
 		t.Fatal(err)

@@ -10,6 +10,7 @@ func svg(shapes string) *ui.SVG {
 
 var (
 	iconSend     = svg(`<path d="M4 12 20 4l-5.5 16-3.5-6.5L4 12Z"/><path d="m11 13.5 4-4"/>`)
+	iconSendFill = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="M2.6 21 22 12 2.6 3v7.1L17 12 2.6 13.9V21Z"/></svg>`))
 	iconAttach   = svg(`<path d="M20 11.5 12.5 19a5 5 0 0 1-7-7l7.4-7.4a3.5 3.5 0 0 1 5 5L10.7 16a2 2 0 0 1-2.8-2.8l6.6-6.6"/>`)
 	iconSearch   = svg(`<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>`)
 	iconMenu     = svg(`<path d="M4 7h16M4 12h16M4 17h16"/>`)
