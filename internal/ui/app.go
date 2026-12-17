@@ -98,6 +98,7 @@ type Service interface {
 	GetFullPeer(peer *model.Peer)
 
 	Download(ctx context.Context, loc model.MediaLocation) ([]byte, error)
+	DownloadWithProgress(ctx context.Context, loc model.MediaLocation, progress func(done, total int64)) ([]byte, error)
 	AvatarLocation(peer *model.Peer) (model.MediaLocation, bool)
 	Accounts() []model.Account
 	SwitchAccount(id int64) error
@@ -241,6 +242,10 @@ type App struct {
 	proxyUser          *ui.Signal[string]
 	proxyPass          *ui.Signal[string]
 	proxyFormErr       *ui.Signal[string]
+	downloadsOpen      *ui.Signal[bool]
+	downloads          *ui.Signal[[]*DownloadTask]
+	downloadsWin       WindowHandle
+	downloadSeq        int
 	viewerOpen         *ui.Signal[bool]
 	viewerMsg          *ui.Signal[*model.Message]
 	viewerCtx          *ui.Context
@@ -530,6 +535,8 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		proxyUser:          ui.NewSignal(cfg.ProxyUsername),
 		proxyPass:          ui.NewSignal(cfg.ProxyPassword),
 		proxyFormErr:       ui.NewSignal(""),
+		downloadsOpen:      ui.NewSignal(false),
+		downloads:          ui.NewSignalFunc[[]*DownloadTask](nil, nil),
 		viewerOpen:         ui.NewSignal(false),
 		viewerMsg:          ui.NewSignalFunc[*model.Message](nil, nil),
 		viewerIndex:        ui.NewSignal(0),
@@ -728,6 +735,7 @@ func (a *App) View() {
 	}
 	a.viewer()
 	a.videoViewer()
+	a.downloadsDialog()
 	a.audioViewer()
 	a.searchDialog()
 	a.searchFromDialog()
@@ -754,6 +762,19 @@ func (a *App) View() {
 		a.passcodeDialog()
 		a.cloudThemesDialog()
 	}
+}
+
+func (a *App) auxWindowTitleBar(title string, closeFn func()) {
+	ui.Row().Style(
+		s.Width(s.Fill), s.Height(theme.HeaderHeight), s.PaddingX(12), s.Gap(8),
+		s.Direction(s.Horizontal), s.Align(s.Center),
+		s.Background(s.Transparent),
+	).DragWindow().Children(func() {
+		ui.Text(title).Style(
+			s.FontSize(16), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.Grow(1),
+		)
+		a.iconButton(iconClose, 32, closeFn)
+	})
 }
 
 func (a *App) titleBarBottom() float32 {
@@ -801,6 +822,7 @@ func (a *App) titleBar() {
 func (a *App) buildMainMenu(m *ui.Menu) {
 	if a.ready.Get() {
 		m.Item(i18n.T("menu.settings")).OnClick(a.openSettings)
+		m.Item(i18n.T("menu.downloads")).OnClick(a.openDownloads)
 	}
 	if a.ready.Get() || len(a.accounts.Peek()) > 0 {
 		m.Submenu(i18n.T("accounts.title"), a.accountsMenu)
@@ -1863,6 +1885,7 @@ func (a *App) OnLoggedOut() {
 	a.msgPeer = map[int]model.PeerKey{}
 	a.drafts = map[model.PeerKey]string{}
 	a.autoDownloads = map[string]bool{}
+	a.downloads.Set(nil)
 	a.selected.Set("")
 	a.archive.Set(false)
 	a.folders.Set(nil)
@@ -1879,6 +1902,8 @@ func (a *App) OnLoggedOut() {
 	a.viewerPhotos = nil
 	a.viewerMsg.Set(nil)
 	a.closeVideo()
+	a.closeDownloads()
+	a.cancelDownloads()
 	a.closeAudio()
 	a.searchOpen.Set(false)
 	a.searchScope.Set("global")

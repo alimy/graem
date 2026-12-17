@@ -169,6 +169,7 @@ type fakeService struct {
 	manualPass            string
 	manualErr             error
 	download              []byte
+	downloadHold          bool
 }
 
 func (f *fakeService) StartQR()                        { f.qrStarted = true }
@@ -460,6 +461,17 @@ func (f *fakeService) Download(context.Context, model.MediaLocation) ([]byte, er
 		return nil, errors.New("no media in test")
 	}
 	return f.download, nil
+}
+
+func (f *fakeService) DownloadWithProgress(ctx context.Context, loc model.MediaLocation, progress func(done, total int64)) ([]byte, error) {
+	if f.downloadHold {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	if progress != nil {
+		progress(int64(len(f.download)), int64(len(f.download)))
+	}
+	return f.Download(ctx, loc)
 }
 
 func (f *fakeService) AvatarLocation(*model.Peer) (model.MediaLocation, bool) {

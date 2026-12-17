@@ -17,7 +17,7 @@ close the gap with tdesktop in layers, without changing the architecture:
 - Map previews in messages.
 - Bot inline results, mini apps/web views, payments and Stars.
 - Premium, gifts, TON, Business pages and giveaways.
-- Export, download manager and file archive support.
+- Export and file archive support.
 - Packaging for Linux/macOS/Windows, code signing and auto-update.
 - Full tdesktop context menus, keyboard map and accessibility polish.
 

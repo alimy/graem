@@ -300,6 +300,12 @@ config's per-chat-type and per-media-type switches, the size limit and
 fetched once per message in the background with `media.Store.Bytes`, which
 also feeds the manual viewers from the same cache.
 
+The downloads window tracks explicit saves as `DownloadTask` values in
+`internal/ui/downloads.go`. `tg.DownloadWithProgress` reports gotd's byte
+progress, throttled to UI updates; tasks can be canceled, retried, opened with
+`mygo.Shell.OpenPath` or revealed in the file manager. Downloads continue if
+the window is closed and are cleared on logout.
+
 The photo and video viewers, and Settings, are child windows with native UI,
 not overlays: `internal/app` implements the UI's `OpenWindow` hook with
 `mygo.NewWindow`, passing the main window as parent, and each window builds a

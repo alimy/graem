@@ -105,16 +105,7 @@ func (a *App) settingsWindowView() {
 }
 
 func (a *App) settingsTitleBar() {
-	ui.Row().Style(
-		s.Width(s.Fill), s.Height(theme.HeaderHeight), s.PaddingX(12), s.Gap(8),
-		s.Direction(s.Horizontal), s.Align(s.Center),
-		s.Background(s.Transparent),
-	).DragWindow().Children(func() {
-		ui.Text(i18n.T("settings.title")).Style(
-			s.FontSize(16), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.Grow(1),
-		)
-		a.iconButton(iconClose, 32, a.closeSettings)
-	})
+	a.auxWindowTitleBar(i18n.T("settings.title"), a.closeSettings)
 }
 
 func (a *App) settingsNavItem(id, label string) {

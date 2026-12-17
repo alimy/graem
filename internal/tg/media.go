@@ -13,6 +13,10 @@ import (
 )
 
 func (c *Client) Download(ctx context.Context, loc model.MediaLocation) ([]byte, error) {
+	return c.DownloadWithProgress(ctx, loc, nil)
+}
+
+func (c *Client) DownloadWithProgress(ctx context.Context, loc model.MediaLocation, progress downloader.ProgressFunc) ([]byte, error) {
 	var location tg.InputFileLocationClass
 	switch loc.Kind {
 	case model.LocationPhoto:
@@ -56,11 +60,14 @@ func (c *Client) Download(ctx context.Context, loc model.MediaLocation) ([]byte,
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	var buf bytes.Buffer
-	_, err := downloader.NewDownloader().
+	builder := downloader.NewDownloader().
 		Download(c.api, location).
 		WithThreads(2).
-		WithVerify(true).
-		Stream(ctx, &buf)
+		WithVerify(true)
+	if progress != nil {
+		builder = builder.WithProgress(progress)
+	}
+	_, err := builder.Stream(ctx, &buf)
 	if err != nil {
 		return nil, err
 	}

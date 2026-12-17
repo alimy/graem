@@ -1,18 +1,13 @@
 package appui
 
 import (
-	"context"
-	"os"
-	"path/filepath"
 	"sort"
-	"strconv"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/alimy/graem/internal/i18n"
 	"github.com/alimy/graem/internal/model"
-	graemtg "github.com/alimy/graem/internal/tg"
 	"github.com/alimy/graem/internal/theme"
 )
 
@@ -421,43 +416,6 @@ func (a *App) webPageCard(m *model.Message, ink, date s.Color) {
 			ui.Text(media.Description).Style(s.FontSize(12), s.TextColor(date), s.MaxLines(3))
 		}
 	})
-}
-
-func (a *App) downloadMedia(m *model.Message) {
-	if a.media == nil || m == nil {
-		return
-	}
-	loc := m.Media.Location
-	if loc.Kind == model.LocationNone {
-		return
-	}
-	ctx := a.ctx
-	name := m.Media.FileName
-	if name == "" {
-		if m.Media.Kind == model.MediaPhoto {
-			name = "photo-" + strconv.Itoa(m.ID) + ".jpg"
-		} else {
-			name = "telegram-file"
-		}
-	}
-	name = filepath.Base(name)
-	go func() {
-		data, err := a.downloadBytes(context.Background(), loc)
-		if err != nil {
-			ctx.Post(func() { a.toast(graemtg.FriendlyError(err)) })
-			return
-		}
-		dir := filepath.Join(a.paths.DataDir, "downloads")
-		_ = os.MkdirAll(dir, 0o700)
-		path := filepath.Join(dir, name)
-		if err := os.WriteFile(path, data, 0o600); err != nil {
-			ctx.Post(func() { a.toast(err.Error()) })
-			return
-		}
-		ctx.Post(func() {
-			a.toast(i18n.T("chat.downloaded") + ": " + path)
-		})
-	}()
 }
 
 func bubbleColors(out bool) (bg, ink, link, date s.Color) {

@@ -788,6 +788,13 @@ func (a *App) Download(ctx context.Context, loc model.MediaLocation) ([]byte, er
 	return nil, fmt.Errorf("Telegram is not connected")
 }
 
+func (a *App) DownloadWithProgress(ctx context.Context, loc model.MediaLocation, progress func(done, total int64)) ([]byte, error) {
+	if c := a.tgClient(); c != nil {
+		return c.DownloadWithProgress(ctx, loc, progress)
+	}
+	return nil, errors.New("telegram client is not ready")
+}
+
 func (a *App) AvatarLocation(peer *model.Peer) (model.MediaLocation, bool) {
 	if c := a.tgClient(); c != nil {
 		return c.AvatarLocation(peer)

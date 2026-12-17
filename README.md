@@ -53,7 +53,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   tlottie native library through MyGo's ffi/purego layer (RGBA frames, no cgo),
   file cards, static sticker thumbnails, file
   downloads and attachment uploads, with automatic download rules per chat
-  type, media type and size limit, including metered connections; a photo viewer
+  type, media type and size limit, including metered connections, and a
+  downloads window with progress, cancel, retry, open and reveal actions; a photo viewer
   with zoom, scrolling, previous/next navigation, album-aware swiping and
   saving, a video viewer with play/pause, seeking and timestamps, and an audio
   player with seeking for supported formats; the photo and video viewers open

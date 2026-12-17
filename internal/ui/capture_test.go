@@ -182,6 +182,23 @@ func TestCaptureScreens(t *testing.T) {
 		windowApp.settingsPage.Set("advanced")
 		settingsWindowTester.Frame()
 		save("settings-advanced-window.png", settingsWindowTester)
+		var downloadsWindowView func()
+		dlSvc := &fakeService{ready: true, download: []byte("hello")}
+		dlApp := newTestApp(&cfg, dlSvc, Hooks{
+			OpenWindow: func(o WindowSpec, v func()) WindowHandle {
+				downloadsWindowView = v
+				return &fakeWindowHandle{}
+			},
+		})
+		dlApp.ready.Set(true)
+		dlApp.reg.UpsertPeer(alice)
+		dlApp.downloadMedia(downloadTestMessage(alice.Key))
+		waitDownload(t, dlApp, DownloadDone)
+		dlApp.openDownloads()
+		if downloadsWindowView != nil {
+			downloadsTester := ui.NewTester(downloadsWindowView, 760, 620)
+			save("downloads.png", downloadsTester)
+		}
 	}
 	mainApp.settingsPage.Set("advanced")
 	mainTester.Frame()
