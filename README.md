@@ -48,8 +48,9 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   be added by phone, renamed, given a private note, removed from the info panel,
   or imported/exported as CSV.
 - Media: profile photos, mixed photo and video album grids with a play overlay,
-  inline animated GIF/APNG messages, animated TGS stickers (native Lottie with a
-  ThorVG WebAssembly fallback), file cards, static sticker thumbnails, file
+  inline animated GIF/APNG messages, animated TGS stickers rendered by the
+  tlottie native library through MyGo's ffi/purego layer (RGBA frames, no cgo),
+  file cards, static sticker thumbnails, file
   downloads and attachment uploads; a photo viewer
   with zoom, scrolling, previous/next navigation, album-aware swiping and
   saving, a video viewer with play/pause, seeking and timestamps, and an audio
@@ -81,7 +82,11 @@ Everything else is deliberately left for later milestones; see
 ## Requirements
 
 - Go **1.27.3** or newer (MyGo 1.0.0-beta.13 requires it).
-- [just](https://github.com/casey/just).
+- [just](https://github.com/casey/just) and the MyGo CLI (`mygo`), which builds
+  the bundled tlottie Rust library for the host.
+- Rust with cargo for the tlottie native library; it is loaded at runtime
+  through MyGo's ffi/purego layer, so the Go build itself still uses
+  `CGO_ENABLED=0`.
 - A display with GPU support for the native UI (Linux, macOS or Windows).
 - Your own Telegram `api_id` and `api_hash` from
   [my.telegram.org/apps](https://my.telegram.org/apps). Graem never embeds
@@ -218,10 +223,11 @@ goroutines and posts results back with `Window.Update`. See
 - Cloud themes apply their base theme, accent, message gradient and wallpaper;
   animated or pattern wallpapers are shown as a still cover image.
 - Polls can be viewed and voted in, including multiple-choice and quiz results;
-  creating polls/checklists, sending locations/contacts and maps are not
-  implemented.
-- Animated stickers use the mygo Lottie player when it supports the file and a
-  ThorVG WebAssembly renderer otherwise; downloaded stickers, GIFs, voice,
+  creating polls/checklists and map previews are not implemented.
+- Animated stickers use tlottie exclusively. The Rust source is vendored in
+  `third_party/tlottie` (this repository uses SHA-256 Git object IDs, which
+  cannot reference a SHA-1 submodule commit) and `just native` builds its
+  dynamic library with `mygo native build`; downloaded stickers, GIFs, voice,
   audio, video and saved media files are kept in the media cache and survive
   restarts.
 - Forum topics have tabs, creation and topic-scoped history and sending, but the

@@ -293,6 +293,16 @@ plus a toast.
 `InputPeerPhotoFileLocation` and streams it with gotd's downloader. Attachments
 use gotd's uploader and `message.Sender` (`UploadedPhoto` / `File`).
 
+Animated TGS stickers are rendered by tlottie, a Rust Lottie renderer with
+SIMD backends. Its source is vendored in `third_party/tlottie`, the package
+there names the crate in `mygo-plugin.json`, and `mygo native build -target
+host` produces `libtlottie.so`/`.dylib`/`.dll`. `github.com/egoist/mygo/ffi`
+binds `tlottie_new`, `tlottie_render`, `tlottie_drop` and the accessors with
+purego, so no cgo is involved. `internal/tgs` decodes the gzip JSON, renders
+premultiplied RGBA8 frames on the decoder goroutine and feeds them to
+`ui.VideoPlayer`, whose native painter draws them; the frame buffer is reused
+between calls because the player copies each frame.
+
 ## Storage
 
 Each authorized account gets `data/accounts/<self_id>/cache.db`. The file is

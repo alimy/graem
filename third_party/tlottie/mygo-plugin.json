@@ -1,0 +1,11 @@
+{
+  "libraries": [
+    {
+      "name": "tlottie",
+      "build": {
+        "cargo": ".",
+        "args": ["--features", "c-api"]
+      }
+    }
+  ]
+}

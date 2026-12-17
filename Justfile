@@ -2,14 +2,18 @@ set shell := ["bash", "-cu"]
 
 default: check
 
-build:
+build: native
     go build -trimpath -o bin/graem .
+    cp .mygo/native/$(go env GOOS)-$(go env GOARCH)/*tlottie* bin/ 2>/dev/null || true
 
-run:
+run: native
     go run .
 
-test:
+test: native
     go test ./...
+
+native:
+    mygo native build -target host
 
 vet:
     go vet ./...
@@ -26,7 +30,7 @@ tidy:
 check: fmt-check vet test build
 
 clean:
-    rm -rf bin dist build
+    rm -rf bin dist build .mygo
 
 logs:
     tail -f "${XDG_CONFIG_HOME:-$HOME/.config}/graem/logs/graem.log"

@@ -33,6 +33,7 @@ go.work.sum
 /release
 /graem
 /graem.exe
+/.mygo
 
 # env file
 .env
@@ -45,3 +46,7 @@ go.work.sum
 # etc files
 /SECRETS.md
 /.envrc
+
+# Native builds
+/.mygo/
+/third_party/tlottie/target/

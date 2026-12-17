@@ -18,6 +18,7 @@ import (
 	"github.com/alimy/graem/internal/i18n"
 	"github.com/alimy/graem/internal/model"
 	graemtg "github.com/alimy/graem/internal/tg"
+	"github.com/alimy/graem/third_party/tlottie"
 )
 
 type searchTarget struct {
@@ -3082,6 +3083,9 @@ func TestCloudThemesApply(t *testing.T) {
 }
 
 func TestAnimatedStickerNativeRuntime(t *testing.T) {
+	if err := tlottie.Available(); err != nil {
+		t.Skipf("tlottie native library unavailable: %v", err)
+	}
 	cfg := config.Default()
 	cfg.APIID = 1
 	cfg.APIHash = "x"
@@ -3128,7 +3132,7 @@ func TestAnimatedStickerNativeRuntime(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	runtime := a.stickerRuntimes[key]
-	if runtime == nil || runtime.native == nil {
+	if runtime == nil || runtime.video == nil {
 		t.Fatalf("sticker runtime = %+v", runtime)
 	}
 	a.OnLoggedOut()

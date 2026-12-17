@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	native "github.com/egoist/mygo/plugins/lottie"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -16,7 +15,6 @@ import (
 const stickerCacheSize = 8
 
 type stickerRuntime struct {
-	native  *native.Player
 	video   *ui.VideoPlayer
 	decoder *tgs.Decoder
 }
@@ -51,12 +49,7 @@ func (a *App) stickerView(m *model.Message) {
 		ui.Dynamic(func() {
 			a.stickerRev.Get()
 			if runtime := a.stickerRuntimes[key]; runtime != nil {
-				switch {
-				case runtime.native != nil:
-					native.View(runtime.native).
-						Label(i18n.T("chat.sticker")).
-						Style(s.Width(s.Fill), s.Height(s.Fill))
-				case runtime.video != nil:
+				if runtime.video != nil {
 					ui.Video(runtime.video).
 						Label(i18n.T("chat.sticker")).
 						Style(s.Width(s.Fill), s.Height(s.Fill))
@@ -99,17 +92,9 @@ func (a *App) loadSticker(m *model.Message) {
 			}
 			return
 		}
-		var (
-			animation *native.Animation
-			decoder   *tgs.Decoder
-		)
-		if loaded, nativeErr := tgs.LoadNative(jsonData); nativeErr == nil {
-			animation = loaded
-		} else {
-			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			decoder, _ = tgs.NewDecoder(ctx, jsonData, tgs.DefaultSize)
-			cancel()
-		}
+		decodeCtx, decodeCancel := context.WithTimeout(context.Background(), 30*time.Second)
+		decoder, err := tgs.NewDecoder(decodeCtx, jsonData, tgs.DefaultSize)
+		decodeCancel()
 		if a.ctx == nil {
 			if decoder != nil {
 				_ = decoder.Close()
@@ -118,26 +103,21 @@ func (a *App) loadSticker(m *model.Message) {
 		}
 		a.ctx.Post(func() {
 			delete(a.stickerLoading, key)
-			switch {
-			case animation != nil:
-				player := animation.NewPlayer(native.PlayerOptions{Loop: true})
-				a.stickerRuntimes[key] = &stickerRuntime{native: player}
-			case decoder != nil:
-				video, playerErr := ui.NewVideoPlayer(decoder)
-				if playerErr != nil {
-					_ = decoder.Close()
-					a.stickerFailed[key] = true
-					a.stickerRev.Update(func(v int) int { return v + 1 })
-					return
-				}
-				video.SetLoop(true)
-				video.Play()
-				a.stickerRuntimes[key] = &stickerRuntime{video: video, decoder: decoder}
-			default:
+			if err != nil || decoder == nil {
 				a.stickerFailed[key] = true
 				a.stickerRev.Update(func(v int) int { return v + 1 })
 				return
 			}
+			video, playerErr := ui.NewVideoPlayer(decoder)
+			if playerErr != nil {
+				_ = decoder.Close()
+				a.stickerFailed[key] = true
+				a.stickerRev.Update(func(v int) int { return v + 1 })
+				return
+			}
+			video.SetLoop(true)
+			video.Play()
+			a.stickerRuntimes[key] = &stickerRuntime{video: video, decoder: decoder}
 			a.stickerOrder = append(a.stickerOrder, key)
 			a.evictStickers()
 			a.stickerRev.Update(func(v int) int { return v + 1 })
