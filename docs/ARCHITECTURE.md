@@ -300,6 +300,12 @@ config's per-chat-type and per-media-type switches, the size limit and
 fetched once per message in the background with `media.Store.Bytes`, which
 also feeds the manual viewers from the same cache.
 
+Location and venue bubbles load a static map through `internal/maps`: tiles
+come from OpenStreetMap with an identifying User-Agent, are cached under
+`$XDG_CACHE_HOME/graem/maps`, and are composited into a 320×120 preview with
+Web-Mercator math. The bubble shows the required attribution and opens the
+coordinate in the system browser when clicked.
+
 Chat export runs in `internal/ui/export.go`: `Client.ExportHistory` pages
 `messages.getHistory` until the chosen date range ends, then the UI writes a ZIP
 with `messages.html` or `messages.json`, `contacts.csv` and optional media

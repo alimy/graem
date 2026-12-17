@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"image"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/alimy/graem/internal/config"
 	"github.com/alimy/graem/internal/i18n"
+	"github.com/alimy/graem/internal/maps"
 	"github.com/alimy/graem/internal/media"
 	"github.com/alimy/graem/internal/model"
 	graemtg "github.com/alimy/graem/internal/tg"
@@ -407,6 +409,10 @@ type App struct {
 	autoMetered       *ui.Signal[bool]
 	metered           atomic.Bool
 	autoDownloads     map[string]bool
+	mapPreviewer      *maps.Previewer
+	mapPreviews       map[string]*ui.Signal[*ui.Bitmap]
+	mapFailures       map[string]bool
+	mapRev            *ui.Signal[int]
 	sendOnEnter       *ui.Signal[bool]
 
 	lockEl                ui.Element
@@ -697,6 +703,9 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		autoMaxMB:          ui.NewSignal(cfg.AutoDownloadMaxMB),
 		autoMetered:        ui.NewSignal(cfg.AutoDownloadMetered),
 		autoDownloads:      map[string]bool{},
+		mapPreviews:        map[string]*ui.Signal[*ui.Bitmap]{},
+		mapFailures:        map[string]bool{},
+		mapRev:             ui.NewSignal(0),
 		sendOnEnter:        ui.NewSignal(cfg.SendOnEnter),
 		drafts:             map[model.PeerKey]string{},
 		topicByPeer:        map[model.PeerKey]int{},
@@ -722,6 +731,9 @@ func (a *App) View() {
 	c.SetZoom(float32(a.cfg.UIScale))
 	if a.media == nil {
 		a.media = media.New(a.paths.MediaDir, a.service, c.Post)
+	}
+	if a.mapPreviewer == nil {
+		a.mapPreviewer = maps.New(filepath.Join(a.paths.CacheDir, "maps"))
 	}
 	a.loadCloudWallpaper()
 	c.Root().Style(s.Background(theme.WindowBG))
@@ -1905,6 +1917,9 @@ func (a *App) OnLoggedOut() {
 	a.msgPeer = map[int]model.PeerKey{}
 	a.drafts = map[model.PeerKey]string{}
 	a.autoDownloads = map[string]bool{}
+	a.mapPreviews = map[string]*ui.Signal[*ui.Bitmap]{}
+	a.mapFailures = map[string]bool{}
+	a.mapRev.Set(0)
 	a.downloads.Set(nil)
 	a.selected.Set("")
 	a.archive.Set(false)

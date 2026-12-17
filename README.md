@@ -27,7 +27,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   messages, replies, forwarding, scheduled messages with date/caption editing
   and   repeat periods, editing, deleting, copying and pinning messages, and an
   emoji panel with categories; the attach menu sends files, locations/venues
-  with a manual coordinate picker, contacts from the address book, polls
+  with a manual coordinate picker and OpenStreetMap previews, contacts from
+  the address book, polls
   (anonymous, multiple-choice or quiz with explanation) and to-do lists with
   completion toggles; multi-select supports batch forwarding, copying and
   deleting, message links can be copied from the context menu, and chats export

@@ -2,6 +2,7 @@ package appui
 
 import (
 	"bytes"
+	"context"
 	"image"
 	"image/color"
 	"image/png"
@@ -14,6 +15,7 @@ import (
 	"github.com/gotd/td/telegram/auth/qrlogin"
 
 	"github.com/alimy/graem/internal/config"
+	"github.com/alimy/graem/internal/maps"
 	"github.com/alimy/graem/internal/model"
 	graemtg "github.com/alimy/graem/internal/tg"
 )
@@ -218,6 +220,39 @@ func TestCaptureScreens(t *testing.T) {
 	mainApp.proxyPass.Set("")
 	mainTester.Frame()
 	save("proxy-manual.png", mainTester)
+	mainApp.closeProxySettings()
+	mainApp.closeSettings()
+	mainTester.Frame()
+
+	tile := image.NewRGBA(image.Rect(0, 0, maps.TileSize, maps.TileSize))
+	for y := 0; y < maps.TileSize; y++ {
+		for x := 0; x < maps.TileSize; x++ {
+			tile.Set(x, y, color.RGBA{R: 190, G: 210, B: 180, A: 255})
+		}
+	}
+	var tileData bytes.Buffer
+	_ = png.Encode(&tileData, tile)
+	mainApp.mapPreviewer = maps.NewWithFetcher(t.TempDir(), func(context.Context, int, int, int) ([]byte, error) {
+		return tileData.Bytes(), nil
+	})
+	place := model.NewMessage()
+	place.ID = 5
+	place.Peer = alice.Key
+	place.From = alice.Key
+	place.Date = time.Now()
+	place.Media = model.Media{Kind: model.MediaGeo, GeoLat: 41.90278, GeoLong: 12.49639}
+	mainApp.OnNewMessage(place)
+	key := mapPreviewKey(place.Media.GeoLat, place.Media.GeoLong)
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if sig := mainApp.mapPreviews[key]; sig != nil && sig.Peek() != nil {
+			break
+		}
+		mainTester.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	mainTester.Frame()
+	save("map.png", mainTester)
 }
 
 func TestCaptureAuthScreens(t *testing.T) {
