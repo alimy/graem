@@ -299,6 +299,7 @@ type App struct {
 	searchFromList     *ui.Signal[[]*model.Peer]
 	searchFromLoading  *ui.Signal[bool]
 	searchQuery        *ui.Signal[string]
+	recentSearches     *ui.Signal[[]string]
 	searchResults      *ui.Signal[[]*model.Message]
 	searchLoading      *ui.Signal[bool]
 	searchMoreLoading  *ui.Signal[bool]
@@ -601,6 +602,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		searchFromList:     ui.NewSignalFunc[[]*model.Peer](nil, nil),
 		searchFromLoading:  ui.NewSignal(false),
 		searchQuery:        ui.NewSignal(""),
+		recentSearches:     ui.NewSignalFunc[[]string](nil, nil),
 		searchResults:      ui.NewSignalFunc[[]*model.Message](nil, nil),
 		searchLoading:      ui.NewSignal(false),
 		searchMoreLoading:  ui.NewSignal(false),
@@ -729,6 +731,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 	for i := range a.todoItems {
 		a.todoItems[i] = ui.NewSignal("")
 	}
+	a.recentSearches.Set(append([]string(nil), cfg.RecentSearches...))
 	return a
 }
 

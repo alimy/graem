@@ -283,6 +283,15 @@ func TestCaptureScreens(t *testing.T) {
 	mainTester.Frame()
 	save("emoji-hover.png", mainTester)
 	mainApp.CloseComposerPopovers()
+	mainApp.recordRecentSearch("dinner plans")
+	mainApp.openGlobalSearch()
+	mainTester.Frame()
+	save("search-recent.png", mainTester)
+	mainApp.searchQuery.Set("ali")
+	mainApp.searchChanged("ali")
+	mainTester.Frame()
+	save("search-suggestions.png", mainTester)
+	mainApp.closeGlobalSearch()
 }
 
 func TestCaptureAuthScreens(t *testing.T) {

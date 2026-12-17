@@ -8,10 +8,16 @@ import (
 )
 
 func TestNormalizeAndConfigured(t *testing.T) {
-	cfg := Config{Theme: "sepia", Language: "xx", LogLevel: "LOUD", ProxyMode: "nope", APIID: 1, APIHash: " hash "}
+	cfg := Config{
+		Theme: "sepia", Language: "xx", LogLevel: "LOUD", ProxyMode: "nope", APIID: 1, APIHash: " hash ",
+		RecentSearches: []string{" one ", "Two", "one", "", "three"},
+	}
 	cfg.normalize()
 	if cfg.Theme != "system" || cfg.Language != "" || cfg.LogLevel != "info" || cfg.ProxyMode != "system" {
 		t.Fatalf("normalized = %+v", cfg)
+	}
+	if len(cfg.RecentSearches) != 3 || cfg.RecentSearches[0] != "one" || cfg.RecentSearches[1] != "Two" {
+		t.Fatalf("recent searches = %v", cfg.RecentSearches)
 	}
 	if cfg.APIHash != "hash" || !cfg.Configured() {
 		t.Fatalf("api = %d %q", cfg.APIID, cfg.APIHash)

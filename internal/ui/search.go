@@ -2,6 +2,7 @@ package appui
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -29,10 +30,23 @@ var (
 		s.Hover(s.Background(s.Palette.SurfaceHover)),
 		s.Cursor(s.CursorPointer),
 	)
-	searchResultName = s.Of(s.FontSize(13), s.FontWeight(s.Semibold), s.SingleLine(true), s.Grow(1))
-	searchResultDate = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
-	searchResultText = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
-	searchHintText   = s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
+	searchResultName    = s.Of(s.FontSize(13), s.FontWeight(s.Semibold), s.SingleLine(true), s.Grow(1))
+	searchResultDate    = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+	searchResultText    = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+	searchHintText      = s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
+	searchSuggestionRow = s.Of(
+		s.Width(s.Fill), s.Height(46), s.Padding(4, 10),
+		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8), s.Radius(6),
+		s.Hover(s.Background(s.Palette.SurfaceHover)), s.Cursor(s.CursorPointer),
+	)
+	searchSuggestionName = s.Of(s.FontSize(13), s.FontWeight(s.Semibold), s.SingleLine(true))
+	searchSuggestionSub  = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+	searchRecentRow      = s.Of(
+		s.Width(s.Fill), s.MinHeight(38), s.Padding(6, 10),
+		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8), s.Radius(6),
+		s.Hover(s.Background(s.Palette.SurfaceHover)), s.Cursor(s.CursorPointer),
+	)
+	searchRecentText = s.Of(s.FontSize(13), s.SingleLine(true), s.Grow(1))
 )
 
 func (a *App) openGlobalSearch() {
@@ -154,6 +168,7 @@ func (a *App) submitSearch() {
 	a.searchMoreLoading.Set(false)
 	a.searchError.Set("")
 	a.searchResults.Set(nil)
+	a.recordRecentSearch(query)
 	a.runSearch(query)
 }
 
@@ -393,6 +408,7 @@ func (a *App) searchDialog() {
 			Style(searchDialogField).
 			Label(i18n.T("search.placeholder")).
 			Ref(&a.searchDialogEl)
+		a.searchSuggestionsView()
 		ui.Box().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
 			ui.Show(func() bool { return a.searchLoading.Get() }, func() {
 				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
@@ -734,6 +750,144 @@ func (a *App) searchFromRow(member *model.Peer) {
 	row.OnClick(func() { a.selectSearchFrom(member) })
 }
 
+func (a *App) searchSuggestionsView() {
+	ui.Dynamic(func() {
+		if a.searchScope.Get() != "global" {
+			return
+		}
+		query := strings.TrimSpace(a.searchQuery.Get())
+		if query == "" {
+			return
+		}
+		suggestions := a.localSearchSuggestions(query)
+		if len(suggestions) == 0 {
+			return
+		}
+		ui.Column().Style(s.Width(s.Fill), s.Gap(2), s.Padding(0, 0, 4, 0)).Children(func() {
+			ui.Text(i18n.T("search.suggestions")).Style(settingsSectionTitle)
+			for _, peer := range suggestions {
+				a.searchSuggestionRow(peer)
+			}
+		})
+	})
+}
+
+func (a *App) localSearchSuggestions(query string) []*model.Peer {
+	query = strings.ToLower(strings.TrimSpace(query))
+	if query == "" {
+		return nil
+	}
+	out := make([]*model.Peer, 0, 8)
+	for _, peer := range a.reg.Peers {
+		if peer == nil || peer.IsSelf {
+			continue
+		}
+		if strings.Contains(strings.ToLower(peer.DisplayName()), query) ||
+			strings.Contains(strings.ToLower(peer.Username), query) ||
+			strings.Contains(strings.ToLower(peer.Phone), query) {
+			out = append(out, peer)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		return strings.ToLower(out[i].DisplayName()) < strings.ToLower(out[j].DisplayName())
+	})
+	if len(out) > 5 {
+		out = out[:5]
+	}
+	return out
+}
+
+func (a *App) searchSuggestionRow(peer *model.Peer) {
+	if peer == nil {
+		return
+	}
+	ui.Row().Style(searchSuggestionRow).Children(func() {
+		ui.Box().Style(s.Width(30), s.Height(30), s.Radius(15)).Children(func() {
+			a.avatarView(peer, 30)
+		})
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+			ui.Text(func() string {
+				peer.Sig.Get()
+				return peer.DisplayName()
+			}).Style(searchSuggestionName)
+			if peer.Username != "" {
+				ui.Text("@" + peer.Username).Style(searchSuggestionSub)
+			}
+		})
+	}).OnClick(func() { a.openSearchSuggestion(peer) })
+}
+
+func (a *App) openSearchSuggestion(peer *model.Peer) {
+	if peer == nil {
+		return
+	}
+	a.recordRecentSearch(a.searchQuery.Peek())
+	a.searchOpen.Set(false)
+	a.openChat(peer.Key)
+}
+
+func (a *App) recordRecentSearch(query string) {
+	query = strings.TrimSpace(query)
+	if len([]rune(query)) < 2 {
+		return
+	}
+	searches := a.recentSearches.Peek()
+	out := make([]string, 0, len(searches)+1)
+	out = append(out, query)
+	for _, old := range searches {
+		if strings.EqualFold(strings.TrimSpace(old), query) {
+			continue
+		}
+		out = append(out, old)
+		if len(out) >= 10 {
+			break
+		}
+	}
+	a.recentSearches.Set(out)
+	a.cfg.RecentSearches = append([]string(nil), out...)
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+}
+
+func (a *App) clearRecentSearches() {
+	a.recentSearches.Set(nil)
+	a.cfg.RecentSearches = nil
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+}
+
+func (a *App) searchRecentView() {
+	searches := a.recentSearches.Get()
+	if len(searches) == 0 {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
+			ui.Icon(iconSearch).Style(s.Width(30), s.Height(30), s.TextColor(s.Palette.TextMuted))
+			ui.Text(i18n.T("search.hint")).Style(searchHintText)
+		})
+		return
+	}
+	ui.Column().Style(s.Width(s.Fill), s.Padding(4, 0), s.Gap(2)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Padding(6, 10), s.Align(s.Center)).Children(func() {
+			ui.Text(i18n.T("search.recent")).Style(settingsSectionTitle, s.Grow(1))
+			ui.Text(i18n.T("search.clearRecent")).Style(
+				s.FontSize(11), s.TextColor(s.Palette.Accent), s.Cursor(s.CursorPointer),
+			).OnClick(a.clearRecentSearches)
+		})
+		for _, query := range searches {
+			value := query
+			ui.Row().Style(searchRecentRow).Children(func() {
+				ui.Icon(iconSearch).Style(s.Width(15), s.Height(15), s.TextColor(s.Palette.TextMuted))
+				ui.Text(value).Style(searchRecentText)
+			}).OnClick(func() {
+				a.searchQuery.Set(value)
+				a.searchChanged(value)
+				a.recordRecentSearch(value)
+			})
+		}
+	})
+}
+
 func (a *App) searchResultsView() {
 	ui.Show(func() bool { return len(a.searchResults.Get()) > 0 }, func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(4)).Children(func() {
@@ -765,10 +919,18 @@ func (a *App) searchResultsView() {
 			})
 		})
 	}, func() {
+		query := strings.TrimSpace(a.searchQuery.Get())
+		if query == "" && a.searchScope.Get() == "global" {
+			a.searchRecentView()
+			return
+		}
+		if query != "" && len(a.localSearchSuggestions(query)) > 0 {
+			return
+		}
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
 			ui.Icon(iconSearch).Style(s.Width(30), s.Height(30), s.TextColor(s.Palette.TextMuted))
 			ui.Text(func() string {
-				if len([]rune(strings.TrimSpace(a.searchQuery.Get()))) < 2 {
+				if len([]rune(query)) < 2 {
 					return i18n.T("search.hint")
 				}
 				return i18n.T("search.empty")
@@ -882,6 +1044,7 @@ func (a *App) openSearchResult(m *model.Message) {
 		a.toast(i18n.T("search.failed"))
 		return
 	}
+	a.recordRecentSearch(a.searchQuery.Peek())
 	a.searchOpen.Set(false)
 	a.settingsOpen.Set(false)
 	a.infoOpen.Set(false)

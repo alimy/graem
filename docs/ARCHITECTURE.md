@@ -306,6 +306,11 @@ come from OpenStreetMap with an identifying User-Agent, are cached under
 Web-Mercator math. The bubble shows the required attribution and opens the
 coordinate in the system browser when clicked.
 
+Search keeps up to ten recent queries in the config and shows them when the
+global search field is empty. While typing, `localSearchSuggestions` ranks
+cached peers by name, username or phone and offers the first five as
+chats/contacts before server results arrive; this works offline.
+
 Chat export runs in `internal/ui/export.go`: `Client.ExportHistory` pages
 `messages.getHistory` until the chosen date range ends, then the UI writes a ZIP
 with `messages.html` or `messages.json`, `contacts.csv` and optional media

@@ -17,39 +17,40 @@ const (
 )
 
 type Config struct {
-	APIID                int     `json:"api_id"`
-	APIHash              string  `json:"api_hash"`
-	Theme                string  `json:"theme"`
-	ChatBackground       string  `json:"chat_background"`
-	UIScale              float64 `json:"ui_scale"`
-	MessageFontScale     float64 `json:"message_font_scale"`
-	MessageDensity       string  `json:"message_density"`
-	CloudThemeID         int64   `json:"cloud_theme_id"`
-	CloudThemeTitle      string  `json:"cloud_theme_title"`
-	CloudThemeMode       string  `json:"cloud_theme_mode"`
-	CloudAccent          int     `json:"cloud_accent"`
-	CloudMessageColors   []int   `json:"cloud_message_colors"`
-	CloudWallpaperFile   string  `json:"cloud_wallpaper_file"`
-	Language             string  `json:"language"`
-	Notifications        bool    `json:"notifications"`
-	NotificationSound    bool    `json:"notification_sound"`
-	SendOnEnter          bool    `json:"send_on_enter"`
-	AutoDownloadPrivate  bool    `json:"auto_download_private"`
-	AutoDownloadGroups   bool    `json:"auto_download_groups"`
-	AutoDownloadChannels bool    `json:"auto_download_channels"`
-	AutoDownloadPhotos   bool    `json:"auto_download_photos"`
-	AutoDownloadVideos   bool    `json:"auto_download_videos"`
-	AutoDownloadFiles    bool    `json:"auto_download_files"`
-	AutoDownloadAudio    bool    `json:"auto_download_audio"`
-	AutoDownloadMaxMB    int     `json:"auto_download_max_mb"`
-	AutoDownloadMetered  bool    `json:"auto_download_metered"`
-	ProxyMode            string  `json:"proxy_mode"`
-	ProxyScheme          string  `json:"proxy_scheme"`
-	ProxyHost            string  `json:"proxy_host"`
-	ProxyPort            int     `json:"proxy_port"`
-	ProxyUsername        string  `json:"proxy_username"`
-	ProxyPassword        string  `json:"proxy_password"`
-	LogLevel             string  `json:"log_level"`
+	APIID                int      `json:"api_id"`
+	APIHash              string   `json:"api_hash"`
+	Theme                string   `json:"theme"`
+	ChatBackground       string   `json:"chat_background"`
+	UIScale              float64  `json:"ui_scale"`
+	MessageFontScale     float64  `json:"message_font_scale"`
+	MessageDensity       string   `json:"message_density"`
+	CloudThemeID         int64    `json:"cloud_theme_id"`
+	CloudThemeTitle      string   `json:"cloud_theme_title"`
+	CloudThemeMode       string   `json:"cloud_theme_mode"`
+	CloudAccent          int      `json:"cloud_accent"`
+	CloudMessageColors   []int    `json:"cloud_message_colors"`
+	CloudWallpaperFile   string   `json:"cloud_wallpaper_file"`
+	Language             string   `json:"language"`
+	Notifications        bool     `json:"notifications"`
+	NotificationSound    bool     `json:"notification_sound"`
+	SendOnEnter          bool     `json:"send_on_enter"`
+	AutoDownloadPrivate  bool     `json:"auto_download_private"`
+	AutoDownloadGroups   bool     `json:"auto_download_groups"`
+	AutoDownloadChannels bool     `json:"auto_download_channels"`
+	AutoDownloadPhotos   bool     `json:"auto_download_photos"`
+	AutoDownloadVideos   bool     `json:"auto_download_videos"`
+	AutoDownloadFiles    bool     `json:"auto_download_files"`
+	AutoDownloadAudio    bool     `json:"auto_download_audio"`
+	AutoDownloadMaxMB    int      `json:"auto_download_max_mb"`
+	AutoDownloadMetered  bool     `json:"auto_download_metered"`
+	RecentSearches       []string `json:"recent_searches"`
+	ProxyMode            string   `json:"proxy_mode"`
+	ProxyScheme          string   `json:"proxy_scheme"`
+	ProxyHost            string   `json:"proxy_host"`
+	ProxyPort            int      `json:"proxy_port"`
+	ProxyUsername        string   `json:"proxy_username"`
+	ProxyPassword        string   `json:"proxy_password"`
+	LogLevel             string   `json:"log_level"`
 
 	apiIDFromEnv   bool
 	apiHashFromEnv bool
@@ -192,6 +193,21 @@ func (c *Config) normalize() {
 	if c.AutoDownloadMaxMB < 0 {
 		c.AutoDownloadMaxMB = 10
 	}
+	seenSearches := make(map[string]bool, len(c.RecentSearches))
+	searches := make([]string, 0, min(len(c.RecentSearches), 10))
+	for _, query := range c.RecentSearches {
+		query = strings.TrimSpace(query)
+		key := strings.ToLower(query)
+		if query == "" || seenSearches[key] {
+			continue
+		}
+		seenSearches[key] = true
+		searches = append(searches, query)
+		if len(searches) >= 10 {
+			break
+		}
+	}
+	c.RecentSearches = searches
 	switch c.ProxyMode {
 	case "system", "disabled", "manual":
 	default:
