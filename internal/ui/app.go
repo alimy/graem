@@ -901,7 +901,7 @@ func (a *App) titleBar() {
 	})).Children(func() {
 		a.menuIconButton(iconMenu, 28, func(m *ui.Menu) {
 			a.buildMainMenu(m)
-		})
+		}).Label(i18n.T("menu.main"))
 		ui.Text("Græm").Style(
 			s.FontSize(12),
 			s.FontWeight(s.Semibold),
@@ -912,27 +912,28 @@ func (a *App) titleBar() {
 }
 
 func (a *App) buildMainMenu(m *ui.Menu) {
+	styleMenu(m)
 	if a.ready.Get() {
-		m.Item(i18n.T("menu.settings")).OnClick(a.openSettings)
-		m.Item(i18n.T("menu.downloads")).OnClick(a.openDownloads)
-		m.Item(i18n.T("menu.files")).OnClick(a.openFileArchive)
+		a.menuItem(m, i18n.T("menu.settings"), iconSettings).OnClick(a.openSettings)
+		a.menuItem(m, i18n.T("menu.downloads"), iconDownload).OnClick(a.openDownloads)
+		a.menuItem(m, i18n.T("menu.files"), iconFile).OnClick(a.openFileArchive)
 	}
 	if a.ready.Get() || len(a.accounts.Peek()) > 0 {
-		m.Submenu(i18n.T("accounts.title"), a.accountsMenu)
+		a.menuSubmenu(m, i18n.T("accounts.title"), iconUser, a.accountsMenu)
 	}
-	m.Submenu(i18n.T("menu.theme"), func(m *ui.Menu) {
+	a.menuSubmenu(m, i18n.T("menu.theme"), iconTheme, func(m *ui.Menu) {
 		m.Item(i18n.T("settings.theme.system")).Radio(a.cfg.Theme == "system").OnClick(func() { a.setTheme("system") })
 		m.Item(i18n.T("settings.theme.light")).Radio(a.cfg.Theme == "light").OnClick(func() { a.setTheme("light") })
 		m.Item(i18n.T("settings.theme.dark")).Radio(a.cfg.Theme == "dark").OnClick(func() { a.setTheme("dark") })
 	})
 	m.Separator()
-	m.Item(i18n.T("menu.about")).OnClick(func() {
+	a.menuItem(m, i18n.T("menu.about"), iconInfo).OnClick(func() {
 		a.toast("Graem " + config.Version)
 	})
 	if a.ready.Get() {
-		m.Item(i18n.T("menu.logout")).OnClick(a.logout)
+		a.menuItem(m, i18n.T("menu.logout"), iconLogout).OnClick(a.logout)
 	}
-	m.Item(i18n.T("menu.quit")).OnClick(func() { mygo.App.Quit() })
+	a.menuItem(m, i18n.T("menu.quit"), iconPower).OnClick(func() { mygo.App.Quit() })
 }
 
 func (a *App) startTicker() {
@@ -1441,22 +1442,25 @@ func (a *App) cacheableMessage(m *model.Message) bool {
 
 func (a *App) attachPanel(panel ui.Element) {
 	panel.Label(i18n.T("chat.attach"))
-	panel.Style(s.Padding(4))
+	panel.Style(theme.PopoverPanelStyle(), s.Width(230))
 	panel.Children(func() {
-		a.attachAction(i18n.T("chat.attach.photoFile"), a.attachFile)
-		a.attachAction(i18n.T("chat.attach.location"), a.openLocation)
-		a.attachAction(i18n.T("chat.attach.contact"), a.openSendContact)
-		a.attachAction(i18n.T("chat.attach.poll"), a.openCreatePoll)
-		a.attachAction(i18n.T("chat.attach.todo"), a.openCreateTodo)
+		a.attachAction(i18n.T("chat.attach.photoFile"), iconPhoto, a.attachFile)
+		a.attachAction(i18n.T("chat.attach.location"), iconPin, a.openLocation)
+		a.attachAction(i18n.T("chat.attach.contact"), iconUser, a.openSendContact)
+		a.attachAction(i18n.T("chat.attach.poll"), iconChart, a.openCreatePoll)
+		a.attachAction(i18n.T("chat.attach.todo"), iconCheck, a.openCreateTodo)
 	})
 }
 
-func (a *App) attachAction(label string, action func()) {
+func (a *App) attachAction(label string, icon *ui.SVG, action func()) {
 	ui.Row().Style(
-		s.Width(s.Fill), s.MinHeight(34), s.Padding(6, 12), s.Radius(6),
-		s.Cursor(s.CursorPointer), s.Hover(s.Background(s.Palette.SurfaceHover)),
+		s.Width(s.Fill), s.MinHeight(34), s.Padding(6, 10), s.Radius(6),
+		s.Gap(10), s.Align(s.Center), s.Cursor(s.CursorPointer),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+		ui.Animate(&ui.Transition{Animation: ui.Snappy, Colors: true}),
 	).Children(func() {
-		ui.Text(label).Style(s.FontSize(13), s.TextColor(s.Palette.Text))
+		ui.Icon(icon).Style(s.Width(18), s.Height(18), s.TextColor(theme.MenuMuted))
+		ui.Text(label).Style(s.FontSize(13), s.TextColor(theme.MenuText))
 	}).OnClick(func() {
 		a.attachOpen.Set(false)
 		action()

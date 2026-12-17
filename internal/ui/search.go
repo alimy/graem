@@ -551,6 +551,7 @@ func searchFolderName(folder model.Folder) string {
 }
 
 func (a *App) openSearchDateMenu(menu *ui.Menu) {
+	styleMenu(menu)
 	options := []struct {
 		key   string
 		label string
@@ -569,6 +570,7 @@ func (a *App) openSearchDateMenu(menu *ui.Menu) {
 }
 
 func (a *App) openSearchFolderMenu(menu *ui.Menu) {
+	styleMenu(menu)
 	current := a.searchFolder.Peek()
 	menu.Item(i18n.T("search.folderAll")).Radio(current < 0).OnClick(func() { a.setSearchFolder(-1) })
 	menu.Separator()

@@ -72,6 +72,8 @@ func (a *App) messageBubble(row model.ChatRow) {
 		)
 		if m.Media.Kind == model.MediaSticker {
 			bubble.Style(s.Background(s.Transparent), s.Padding(0), s.MinWidth(0))
+		} else {
+			bubble.Style(s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: theme.BubbleShadow}))
 		}
 		bubble.Children(func() {
 			ui.Dynamic(func() {
@@ -91,42 +93,47 @@ func (a *App) messageBubble(row model.ChatRow) {
 			}
 		})
 		bubble.ContextMenu(func(menu *ui.Menu) {
+			styleMenu(menu)
 			if m.Media.Kind == model.MediaPhoto && m.Media.Location.Kind != model.LocationNone {
-				menu.Item(i18n.T("chat.viewPhoto")).OnClick(func() { a.openPhoto(m) })
+				a.menuItem(menu, i18n.T("chat.viewPhoto"), iconPhoto).OnClick(func() { a.openPhoto(m) })
 			}
 			if m.Media.Kind == model.MediaVideo && m.Media.Location.Kind != model.LocationNone {
-				menu.Item(i18n.T("chat.viewVideo")).OnClick(func() { a.openVideo(m) })
+				a.menuItem(menu, i18n.T("chat.viewVideo"), iconPlay).OnClick(func() { a.openVideo(m) })
 			}
 			if m.Media.Location.Kind != model.LocationNone {
-				menu.Item(i18n.T("chat.saveAs")).OnClick(func() { a.downloadMedia(m) })
+				a.menuItem(menu, i18n.T("chat.saveAs"), iconDownload).OnClick(func() { a.downloadMedia(m) })
 			}
 			if m.Media.Kind == model.MediaPhoto || m.Media.Kind == model.MediaVideo {
 				menu.Separator()
 			}
-			menu.Item(i18n.T("chat.copy")).Disabled(m.Text == "").OnClick(func() { a.copyMessage(m) })
+			a.menuItem(menu, i18n.T("chat.copy"), iconCopy).Disabled(m.Text == "").
+				OnClick(func() { a.copyMessage(m) })
 			if m.ID > 0 {
-				menu.Item(i18n.T("chat.copyLink")).OnClick(func() { a.copyMessageLink(m) })
+				a.menuItem(menu, i18n.T("chat.copyLink"), iconLink).OnClick(func() { a.copyMessageLink(m) })
 			}
-			menu.Item(i18n.T("chat.reply")).OnClick(func() { a.replyToMessage(m) })
+			a.menuItem(menu, i18n.T("chat.reply"), iconReply).OnClick(func() { a.replyToMessage(m) })
 			if m.ReplyToID > 0 {
-				menu.Item(i18n.T("chat.goToReply")).OnClick(func() { a.goToReply(m) })
+				a.menuItem(menu, i18n.T("chat.goToReply"), iconNext).OnClick(func() { a.goToReply(m) })
 			}
 			if !m.Service && m.ID > 0 {
-				menu.Item(i18n.T("chat.forward")).OnClick(func() { a.openForward(m) })
+				a.menuItem(menu, i18n.T("chat.forward"), iconForward).OnClick(func() { a.openForward(m) })
 				if !a.selecting(m.Peer) {
-					menu.Item(i18n.T("chat.select")).OnClick(func() { a.startSelection(m.Peer, m.ID) })
+					a.menuItem(menu, i18n.T("chat.select"), iconSelect).
+						OnClick(func() { a.startSelection(m.Peer, m.ID) })
 				}
 			}
 			if m.Out && m.ID > 0 {
-				menu.Item(i18n.T("chat.edit")).OnClick(func() { a.editMessage(m) })
+				a.menuItem(menu, i18n.T("chat.edit"), iconEdit).OnClick(func() { a.editMessage(m) })
 			}
 			if m.Pinned {
-				menu.Item(i18n.T("chat.unpin")).OnClick(func() { a.pinMessage(m) })
+				a.menuItem(menu, i18n.T("chat.unpin"), iconPin).OnClick(func() { a.pinMessage(m) })
 			} else {
-				menu.Item(i18n.T("chat.pin")).OnClick(func() { a.pinMessage(m) })
+				a.menuItem(menu, i18n.T("chat.pin"), iconPin).OnClick(func() { a.pinMessage(m) })
 			}
 			menu.Separator()
-			menu.Item(i18n.T("chat.delete")).Danger().OnClick(func() { a.deleteMessage(m) })
+			a.menuItem(menu, i18n.T("chat.delete"), iconDelete).Danger().
+				IconColor(s.Palette.Danger).
+				OnClick(func() { a.deleteMessage(m) })
 		})
 	})
 }
@@ -161,7 +168,7 @@ func (a *App) messageBody(m *model.Message, row model.ChatRow, ink, link, date s
 		a.messageText(m, ink, link)
 	}
 	if m.Media.Kind == model.MediaWebPage {
-		a.webPageCard(m, ink, date)
+		a.webPageCard(m, ink, link, date)
 	}
 	a.messageFooter(m, date)
 }
@@ -432,11 +439,11 @@ func (a *App) documentView(m *model.Message) {
 	})
 }
 
-func (a *App) webPageCard(m *model.Message, ink, date s.Color) {
+func (a *App) webPageCard(m *model.Message, ink, link, date s.Color) {
 	media := m.Media
-	ui.Box().Style(s.Width(s.Fill), s.Padding(8), s.Gap(3), s.Radius(8), s.Background(s.Palette.Background.Alpha(0.45))).Children(func() {
+	ui.Box().Style(s.Width(s.Fill), s.Padding(8), s.Gap(3), s.Radius(8), s.Background(ink.Alpha(0.06))).Children(func() {
 		if media.SiteName != "" {
-			ui.Text(media.SiteName).Style(s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Accent), s.SingleLine(true))
+			ui.Text(media.SiteName).Style(s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(link), s.SingleLine(true))
 		}
 		if media.Title != "" {
 			ui.Text(media.Title).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(ink), s.MaxLines(2))
@@ -464,7 +471,7 @@ func bubbleTop(group model.GroupPosition) float32 {
 }
 
 func bubbleCorners(group model.GroupPosition, out bool) (float32, float32, float32, float32) {
-	const big, small float32 = 16, 6
+	const big, small float32 = theme.BubbleRadius, theme.BubbleSmall
 	tl, tr, br, bl := big, big, big, big
 	attachedTop := group == model.GroupMiddle || group == model.GroupLast
 	attachedBottom := group == model.GroupFirst || group == model.GroupMiddle
@@ -573,10 +580,10 @@ func (a *App) textRuns(text string, entities []model.Entity, ink, link s.Color) 
 			st = s.Of(st, s.Strikethrough(true))
 		}
 		if code {
-			st = s.Of(st, s.Font("monospace"), s.TextBackground(s.Palette.Surface), s.FontSize(12))
+			st = s.Of(st, s.Font("monospace"), s.TextBackground(ink.Alpha(0.07)), s.FontSize(12))
 		}
 		if spoiler {
-			st = s.Of(st, s.TextColor(s.Palette.TextMuted), s.TextBackground(s.Palette.Surface))
+			st = s.Of(st, s.TextColor(s.Palette.TextMuted), s.TextBackground(ink.Alpha(0.1)))
 		}
 		if linkURL != "" {
 			el := ui.Link(chunk, linkURL).Style(st, s.TextColor(link), s.Underline(true))

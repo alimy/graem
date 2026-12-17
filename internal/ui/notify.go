@@ -251,6 +251,7 @@ func (a *App) notifyDialog() {
 				settingsRowStyle, s.Cursor(s.CursorPointer),
 				s.Hover(s.Background(s.Palette.SurfaceHover)),
 			).Menu(func(m *ui.Menu) {
+				styleMenu(m)
 				a.notifyMuteMenu(m, a.notifyPeer)
 			}).Children(func() {
 				ui.Text(i18n.T("chat.notifications.mute")).Style(settingsLabel)

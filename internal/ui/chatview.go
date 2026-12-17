@@ -44,6 +44,7 @@ var (
 		s.Align(s.Center), s.Justify(s.Center),
 		s.Hover(s.Background(theme.AccentHover)),
 		s.Pressed(s.Background(theme.AccentPressed)),
+		ui.Animate(&ui.Transition{Animation: ui.Snappy, Colors: true}),
 	)
 	replyBar = s.Of(
 		s.Width(s.Fill), s.Height(49), s.Padding(6, 10),
@@ -170,24 +171,28 @@ func (a *App) chatHeaderView(key model.PeerKey, peer *model.Peer, dialog *model.
 			return s.Transparent
 		}))
 		a.menuIconButton(iconMore, 36, func(m *ui.Menu) {
+			styleMenu(m)
 			if dialog != nil {
-				m.Item(i18n.T("chat.export")).OnClick(a.openExportChat)
-				m.Submenu(i18n.T("chat.notifications.mute"), func(m *ui.Menu) {
+				a.menuItem(m, i18n.T("chat.export"), iconExport).OnClick(a.openExportChat)
+				a.menuSubmenu(m, i18n.T("chat.notifications.mute"), iconMute, func(m *ui.Menu) {
 					a.notificationMenu(m, dialog)
 				})
-				m.Item(i18n.T("chat.notifications.settings")).OnClick(func() { a.openNotifySettings(dialog) })
+				a.menuItem(m, i18n.T("chat.notifications.settings"), iconBell).
+					OnClick(func() { a.openNotifySettings(dialog) })
 				m.Separator()
 				if dialog.FolderID == 1 {
-					m.Item(i18n.T("chats.unarchiveChat")).OnClick(func() { a.archiveDialog(dialog) })
+					a.menuItem(m, i18n.T("chats.unarchiveChat"), iconArchive).OnClick(func() { a.archiveDialog(dialog) })
 				} else {
-					m.Item(i18n.T("chats.archiveChat")).OnClick(func() { a.archiveDialog(dialog) })
+					a.menuItem(m, i18n.T("chats.archiveChat"), iconArchive).OnClick(func() { a.archiveDialog(dialog) })
 				}
-				m.Item(i18n.T("chat.scheduledMessages")).OnClick(a.openScheduledMessages)
-				m.Item(i18n.T("chat.schedule")).OnClick(a.openSchedule)
-				m.Item(i18n.T("chats.clearHistory")).OnClick(func() { a.clearHistory(dialog) })
-				m.Item(i18n.T("chats.deleteChat")).Danger().OnClick(func() { a.deleteChat(dialog) })
+				a.menuItem(m, i18n.T("chat.scheduledMessages"), iconClock).OnClick(a.openScheduledMessages)
+				a.menuItem(m, i18n.T("chat.schedule"), iconClock).OnClick(a.openSchedule)
+				a.menuItem(m, i18n.T("chats.clearHistory"), iconDelete).OnClick(func() { a.clearHistory(dialog) })
+				a.menuItem(m, i18n.T("chats.deleteChat"), iconDelete).
+					IconColor(s.Palette.Danger).Danger().
+					OnClick(func() { a.deleteChat(dialog) })
 			}
-		})
+		}).Label(i18n.T("menu.options"))
 	})
 }
 
@@ -486,6 +491,7 @@ func (a *App) menuIconButton(icon *ui.SVG, size float32, build func(*ui.Menu)) u
 		s.Width(size), s.Height(size), s.Radius(size/2),
 		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
 		s.Background(s.Transparent), s.Hover(s.Background(s.Palette.SurfaceHover)),
+		ui.Animate(&ui.Transition{Animation: ui.Snappy, Colors: true}),
 	).Children(func() {
 		ui.Icon(icon).Style(s.Width(19), s.Height(19), s.TextColor(s.Palette.TextMuted))
 	})
@@ -498,6 +504,7 @@ func (a *App) iconButtonElement(icon *ui.SVG, size float32, onClick func()) ui.E
 		s.Width(size), s.Height(size), s.Radius(size/2),
 		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
 		s.Background(s.Transparent), s.Hover(s.Background(s.Palette.SurfaceHover)),
+		ui.Animate(&ui.Transition{Animation: ui.Snappy, Colors: true}),
 	).Children(func() {
 		ui.Icon(icon).Style(s.Width(20), s.Height(20), s.TextColor(s.Palette.TextMuted))
 	}).OnClick(onClick)
@@ -583,8 +590,8 @@ var emojiCategories = []emojiCategory{
 
 func (a *App) emojiPanel(panel ui.Element) {
 	panel.Style(
-		s.Width(300), s.Padding(8), s.Gap(6), s.Radius(10),
-		s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		s.Width(300), s.Padding(8), s.Gap(6), s.Radius(8),
+		s.Background(theme.MenuBG), s.BorderWidth(1), s.BorderColor(theme.MenuBorder),
 	)
 	ui.Row().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
 		a.emojiTabButton("emoji", i18n.T("emoji.tab"))

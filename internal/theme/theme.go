@@ -2,6 +2,7 @@ package theme
 
 import (
 	"hash/fnv"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -21,44 +22,53 @@ var (
 	WindowBG      = LD("#ffffff", "#17212b")
 	DialogBG      = LD("#ffffff", "#17212b")
 	DialogHover   = LD("#f1f1f1", "#202b36")
-	DialogActive  = LD("#419fd9", "#2b5278")
+	DialogActive  = LD("#3390ec", "#2b5278")
 	DialogBorder  = LD("#f1f1f1", "#232f39")
-	NameText      = LD("#222222", "#f5f5f5")
+	NameText      = LD("#222222", "#ffffff")
 	PreviewText   = LD("#999999", "#7f91a4")
-	DateText      = LD("#999999", "#8696a8")
-	UnreadBG      = LD("#40a7e3", "#4082bc")
-	UnreadMutedBG = LD("#bbbbbb", "#3e546a")
-	Online        = LD("#4dc920", "#63b6ff")
-	Accent        = LD("#40a7e3", "#5288c1")
-	AccentHover   = LD("#4fb3ea", "#5f97ce")
-	AccentPressed = LD("#3296d2", "#4478a8")
-	Text          = LD("#000000", "#f5f5f5")
+	DateText      = LD("#999999", "#7f91a4")
+	UnreadBG      = LD("#3390ec", "#4082bc")
+	UnreadMutedBG = LD("#c4c9cc", "#3e546a")
+	Online        = LD("#4dcd5e", "#63b6ff")
+	Accent        = LD("#3390ec", "#5288c1")
+	AccentHover   = LD("#4aa3f0", "#5f97ce")
+	AccentPressed = LD("#2b82d9", "#4478a8")
+	Text          = LD("#000000", "#ffffff")
 	TextMuted     = LD("#999999", "#708499")
 	Divider       = LD("#f1f1f1", "#232f39")
 	SelectedText  = LD("#ffffff", "#ffffff")
 
-	InBubble  = LD("#ffffff", "#24292e")
-	OutBubble = LD("#effdde", "#265e8c")
-	InText    = LD("#000000", "#ffffff")
-	OutText   = LD("#000000", "#ffffff")
-	InLink    = LD("#168acd", "#70baf5")
-	OutLink   = LD("#4b9432", "#ffffff")
-	InDate    = LD("#a0acb6", "#7a858f")
-	OutDate   = LD("#6fab69", "#c2e4ffad")
-	InService = LD("#168acd", "#71bafa")
-	OutSrvice = LD("#529e39", "#ffffff")
-	ServiceBG = LD("#527c4190", "#1e2429d5")
-	ServiceFG = s.RGB(255, 255, 255)
-	Tick      = LD("#57b84c", "#ffffffe5")
+	InBubble   = LD("#ffffff", "#182533")
+	OutBubble  = LD("#effdde", "#2b5278")
+	InText     = LD("#000000", "#ffffff")
+	OutText    = LD("#000000", "#ffffff")
+	InLink     = LD("#168acd", "#70baf5")
+	OutLink    = LD("#4b9432", "#ffffff")
+	InDate     = LD("#a0acb6", "#6c7883")
+	OutDate    = LD("#6fab69", "#7da8d3")
+	InService  = LD("#168acd", "#71bafa")
+	OutService = LD("#529e39", "#ffffff")
+	ServiceBG  = LD("#00000026", "#ffffff1a")
+	ServiceFG  = s.RGB(255, 255, 255)
+	Tick       = LD("#4fae4e", "#ffffffe5")
+
+	BubbleShadow = s.LightDark(s.RGBA(0, 0, 0, 0.1), s.RGBA(0, 0, 0, 0.28))
 
 	ChatTop    = LD("#dbe4d1", "#0e1621")
 	ChatBottom = LD("#a9c3b4", "#17212b")
 
 	SidebarBG     = LD("#ffffff", "#17212b")
-	SidebarActive = LD("#419fd9", "#2b5278")
+	SidebarActive = LD("#3390ec", "#2b5278")
 	InfoBG        = LD("#ffffff", "#17212b")
-	MenuBG        = LD("#ffffff", "#1c2733")
 	Error         = LD("#e53935", "#ef5350")
+
+	MenuBG      = LD("#ffffff", "#1c2733")
+	MenuBorder  = LD("#e6e6e6", "#2a3947")
+	MenuDivider = LD("#ececec", "#2a3947")
+	MenuText    = LD("#222222", "#f5f5f5")
+	MenuMuted   = LD("#999999", "#708499")
+	MenuHover   = LD("#f1f1f1", "#25303d")
+	MenuShadow  = s.LightDark(s.RGBA(0, 0, 0, 0.16), s.RGBA(0, 0, 0, 0.45))
 )
 
 var peerColors = []s.Color{
@@ -81,21 +91,21 @@ func Light() *ui.Theme {
 	t := *ui.LightTheme()
 	t.Background = s.Hex("#ffffff")
 	t.Surface = s.Hex("#f1f1f1")
-	t.SurfaceHover = s.Hex("#e5e5e5")
+	t.SurfaceHover = s.Hex("#e9e9e9")
 	t.SurfacePressed = s.Hex("#d9d9d9")
 	t.Border = s.Hex("#e6e6e6")
 	t.Text = s.Hex("#000000")
 	t.TextMuted = s.Hex("#999999")
-	t.Accent = s.Hex("#40a7e3")
-	t.AccentHover = s.Hex("#4fb3ea")
-	t.AccentPressed = s.Hex("#3296d2")
+	t.Accent = s.Hex("#3390ec")
+	t.AccentHover = s.Hex("#4aa3f0")
+	t.AccentPressed = s.Hex("#2b82d9")
 	t.AccentText = s.Hex("#ffffff")
 	t.InactiveAccent = s.Hex("#a8b0b8")
 	t.Danger = s.Hex("#e53935")
 	t.Warning = s.Hex("#f59e0b")
-	t.Success = s.Hex("#4dc920")
-	t.Selection = s.RGBA(64, 167, 227, 0.25)
-	t.Focus = s.RGBA(64, 167, 227, 0.55)
+	t.Success = s.Hex("#4dcd5e")
+	t.Selection = s.RGBA(51, 144, 236, 0.25)
+	t.Focus = s.RGBA(51, 144, 236, 0.55)
 	t.Scrollbar = s.RGBA(0, 0, 0, 0.22)
 	t.FocusRingWidth = 2
 	t.FocusRingOffset = 1
@@ -110,7 +120,7 @@ func Dark() *ui.Theme {
 	t := *ui.DarkTheme()
 	t.Background = s.Hex("#17212b")
 	t.Surface = s.Hex("#232e3c")
-	t.SurfaceHover = s.Hex("#24303d")
+	t.SurfaceHover = s.Hex("#2b3a4a")
 	t.SurfacePressed = s.Hex("#2b5278")
 	t.Border = s.Hex("#232f39")
 	t.Text = s.Hex("#f5f5f5")
@@ -140,6 +150,7 @@ func Apply(c *ui.Context, mode string) {
 }
 
 func ApplyAccent(c *ui.Context, mode string, accent s.Color) {
+	c.SetMenuPresentation(ui.PopoverMenus)
 	switch mode {
 	case ModeLight:
 		c.SetTheme(Light().WithAccent(accent))
@@ -194,4 +205,34 @@ func ChatGradientNamed(name string) ui.LinearGradient {
 	default:
 		return ui.LinearGradient{From: ChatTop, To: ChatBottom, Angle: 180}
 	}
+}
+
+func MenuPanelStyle() s.Attr {
+	return s.Of(
+		s.Padding(5), s.MinWidth(190), s.Radius(8),
+		s.Background(MenuBG), s.BorderWidth(1), s.BorderColor(MenuBorder),
+		s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: MenuShadow}),
+		ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 140 * time.Millisecond}, Opacity: true, Pose: true}),
+		s.Enter(s.Opacity(0), s.Y(-4)), s.Exit(s.Opacity(0)),
+	)
+}
+
+func MenuRowStyle() s.Attr {
+	return s.Of(
+		s.Padding(6, 10), s.MinHeight(31), s.Radius(6), s.Gap(10),
+		s.TextColor(MenuText),
+		ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 90 * time.Millisecond}, Colors: true}),
+	)
+}
+
+func MenuSeparatorStyle() s.Attr {
+	return s.Of(s.Margin(5, 7), s.Background(MenuDivider))
+}
+
+func PopoverPanelStyle() s.Attr {
+	return s.Of(
+		s.Padding(5), s.Gap(2), s.Radius(8),
+		s.Background(MenuBG), s.BorderWidth(1), s.BorderColor(MenuBorder),
+		s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: MenuShadow}),
+	)
 }

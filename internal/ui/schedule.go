@@ -345,6 +345,7 @@ func (a *App) repeatLabel(seconds int) string {
 }
 
 func (a *App) openRepeatMenu(menu *ui.Menu) {
+	styleMenu(menu)
 	options := []struct {
 		seconds int
 		label   string

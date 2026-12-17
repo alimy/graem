@@ -212,20 +212,24 @@ func (a *App) memberRow(member *model.Peer) {
 	})
 	row.OnClick(func() { a.openMember(member) })
 	row.ContextMenu(func(menu *ui.Menu) {
+		styleMenu(menu)
 		if self := a.reg.Self; self != nil && member.Key == self.Key {
 			return
 		}
 		peer := a.reg.Peer(a.membersPeer)
 		if peer != nil && a.membersCanManage.Get() && !member.IsCreator {
 			if member.IsAdmin {
-				menu.Item(i18n.T("chat.editAdmin")).OnClick(func() { a.openAdminEditor(member) })
-				menu.Item(i18n.T("chat.dismissAdmin")).Danger().OnClick(func() { a.dismissAdmin(member) })
+				a.menuItem(menu, i18n.T("chat.editAdmin"), iconEdit).OnClick(func() { a.openAdminEditor(member) })
+				a.menuItem(menu, i18n.T("chat.dismissAdmin"), iconDelete).Danger().
+					OnClick(func() { a.dismissAdmin(member) })
 			} else {
-				menu.Item(i18n.T("chat.promote")).OnClick(func() { a.openAdminEditor(member) })
+				a.menuItem(menu, i18n.T("chat.promote"), iconUser).OnClick(func() { a.openAdminEditor(member) })
 			}
 			menu.Separator()
 		}
-		menu.Item(i18n.T("chat.removeMember")).Danger().OnClick(func() { a.removeMember(member) })
+		a.menuItem(menu, i18n.T("chat.removeMember"), iconDelete).Danger().
+			IconColor(s.Palette.Danger).
+			OnClick(func() { a.removeMember(member) })
 	})
 }
 

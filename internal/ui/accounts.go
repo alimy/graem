@@ -100,5 +100,5 @@ func (a *App) accountsMenu(menu *ui.Menu) {
 	if len(accounts) > 0 {
 		menu.Separator()
 	}
-	menu.Item(i18n.T("accounts.add")).OnClick(a.addAccount)
+	a.menuItem(menu, i18n.T("accounts.add"), iconPlus).OnClick(a.addAccount)
 }

@@ -9,6 +9,7 @@ import (
 
 	"github.com/alimy/graem/internal/i18n"
 	"github.com/alimy/graem/internal/model"
+	"github.com/alimy/graem/internal/theme"
 )
 
 func parseInlineQuery(text string) (username, query string, ok bool) {
@@ -113,7 +114,10 @@ func (a *App) sendInlineResult(result model.InlineResult) {
 
 func (a *App) inlinePanel(panel ui.Element) {
 	panel.Label(i18n.T("chat.inline.title"))
-	panel.Style(s.Width(420), s.MaxWidth(s.Percent(92)), s.Padding(6), s.Gap(4))
+	panel.Style(
+		s.Width(420), s.MaxWidth(s.Percent(92)), s.Padding(6), s.Gap(4), s.Radius(8),
+		s.Background(theme.MenuBG), s.BorderWidth(1), s.BorderColor(theme.MenuBorder),
+	)
 	ui.Dynamic(func() {
 		loading := a.inlineLoading.Get()
 		errText := a.inlineErr.Get()

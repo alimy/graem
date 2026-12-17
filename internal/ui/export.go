@@ -294,6 +294,7 @@ func (a *App) exportDialog() {
 				ui.Text(i18n.T("export.range")).Style(settingsLabel)
 				ui.Dynamic(func() {
 					ui.MenuButton(exportRangeLabel(a.exportRange.Get()), func(m *ui.Menu) {
+						styleMenu(m)
 						for _, key := range exportRanges {
 							value := key
 							m.Item(exportRangeLabel(value)).

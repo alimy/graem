@@ -57,6 +57,7 @@ func (a *App) albumBubble(row model.ChatRow) {
 			s.PaddingX(theme.BubblePadX),
 			s.Radius(bubbleCorners(row.Group, out)),
 			a.bubbleFill(out, bg),
+			s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: theme.BubbleShadow}),
 		)
 		bubble.Children(func() {
 			if row.ShowSender && !out {
@@ -77,19 +78,24 @@ func (a *App) albumBubble(row model.ChatRow) {
 			}
 		})
 		bubble.ContextMenu(func(menu *ui.Menu) {
+			styleMenu(menu)
 			caption := albumCaption(row.Album)
-			menu.Item(i18n.T("chat.copy")).Disabled(caption == nil).OnClick(func() { a.copyMessage(caption) })
-			menu.Item(i18n.T("chat.copyLink")).OnClick(func() { a.copyMessageLink(m) })
-			menu.Item(i18n.T("chat.reply")).OnClick(func() { a.replyToMessage(m) })
+			a.menuItem(menu, i18n.T("chat.copy"), iconCopy).Disabled(caption == nil).
+				OnClick(func() { a.copyMessage(caption) })
+			a.menuItem(menu, i18n.T("chat.copyLink"), iconLink).OnClick(func() { a.copyMessageLink(m) })
+			a.menuItem(menu, i18n.T("chat.reply"), iconReply).OnClick(func() { a.replyToMessage(m) })
 			if caption != nil && caption.Out && caption.ID > 0 {
-				menu.Item(i18n.T("chat.edit")).OnClick(func() { a.editMessage(caption) })
+				a.menuItem(menu, i18n.T("chat.edit"), iconEdit).OnClick(func() { a.editMessage(caption) })
 			}
-			menu.Item(i18n.T("chat.forward")).OnClick(func() { a.openForwardMessages(row.Album) })
+			a.menuItem(menu, i18n.T("chat.forward"), iconForward).OnClick(func() { a.openForwardMessages(row.Album) })
 			if !a.selecting(row.Peer.Key) {
-				menu.Item(i18n.T("chat.select")).OnClick(func() { a.startAlbumSelection(row.Peer.Key, row.Album) })
+				a.menuItem(menu, i18n.T("chat.select"), iconSelect).
+					OnClick(func() { a.startAlbumSelection(row.Peer.Key, row.Album) })
 			}
 			menu.Separator()
-			menu.Item(i18n.T("chat.delete")).Danger().OnClick(func() { a.deleteAlbum(row.Album) })
+			a.menuItem(menu, i18n.T("chat.delete"), iconDelete).Danger().
+				IconColor(s.Palette.Danger).
+				OnClick(func() { a.deleteAlbum(row.Album) })
 		})
 	})
 }

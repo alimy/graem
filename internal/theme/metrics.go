@@ -23,7 +23,7 @@ const (
 	BubbleMinWidth = 160
 	BubblePadX     = 11
 	BubblePadY     = 8
-	BubbleRadius   = 16
+	BubbleRadius   = 12
 	BubbleSmall    = 6
 	BubbleMarginL  = 16
 	BubbleMarginR  = 56

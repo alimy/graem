@@ -17,7 +17,7 @@ var (
 	settingsPageStyle = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background))
 	settingsNavStyle  = s.Of(
 		s.Width(theme.SettingsNavWidth), s.Height(s.Fill), s.NoShrink(true),
-		s.Background(s.Palette.Surface),
+		s.Background(s.Palette.Background),
 		s.BorderWidth(0, 0, 0, 1), s.BorderColor(s.Palette.Border),
 	)
 	settingsHeader   = s.Of(s.Height(theme.HeaderHeight), s.PaddingX(12), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8))
@@ -32,9 +32,9 @@ var (
 	settingsValue        = s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))
 	settingsSectionTitle = s.Of(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted), s.Padding(12, 0, 4, 0))
 	navRowStyle          = s.Of(
-		s.Width(s.Fill), s.Height(42), s.PaddingX(14),
+		s.Width(s.Fill), s.Height(38), s.PaddingX(14), s.Margin(2, 6),
 		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10),
-		s.BorderWidth(0), s.Radius(0),
+		s.BorderWidth(0), s.Radius(6),
 		s.Hover(s.Background(s.Palette.SurfaceHover)),
 	)
 )
@@ -112,14 +112,14 @@ func (a *App) settingsNavItem(id, label string) {
 	ui.Row().Style(navRowStyle,
 		s.Background(func() s.Color {
 			if a.settingsPage.Get() == id {
-				return s.Palette.SurfacePressed
+				return s.Palette.Selection
 			}
 			return s.Transparent
 		}),
 	).Children(func() {
 		ui.Text(label).Style(settingsLabel, s.TextColor(func() s.Color {
 			if a.settingsPage.Get() == id {
-				return s.Palette.Text
+				return s.Palette.Accent
 			}
 			return s.Palette.TextMuted
 		}))
@@ -305,6 +305,7 @@ func (a *App) settingsAdvanced() {
 		ui.Text(i18n.T("settings.autoDownload.maxSize")).Style(settingsLabel)
 		ui.Dynamic(func() {
 			ui.MenuButton(autoDownloadSizeLabel(a.autoMaxMB.Get()), func(m *ui.Menu) {
+				styleMenu(m)
 				for _, size := range autoDownloadSizes {
 					value := size
 					m.Item(autoDownloadSizeLabel(value)).

@@ -1888,7 +1888,8 @@ func TestScheduleMessageSendsFutureDate(t *testing.T) {
 	if err := tt.Click("Never"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("Every day"); err != nil {
+	tt.Frame()
+	if err := tt.Click("Every day"); err != nil {
 		t.Fatal(err)
 	}
 	if a.scheduleRepeat.Peek() != 86400 {
@@ -2664,7 +2665,8 @@ func TestSearchDateAndFolderFilters(t *testing.T) {
 	if err := tt.Click("Date: Any time"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("Last week"); err != nil {
+	tt.Frame()
+	if err := tt.Click("Last week"); err != nil {
 		t.Fatal(err)
 	}
 	if a.searchDate.Peek() != "week" {
@@ -2695,7 +2697,8 @@ func TestSearchDateAndFolderFilters(t *testing.T) {
 	if err := tt.Click("Folder: All chats"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("Work"); err != nil {
+	tt.Frame()
+	if err := tt.Click("Work"); err != nil {
 		t.Fatal(err)
 	}
 	if a.searchFolder.Peek() != 3 {

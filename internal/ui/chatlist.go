@@ -227,28 +227,32 @@ func (a *App) dialogRow(d *model.Dialog, r ui.ListRow) {
 			})
 		})
 	}).ContextMenu(func(m *ui.Menu) {
+		styleMenu(m)
 		if d.Unread > 0 {
-			m.Item(i18n.T("chats.markRead")).OnClick(func() { a.markDialogRead(d) })
+			a.menuItem(m, i18n.T("chats.markRead"), iconCheck).OnClick(func() { a.markDialogRead(d) })
 		} else {
-			m.Item(i18n.T("chats.markUnread")).OnClick(func() { a.markDialogUnread(d) })
+			a.menuItem(m, i18n.T("chats.markUnread"), iconBell).OnClick(func() { a.markDialogUnread(d) })
 		}
 		if d.Pinned {
-			m.Item(i18n.T("chats.unpin")).OnClick(func() { a.pinDialog(d) })
+			a.menuItem(m, i18n.T("chats.unpin"), iconPin).OnClick(func() { a.pinDialog(d) })
 		} else {
-			m.Item(i18n.T("chats.pin")).OnClick(func() { a.pinDialog(d) })
+			a.menuItem(m, i18n.T("chats.pin"), iconPin).OnClick(func() { a.pinDialog(d) })
 		}
-		m.Submenu(i18n.T("chat.notifications.mute"), func(m *ui.Menu) {
+		a.menuSubmenu(m, i18n.T("chat.notifications.mute"), iconMute, func(m *ui.Menu) {
 			a.notificationMenu(m, d)
 		})
-		m.Item(i18n.T("chat.notifications.settings")).OnClick(func() { a.openNotifySettings(d) })
+		a.menuItem(m, i18n.T("chat.notifications.settings"), iconBell).
+			OnClick(func() { a.openNotifySettings(d) })
 		m.Separator()
 		if d.FolderID == 1 {
-			m.Item(i18n.T("chats.unarchiveChat")).OnClick(func() { a.archiveDialog(d) })
+			a.menuItem(m, i18n.T("chats.unarchiveChat"), iconArchive).OnClick(func() { a.archiveDialog(d) })
 		} else {
-			m.Item(i18n.T("chats.archiveChat")).OnClick(func() { a.archiveDialog(d) })
+			a.menuItem(m, i18n.T("chats.archiveChat"), iconArchive).OnClick(func() { a.archiveDialog(d) })
 		}
-		m.Item(i18n.T("chats.clearHistory")).OnClick(func() { a.clearHistory(d) })
-		m.Item(i18n.T("chats.deleteChat")).Danger().OnClick(func() { a.deleteChat(d) })
+		a.menuItem(m, i18n.T("chats.clearHistory"), iconDelete).OnClick(func() { a.clearHistory(d) })
+		a.menuItem(m, i18n.T("chats.deleteChat"), iconDelete).Danger().
+			IconColor(s.Palette.Danger).
+			OnClick(func() { a.deleteChat(d) })
 	})
 }
 
@@ -429,6 +433,7 @@ func (a *App) folderChip(id int, label string, color int, hasColor bool) {
 				}
 			})
 		el.ContextMenu(func(menu *ui.Menu) {
+			styleMenu(menu)
 			folders := a.folders.Peek()
 			index := -1
 			for i, folder := range folders {
@@ -437,16 +442,18 @@ func (a *App) folderChip(id int, label string, color int, hasColor bool) {
 					break
 				}
 			}
-			menu.Item(i18n.T("chats.renameFolder")).OnClick(func() {
+			a.menuItem(menu, i18n.T("chats.renameFolder"), iconEdit).OnClick(func() {
 				if index >= 0 {
 					a.openFolderEditor(id, folders[index].Title, folders[index].Emoticon)
 				}
 			})
-			menu.Item(i18n.T("chats.moveFolderLeft")).Disabled(index <= 0).OnClick(func() { a.moveFolder(id, -1) })
-			menu.Item(i18n.T("chats.moveFolderRight")).Disabled(index < 0 || index >= len(folders)-1).OnClick(func() { a.moveFolder(id, 1) })
+			a.menuItem(menu, i18n.T("chats.moveFolderLeft"), iconBack).
+				Disabled(index <= 0).OnClick(func() { a.moveFolder(id, -1) })
+			a.menuItem(menu, i18n.T("chats.moveFolderRight"), iconNext).
+				Disabled(index < 0 || index >= len(folders)-1).OnClick(func() { a.moveFolder(id, 1) })
 			if index >= 0 {
 				current := folders[index]
-				menu.Submenu(i18n.T("chats.folderColor"), func(sub *ui.Menu) {
+				a.menuSubmenu(menu, i18n.T("chats.folderColor"), iconTheme, func(sub *ui.Menu) {
 					for i := 0; i < 8; i++ {
 						color := i
 						sub.Item(i18n.Tf("chats.folderColorName", color+1)).
@@ -456,7 +463,9 @@ func (a *App) folderChip(id int, label string, color int, hasColor bool) {
 				})
 			}
 			menu.Separator()
-			menu.Item(i18n.T("chats.deleteFolder")).Danger().OnClick(func() { a.deleteFolder(id, label) })
+			a.menuItem(menu, i18n.T("chats.deleteFolder"), iconDelete).Danger().
+				IconColor(s.Palette.Danger).
+				OnClick(func() { a.deleteFolder(id, label) })
 		})
 	}
 }
