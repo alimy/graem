@@ -120,7 +120,7 @@ func (a *App) openLinkedPeer(peer *model.Peer, messageID int) {
 	}
 	a.settingsOpen.Set(false)
 	a.searchOpen.Set(false)
-	a.infoOpen.Set(false)
+	a.setInfoOpen(false)
 	a.narrowChat.Set(true)
 	if messageID <= 0 {
 		a.selected.Set(string(peer.Key))

@@ -1047,7 +1047,7 @@ func (a *App) openSearchResult(m *model.Message) {
 	a.recordRecentSearch(a.searchQuery.Peek())
 	a.searchOpen.Set(false)
 	a.settingsOpen.Set(false)
-	a.infoOpen.Set(false)
+	a.setInfoOpen(false)
 	a.narrowChat.Set(true)
 	if peer.IsForum {
 		topicID := m.TopicID

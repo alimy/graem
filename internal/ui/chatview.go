@@ -141,11 +141,11 @@ func (a *App) chatHeaderView(key model.PeerKey, peer *model.Peer, dialog *model.
 		ui.Show(func() bool { return a.isNarrow() }, func() {
 			a.iconButtonElement(iconBack, 36, a.closeChat).Label(i18n.T("chat.back"))
 		})
-		ui.Box().Style(s.Width(theme.AvatarHeader), s.Height(theme.AvatarHeader)).Children(func() {
-			a.avatarView(peer, theme.AvatarHeader)
-		}).OnClick(func() {
-			a.infoOpen.Set(true)
-		})
+		ui.Box().Style(s.Width(theme.AvatarHeader), s.Height(theme.AvatarHeader)).
+			Label(i18n.T("chat.info")).
+			Children(func() {
+				a.avatarView(peer, theme.AvatarHeader)
+			}).OnClick(a.openChatInfoDialog)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 			ui.Text(func() string {
 				peer.Sig.Get()
@@ -161,11 +161,15 @@ func (a *App) chatHeaderView(key model.PeerKey, peer *model.Peer, dialog *model.
 			}).Style(chatStatus)
 		})
 		a.iconButtonElement(iconSearch, 36, a.openChatSearch).Label(i18n.T("chat.search"))
-		a.iconButtonElement(iconInfo, 36, func() {
-			a.infoOpen.Update(func(open bool) bool { return !open })
-		}).Label(i18n.T("chat.info"))
-		a.menuIconButton(iconMenu, 36, func(m *ui.Menu) {
-			m.Item(i18n.T("chat.info")).OnClick(func() { a.infoOpen.Set(true) })
+		side := a.iconButtonElement(iconSidebar, 36, a.toggleInfoPanel)
+		side.Label(i18n.T("chat.info"))
+		side.Style(s.Background(func() s.Color {
+			if a.infoOpen.Get() {
+				return s.Palette.SurfaceHover
+			}
+			return s.Transparent
+		}))
+		a.menuIconButton(iconMore, 36, func(m *ui.Menu) {
 			if dialog != nil {
 				m.Item(i18n.T("chat.export")).OnClick(a.openExportChat)
 				m.Submenu(i18n.T("chat.notifications.mute"), func(m *ui.Menu) {

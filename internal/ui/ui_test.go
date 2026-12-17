@@ -18,6 +18,7 @@ import (
 	"github.com/alimy/graem/internal/i18n"
 	"github.com/alimy/graem/internal/model"
 	graemtg "github.com/alimy/graem/internal/tg"
+	"github.com/alimy/graem/internal/theme"
 	"github.com/alimy/graem/third_party/tlottie"
 )
 
@@ -3443,5 +3444,57 @@ func TestStartupSplashWhileRestoringSession(t *testing.T) {
 	}
 	if tt.HasText("Welcome to Græm") {
 		t.Fatalf("cached startup showed the add-account page: %v", tt.Texts())
+	}
+}
+
+func TestInfoSidebarResizesWindow(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	var deltas []int
+	a := newTestApp(&cfg, &fakeService{ready: true}, Hooks{ResizeMain: func(delta int) {
+		deltas = append(deltas, delta)
+	}})
+	tt := ui.NewTester(a.View, 900, 600)
+	tt.Frame()
+	a.setInfoOpen(true)
+	if !a.infoOpen.Peek() || len(deltas) != 1 || deltas[0] != theme.InfoWidth {
+		t.Fatalf("open sidebar = %v %v", a.infoOpen.Peek(), deltas)
+	}
+	a.setInfoOpen(false)
+	if a.infoOpen.Peek() || len(deltas) != 2 || deltas[1] != -theme.InfoWidth {
+		t.Fatalf("close sidebar = %v %v", a.infoOpen.Peek(), deltas)
+	}
+}
+
+func TestChatInfoDialogShowsDetails(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice", Username: "alice"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	tt := ui.NewTester(a.View, 900, 640)
+	a.openChat(alice.Key)
+	tt.Frame()
+	a.openChatInfoDialog()
+	tt.Frame()
+	if !a.infoDialogOpen.Peek() {
+		t.Fatal("info dialog not open")
+	}
+	if !tt.HasText("Alice") || !tt.HasText("@alice") || !tt.HasText("Messages") {
+		t.Fatalf("info dialog content = %v", tt.Texts())
+	}
+	a.infoDialogOpen.Set(false)
+	tt.Frame()
+	if a.infoDialogOpen.Peek() {
+		t.Fatal("info dialog did not close")
 	}
 }

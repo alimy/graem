@@ -165,6 +165,7 @@ type Hooks struct {
 	Notify       func(peer *model.Peer, text string, opts NotifyOptions)
 	OpenWindow   func(opts WindowSpec, view func()) WindowHandle
 	SaveFile     func(title, name string) (string, error)
+	ResizeMain   func(deltaWidth int)
 	Badge        func(unread int)
 	ReloadConfig func() error
 	SaveConfig   func() error
@@ -216,6 +217,8 @@ type App struct {
 	replyTo            *ui.Signal[*model.Message]
 	editing            *ui.Signal[*model.Message]
 	infoOpen           *ui.Signal[bool]
+	infoDialogOpen     *ui.Signal[bool]
+	infoAddedWidth     int
 	topics             *ui.Signal[[]model.Topic]
 	topicsLoading      *ui.Signal[bool]
 	activeTopic        *ui.Signal[int]
@@ -549,6 +552,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		replyTo:            ui.NewSignalFunc[*model.Message](nil, nil),
 		editing:            ui.NewSignalFunc[*model.Message](nil, nil),
 		infoOpen:           ui.NewSignal(false),
+		infoDialogOpen:     ui.NewSignal(false),
 		topics:             ui.NewSignalFunc[[]model.Topic](nil, nil),
 		topicsLoading:      ui.NewSignal(false),
 		activeTopic:        ui.NewSignal(0),
@@ -845,6 +849,7 @@ func (a *App) View() {
 	a.notifyDialog()
 	a.topicCreateDialog()
 	a.contactDialog()
+	a.chatInfoDialog()
 	if a.hooks.OpenWindow == nil {
 		a.passcodeDialog()
 		a.cloudThemesDialog()
@@ -959,7 +964,7 @@ func (a *App) registerShortcuts() {
 	ui.Shortcut(0, ui.KeyEscape, func() {
 		switch {
 		case a.infoOpen.Get():
-			a.infoOpen.Set(false)
+			a.setInfoOpen(false)
 		case a.settingsOpen.Get():
 			a.closeSettings()
 		case a.isNarrow() && a.narrowChat.Get():
@@ -990,25 +995,36 @@ func (a *App) mainView() {
 	})
 }
 
-func (a *App) wideInfo() bool {
-	return a.ctx.Size().Get().Width >= 1000
-}
-
 func (a *App) chatWithInfo() {
-	ui.Show(func() bool { return a.infoOpen.Get() && !a.wideInfo() }, func() {
-		a.infoView()
-	}, func() {
-		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
-			ui.Box().Style(s.Grow(1), s.Height(s.Fill), s.MinWidth(0)).Children(func() {
-				a.chatArea()
-			})
-			ui.Show(func() bool { return a.infoOpen.Get() && a.wideInfo() }, func() {
-				ui.Box().Style(s.Width(theme.InfoWidth), s.Height(s.Fill), s.NoShrink(true)).Children(func() {
-					a.infoView()
-				})
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
+		ui.Box().Style(s.Grow(1), s.Height(s.Fill), s.MinWidth(0)).Children(func() {
+			a.chatArea()
+		})
+		ui.Show(func() bool { return a.infoOpen.Get() }, func() {
+			ui.Box().Style(s.Width(theme.InfoWidth), s.Height(s.Fill), s.NoShrink(true)).Children(func() {
+				a.infoView()
 			})
 		})
 	})
+}
+
+func (a *App) setInfoOpen(open bool) {
+	if open == a.infoOpen.Peek() {
+		return
+	}
+	if open {
+		a.infoOpen.Set(true)
+		if a.hooks.ResizeMain != nil && a.ctx != nil && a.ctx.Size().Get().Width < 1000 {
+			a.infoAddedWidth = theme.InfoWidth
+			a.hooks.ResizeMain(a.infoAddedWidth)
+		}
+		return
+	}
+	a.infoOpen.Set(false)
+	if a.infoAddedWidth != 0 {
+		a.hooks.ResizeMain(-a.infoAddedWidth)
+		a.infoAddedWidth = 0
+	}
 }
 
 func (a *App) isNarrow() bool {
@@ -1115,7 +1131,7 @@ func (a *App) openSettings() {
 	}
 	a.settingsOpen.Set(true)
 	if a.hooks.OpenWindow == nil {
-		a.infoOpen.Set(false)
+		a.setInfoOpen(false)
 		a.narrowChat.Set(true)
 		return
 	}
@@ -1159,7 +1175,7 @@ func (a *App) toggleInfoPanel() {
 	if a.selected.Peek() == "" {
 		return
 	}
-	a.infoOpen.Update(func(open bool) bool { return !open })
+	a.setInfoOpen(!a.infoOpen.Peek())
 }
 
 func (a *App) switchChat(delta int) {
@@ -1922,7 +1938,7 @@ func (a *App) ensureSelectedInFolder() {
 	}
 	a.selected.Set("")
 	a.narrowChat.Set(false)
-	a.infoOpen.Set(false)
+	a.setInfoOpen(false)
 }
 
 func (a *App) OnFolders(folders []model.Folder) {
@@ -1981,7 +1997,7 @@ func (a *App) removePeer(peer model.PeerKey) {
 	if a.selected.Peek() == string(peer) {
 		a.selected.Set("")
 		a.narrowChat.Set(false)
-		a.infoOpen.Set(false)
+		a.setInfoOpen(false)
 	}
 	a.reg.SortDialogs()
 	a.updateBadge()
@@ -2077,6 +2093,7 @@ func (a *App) resumeOfflineHistories() {
 
 func (a *App) OnLoggedOut() {
 	a.starting.Set(false)
+	a.infoDialogOpen.Set(false)
 	a.closeGIFs()
 	a.closeStickers()
 	a.locked.Set(false)
@@ -2106,7 +2123,7 @@ func (a *App) OnLoggedOut() {
 	a.replyTo.Set(nil)
 	a.editing.Set(nil)
 	a.settingsOpen.Set(false)
-	a.infoOpen.Set(false)
+	a.setInfoOpen(false)
 	a.narrowChat.Set(false)
 	a.closePhotoViewer()
 	a.viewerPhotos = nil
@@ -2368,7 +2385,7 @@ func (a *App) OnDialogs(dialogs []*model.Dialog, peers []*model.Peer) {
 		if !found {
 			a.selected.Set("")
 			a.narrowChat.Set(false)
-			a.infoOpen.Set(false)
+			a.setInfoOpen(false)
 		}
 	}
 	a.updateBadge()

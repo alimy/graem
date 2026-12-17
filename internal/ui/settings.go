@@ -379,79 +379,117 @@ func (a *App) infoView() {
 	dialog := a.selectedDialog()
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background)).Children(func() {
 		ui.Row().Style(settingsHeader, s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border)).Children(func() {
-			a.iconButton(iconBack, 34, func() { a.infoOpen.Set(false) })
+			a.iconButton(iconBack, 34, func() { a.setInfoOpen(false) })
 			ui.Text(i18n.T("chat.info")).Style(s.FontSize(16), s.FontWeight(s.Semibold), s.Grow(1))
 		})
 		ui.ScrollView().Style(s.Grow(1)).Children(func() {
-			ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Padding(20), s.Gap(8)).Children(func() {
-				a.avatarView(peer, theme.AvatarInfo)
-				ui.Text(func() string { peer.Sig.Get(); return peer.DisplayName() }).Style(s.FontSize(19), s.FontWeight(s.Semibold), s.TextAlign(s.Center))
-				ui.Text(func() string {
-					a.tick.Get()
-					peer.Sig.Get()
-					if d := a.reg.Dialog(peer.Key); d != nil {
-						d.Sig.Get()
-					}
-					return a.statusText(peer, a.reg.Dialog(peer.Key))
-				}).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center))
-				ui.Dynamic(func() {
-					peer.Sig.Get()
-					if peer.IsGroup || peer.IsChannel {
-						ui.Button(i18n.T("common.edit")).OnClick(func() { a.openGroupEditor(peer) })
-						if peer.IsChannel {
-							ui.Button(i18n.T("chat.membersList")).OnClick(func() { a.openMembers(peer) })
-							ui.Button(i18n.T("chat.joinRequests")).OnClick(func() { a.openJoinRequests(peer) })
-						}
-						return
-					}
-					if peer.Kind != model.PeerUser || peer.IsSelf {
-						return
-					}
-					if peer.IsContact {
-						ui.Button(i18n.T("contacts.edit")).OnClick(func() { a.openContactEditor(peer) })
-						ui.Button(i18n.T("contacts.delete")).OnClick(func() { a.deleteContact(peer) })
-						return
-					}
-					ui.Button(i18n.T("contacts.add")).OnClick(func() { a.openContactEditor(peer) })
-				})
-				ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Gap(10), s.Padding(12, 0)).Children(func() {
-					a.infoAction(iconMute, func() {
-						if dialog != nil {
-							a.openNotifySettings(dialog)
-						}
-					})
-					a.infoAction(iconSearch, a.openChatSearch)
-					a.infoAction(iconDelete, func() {
-						if dialog != nil {
-							a.deleteChat(dialog)
-						}
-					})
-				})
-				ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(s.Palette.Border), s.MarginY(10))
-				ui.Dynamic(func() {
-					peer.Sig.Get()
-					if peer.Phone != "" {
-						a.infoRow(i18n.T("settings.phone"), peer.Phone)
-					}
-					if peer.Username != "" {
-						a.infoRow(i18n.T("settings.username"), "@"+peer.Username)
-					}
-					if peer.Bio != "" {
-						a.infoRow(i18n.T("settings.bio"), peer.Bio)
-					}
-					if peer.Note != "" {
-						a.infoRow(i18n.T("contacts.note"), peer.Note)
-					}
-					if peer.Members > 0 {
-						a.infoRow(i18n.T("chat.members"), fmt.Sprint(peer.Members))
-					}
-					if dialog != nil {
-						dialog.Sig.Get()
-						a.infoRow(i18n.T("chat.messagesCount"), fmt.Sprint(len(a.historyMessages(peer.Key))))
-						a.infoRow(i18n.T("chat.unread"), fmt.Sprint(dialog.Unread))
-					}
-				})
+			a.infoContent(peer, dialog, false)
+		})
+	})
+}
+
+func (a *App) openChatInfoDialog() {
+	if a.selectedPeer() == nil {
+		return
+	}
+	a.infoDialogOpen.Set(true)
+}
+
+func (a *App) chatInfoDialog() {
+	ui.Dialog(a.infoDialogOpen, func(panel ui.Element) {
+		panel.Label(i18n.T("chat.info"))
+		panel.Style(
+			s.Width(s.Percent(92)), s.MaxWidth(440),
+			s.Height(s.Percent(82)), s.MaxHeight(680),
+			s.Padding(14), s.Gap(8),
+		)
+		peer := a.selectedPeer()
+		if peer == nil {
+			return
+		}
+		dialog := a.selectedDialog()
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+			ui.Text(i18n.T("chat.info")).Style(s.FontSize(18), s.FontWeight(s.Semibold), s.Grow(1))
+			a.iconButton(iconClose, 32, func() { a.infoDialogOpen.Set(false) })
+		})
+		ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+			a.infoContent(peer, dialog, true)
+		})
+	})
+}
+
+func (a *App) infoContent(peer *model.Peer, dialog *model.Dialog, compact bool) {
+	size, padding := float32(theme.AvatarInfo), float32(16)
+	if compact {
+		size, padding = 84, 8
+	}
+	ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Padding(padding), s.Gap(8)).Children(func() {
+		a.avatarView(peer, size)
+		ui.Text(func() string { peer.Sig.Get(); return peer.DisplayName() }).Style(s.FontSize(19), s.FontWeight(s.Semibold), s.TextAlign(s.Center))
+		ui.Text(func() string {
+			a.tick.Get()
+			peer.Sig.Get()
+			if d := a.reg.Dialog(peer.Key); d != nil {
+				d.Sig.Get()
+			}
+			return a.statusText(peer, a.reg.Dialog(peer.Key))
+		}).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center))
+		ui.Dynamic(func() {
+			peer.Sig.Get()
+			if peer.IsGroup || peer.IsChannel {
+				ui.Button(i18n.T("common.edit")).OnClick(func() { a.openGroupEditor(peer) })
+				if peer.IsChannel {
+					ui.Button(i18n.T("chat.membersList")).OnClick(func() { a.openMembers(peer) })
+					ui.Button(i18n.T("chat.joinRequests")).OnClick(func() { a.openJoinRequests(peer) })
+				}
+				return
+			}
+			if peer.Kind != model.PeerUser || peer.IsSelf {
+				return
+			}
+			if peer.IsContact {
+				ui.Button(i18n.T("contacts.edit")).OnClick(func() { a.openContactEditor(peer) })
+				ui.Button(i18n.T("contacts.delete")).OnClick(func() { a.deleteContact(peer) })
+				return
+			}
+			ui.Button(i18n.T("contacts.add")).OnClick(func() { a.openContactEditor(peer) })
+		})
+		ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Gap(10), s.Padding(12, 0)).Children(func() {
+			a.infoAction(iconMute, func() {
+				if dialog != nil {
+					a.openNotifySettings(dialog)
+				}
 			})
+			a.infoAction(iconSearch, a.openChatSearch)
+			a.infoAction(iconDelete, func() {
+				if dialog != nil {
+					a.deleteChat(dialog)
+				}
+			})
+		})
+		ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(s.Palette.Border), s.MarginY(10))
+		ui.Dynamic(func() {
+			peer.Sig.Get()
+			if peer.Phone != "" {
+				a.infoRow(i18n.T("settings.phone"), peer.Phone)
+			}
+			if peer.Username != "" {
+				a.infoRow(i18n.T("settings.username"), "@"+peer.Username)
+			}
+			if peer.Bio != "" {
+				a.infoRow(i18n.T("settings.bio"), peer.Bio)
+			}
+			if peer.Note != "" {
+				a.infoRow(i18n.T("contacts.note"), peer.Note)
+			}
+			if peer.Members > 0 {
+				a.infoRow(i18n.T("chat.members"), fmt.Sprint(peer.Members))
+			}
+			if dialog != nil {
+				dialog.Sig.Get()
+				a.infoRow(i18n.T("chat.messagesCount"), fmt.Sprint(len(a.historyMessages(peer.Key))))
+				a.infoRow(i18n.T("chat.unread"), fmt.Sprint(dialog.Unread))
+			}
 		})
 	})
 }

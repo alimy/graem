@@ -100,6 +100,7 @@ func (a *App) start() {
 		Notify:       a.notify,
 		OpenWindow:   a.openWindowHandle,
 		SaveFile:     a.saveFile,
+		ResizeMain:   a.resizeMainWindow,
 		Badge:        func(n int) { mygo.App.SetBadgeCount(n) },
 		ReloadConfig: a.reloadConfig,
 		SaveConfig:   a.saveConfig,
@@ -866,6 +867,18 @@ func (a *App) SendSticker(peer *model.Peer, sticker model.Sticker, replyTo, topi
 		return c.SendSticker(peer, sticker, replyTo, topicID)
 	}
 	return 0
+}
+
+func (a *App) resizeMainWindow(delta int) {
+	if a.win == nil || delta == 0 {
+		return
+	}
+	width, height := a.win.Size()
+	width += delta
+	if width < theme.MinWidth {
+		width = theme.MinWidth
+	}
+	a.win.SetSize(width, height)
 }
 
 func (a *App) saveFile(title, name string) (string, error) {

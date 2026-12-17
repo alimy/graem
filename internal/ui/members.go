@@ -120,7 +120,7 @@ func (a *App) openMember(member *model.Peer) {
 		return
 	}
 	a.membersOpen.Set(false)
-	a.infoOpen.Set(false)
+	a.setInfoOpen(false)
 	a.narrowChat.Set(true)
 	a.selected.Set(string(member.Key))
 }
