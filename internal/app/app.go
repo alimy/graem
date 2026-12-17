@@ -16,6 +16,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/alimy/graem/internal/config"
+	"github.com/alimy/graem/internal/i18n"
 	"github.com/alimy/graem/internal/logging"
 	"github.com/alimy/graem/internal/model"
 	"github.com/alimy/graem/internal/secure"
@@ -309,21 +310,24 @@ func (a *App) showAbout() {
 	}()
 }
 
-func (a *App) notify(peer *model.Peer, body string) {
+func (a *App) notify(peer *model.Peer, body string, opts appui.NotifyOptions) {
 	if peer == nil || !a.cfg.Notifications {
 		return
 	}
 	if a.win != nil && a.win.IsFocused() {
 		return
 	}
-	if a.cfg.NotificationSound && a.sound != nil {
+	if a.cfg.NotificationSound && !opts.SoundOff && a.sound != nil {
 		a.sound.Play()
 	}
 	if !mygo.NotificationsSupported() {
 		return
 	}
+	if !opts.ShowPreviews {
+		body = ""
+	}
 	if body == "" {
-		body = "New message"
+		body = i18n.T("chat.notifications.newMessage")
 	}
 	id := "graem:" + string(peer.Key)
 	n := mygo.NewNotification(mygo.NotificationOptions{
@@ -541,6 +545,18 @@ func (a *App) SendFile(peer *model.Peer, path, caption string, replyTo, topicID 
 	}
 }
 
+func (a *App) SendLocation(peer *model.Peer, lat, lon float64, title, address, caption string, replyTo, topicID int) {
+	if c := a.tgClient(); c != nil {
+		c.SendLocation(peer, lat, lon, title, address, caption, replyTo, topicID)
+	}
+}
+
+func (a *App) SendContact(peer, contact *model.Peer, caption string, replyTo, topicID int) {
+	if c := a.tgClient(); c != nil {
+		c.SendContact(peer, contact, caption, replyTo, topicID)
+	}
+}
+
 func (a *App) EditMessage(peer *model.Peer, id int, text string) {
 	if c := a.tgClient(); c != nil {
 		c.EditMessage(peer, id, text)
@@ -673,9 +689,9 @@ func (a *App) SetTyping(peer *model.Peer, topicID int) {
 	}
 }
 
-func (a *App) SetMuted(peer *model.Peer, muted bool) {
+func (a *App) SetNotifySettings(peer *model.Peer, settings model.NotifySettings) {
 	if c := a.tgClient(); c != nil {
-		c.SetMuted(peer, muted)
+		c.SetNotifySettings(peer, settings)
 	}
 }
 
@@ -1173,6 +1189,12 @@ func (a *App) OnPinnedMessages(peer model.PeerKey, ids []int, pinned bool) {
 func (a *App) OnDialogPinned(peer model.PeerKey, pinned bool) {
 	a.post(func() {
 		a.ui.OnDialogPinned(peer, pinned)
+	})
+}
+
+func (a *App) OnNotifySettings(peer model.PeerKey, settings model.NotifySettings) {
+	a.post(func() {
+		a.ui.OnNotifySettings(peer, settings)
 	})
 }
 

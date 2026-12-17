@@ -193,7 +193,10 @@ Views are written once and follow signals.
   6 DIP attached corners, 430 DIP maximum width and 11/8 DIP padding. Text
   entities become `ui.RichText` runs; links become `ui.Link`.
 - The composer is a `ui.TextArea` (1–8 lines), Enter/Shift+Enter handling via
-  `OnTextKey`, an emoji popover, attachment picker and circular send button.
+  `OnTextKey`, an emoji popover, a file/location/contact attachment menu and a
+  circular send button. Locations and venues go through
+  `messages.sendMedia` with `inputMediaGeoPoint`/`inputMediaVenue`, contacts
+  through `inputMediaContact` with a generated vCard.
 - Forum supergroups open a horizontally scrolling topic bar: `messages.getForumTopics`
   supplies topics, General is added when absent, and `+` creates one with
   `messages.createForumTopic`. Selecting a topic resets the peer's history and
@@ -375,8 +378,9 @@ only logged, never fatal.
 
 Desktop notifications are posted through MyGo when the window is unfocused and
 notifications are enabled; `notification_sound` plays a generated two-tone sound
-through `mygo/audio` before the system notification. Per-chat rules and the tray
-are still M2.
+through `mygo/audio` before the system notification. Per-chat mute durations,
+message previews and sound are stored in the dialog cache and pushed with
+`account.updateNotifySettings`; `updateNotifySettings` keeps them in sync.
 
 zap writes JSON to a rotating file and a console encoder to stderr. gotd gets a
 `logzap` bridge named `gotd`. Graem itself never logs passcodes, login codes or

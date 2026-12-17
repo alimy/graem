@@ -83,6 +83,7 @@ CREATE TABLE IF NOT EXISTS dialogs (
     muted_until        INTEGER NOT NULL DEFAULT 0,
     notify_silent      INTEGER NOT NULL DEFAULT 0,
     notify_previews    INTEGER NOT NULL DEFAULT 1,
+    notify_sound       INTEGER NOT NULL DEFAULT 1,
     ttl_period         INTEGER NOT NULL DEFAULT 0,
     updated_at         INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (peer_kind, peer_id),

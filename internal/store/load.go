@@ -205,7 +205,7 @@ SELECT peer_kind, peer_id, folder_id, pinned, unread_count, unread_mentions,
        unread_reactions, unread_poll_votes, read_inbox_max_id, read_outbox_max_id,
        top_message_id, last_message_date, last_message_text, last_message_sender,
        last_message_out, last_message_kind, muted_until, notify_silent, notify_previews,
-       ttl_period
+       notify_sound, ttl_period
 FROM dialogs`)
 	if err != nil {
 		return nil, err
@@ -214,20 +214,20 @@ FROM dialogs`)
 	var dialogs []*model.Dialog
 	for rows.Next() {
 		var (
-			kind, folder, pinned, unread, mentions int
-			id                                     int64
-			reactions, pollVotes                   int
-			readIn, readOut, top, lastDate         int
-			mutedUntil, silent, previews, ttl      int
-			lastOut                                int
-			lastText, lastSender, lastKind         string
+			kind, folder, pinned, unread, mentions   int
+			id                                       int64
+			reactions, pollVotes                     int
+			readIn, readOut, top, lastDate           int
+			mutedUntil, silent, previews, sound, ttl int
+			lastOut                                  int
+			lastText, lastSender, lastKind           string
 		)
 		if err := rows.Scan(
 			&kind, &id, &folder, &pinned, &unread, &mentions,
 			&reactions, &pollVotes, &readIn, &readOut,
 			&top, &lastDate, &lastText, &lastSender,
 			&lastOut, &lastKind, &mutedUntil, &silent, &previews,
-			&ttl,
+			&sound, &ttl,
 		); err != nil {
 			return nil, err
 		}
@@ -258,6 +258,7 @@ FROM dialogs`)
 		}
 		d.NotifySilent = silent != 0
 		d.ShowPreviews = previews != 0
+		d.NotifySound = sound != 0
 		d.TTLPeriod = ttl
 		dialogs = append(dialogs, d)
 	}

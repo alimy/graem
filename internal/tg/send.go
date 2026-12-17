@@ -2,6 +2,7 @@ package tg
 
 import (
 	"context"
+	"fmt"
 	"mime"
 	"path/filepath"
 	"sort"
@@ -166,6 +167,97 @@ func (c *Client) SendFile(peer *model.Peer, path, caption string, replyTo, topic
 		}
 		if err != nil {
 			c.log.Zap.Warn("send file", zapString("path", path), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		c.consumeUpdates(res)
+	}()
+}
+
+func (c *Client) SendLocation(peer *model.Peer, lat, lon float64, title, address, caption string, replyTo, topicID int) {
+	if peer == nil || !c.ready.Load() {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		input, err := inputPeer(peer)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		point := &tg.InputGeoPoint{Lat: lat, Long: lon}
+		var media tg.InputMediaClass
+		title = strings.TrimSpace(title)
+		address = strings.TrimSpace(address)
+		if title != "" || address != "" {
+			media = &tg.InputMediaVenue{
+				GeoPoint:  point,
+				Title:     title,
+				Address:   address,
+				Provider:  "graem",
+				VenueID:   fmt.Sprintf("%.5f,%.5f", lat, lon),
+				VenueType: "location",
+			}
+		} else {
+			media = &tg.InputMediaGeoPoint{GeoPoint: point}
+		}
+		req := &tg.MessagesSendMediaRequest{
+			Peer:     input,
+			Media:    media,
+			Message:  strings.TrimSpace(caption),
+			RandomID: randomID(),
+		}
+		if reply := inputReply(replyTo, topicID); reply != nil {
+			req.ReplyTo = reply
+		}
+		res, err := c.api.MessagesSendMedia(ctx, req)
+		if err != nil {
+			c.log.Zap.Warn("send location", zapString("peer", string(peer.Key)), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		c.consumeUpdates(res)
+	}()
+}
+
+func (c *Client) SendContact(peer, contact *model.Peer, caption string, replyTo, topicID int) {
+	if peer == nil || contact == nil || contact.Phone == "" || !c.ready.Load() {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		input, err := inputPeer(peer)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		first := strings.TrimSpace(contact.FirstName)
+		last := strings.TrimSpace(contact.LastName)
+		if first == "" && last == "" {
+			first = strings.TrimSpace(contact.Title)
+		}
+		name := strings.TrimSpace(first + " " + last)
+		vcard := "BEGIN:VCARD\nVERSION:3.0\nFN:" + name +
+			"\nTEL;TYPE=CELL:" + contact.Phone + "\nEND:VCARD"
+		req := &tg.MessagesSendMediaRequest{
+			Peer: input,
+			Media: &tg.InputMediaContact{
+				PhoneNumber: contact.Phone,
+				FirstName:   first,
+				LastName:    last,
+				Vcard:       vcard,
+			},
+			Message:  strings.TrimSpace(caption),
+			RandomID: randomID(),
+		}
+		if reply := inputReply(replyTo, topicID); reply != nil {
+			req.ReplyTo = reply
+		}
+		res, err := c.api.MessagesSendMedia(ctx, req)
+		if err != nil {
+			c.log.Zap.Warn("send contact", zapString("peer", string(peer.Key)), zapErr(err))
 			c.handler.OnError(err)
 			return
 		}
@@ -431,7 +523,7 @@ func (c *Client) SetTyping(peer *model.Peer, topicID int) {
 	}()
 }
 
-func (c *Client) SetMuted(peer *model.Peer, muted bool) {
+func (c *Client) SetNotifySettings(peer *model.Peer, settings model.NotifySettings) {
 	if peer == nil {
 		return
 	}
@@ -443,15 +535,23 @@ func (c *Client) SetMuted(peer *model.Peer, muted bool) {
 			c.handler.OnError(err)
 			return
 		}
+		update := tg.InputPeerNotifySettings{}
+		update.SetShowPreviews(settings.ShowPreviews)
 		until := 0
-		if muted {
-			until = int(time.Now().AddDate(10, 0, 0).Unix())
+		if !settings.MuteUntil.IsZero() {
+			until = int(settings.MuteUntil.Unix())
+		}
+		update.SetMuteUntil(until)
+		if settings.SoundSet {
+			if settings.Sound {
+				update.SetSound(&tg.NotificationSoundDefault{})
+			} else {
+				update.SetSound(&tg.NotificationSoundNone{})
+			}
 		}
 		_, err = c.api.AccountUpdateNotifySettings(ctx, &tg.AccountUpdateNotifySettingsRequest{
-			Peer: &tg.InputNotifyPeer{Peer: input},
-			Settings: tg.InputPeerNotifySettings{
-				MuteUntil: until,
-			},
+			Peer:     &tg.InputNotifyPeer{Peer: input},
+			Settings: update,
 		})
 		if err != nil {
 			c.handler.OnError(err)

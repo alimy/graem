@@ -132,13 +132,8 @@ func (c *Client) fetchDialogs(ctx context.Context, folderID int) ([]*model.Dialo
 		dialog.TopMessageID = d.TopMessage
 		dialog.FolderID = d.FolderID
 		dialog.TTLPeriod = d.TTLPeriod
-		muteUntil := int(d.NotifySettings.MuteUntil)
-		if muteUntil > int(time.Now().Unix()) {
-			dialog.Muted = true
-			dialog.MuteUntil = time.Unix(int64(muteUntil), 0)
-		}
-		dialog.NotifySilent = d.NotifySettings.Silent
-		dialog.ShowPreviews = d.NotifySettings.ShowPreviews
+		dialog.NotifySilent = d.NotifySettings.Flags.Has(1) && d.NotifySettings.Silent
+		dialog.ApplyNotify(notifySettingsFrom(d.NotifySettings))
 		if draft, ok := d.GetDraft(); ok {
 			if dm, ok := draft.(*tg.DraftMessage); ok {
 				dialog.Draft = dm.Message

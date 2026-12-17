@@ -345,7 +345,7 @@ func (a *App) infoView() {
 				ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Gap(10), s.Padding(12, 0)).Children(func() {
 					a.infoAction(iconMute, func() {
 						if dialog != nil {
-							a.muteDialog(dialog)
+							a.openNotifySettings(dialog)
 						}
 					})
 					a.infoAction(iconSearch, a.openChatSearch)

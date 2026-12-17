@@ -426,8 +426,8 @@ INSERT INTO dialogs(
     unread_reactions, unread_poll_votes, read_inbox_max_id, read_outbox_max_id,
     top_message_id, last_message_date, last_message_text, last_message_sender,
     last_message_out, last_message_kind, muted_until, notify_silent, notify_previews,
-    ttl_period, updated_at
-) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    notify_sound, ttl_period, updated_at
+) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(peer_kind, peer_id) DO UPDATE SET
     folder_id = excluded.folder_id,
     pinned = excluded.pinned,
@@ -446,13 +446,14 @@ ON CONFLICT(peer_kind, peer_id) DO UPDATE SET
     muted_until = excluded.muted_until,
     notify_silent = excluded.notify_silent,
     notify_previews = excluded.notify_previews,
+    notify_sound = excluded.notify_sound,
     ttl_period = excluded.ttl_period,
     updated_at = excluded.updated_at`,
 		kind, d.Peer.ID, d.FolderID, boolInt(d.Pinned), d.Unread, d.Mentions,
 		d.UnreadReactions, d.UnreadPollVotes, d.ReadInboxMaxID, d.ReadOutboxMaxID,
 		d.TopMessageID, unixOrZero(d.LastDate), d.LastText, d.LastSender,
 		boolInt(d.LastOut), d.LastKind, unixOrZero(d.MuteUntil), boolInt(d.NotifySilent),
-		boolInt(d.ShowPreviews), d.TTLPeriod, time.Now().Unix(),
+		boolInt(d.ShowPreviews), boolInt(d.NotifySound), d.TTLPeriod, time.Now().Unix(),
 	)
 	return err
 }

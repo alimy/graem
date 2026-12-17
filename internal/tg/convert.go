@@ -79,6 +79,34 @@ func keyFromDialogPeer(p tg.DialogPeerClass) model.PeerKey {
 	}
 }
 
+func keyFromNotifyPeer(p tg.NotifyPeerClass) model.PeerKey {
+	switch v := p.(type) {
+	case *tg.NotifyPeer:
+		return keyFromPeer(v.Peer)
+	default:
+		return ""
+	}
+}
+
+func notifySettingsFrom(s tg.PeerNotifySettings) model.NotifySettings {
+	out := model.NotifySettings{ShowPreviews: true, Sound: true}
+	if s.Flags.Has(0) {
+		out.ShowPreviews = s.ShowPreviews
+	}
+	if s.Flags.Has(2) {
+		until := time.Unix(int64(s.MuteUntil), 0)
+		if until.After(time.Now()) {
+			out.MuteUntil = until
+		}
+	}
+	if sound, ok := s.GetOtherSound(); ok {
+		if _, none := sound.(*tg.NotificationSoundNone); none {
+			out.Sound = false
+		}
+	}
+	return out
+}
+
 func peerFromUser(u *tg.User) *model.Peer {
 	if u == nil {
 		return nil

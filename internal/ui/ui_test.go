@@ -109,6 +109,21 @@ type fakeService struct {
 	deletedContact        model.PeerKey
 	archivedPeer          model.PeerKey
 	archived              bool
+	notifyPeer            model.PeerKey
+	notifySettings        []model.NotifySettings
+	locationPeer          model.PeerKey
+	locationLat           float64
+	locationLon           float64
+	locationTitle         string
+	locationAddress       string
+	locationCaption       string
+	locationReply         int
+	locationTopic         int
+	contactSendPeer       model.PeerKey
+	contactSendContact    model.PeerKey
+	contactSendCaption    string
+	contactSendReply      int
+	contactSendTopic      int
 	folderLoads           []int
 	deletedFolder         int
 	renamedFolderID       int
@@ -375,7 +390,33 @@ func (f *fakeService) VotePoll(peer *model.Peer, msgID int, options [][]byte) {
 }
 func (f *fakeService) ReadHistory(*model.Peer, int) {}
 func (f *fakeService) SetTyping(*model.Peer, int)   {}
-func (f *fakeService) SetMuted(*model.Peer, bool)   {}
+func (f *fakeService) SetNotifySettings(peer *model.Peer, settings model.NotifySettings) {
+	if peer != nil {
+		f.notifyPeer = peer.Key
+	}
+	f.notifySettings = append(f.notifySettings, settings)
+}
+
+func (f *fakeService) SendLocation(peer *model.Peer, lat, lon float64, title, address, caption string, replyTo, topicID int) {
+	if peer != nil {
+		f.locationPeer = peer.Key
+	}
+	f.locationLat, f.locationLon = lat, lon
+	f.locationTitle, f.locationAddress = title, address
+	f.locationCaption = caption
+	f.locationReply, f.locationTopic = replyTo, topicID
+}
+
+func (f *fakeService) SendContact(peer, contact *model.Peer, caption string, replyTo, topicID int) {
+	if peer != nil {
+		f.contactSendPeer = peer.Key
+	}
+	if contact != nil {
+		f.contactSendContact = contact.Key
+	}
+	f.contactSendCaption = caption
+	f.contactSendReply, f.contactSendTopic = replyTo, topicID
+}
 func (f *fakeService) PinDialog(*model.Peer, bool)  {}
 func (f *fakeService) DeleteChat(*model.Peer, bool) {}
 func (f *fakeService) ClearHistory(*model.Peer)     {}

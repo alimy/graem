@@ -2,6 +2,7 @@ package tg
 
 import (
 	"testing"
+	"time"
 
 	"github.com/gotd/td/tg"
 
@@ -172,5 +173,30 @@ func TestKeyFromPeer(t *testing.T) {
 	}
 	if keyFromPeer(&tg.PeerChannel{ChannelID: 5}) != model.ChannelKey(5) {
 		t.Fatal("channel key")
+	}
+}
+
+func TestNotifySettingsFrom(t *testing.T) {
+	empty := notifySettingsFrom(tg.PeerNotifySettings{})
+	if !empty.ShowPreviews || !empty.Sound || !empty.MuteUntil.IsZero() {
+		t.Fatalf("defaults = %+v", empty)
+	}
+
+	var raw tg.PeerNotifySettings
+	raw.SetShowPreviews(false)
+	raw.SetMuteUntil(int(time.Now().Add(time.Hour).Unix()))
+	raw.SetOtherSound(&tg.NotificationSoundNone{})
+	got := notifySettingsFrom(raw)
+	if got.ShowPreviews || got.Sound {
+		t.Fatalf("flags ignored: %+v", got)
+	}
+	if got.MuteUntil.Before(time.Now().Add(50 * time.Minute)) {
+		t.Fatalf("mute until = %v", got.MuteUntil)
+	}
+
+	var expired tg.PeerNotifySettings
+	expired.SetMuteUntil(int(time.Now().Add(-time.Hour).Unix()))
+	if until := notifySettingsFrom(expired).MuteUntil; !until.IsZero() {
+		t.Fatalf("expired mute = %v", until)
 	}
 }

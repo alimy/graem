@@ -248,14 +248,51 @@ type Dialog struct {
 	MuteUntil       time.Time
 	NotifySilent    bool
 	ShowPreviews    bool
+	NotifySound     bool
 	Draft           string
 	DraftReplyTo    int
 	DraftEntities   []Entity
 	Sig             *ui.Signal[int]
 }
 
+type NotifySettings struct {
+	MuteUntil    time.Time
+	ShowPreviews bool
+	Sound        bool
+	SoundSet     bool
+}
+
 func NewDialog(p *Peer) *Dialog {
-	return &Dialog{Peer: p, ShowPreviews: true, Sig: ui.NewSignal(0)}
+	return &Dialog{Peer: p, ShowPreviews: true, NotifySound: true, Sig: ui.NewSignal(0)}
+}
+
+func (d *Dialog) ApplyNotify(s NotifySettings) {
+	if d == nil {
+		return
+	}
+	d.MuteUntil = s.MuteUntil
+	d.Muted = !s.MuteUntil.IsZero() && s.MuteUntil.After(time.Now())
+	d.ShowPreviews = s.ShowPreviews
+	d.NotifySound = s.Sound
+	d.Touch()
+}
+
+func (d *Dialog) NotifySettings() NotifySettings {
+	if d == nil {
+		return NotifySettings{ShowPreviews: true, Sound: true}
+	}
+	until := d.MuteUntil
+	if !d.Muted {
+		until = time.Time{}
+	}
+	return NotifySettings{MuteUntil: until, ShowPreviews: d.ShowPreviews, Sound: d.NotifySound}
+}
+
+func (d *Dialog) MutedAt(now time.Time) bool {
+	if d == nil || !d.Muted {
+		return false
+	}
+	return d.MuteUntil.IsZero() || d.MuteUntil.After(now)
 }
 
 func (d *Dialog) Touch() {

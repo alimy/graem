@@ -160,6 +160,13 @@ func (c *Client) registerUpdates(d *tg.UpdateDispatcher) {
 		}
 		return nil
 	})
+	d.OnNotifySettings(func(ctx context.Context, e tg.Entities, u *tg.UpdateNotifySettings) error {
+		c.emitEntities(e)
+		if key := keyFromNotifyPeer(u.Peer); key != "" {
+			c.handler.OnNotifySettings(key, notifySettingsFrom(u.NotifySettings))
+		}
+		return nil
+	})
 }
 
 func (c *Client) emitEntities(e tg.Entities) {

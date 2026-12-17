@@ -25,8 +25,10 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   counters, General, topic creation and topic-scoped history and sending.
 - Sending text (Enter sends, Shift+Enter adds a line), optimistic pending
   messages, replies, forwarding, scheduled messages with date/caption editing
-  and repeat periods, editing, deleting, copying and pinning messages, and an
-  emoji panel with categories; multi-select supports batch forwarding, copying and
+  and   repeat periods, editing, deleting, copying and pinning messages, and an
+  emoji panel with categories; the attach menu sends files, locations/venues
+  with a manual coordinate picker and contacts from the address book;
+  multi-select supports batch forwarding, copying and
   deleting, and message links can be copied from the context menu; t.me links
   in messages open the target chat at the linked message.
 - Real-time updates: new/edit/delete, read receipts, typing and online status,
@@ -66,7 +68,9 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   (account with name/username/bio/photo editing, notifications and sound, theme,
   interface scale,
   language, message text size/density, session passcode, data paths, about,
-  logout), desktop notifications and unread badge.
+  logout), desktop notifications and unread badge, and per-chat notification
+  rules (mute durations, message previews and per-chat sound) from the chat
+  menus and the info panel.
 - Custom transparent title bar with a compact app menu on the left, keyboard
   shortcuts, a Show/Quit tray icon and remembered window geometry.
 - zap logging to a rotating file and the console.

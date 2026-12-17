@@ -233,11 +233,10 @@ func (a *App) dialogRow(d *model.Dialog, r ui.ListRow) {
 		} else {
 			m.Item(i18n.T("chats.pin")).OnClick(func() { a.pinDialog(d) })
 		}
-		if d.Muted {
-			m.Item(i18n.T("chats.unmute")).OnClick(func() { a.muteDialog(d) })
-		} else {
-			m.Item(i18n.T("chats.mute")).OnClick(func() { a.muteDialog(d) })
-		}
+		m.Submenu(i18n.T("chat.notifications.mute"), func(m *ui.Menu) {
+			a.notificationMenu(m, d)
+		})
+		m.Item(i18n.T("chat.notifications.settings")).OnClick(func() { a.openNotifySettings(d) })
 		m.Separator()
 		if d.FolderID == 1 {
 			m.Item(i18n.T("chats.unarchiveChat")).OnClick(func() { a.archiveDialog(d) })

@@ -62,6 +62,8 @@ type Service interface {
 	DeleteScheduled(peer *model.Peer, ids []int)
 	SendScheduledNow(peer *model.Peer, ids []int)
 	SendFile(peer *model.Peer, path, caption string, replyTo, topicID int)
+	SendLocation(peer *model.Peer, lat, lon float64, title, address, caption string, replyTo, topicID int)
+	SendContact(peer, contact *model.Peer, caption string, replyTo, topicID int)
 	EditMessage(peer *model.Peer, id int, text string)
 	UpdateProfile(first, last, bio string)
 	UpdateUsername(username string)
@@ -84,7 +86,7 @@ type Service interface {
 	VotePoll(peer *model.Peer, msgID int, options [][]byte)
 	ReadHistory(peer *model.Peer, maxID int)
 	SetTyping(peer *model.Peer, topicID int)
-	SetMuted(peer *model.Peer, muted bool)
+	SetNotifySettings(peer *model.Peer, settings model.NotifySettings)
 	PinDialog(peer *model.Peer, pinned bool)
 	SetArchived(peer *model.Peer, archived bool)
 	DeleteChat(peer *model.Peer, clear bool)
@@ -126,8 +128,13 @@ type Store interface {
 	CachedMessages(peer model.PeerKey, limit int) ([]*model.Message, bool)
 }
 
+type NotifyOptions struct {
+	SoundOff     bool
+	ShowPreviews bool
+}
+
 type Hooks struct {
-	Notify       func(peer *model.Peer, text string)
+	Notify       func(peer *model.Peer, text string, opts NotifyOptions)
 	Badge        func(unread int)
 	ReloadConfig func() error
 	SaveConfig   func() error
@@ -260,6 +267,14 @@ type App struct {
 	scheduledOpen      *ui.Signal[bool]
 	scheduledMsgs      *ui.Signal[[]*model.Message]
 	scheduledLoading   *ui.Signal[bool]
+	locationOpen       *ui.Signal[bool]
+	locationLat        *ui.Signal[string]
+	locationLon        *ui.Signal[string]
+	locationName       *ui.Signal[string]
+	locationAddress    *ui.Signal[string]
+	locationErr        *ui.Signal[string]
+	contactSendOpen    *ui.Signal[bool]
+	contactSendQuery   *ui.Signal[string]
 	profileOpen        *ui.Signal[bool]
 	profileFirst       *ui.Signal[string]
 	profileLast        *ui.Signal[string]
@@ -322,6 +337,9 @@ type App struct {
 	language          *ui.Signal[string]
 	notifications     *ui.Signal[bool]
 	notificationSound *ui.Signal[bool]
+	notifyOpen        *ui.Signal[bool]
+	notifyPreviews    *ui.Signal[bool]
+	notifySound       *ui.Signal[bool]
 	sendOnEnter       *ui.Signal[bool]
 
 	lockEl                ui.Element
@@ -333,6 +351,8 @@ type App struct {
 	searchFromSeq         int
 	forwardEl             ui.Element
 	scheduleEl            ui.Element
+	locationEl            ui.Element
+	contactSendEl         ui.Element
 	profileEl             ui.Element
 	groupEl               ui.Element
 	membersEl             ui.Element
@@ -348,6 +368,8 @@ type App struct {
 	promoteMember         model.PeerKey
 	promoteEditing        bool
 	joinPeer              model.PeerKey
+	notifyPeer            model.PeerKey
+	notifyApplying        bool
 	folderEditID          int
 	forwardMsgs           []*model.Message
 	forwardFrom           model.PeerKey
@@ -356,6 +378,8 @@ type App struct {
 	scheduleExistingID    int
 	scheduleExistingMedia model.MediaKind
 	scheduledPeer         model.PeerKey
+	locationPeer          model.PeerKey
+	contactSendPeer       model.PeerKey
 	savedDialog           *model.Dialog
 	videoPlayer           *ui.VideoPlayer
 	videoData             []byte
@@ -495,6 +519,14 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		scheduledOpen:      ui.NewSignal(false),
 		scheduledMsgs:      ui.NewSignalFunc[[]*model.Message](nil, nil),
 		scheduledLoading:   ui.NewSignal(false),
+		locationOpen:       ui.NewSignal(false),
+		locationLat:        ui.NewSignal(""),
+		locationLon:        ui.NewSignal(""),
+		locationName:       ui.NewSignal(""),
+		locationAddress:    ui.NewSignal(""),
+		locationErr:        ui.NewSignal(""),
+		contactSendOpen:    ui.NewSignal(false),
+		contactSendQuery:   ui.NewSignal(""),
 		profileOpen:        ui.NewSignal(false),
 		profileFirst:       ui.NewSignal(""),
 		profileLast:        ui.NewSignal(""),
@@ -556,6 +588,9 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		language:           ui.NewSignal(string(i18n.Resolve(cfg.Language))),
 		notifications:      ui.NewSignal(cfg.Notifications),
 		notificationSound:  ui.NewSignal(cfg.NotificationSound),
+		notifyOpen:         ui.NewSignal(false),
+		notifyPreviews:     ui.NewSignal(true),
+		notifySound:        ui.NewSignal(true),
 		sendOnEnter:        ui.NewSignal(cfg.SendOnEnter),
 		drafts:             map[model.PeerKey]string{},
 		topicByPeer:        map[model.PeerKey]int{},
@@ -609,6 +644,8 @@ func (a *App) View() {
 	a.forwardDialog()
 	a.scheduleDialog()
 	a.scheduledDialog()
+	a.locationDialog()
+	a.sendContactDialog()
 	a.profileDialog()
 	a.groupEditDialog()
 	a.membersDialog()
@@ -616,6 +653,7 @@ func (a *App) View() {
 	a.joinDialog()
 	a.folderEditDialog()
 	a.folderCreateDialog()
+	a.notifyDialog()
 	a.topicCreateDialog()
 	a.contactDialog()
 	a.passcodeDialog()
@@ -693,6 +731,7 @@ func (a *App) startTicker() {
 	tick = func() {
 		a.ctx.After(5*time.Second, func() {
 			a.tick.Update(func(v int) int { return v + 1 })
+			a.expireMutes(time.Now())
 			if left := a.codeResendLeft.Peek(); left > 0 {
 				if left > 5 {
 					a.codeResendLeft.Set(left - 5)
@@ -1128,7 +1167,16 @@ func (a *App) cacheableMessage(m *model.Message) bool {
 	return true
 }
 
-func (a *App) attach() {
+func (a *App) attachMenu(m *ui.Menu) {
+	if m == nil {
+		return
+	}
+	m.Item(i18n.T("chat.attach.photoFile")).OnClick(a.attachFile)
+	m.Item(i18n.T("chat.attach.location")).OnClick(a.openLocation)
+	m.Item(i18n.T("chat.attach.contact")).OnClick(a.openSendContact)
+}
+
+func (a *App) attachFile() {
 	peer := a.selectedPeer()
 	if peer == nil {
 		return
@@ -1162,16 +1210,7 @@ func (a *App) attach() {
 			}
 			a.uploading.Set(true)
 			a.toast(i18n.T("chat.uploading"))
-			a.draft.Set("")
-			a.replyTo.Set(nil)
-			if d := a.reg.Dialog(current.Key); d != nil {
-				d.Draft = ""
-				d.Touch()
-				a.saveDialog(d)
-			}
-			if a.hooks.Store != nil {
-				a.hooks.Store.PersistDraft(current.Key, "", nil, 0)
-			}
+			a.clearComposerAfterSend(current)
 			a.ctx.After(2*time.Second, func() { a.uploading.Set(false) })
 		})
 	}()
@@ -1344,22 +1383,6 @@ func (a *App) retryConfig() {
 	if a.cfg.Configured() {
 		a.screen.Set(ScreenAuth)
 	}
-}
-
-func (a *App) muteDialog(d *model.Dialog) {
-	if d == nil || d.Peer == nil {
-		return
-	}
-	muted := !d.Muted
-	a.service.SetMuted(d.Peer, muted)
-	a.reg.SetMuted(d.Peer.Key, muted)
-	if muted {
-		d.MuteUntil = time.Now().AddDate(10, 0, 0)
-	} else {
-		d.MuteUntil = time.Time{}
-	}
-	a.saveDialog(d)
-	a.updateBadge()
 }
 
 func (a *App) pinDialog(d *model.Dialog) {
@@ -2227,9 +2250,12 @@ func (a *App) OnNewMessage(m *model.Message) {
 	}
 	a.updateBadge()
 	if !m.Out && !m.Service && (a.selected.Peek() != string(m.Peer) || !active) && a.hooks.Notify != nil {
-		if d := a.reg.Dialog(m.Peer); d == nil || !d.Muted {
+		if d := a.reg.Dialog(m.Peer); d == nil || !d.MutedAt(time.Now()) {
 			if peer := a.reg.Peer(m.Peer); peer != nil {
-				a.hooks.Notify(peer, a.messagePreview(m))
+				a.hooks.Notify(peer, a.messagePreview(m), NotifyOptions{
+					SoundOff:     d != nil && !d.NotifySound,
+					ShowPreviews: d == nil || d.ShowPreviews,
+				})
 			}
 		}
 	}
@@ -2375,6 +2401,24 @@ func (a *App) OnDialogPinned(peer model.PeerKey, pinned bool) {
 	a.reg.SetPinned(peer, pinned)
 	if d := a.reg.Dialog(peer); d != nil {
 		a.saveDialog(d)
+	}
+	a.updateBadge()
+}
+
+func (a *App) OnNotifySettings(peer model.PeerKey, settings model.NotifySettings) {
+	dialogs := a.notifyDialogs(peer)
+	if len(dialogs) == 0 {
+		return
+	}
+	for _, d := range dialogs {
+		d.ApplyNotify(settings)
+		a.saveDialog(d)
+	}
+	if a.notifyOpen.Peek() && a.notifyPeer == peer {
+		a.notifyApplying = true
+		a.notifyPreviews.Set(settings.ShowPreviews)
+		a.notifySound.Set(settings.Sound)
+		a.notifyApplying = false
 	}
 	a.updateBadge()
 }

@@ -167,11 +167,10 @@ func (a *App) chatHeaderView(key model.PeerKey, peer *model.Peer, dialog *model.
 		a.menuIconButton(iconMenu, 36, func(m *ui.Menu) {
 			m.Item(i18n.T("chat.info")).OnClick(func() { a.infoOpen.Set(true) })
 			if dialog != nil {
-				if dialog.Muted {
-					m.Item(i18n.T("chats.unmute")).OnClick(func() { a.muteDialog(dialog) })
-				} else {
-					m.Item(i18n.T("chats.mute")).OnClick(func() { a.muteDialog(dialog) })
-				}
+				m.Submenu(i18n.T("chat.notifications.mute"), func(m *ui.Menu) {
+					a.notificationMenu(m, dialog)
+				})
+				m.Item(i18n.T("chat.notifications.settings")).OnClick(func() { a.openNotifySettings(dialog) })
 				m.Separator()
 				if dialog.FolderID == 1 {
 					m.Item(i18n.T("chats.unarchiveChat")).OnClick(func() { a.archiveDialog(dialog) })
@@ -361,7 +360,7 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 			})
 		})
 		ui.Row().Style(composerBar, s.Align(s.End), s.Gap(6)).Children(func() {
-			a.iconButton(iconAttach, theme.ComposerButton, a.attach)
+			a.menuIconButton(iconAttach, theme.ComposerButton, a.attachMenu)
 			area := ui.TextArea(a.draft).
 				Placeholder(i18n.T("chat.placeholder")).
 				Lines(1, 8).

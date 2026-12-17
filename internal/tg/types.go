@@ -83,6 +83,7 @@ type Handler interface {
 	OnTyping(peer, from model.PeerKey, until time.Time, name string)
 	OnUserStatus(peer model.PeerKey, online bool, seen time.Time)
 	OnDialogPinned(peer model.PeerKey, pinned bool)
+	OnNotifySettings(peer model.PeerKey, settings model.NotifySettings)
 	OnArchived(peer model.PeerKey, archived bool)
 	OnPinnedMessages(peer model.PeerKey, ids []int, pinned bool)
 	OnPollUpdate(peer model.PeerKey, msgID int, poll *model.Poll)
