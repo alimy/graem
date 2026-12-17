@@ -109,6 +109,12 @@ func (a *App) start() {
 		Store: a,
 	})
 
+	hasSession := false
+	if info, err := os.Stat(a.paths.SessionFile); err == nil && info.Size() > 0 {
+		hasSession = true
+	}
+	a.ui.SetStarting(a.cfg.Configured() && !a.sessionLocked && hasSession)
+
 	a.win = mygo.NewWindow(mygo.WindowOptions{
 		Title:           config.AppDisplay,
 		Width:           theme.WindowWidth,

@@ -71,6 +71,18 @@ var (
 	qrBox      = s.Of(s.Padding(12), s.Radius(12), s.Background(s.RGB(255, 255, 255)))
 )
 
+func (a *App) startupView() {
+	ui.Box().Style(authPage).Children(func() {
+		ui.Column().Style(authCard).Children(func() {
+			a.brand()
+			ui.Row().Style(s.Align(s.Center), s.Justify(s.Center), s.Gap(8), s.Padding(12)).Children(func() {
+				ui.Spinner()
+				ui.Text(i18n.T("auth.connecting")).Style(authHint)
+			})
+		})
+	})
+}
+
 func (a *App) authView() {
 	ui.Box().Style(authPage).Children(func() {
 		ui.Column().Style(authCard).Children(func() {

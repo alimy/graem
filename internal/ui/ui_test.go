@@ -3420,3 +3420,28 @@ func TestMarkDialogUnread(t *testing.T) {
 		t.Fatalf("dialog read state = %d %d %d", d.Unread, d.ReadInboxMaxID, h.ReadInboxMaxID)
 	}
 }
+
+func TestStartupSplashWhileRestoringSession(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	a := newTestApp(&cfg, &fakeService{ready: true, self: self}, Hooks{})
+	a.SetStarting(true)
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	if tt.HasText("Welcome to Græm") {
+		t.Fatalf("startup showed the add-account page: %v", tt.Texts())
+	}
+	if !tt.HasText("Connecting…") {
+		t.Fatalf("startup splash missing: %v", tt.Texts())
+	}
+	a.OnCached(self, []*model.Peer{self}, nil)
+	tt.Frame()
+	if a.starting.Peek() {
+		t.Fatal("startup splash did not end")
+	}
+	if tt.HasText("Welcome to Græm") {
+		t.Fatalf("cached startup showed the add-account page: %v", tt.Texts())
+	}
+}

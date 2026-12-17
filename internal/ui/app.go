@@ -185,6 +185,7 @@ type App struct {
 
 	screen         *ui.Signal[Screen]
 	configured     *ui.Signal[bool]
+	starting       *ui.Signal[bool]
 	auth           *ui.Signal[graemtg.AuthState]
 	qrImage        *ui.Signal[*ui.Bitmap]
 	qrExpires      *ui.Signal[time.Time]
@@ -519,6 +520,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		reg:                model.NewRegistry(),
 		screen:             ui.NewSignal(ScreenAuth),
 		configured:         ui.NewSignal(cfg.Configured()),
+		starting:           ui.NewSignal(false),
 		auth:               ui.NewSignal(graemtg.AuthState{Step: graemtg.StepWelcome}),
 		qrImage:            ui.NewSignalFunc[*ui.Bitmap](nil, nil),
 		qrExpires:          ui.NewSignal(time.Time{}),
@@ -769,6 +771,10 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 	return a
 }
 
+func (a *App) SetStarting(on bool) {
+	a.starting.Set(on)
+}
+
 func (a *App) View() {
 	c := ui.Current()
 	a.ctx = c
@@ -802,7 +808,9 @@ func (a *App) View() {
 	ui.Show(func() bool { return a.locked.Get() }, a.lockView, func() {
 		ui.ZStack().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			ui.Show(func() bool { return !a.configured.Get() }, a.configView, func() {
-				ui.Show(func() bool { return a.screen.Get() == ScreenMain }, a.mainView, a.authView)
+				ui.Show(func() bool { return a.screen.Get() == ScreenMain }, a.mainView, func() {
+					ui.Show(func() bool { return a.starting.Get() }, a.startupView, a.authView)
+				})
 			})
 			a.titleBar()
 		})
@@ -1980,6 +1988,7 @@ func (a *App) removePeer(peer model.PeerKey) {
 }
 
 func (a *App) OnAuth(state graemtg.AuthState) {
+	a.starting.Set(false)
 	if a.authForm != nil && a.auth.Peek().Step != state.Step {
 		a.authForm.err.Set("")
 	}
@@ -2024,6 +2033,7 @@ func (a *App) OnCached(self *model.Peer, peers []*model.Peer, dialogs []*model.D
 	a.configured.Set(true)
 	a.dialogsLoading.Set(true)
 	a.screen.Set(ScreenMain)
+	a.starting.Set(false)
 	a.OnCache(peers, dialogs)
 	a.dialogsLoading.Set(false)
 	a.updateBadge()
@@ -2042,6 +2052,7 @@ func (a *App) OnReady(self *model.Peer) {
 	a.configured.Set(true)
 	a.dialogsLoading.Set(true)
 	a.screen.Set(ScreenMain)
+	a.starting.Set(false)
 	a.updateBadge()
 	if wasOffline {
 		a.resumeOfflineHistories()
@@ -2065,6 +2076,7 @@ func (a *App) resumeOfflineHistories() {
 }
 
 func (a *App) OnLoggedOut() {
+	a.starting.Set(false)
 	a.closeGIFs()
 	a.closeStickers()
 	a.locked.Set(false)
