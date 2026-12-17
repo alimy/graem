@@ -13,7 +13,13 @@ test: native
     go test ./...
 
 native:
-    mygo native build -target host
+    go tool mygo native build -target host
+
+package:
+    go tool mygo build -o dist -platform $(go env GOOS)/$(go env GOARCH)
+
+package-all:
+    go tool mygo build -o dist -platform linux/amd64,linux/arm64,windows/amd64,darwin/universal
 
 vet:
     go vet ./...

@@ -146,8 +146,15 @@ settings are saved.
 just build            # bin/graem
 just run              # go run .
 just check            # gofumpt check + vet + tests + build
+just package          # native package for this platform, in dist/
+just package-all      # linux/amd64, linux/arm64, windows/amd64, darwin/universal
 just logs             # tail the log file
 ```
+
+Packaging uses `mygo build`, which builds the tlottie library for each target.
+Cross-target Rust builds need the matching `rustup target`, and Linux-to-Windows
+or non-host Linux builds need `cargo-zigbuild` and Zig; macOS bundles build on
+macOS. Outputs, installers and update archives go to `dist/`.
 
 If no credentials are configured, Graem opens a page explaining where to put
 them; fix the environment or the config file and press **Retry**.
