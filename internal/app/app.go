@@ -92,6 +92,7 @@ func (a *App) start() {
 	a.ui = appui.New(a.cfg, a.paths, a, appui.Hooks{
 		Notify:       a.notify,
 		OpenWindow:   a.openWindowHandle,
+		SaveFile:     a.saveFile,
 		Badge:        func(n int) { mygo.App.SetBadgeCount(n) },
 		ReloadConfig: a.reloadConfig,
 		SaveConfig:   a.saveConfig,
@@ -786,6 +787,25 @@ func (a *App) Download(ctx context.Context, loc model.MediaLocation) ([]byte, er
 		return c.Download(ctx, loc)
 	}
 	return nil, fmt.Errorf("Telegram is not connected")
+}
+
+func (a *App) ExportHistory(peer *model.Peer, since time.Time) ([]*model.Message, []*model.Peer, error) {
+	if c := a.tgClient(); c != nil {
+		return c.ExportHistory(peer, since)
+	}
+	return nil, nil, errors.New("telegram client is not ready")
+}
+
+func (a *App) saveFile(title, name string) (string, error) {
+	return mygo.Dialog.Save(mygo.SaveDialogOptions{
+		Parent:      a.win,
+		Title:       title,
+		DefaultPath: name,
+		Filters: []mygo.FileFilter{{
+			Name:       "ZIP archive",
+			Extensions: []string{"zip"},
+		}},
+	})
 }
 
 func (a *App) DownloadWithProgress(ctx context.Context, loc model.MediaLocation, progress func(done, total int64)) ([]byte, error) {

@@ -170,6 +170,9 @@ type fakeService struct {
 	manualErr             error
 	download              []byte
 	downloadHold          bool
+	exportMessages        []*model.Message
+	exportPeers           []*model.Peer
+	exportErr             error
 }
 
 func (f *fakeService) StartQR()                        { f.qrStarted = true }
@@ -472,6 +475,10 @@ func (f *fakeService) DownloadWithProgress(ctx context.Context, loc model.MediaL
 		progress(int64(len(f.download)), int64(len(f.download)))
 	}
 	return f.Download(ctx, loc)
+}
+
+func (f *fakeService) ExportHistory(peer *model.Peer, since time.Time) ([]*model.Message, []*model.Peer, error) {
+	return f.exportMessages, f.exportPeers, f.exportErr
 }
 
 func (f *fakeService) AvatarLocation(*model.Peer) (model.MediaLocation, bool) {

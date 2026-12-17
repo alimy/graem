@@ -300,6 +300,11 @@ config's per-chat-type and per-media-type switches, the size limit and
 fetched once per message in the background with `media.Store.Bytes`, which
 also feeds the manual viewers from the same cache.
 
+Chat export runs in `internal/ui/export.go`: `Client.ExportHistory` pages
+`messages.getHistory` until the chosen date range ends, then the UI writes a ZIP
+with `messages.html` or `messages.json`, `contacts.csv` and optional media
+entries, downloading media with the same progress-aware client path.
+
 The downloads window tracks explicit saves as `DownloadTask` values in
 `internal/ui/downloads.go`. `tg.DownloadWithProgress` reports gotd's byte
 progress, throttled to UI updates; tasks can be canceled, retried, opened with

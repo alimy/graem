@@ -99,6 +99,7 @@ type Service interface {
 
 	Download(ctx context.Context, loc model.MediaLocation) ([]byte, error)
 	DownloadWithProgress(ctx context.Context, loc model.MediaLocation, progress func(done, total int64)) ([]byte, error)
+	ExportHistory(peer *model.Peer, since time.Time) ([]*model.Message, []*model.Peer, error)
 	AvatarLocation(peer *model.Peer) (model.MediaLocation, bool)
 	Accounts() []model.Account
 	SwitchAccount(id int64) error
@@ -154,6 +155,7 @@ type WindowSpec struct {
 type Hooks struct {
 	Notify       func(peer *model.Peer, text string, opts NotifyOptions)
 	OpenWindow   func(opts WindowSpec, view func()) WindowHandle
+	SaveFile     func(title, name string) (string, error)
 	Badge        func(unread int)
 	ReloadConfig func() error
 	SaveConfig   func() error
@@ -244,6 +246,14 @@ type App struct {
 	proxyFormErr       *ui.Signal[string]
 	downloadsOpen      *ui.Signal[bool]
 	downloads          *ui.Signal[[]*DownloadTask]
+	exportOpen         *ui.Signal[bool]
+	exportFormat       *ui.Signal[string]
+	exportRange        *ui.Signal[string]
+	exportMedia        *ui.Signal[bool]
+	exportBusy         *ui.Signal[bool]
+	exportProgress     *ui.Signal[int]
+	exportStatus       *ui.Signal[string]
+	exportErr          *ui.Signal[string]
 	downloadsWin       WindowHandle
 	downloadSeq        int
 	viewerOpen         *ui.Signal[bool]
@@ -441,6 +451,7 @@ type App struct {
 	contactSendPeer       model.PeerKey
 	pollPeer              model.PeerKey
 	todoPeer              model.PeerKey
+	exportPeer            model.PeerKey
 	savedDialog           *model.Dialog
 	videoPlayer           *ui.VideoPlayer
 	videoData             []byte
@@ -537,6 +548,14 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		proxyFormErr:       ui.NewSignal(""),
 		downloadsOpen:      ui.NewSignal(false),
 		downloads:          ui.NewSignalFunc[[]*DownloadTask](nil, nil),
+		exportOpen:         ui.NewSignal(false),
+		exportFormat:       ui.NewSignal("html"),
+		exportRange:        ui.NewSignal("all"),
+		exportMedia:        ui.NewSignal(true),
+		exportBusy:         ui.NewSignal(false),
+		exportProgress:     ui.NewSignal(0),
+		exportStatus:       ui.NewSignal(""),
+		exportErr:          ui.NewSignal(""),
 		viewerOpen:         ui.NewSignal(false),
 		viewerMsg:          ui.NewSignalFunc[*model.Message](nil, nil),
 		viewerIndex:        ui.NewSignal(0),
@@ -746,6 +765,7 @@ func (a *App) View() {
 	a.sendContactDialog()
 	a.createPollDialog()
 	a.createTodoDialog()
+	a.exportDialog()
 	if a.hooks.OpenWindow == nil {
 		a.profileDialog()
 	}

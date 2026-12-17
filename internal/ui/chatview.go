@@ -167,6 +167,7 @@ func (a *App) chatHeaderView(key model.PeerKey, peer *model.Peer, dialog *model.
 		a.menuIconButton(iconMenu, 36, func(m *ui.Menu) {
 			m.Item(i18n.T("chat.info")).OnClick(func() { a.infoOpen.Set(true) })
 			if dialog != nil {
+				m.Item(i18n.T("chat.export")).OnClick(a.openExportChat)
 				m.Submenu(i18n.T("chat.notifications.mute"), func(m *ui.Menu) {
 					a.notificationMenu(m, dialog)
 				})
