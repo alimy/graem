@@ -156,6 +156,10 @@ Cross-target Rust builds need the matching `rustup target`, and Linux-to-Windows
 or non-host Linux builds need `cargo-zigbuild` and Zig; macOS bundles build on
 macOS. Outputs, installers and update archives go to `dist/`.
 
+App icons live in `assets/icons`, copied from tdesktop's
+`Telegram/Resources/art`. `mygo.json` points packaging at the 1024 px PNG, and
+the native window uses the embedded 512 px PNG at run time.
+
 If no credentials are configured, Graem opens a page explaining where to put
 them; fix the environment or the config file and press **Retry**.
 

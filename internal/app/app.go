@@ -15,6 +15,8 @@ import (
 	"github.com/egoist/mygo/audio"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/alimy/graem/assets"
+
 	"github.com/alimy/graem/internal/config"
 	"github.com/alimy/graem/internal/i18n"
 	"github.com/alimy/graem/internal/logging"
@@ -111,6 +113,9 @@ func (a *App) start() {
 		BackgroundColor: theme.BackgroundColorCSS(a.cfg.Theme),
 		Content:         ui.View(a.ui.View),
 	})
+	if err := a.win.SetIcon(assets.Icon); err != nil {
+		a.log.Zap.Debug("set window icon", zapErr(err))
+	}
 
 	a.createTray()
 	a.log.Zap.Info("Graem started",

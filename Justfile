@@ -15,6 +15,7 @@ test: native
 native:
     go tool mygo native build -target host
 
+# The app icon, assets/icons/icon512@2x.png, is set in mygo.json.
 package:
     go tool mygo build -o dist -platform $(go env GOOS)/$(go env GOARCH)
 
