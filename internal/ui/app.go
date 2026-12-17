@@ -2011,6 +2011,9 @@ func (a *App) OnQRToken(token graemtg.QRToken) {
 }
 
 func (a *App) OnCached(self *model.Peer, peers []*model.Peer, dialogs []*model.Dialog) {
+	if a.ready.Peek() && a.connected.Peek() {
+		return
+	}
 	if self != nil {
 		self = a.reg.UpsertPeer(self)
 		a.reg.Self = self

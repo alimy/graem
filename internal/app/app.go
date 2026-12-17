@@ -52,6 +52,8 @@ type App struct {
 	proxyDetected bool
 	tgCancel      context.CancelFunc
 	tgDone        chan struct{}
+	tgStarting    bool
+	tgStartGen    int
 	sessionStore  *secure.Store
 	sessionMu     sync.Mutex
 	sessionLocked bool
@@ -125,7 +127,11 @@ func (a *App) start() {
 	}
 
 	a.createTray()
-	a.ui.SetNetworkMetered(mygo.Network.Status().Metered)
+	go func() {
+		if a.ui != nil {
+			a.ui.SetNetworkMetered(mygo.Network.Status().Metered)
+		}
+	}()
 	mygo.Network.OnChanged(func(status mygo.NetworkStatus) {
 		a.ui.SetNetworkMetered(status.Metered)
 	})
@@ -142,41 +148,47 @@ func (a *App) start() {
 
 func (a *App) startTG() {
 	a.mu.Lock()
-	if a.tg != nil {
+	if a.tg != nil || a.tgStarting {
 		a.mu.Unlock()
 		return
 	}
+	a.tgStarting = true
+	a.tgStartGen++
+	gen := a.tgStartGen
 	a.mu.Unlock()
-
-	proxy := a.detectProxy()
-	clientCtx, cancel := context.WithCancel(a.ctx)
-	done := make(chan struct{})
-
-	a.mu.Lock()
-	if a.tg != nil {
-		a.mu.Unlock()
-		cancel()
-		return
-	}
-	a.proxy = proxy
-	a.proxyDetected = proxy != nil
-	if proxy != nil {
-		a.proxyDetail = proxy.Display()
-	} else {
-		a.proxyDetail = ""
-	}
-	a.tgCancel = cancel
-	a.tgDone = done
-	client := graemtg.New(a.cfg, a.paths, a.log, a, proxy, a.sessionStore)
-	a.tg = client
-	a.mu.Unlock()
-
 	go func() {
-		defer close(done)
-		if err := client.Start(clientCtx); err != nil && !errors.Is(err, context.Canceled) {
-			a.log.Zap.Error("telegram client stopped", zapErr(err))
-			a.post(func() { a.ui.ShowToast(graemtg.FriendlyError(err)) })
+		proxy := a.detectProxy()
+		clientCtx, cancel := context.WithCancel(a.ctx)
+		done := make(chan struct{})
+
+		a.mu.Lock()
+		if a.tg != nil || gen != a.tgStartGen {
+			a.tgStarting = false
+			a.mu.Unlock()
+			cancel()
+			return
 		}
+		a.proxy = proxy
+		a.proxyDetected = proxy != nil
+		if proxy != nil {
+			a.proxyDetail = proxy.Display()
+		} else {
+			a.proxyDetail = ""
+		}
+		a.tgCancel = cancel
+		a.tgDone = done
+		client := graemtg.New(a.cfg, a.paths, a.log, a, proxy, a.sessionStore)
+		a.tg = client
+		a.tgStarting = false
+		a.mu.Unlock()
+
+		go func() {
+			defer close(done)
+			if err := client.Start(clientCtx); err != nil && !errors.Is(err, context.Canceled) {
+				a.log.Zap.Error("telegram client stopped", zapErr(err))
+				a.post(func() { a.ui.ShowToast(graemtg.FriendlyError(err)) })
+			}
+		}()
 	}()
 }
 
@@ -215,6 +227,8 @@ func (a *App) stopTG() {
 	a.tg = nil
 	a.tgCancel = nil
 	a.tgDone = nil
+	a.tgStarting = false
+	a.tgStartGen++
 	a.mu.Unlock()
 	if cancel != nil {
 		cancel()
@@ -1449,23 +1463,30 @@ func (a *App) loadCachedAccount() {
 	if info, err := os.Stat(a.storePath(meta.UserID)); err != nil || info.Size() == 0 {
 		return
 	}
-	snapshot := a.openStore(meta.UserID)
-	if snapshot == nil {
-		return
-	}
-	self := cachedSelf(snapshot.Peers, meta)
-	if self == nil {
-		return
-	}
-	a.cachePreview.Store(true)
-	a.ui.OnCached(self, snapshot.Peers, snapshot.Dialogs)
-	if len(snapshot.Folders) > 0 {
-		a.ui.OnFolders(snapshot.Folders)
-	}
-	a.log.Zap.Info("showing cached account",
-		zapInt64("user_id", meta.UserID),
-		zapInt("dialogs", len(snapshot.Dialogs)),
-	)
+	go func() {
+		snapshot := a.openStore(meta.UserID)
+		if snapshot == nil {
+			return
+		}
+		self := cachedSelf(snapshot.Peers, meta)
+		if self == nil {
+			return
+		}
+		a.post(func() {
+			if a.ui == nil {
+				return
+			}
+			a.cachePreview.Store(true)
+			a.ui.OnCached(self, snapshot.Peers, snapshot.Dialogs)
+			if len(snapshot.Folders) > 0 {
+				a.ui.OnFolders(snapshot.Folders)
+			}
+			a.log.Zap.Info("showing cached account",
+				zapInt64("user_id", meta.UserID),
+				zapInt("dialogs", len(snapshot.Dialogs)),
+			)
+		})
+	}()
 }
 
 func cachedSelf(peers []*model.Peer, meta accountMeta) *model.Peer {

@@ -50,12 +50,14 @@ func accountLabel(account model.Account) string {
 
 func (a *App) savedAccounts() {
 	ui.Text(i18n.T("accounts.saved")).Style(authHint)
-	for _, account := range a.accounts.Get() {
-		account := account
-		ui.PrimaryButton(accountLabel(account)).Style(authButton).OnClick(func() {
-			a.switchAccount(account.ID)
-		})
-	}
+	ui.Dynamic(func() {
+		for _, account := range a.accounts.Get() {
+			account := account
+			ui.PrimaryButton(accountLabel(account)).Style(authButton).OnClick(func() {
+				a.switchAccount(account.ID)
+			})
+		}
+	})
 }
 
 func (a *App) accountsMenu(menu *ui.Menu) {
