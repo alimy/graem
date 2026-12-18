@@ -33,16 +33,20 @@ func (c *Client) LoadThemes() {
 			}
 		case *tg.AccountThemesNotModified:
 		}
-		themes := make([]model.CloudTheme, 0, len(list))
-		for _, theme := range list {
-			if len(theme.Settings) == 0 {
-				continue
-			}
-			settings := theme.Settings[0]
+		c.handler.OnThemes(cloudThemes(list))
+	}()
+}
+
+func cloudThemes(list []tg.Theme) []model.CloudTheme {
+	themes := make([]model.CloudTheme, 0, len(list))
+	for _, theme := range list {
+		if len(theme.Settings) == 0 {
+			continue
+		}
+		cloud := model.CloudTheme{ID: theme.ID, Title: theme.Title}
+		for _, settings := range theme.Settings {
 			base, mode := themeBase(settings.BaseTheme)
-			cloud := model.CloudTheme{
-				ID:            theme.ID,
-				Title:         theme.Title,
+			variant := model.CloudThemeVariant{
 				Base:          base,
 				Mode:          mode,
 				Accent:        settings.AccentColor,
@@ -50,8 +54,8 @@ func (c *Client) LoadThemes() {
 			}
 			if wallpaper, ok := settings.Wallpaper.(*tg.WallPaper); ok {
 				if doc, ok := wallpaper.Document.AsNotEmpty(); ok {
-					cloud.HasWallpaper = true
-					cloud.Wallpaper = model.MediaLocation{
+					variant.HasWallpaper = true
+					variant.Wallpaper = model.MediaLocation{
 						Kind:          model.LocationDocument,
 						PhotoID:       doc.ID,
 						AccessHash:    doc.AccessHash,
@@ -60,10 +64,18 @@ func (c *Client) LoadThemes() {
 					}
 				}
 			}
-			themes = append(themes, cloud)
+			cloud.Variants = append(cloud.Variants, variant)
 		}
-		c.handler.OnThemes(themes)
-	}()
+		primary := cloud.Variants[0]
+		cloud.Base = primary.Base
+		cloud.Mode = primary.Mode
+		cloud.Accent = primary.Accent
+		cloud.MessageColors = append([]int(nil), primary.MessageColors...)
+		cloud.Wallpaper = primary.Wallpaper
+		cloud.HasWallpaper = primary.HasWallpaper
+		themes = append(themes, cloud)
+	}
+	return themes
 }
 
 func themeBase(base tg.BaseThemeClass) (string, string) {
@@ -76,6 +88,8 @@ func themeBase(base tg.BaseThemeClass) (string, string) {
 		return "night", "dark"
 	case *tg.BaseThemeClassic:
 		return "classic", "light"
+	case *tg.BaseThemeArctic:
+		return "arctic", "light"
 	default:
 		return "classic", "light"
 	}

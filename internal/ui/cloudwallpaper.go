@@ -67,12 +67,14 @@ func (a *App) clearCloudWallpaper() {
 }
 
 func (a *App) bubbleFill(out bool, fallback s.Color) s.Attr {
-	if out && a.cloudBubblesActive() {
-		return ui.GradientFill(ui.LinearGradient{
-			From:  rgb24(a.cfg.CloudMessageColors[0]),
-			To:    rgb24(a.cfg.CloudMessageColors[1]),
-			Angle: 180,
-		})
+	if out {
+		if colors, ok := a.cloudMessageColors(); ok {
+			return ui.GradientFill(ui.LinearGradient{
+				From:  rgb24(colors[0]),
+				To:    rgb24(colors[1]),
+				Angle: 180,
+			})
+		}
 	}
 	return s.Background(fallback)
 }

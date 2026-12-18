@@ -2070,6 +2070,9 @@ func (a *App) OnReady(self *model.Peer) {
 	a.connected.Set(true)
 	a.connectSlow.Set(false)
 	a.configured.Set(true)
+	if a.cfg.CloudThemeID != 0 && len(a.cfg.CloudVariants) == 0 {
+		a.service.LoadThemes()
+	}
 	a.dialogsLoading.Set(true)
 	a.screen.Set(ScreenMain)
 	a.starting.Set(false)

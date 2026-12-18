@@ -828,6 +828,10 @@ func TestCaptureCloudBubbles(t *testing.T) {
 	cfg.Theme = "dark"
 	cfg.CloudThemeMode = "light"
 	cfg.CloudMessageColors = []int{0xe6f5d5, 0xf0f6d1}
+	cfg.CloudVariants = []config.CloudVariant{
+		{Base: "day", Mode: "light", Accent: 0xff29b071, MessageColors: []int{0xe6f5d5, 0xf0f6d1}},
+		{Base: "night", Mode: "dark", Accent: 0xff5288c1, MessageColors: []int{0x1f2a44, 0x2b5278}},
+	}
 	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true, Sig: ui.NewSignal(0)}
 	roo := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Roo", Sig: ui.NewSignal(0)}
 	svc := &fakeService{ready: true, self: self}

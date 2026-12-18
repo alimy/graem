@@ -3561,7 +3561,76 @@ func TestCloudBubbleContrast(t *testing.T) {
 	cfg.CloudMessageColors = []int{0xe6f5d5, 0xf0f6d1}
 	cfg.CloudThemeMode = "light"
 	cfg.Theme = "dark"
-	if a.cloudBubblesActive() {
+	if _, ok := a.cloudMessageColors(); ok {
 		t.Fatal("light cloud bubbles still active in the dark theme")
+	}
+	cfg.CloudVariants = []config.CloudVariant{
+		{Base: "day", Mode: "light", Accent: 0xff29b071, MessageColors: []int{0xe6f5d5, 0xf0f6d1}},
+		{Base: "night", Mode: "dark", Accent: 0xff5288c1, MessageColors: []int{0x2b5278, 0x1f2a44}},
+	}
+	if colors, ok := a.cloudMessageColors(); !ok || colors[0] != 0x2b5278 {
+		t.Fatalf("dark cloud variant colors = %v %v", colors, ok)
+	}
+}
+
+func TestCloudThemeKeepsDayAndNightVariants(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	a := newTestApp(&cfg, &fakeService{ready: true}, Hooks{})
+	tt := ui.NewTesterWith(a.View, 900, 700, ui.TesterOptions{Dark: true})
+	a.openCloudThemes()
+	a.OnThemes([]model.CloudTheme{{
+		ID: 7, Title: "Day & Night", Base: "day", Mode: "light",
+		Accent: 0xff29b071, MessageColors: []int{0xe6f5d5, 0xf0f6d1},
+		Variants: []model.CloudThemeVariant{
+			{Base: "day", Mode: "light", Accent: 0xff29b071, MessageColors: []int{0xe6f5d5, 0xf0f6d1}},
+			{Base: "night", Mode: "dark", Accent: 0xff5288c1, MessageColors: []int{0x2b5278, 0x1f2a44}},
+		},
+	}})
+	tt.Frame()
+	if !tt.HasText("day · light / night · dark") {
+		t.Fatalf("variants missing from theme row: %v", tt.Texts())
+	}
+	if err := tt.Click("Day & Night"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if len(cfg.CloudVariants) != 2 || cfg.Theme != "system" {
+		t.Fatalf("applied variants = %+v theme=%q", cfg.CloudVariants, cfg.Theme)
+	}
+	if colors, ok := a.cloudMessageColors(); !ok || colors[0] != 0x2b5278 {
+		t.Fatalf("dark variant colors = %v %v", colors, ok)
+	}
+	if _, ink, _, _, _ := a.bubbleColors(true); ink.R != 255 || ink.G != 255 || ink.B != 255 {
+		t.Fatalf("dark variant ink = %v", ink)
+	}
+	if accent := a.ctx.Theme().Accent; accent.R != 0x52 || accent.G != 0x88 || accent.B != 0xc1 {
+		t.Fatalf("dark cloud accent = %v", accent)
+	}
+}
+
+func TestCloudThemeMigratesSelectedVariants(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	cfg.CloudThemeID = 7
+	cfg.CloudThemeMode = "light"
+	cfg.CloudMessageColors = []int{0xe6f5d5, 0xf0f6d1}
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.OnReady(nil)
+	if svc.themeLoads != 1 {
+		t.Fatalf("theme loads = %d", svc.themeLoads)
+	}
+	a.OnThemes([]model.CloudTheme{{
+		ID: 7, Title: "Day & Night", Base: "day", Mode: "light",
+		Variants: []model.CloudThemeVariant{
+			{Base: "day", Mode: "light", Accent: 0xff29b071, MessageColors: []int{0xe6f5d5, 0xf0f6d1}},
+			{Base: "night", Mode: "dark", Accent: 0xff5288c1, MessageColors: []int{0x1f2a44, 0x2b5278}},
+		},
+	}})
+	if len(cfg.CloudVariants) != 2 {
+		t.Fatalf("migrated variants = %+v", cfg.CloudVariants)
 	}
 }

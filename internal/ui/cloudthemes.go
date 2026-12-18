@@ -2,21 +2,86 @@ package appui
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/alimy/graem/internal/config"
 	"github.com/alimy/graem/internal/i18n"
 	"github.com/alimy/graem/internal/model"
 )
 
 func (a *App) cloudAccent() s.Color {
-	value := a.cfg.CloudAccent
+	if variants := a.cfg.CloudVariants; len(variants) > 0 {
+		var light, dark s.Color
+		for _, variant := range variants {
+			color := cloudColor(variant.Accent)
+			if !color.IsSet() {
+				continue
+			}
+			if variant.Mode == "dark" {
+				if !dark.IsSet() {
+					dark = color
+				}
+			} else if !light.IsSet() {
+				light = color
+			}
+		}
+		switch {
+		case light.IsSet() && dark.IsSet():
+			return s.LightDark(light, dark)
+		case light.IsSet():
+			return light
+		case dark.IsSet():
+			return dark
+		}
+	}
+	if value := a.cfg.CloudAccent; value != 0 {
+		return cloudColor(value)
+	}
+	return s.Color{}
+}
+
+func cloudColor(value int) s.Color {
 	if value == 0 {
 		return s.Color{}
 	}
 	return s.RGB(uint8(value>>16), uint8(value>>8), uint8(value))
+}
+
+func (a *App) cloudVariant() (config.CloudVariant, bool) {
+	variants := a.cfg.CloudVariants
+	if len(variants) == 0 {
+		return config.CloudVariant{}, false
+	}
+	mode := "light"
+	if a.effectiveDark() {
+		mode = "dark"
+	}
+	for _, variant := range variants {
+		if variant.Mode == mode {
+			return variant, true
+		}
+	}
+	return config.CloudVariant{}, false
+}
+
+func (a *App) cloudMessageColors() ([]int, bool) {
+	if len(a.cfg.CloudVariants) > 0 {
+		if variant, ok := a.cloudVariant(); ok && len(variant.MessageColors) >= 2 {
+			return variant.MessageColors, true
+		}
+		return nil, false
+	}
+	if len(a.cfg.CloudMessageColors) < 2 {
+		return nil, false
+	}
+	if a.cfg.CloudThemeMode != "" && (a.cfg.CloudThemeMode == "dark") != a.effectiveDark() {
+		return nil, false
+	}
+	return a.cfg.CloudMessageColors, true
 }
 
 func (a *App) openCloudThemes() {
@@ -37,6 +102,23 @@ func (a *App) closeCloudThemes() {
 func (a *App) OnThemes(themes []model.CloudTheme) {
 	a.cloudThemes.Set(themes)
 	a.cloudThemeLoading.Set(false)
+	if a.cfg.CloudThemeID == 0 || len(a.cfg.CloudVariants) > 0 {
+		return
+	}
+	for _, cloud := range themes {
+		if cloud.ID != a.cfg.CloudThemeID || len(cloud.Variants) <= 1 {
+			continue
+		}
+		a.cfg.CloudThemeMode = cloud.Mode
+		a.cfg.CloudAccent = cloud.Accent
+		a.cfg.CloudMessageColors = append([]int(nil), cloud.MessageColors...)
+		a.cfg.CloudVariants = cloudConfigVariants(cloud)
+		a.applyThemeToWindows()
+		if a.hooks.SaveConfig != nil {
+			_ = a.hooks.SaveConfig()
+		}
+		return
+	}
 }
 
 func (a *App) applyCloudTheme(cloud model.CloudTheme) {
@@ -45,7 +127,8 @@ func (a *App) applyCloudTheme(cloud model.CloudTheme) {
 	a.cfg.CloudThemeMode = cloud.Mode
 	a.cfg.CloudAccent = cloud.Accent
 	a.cfg.CloudMessageColors = append([]int(nil), cloud.MessageColors...)
-	if cloud.Mode != "" {
+	a.cfg.CloudVariants = cloudConfigVariants(cloud)
+	if len(cloud.Variants) <= 1 && cloud.Mode != "" {
 		a.cfg.Theme = cloud.Mode
 		a.themeMode.Set(cloud.Mode)
 	}
@@ -53,8 +136,14 @@ func (a *App) applyCloudTheme(cloud model.CloudTheme) {
 	if a.hooks.SaveConfig != nil {
 		_ = a.hooks.SaveConfig()
 	}
-	if cloud.HasWallpaper && cloud.Wallpaper.Kind != 0 {
-		loc := cloud.Wallpaper
+	active := cloud
+	if variant, ok := a.activeCloudVariant(cloud); ok {
+		active.Base, active.Mode, active.Accent = variant.Base, variant.Mode, variant.Accent
+		active.MessageColors = variant.MessageColors
+		active.Wallpaper, active.HasWallpaper = variant.Wallpaper, variant.HasWallpaper
+	}
+	if active.HasWallpaper && active.Wallpaper.Kind != 0 {
+		loc := active.Wallpaper
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 			defer cancel()
@@ -117,6 +206,57 @@ func (a *App) cloudThemesDialog() {
 	})
 }
 
+func cloudConfigVariants(cloud model.CloudTheme) []config.CloudVariant {
+	variants := make([]config.CloudVariant, 0, len(cloud.Variants))
+	for _, variant := range cloud.Variants {
+		variants = append(variants, config.CloudVariant{
+			Base:          variant.Base,
+			Mode:          variant.Mode,
+			Accent:        variant.Accent,
+			MessageColors: append([]int(nil), variant.MessageColors...),
+		})
+	}
+	return variants
+}
+
+func (a *App) activeCloudVariant(cloud model.CloudTheme) (model.CloudThemeVariant, bool) {
+	if len(cloud.Variants) == 0 {
+		return model.CloudThemeVariant{}, false
+	}
+	mode := "light"
+	if a.effectiveDark() {
+		mode = "dark"
+	}
+	for _, variant := range cloud.Variants {
+		if variant.Mode == mode {
+			return variant, true
+		}
+	}
+	return model.CloudThemeVariant{}, false
+}
+
+func cloudThemeBases(cloud model.CloudTheme) string {
+	variants := cloud.Variants
+	if len(variants) == 0 {
+		return cloud.Base + " · " + cloud.Mode
+	}
+	parts := make([]string, 0, len(variants))
+	for _, variant := range variants {
+		part := variant.Base + " · " + variant.Mode
+		duplicate := false
+		for _, existing := range parts {
+			if existing == part {
+				duplicate = true
+				break
+			}
+		}
+		if !duplicate {
+			parts = append(parts, part)
+		}
+	}
+	return strings.Join(parts, " / ")
+}
+
 func (a *App) cloudThemeRow(cloud model.CloudTheme) {
 	active := a.cfg.CloudThemeID == cloud.ID
 	ui.Row().Style(
@@ -139,7 +279,7 @@ func (a *App) cloudThemeRow(cloud model.CloudTheme) {
 		}
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 			ui.Text(cloud.Title).Style(s.FontSize(14), s.FontWeight(s.Medium), s.SingleLine(true))
-			ui.Text(i18n.Tf("cloudThemes.base", cloud.Base, cloud.Mode)).Style(
+			ui.Text(i18n.Tf("cloudThemes.bases", cloudThemeBases(cloud))).Style(
 				s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true),
 			)
 		})

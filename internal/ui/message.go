@@ -463,8 +463,8 @@ func (a *App) webPageCard(m *model.Message, ink, link, date s.Color) {
 
 func (a *App) bubbleColors(out bool) (bg, ink, link, date, tick s.Color) {
 	if out {
-		if a.cloudBubblesActive() {
-			if cloudBubbleLight(a.cfg.CloudMessageColors) {
+		if colors, ok := a.cloudMessageColors(); ok {
+			if cloudBubbleLight(colors) {
 				return theme.OutBubble, theme.CloudLightText, theme.CloudLightLink, theme.CloudLightDate, theme.CloudLightTick
 			}
 			return theme.OutBubble, theme.CloudDarkText, theme.CloudDarkLink, theme.CloudDarkDate, theme.CloudDarkTick
@@ -472,16 +472,6 @@ func (a *App) bubbleColors(out bool) (bg, ink, link, date, tick s.Color) {
 		return theme.OutBubble, theme.OutText, theme.OutLink, theme.OutDate, theme.Tick
 	}
 	return theme.InBubble, theme.InText, theme.InLink, theme.InDate, theme.Tick
-}
-
-func (a *App) cloudBubblesActive() bool {
-	if len(a.cfg.CloudMessageColors) < 2 {
-		return false
-	}
-	if a.cfg.CloudThemeMode == "" {
-		return true
-	}
-	return (a.cfg.CloudThemeMode == "dark") == a.effectiveDark()
 }
 
 func (a *App) effectiveDark() bool {

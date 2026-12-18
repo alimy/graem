@@ -51,6 +51,16 @@ type CloudTheme struct {
 	MessageColors []int
 	Wallpaper     MediaLocation
 	HasWallpaper  bool
+	Variants      []CloudThemeVariant
+}
+
+type CloudThemeVariant struct {
+	Base          string
+	Mode          string
+	Accent        int
+	MessageColors []int
+	Wallpaper     MediaLocation
+	HasWallpaper  bool
 }
 
 type Account struct {
