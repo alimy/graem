@@ -190,6 +190,7 @@ func (a *App) setActiveTopic(topicID int) {
 		return
 	}
 	a.prepareForumTopic(peer, topicID)
+	a.rowElements = map[string]ui.Element{}
 	a.jumpContext.Set("")
 	a.highlightPeer.Set("")
 	a.highlightQuery.Set("")

@@ -191,13 +191,19 @@ Views are written once and follow signals.
   avatars and ticks update without rebuilding the list.
 - Bubbles use the tdesktop palette (`s.LightDark` pairs), 12 DIP corners with
   6 DIP attached corners, 430 DIP maximum width and 11/8 DIP padding. The last
-  message of a group gets a 0 DIP tail corner and a curved path tail painted in
-  the bubble's fill color (or the bottom cloud gradient color). Text entities
+  message of a group gets a 0 DIP tail corner and a tdesktop-style pointed tail
+  painted in the bubble's fill color (or the bottom cloud gradient color). Text entities
   become `ui.RichText` runs; links become `ui.Link`.
 - A sticky date pill overlays the top of the message list when a date separator
-  has scrolled out of view. A 150 ms ticker reads `ui.List.Visible`, scans back
+  has scrolled out of view. A 50 ms ticker reads `ui.List.Visible`, scans back
   to the nearest date row and updates `App.stickyDate`; it hides while the date
-  row itself is visible.
+  row itself is visible. In groups and channels the same pass scans the visible
+  rows from the bottom for the latest incoming sender and updates
+  `App.stickySender`, shown as a 33 DIP avatar above the composer. The position
+  follows tdesktop's `enumerateUserpics` rule: the avatar bottom is clamped to
+  the visible bottom minus the row margin, and never rises above the current
+  attached pack's top plus the avatar height. The group-end avatar in the row
+  is suppressed while the floating one shows, so exactly one avatar is visible.
 - The composer is a `ui.TextArea` (1–8 lines), Enter/Shift+Enter handling via
   `OnTextKey`, an emoji popover, a file/location/contact attachment menu and a
   circular send button. Locations and venues go through

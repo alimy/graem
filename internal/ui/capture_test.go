@@ -979,3 +979,67 @@ func TestCaptureStickyDate(t *testing.T) {
 		t.Fatal("sticky date is empty after scrolling")
 	}
 }
+
+func TestCaptureStickySender(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true, Sig: ui.NewSignal(0)}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice", Sig: ui.NewSignal(0)}
+	bob := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Bob", Sig: ui.NewSignal(0)}
+	group := &model.Peer{Key: model.ChatKey(100), Kind: model.PeerChat, ID: 100, Title: "Design", IsGroup: true, Sig: ui.NewSignal(0)}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.UpsertPeer(bob)
+	a.reg.UpsertPeer(group)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(group)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(group.Key))
+	now := time.Now()
+	messages := make([]*model.Message, 0, 80)
+	for i := 1; i <= 80; i++ {
+		m := model.NewMessage()
+		m.ID = i
+		m.Peer = group.Key
+		m.From = alice.Key
+		if i > 40 {
+			m.From = bob.Key
+		}
+		m.Date = now.Add(time.Duration(i) * time.Minute)
+		m.Text = fmt.Sprintf("Message %d", i)
+		messages = append(messages, m)
+	}
+	a.OnHistory(group.Key, 0, messages, true, false)
+	h := a.reg.Histories[group.Key]
+	indexOf := func(id int) int {
+		for i, row := range h.Rows {
+			if row.Msg != nil && row.Msg.ID == id {
+				return i
+			}
+		}
+		return 0
+	}
+	tt := ui.NewTester(a.View, 800, 600)
+	a.msgList.ScrollTo(indexOf(10), s.Center)
+	tt.Advance(400 * time.Millisecond)
+	if peer := a.stickySender.Peek(); peer == nil || peer.Key != alice.Key {
+		t.Fatalf("sticky sender = %v, want Alice", peer)
+	}
+	a.msgList.ScrollTo(indexOf(60), s.Center)
+	tt.Advance(400 * time.Millisecond)
+	if peer := a.stickySender.Peek(); peer == nil || peer.Key != bob.Key {
+		t.Fatalf("sticky sender = %v, want Bob", peer)
+	}
+	saveImage(t, dir, "sticky-sender.png", tt)
+	a.msgList.ScrollToEnd()
+	tt.Advance(400 * time.Millisecond)
+	saveImage(t, dir, "sticky-sender-end.png", tt)
+}

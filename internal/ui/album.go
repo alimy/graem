@@ -37,7 +37,7 @@ func (a *App) albumBubble(row model.ChatRow) {
 					if from == nil {
 						from = a.reg.Peer(m.Peer)
 					}
-					if from != nil {
+					if from != nil && (a.stickySender.Get() == nil || a.stickySender.Get().Key != from.Key) {
 						a.avatarView(from, theme.AvatarMsg)
 					} else {
 						ui.Box().Style(s.Width(theme.AvatarMsg), s.Height(theme.AvatarMsg))

@@ -3796,4 +3796,71 @@ func TestStickyDateFollowsScroll(t *testing.T) {
 	if a.stickyDate.Peek() != "" {
 		t.Fatalf("sticky date = %q with date row visible", a.stickyDate.Peek())
 	}
+	if a.stickySender.Peek() != nil {
+		t.Fatal("sticky sender shown in a private chat")
+	}
+}
+
+func TestStickySenderFollowsVisibleSender(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	bob := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Bob"}
+	group := &model.Peer{Key: model.ChatKey(100), Kind: model.PeerChat, ID: 100, Title: "Design", IsGroup: true}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.UpsertPeer(bob)
+	a.reg.UpsertPeer(group)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(group)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(group.Key))
+	now := time.Now()
+	messages := make([]*model.Message, 0, 80)
+	for i := 1; i <= 80; i++ {
+		m := model.NewMessage()
+		m.ID = i
+		m.Peer = group.Key
+		m.From = alice.Key
+		if i > 40 {
+			m.From = bob.Key
+		}
+		m.Date = now.Add(time.Duration(i) * time.Minute)
+		m.Text = "sticky sender test"
+		messages = append(messages, m)
+	}
+	a.OnHistory(group.Key, 0, messages, true, false)
+	h := a.reg.Histories[group.Key]
+	indexOf := func(id int) int {
+		for i, row := range h.Rows {
+			if row.Msg != nil && row.Msg.ID == id {
+				return i
+			}
+		}
+		return 0
+	}
+	tt := ui.NewTester(a.View, 800, 600)
+	a.msgList.ScrollTo(indexOf(10), s.Center)
+	tt.Advance(400 * time.Millisecond)
+	if peer := a.stickySender.Peek(); peer == nil || peer.Key != alice.Key {
+		t.Fatalf("sticky sender = %v, want Alice", peer)
+	}
+	a.msgList.ScrollTo(indexOf(60), s.Center)
+	tt.Advance(400 * time.Millisecond)
+	if peer := a.stickySender.Peek(); peer == nil || peer.Key != bob.Key {
+		t.Fatalf("sticky sender = %v, want Bob", peer)
+	}
+	if top, viewport := a.stickyTop.Peek(), a.msgList.Bounds(); top < 0 || top > viewport.H-theme.AvatarMsg {
+		t.Fatalf("sticky avatar top = %v in viewport %v", top, viewport)
+	}
+	a.msgList.ScrollToEnd()
+	tt.Advance(400 * time.Millisecond)
+	if peer := a.stickySender.Peek(); peer != nil {
+		t.Fatalf("sticky sender = %v with the real avatar visible", peer)
+	}
 }
