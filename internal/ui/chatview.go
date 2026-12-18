@@ -136,6 +136,13 @@ func (a *App) chatWithPeer(key model.PeerKey) {
 			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 				a.messageListView(key)
 			})
+			ui.Show(func() bool { return a.stickyDate.Get() != "" }, func() {
+				ui.Row().Style(
+					s.Position(s.Absolute), s.Top(6), s.Left(0), s.Right(0), s.Justify(s.Center),
+				).PassThrough(true).Children(func() {
+					ui.Text(func() string { return a.stickyDate.Get() }).Style(datePill)
+				})
+			})
 		})
 		a.composerView(key, peer)
 	})
@@ -282,6 +289,44 @@ func (a *App) statusText(peer *model.Peer, dialog *model.Dialog) string {
 	}
 }
 
+func (a *App) startStickyDateTicker() {
+	if a.ctx == nil {
+		return
+	}
+	a.ctx.After(150*time.Millisecond, func() {
+		a.updateStickyDate()
+		a.startStickyDateTicker()
+	})
+}
+
+func (a *App) updateStickyDate() {
+	h := a.currentHistory()
+	if h == nil || a.msgList == nil || len(h.Rows) == 0 {
+		a.stickyDate.Set("")
+		return
+	}
+	first, _ := a.msgList.Visible()
+	if first < 0 {
+		a.stickyDate.Set("")
+		return
+	}
+	if first >= len(h.Rows) {
+		first = len(h.Rows) - 1
+	}
+	if h.Rows[first].Kind == model.RowDate {
+		a.stickyDate.Set("")
+		return
+	}
+	for i := first; i >= 0; i-- {
+		row := h.Rows[i]
+		if row.Kind == model.RowDate {
+			a.stickyDate.Set(i18n.DateLabel(row.Date, time.Now()))
+			return
+		}
+	}
+	a.stickyDate.Set("")
+}
+
 func (a *App) messageListView(key model.PeerKey) {
 	h := a.reg.EnsureHistory(key)
 	if h == nil {
@@ -333,6 +378,32 @@ func (a *App) messageRow(h *model.History, row model.ChatRow, r ui.ListRow) {
 	case model.RowMessage:
 		a.messageBubble(row)
 	}
+}
+
+func (a *App) bubbleTail(out bool, color s.Color) {
+	ui.Box().Style(
+		s.Position(s.Absolute), s.Width(12), s.Height(14), s.Bottom(-8),
+	).PassThrough(true).Style(func() s.Attr {
+		if out {
+			return s.Of(s.Right(-5))
+		}
+		return s.Of(s.Left(-5))
+	}()).Draw(func(p *ui.Painter, r ui.Rect) {
+		path := &ui.Path{}
+		if out {
+			path.MoveTo(r.X, r.Y)
+			path.LineTo(r.X+r.W-1, r.Y+2)
+			path.QuadTo(r.X+r.W-3, r.Y+r.H-3, r.X+2, r.Y+r.H)
+			path.QuadTo(r.X, r.Y+r.H*0.4, r.X, r.Y)
+		} else {
+			path.MoveTo(r.X+r.W, r.Y)
+			path.LineTo(r.X+1, r.Y+2)
+			path.QuadTo(r.X+3, r.Y+r.H-3, r.X+r.W-2, r.Y+r.H)
+			path.QuadTo(r.X+r.W, r.Y+r.H*0.4, r.X+r.W, r.Y)
+		}
+		path.Close()
+		p.FillPath(path, color)
+	})
 }
 
 func (a *App) jumpContextBar(key model.PeerKey) {

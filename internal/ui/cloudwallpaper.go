@@ -79,6 +79,15 @@ func (a *App) bubbleFill(out bool, fallback s.Color) s.Attr {
 	return s.Background(fallback)
 }
 
+func (a *App) bubbleTailColor(out bool, fallback s.Color) s.Color {
+	if out {
+		if colors, ok := a.cloudMessageColors(); ok {
+			return rgb24(colors[len(colors)-1])
+		}
+	}
+	return fallback
+}
+
 func rgb24(value int) s.Color {
 	if value < 0 {
 		value = 0

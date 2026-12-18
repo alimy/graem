@@ -3,6 +3,7 @@ package appui
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -11,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/gotd/td/telegram/auth/qrlogin"
 
@@ -125,6 +127,7 @@ func TestCaptureScreens(t *testing.T) {
 	m2.Text = "I'm fine, thanks. See you at noon."
 	mainApp.OnHistory(alice.Key, 0, []*model.Message{m1, m2}, true, false)
 	mainTester := ui.NewTester(mainApp.View, 800, 600)
+	mainTester.Advance(200 * time.Millisecond)
 	save("main.png", mainTester)
 	if err := mainTester.Click("Main menu"); err != nil {
 		t.Fatal(err)
@@ -927,4 +930,52 @@ func TestCaptureVoiceMessages(t *testing.T) {
 	a.SetThemeMode("dark")
 	light.Frame()
 	saveImage(t, dir, "voice-cards-dark.png", light)
+}
+
+func TestCaptureStickyDate(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true, Sig: ui.NewSignal(0)}
+	mira := &model.Peer{Key: model.UserKey(9), Kind: model.PeerUser, ID: 9, Title: "Mira", Sig: ui.NewSignal(0)}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(mira)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(mira)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(mira.Key))
+	now := time.Now()
+	messages := make([]*model.Message, 0, 60)
+	for i := 1; i <= 60; i++ {
+		m := model.NewMessage()
+		m.ID = i
+		m.Peer = mira.Key
+		m.From = mira.Key
+		m.Date = now.AddDate(0, 0, -(2 - i/25)).Add(time.Duration(i) * time.Minute)
+		m.Text = fmt.Sprintf("Message %d with a date header", i)
+		messages = append(messages, m)
+	}
+	a.OnHistory(mira.Key, 0, messages, true, false)
+	tt := ui.NewTester(a.View, 800, 600)
+	h := a.reg.Histories[mira.Key]
+	target := 0
+	for i, row := range h.Rows {
+		if row.Msg != nil && row.Msg.ID == 35 {
+			target = i
+			break
+		}
+	}
+	a.msgList.ScrollTo(target, s.Center)
+	tt.Advance(400 * time.Millisecond)
+	saveImage(t, dir, "sticky-date.png", tt)
+	if a.stickyDate.Peek() == "" {
+		t.Fatal("sticky date is empty after scrolling")
+	}
 }

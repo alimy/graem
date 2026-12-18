@@ -74,6 +74,13 @@ func (a *App) messageBubble(row model.ChatRow) {
 			s.PaddingX(theme.BubblePadX),
 			s.Radius(bubbleCorners(row.Group, out)),
 		)
+		if tail := row.Group == model.GroupSingle || row.Group == model.GroupLast; tail {
+			if m.Media.Kind != model.MediaSticker {
+				bubble.Children(func() {
+					a.bubbleTail(out, a.bubbleTailColor(out, bg))
+				})
+			}
+		}
 		if m.Media.Kind == model.MediaSticker {
 			bubble.Style(s.Background(s.Transparent), s.Padding(0), s.MinWidth(0))
 		} else {
@@ -514,6 +521,7 @@ func bubbleCorners(group model.GroupPosition, out bool) (float32, float32, float
 	tl, tr, br, bl := big, big, big, big
 	attachedTop := group == model.GroupMiddle || group == model.GroupLast
 	attachedBottom := group == model.GroupFirst || group == model.GroupMiddle
+	tail := group == model.GroupSingle || group == model.GroupLast
 	if attachedTop {
 		if out {
 			tr = small
@@ -526,6 +534,13 @@ func bubbleCorners(group model.GroupPosition, out bool) (float32, float32, float
 			br = small
 		} else {
 			bl = small
+		}
+	}
+	if tail {
+		if out {
+			br = 0
+		} else {
+			bl = 0
 		}
 	}
 	return tl, tr, br, bl

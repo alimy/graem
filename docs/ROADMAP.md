@@ -21,8 +21,6 @@ close the gap with tdesktop in layers, without changing the architecture:
 
 ## Known M1 simplifications
 
-- Message tails and sticky date headers are approximated with rounded bubbles
-  and centered date pills.
 - Voice waveforms are generated locally from the message ID rather than coming
   from Telegram's waveform data.
 - Info panel is a third column/overlay rather than the full tdesktop

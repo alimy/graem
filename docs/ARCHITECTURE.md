@@ -189,9 +189,15 @@ Views are written once and follow signals.
 - The message list is a variable-height `ui.List` over `History.RowsSig`, with
   `FollowEnd`. Only visible rows are built; rows read peer/message signals so
   avatars and ticks update without rebuilding the list.
-- Bubbles use the tdesktop palette (`s.LightDark` pairs), 16 DIP corners with
-  6 DIP attached corners, 430 DIP maximum width and 11/8 DIP padding. Text
-  entities become `ui.RichText` runs; links become `ui.Link`.
+- Bubbles use the tdesktop palette (`s.LightDark` pairs), 12 DIP corners with
+  6 DIP attached corners, 430 DIP maximum width and 11/8 DIP padding. The last
+  message of a group gets a 0 DIP tail corner and a curved path tail painted in
+  the bubble's fill color (or the bottom cloud gradient color). Text entities
+  become `ui.RichText` runs; links become `ui.Link`.
+- A sticky date pill overlays the top of the message list when a date separator
+  has scrolled out of view. A 150 ms ticker reads `ui.List.Visible`, scans back
+  to the nearest date row and updates `App.stickyDate`; it hides while the date
+  row itself is visible.
 - The composer is a `ui.TextArea` (1–8 lines), Enter/Shift+Enter handling via
   `OnTextKey`, an emoji popover, a file/location/contact attachment menu and a
   circular send button. Locations and venues go through

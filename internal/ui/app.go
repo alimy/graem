@@ -519,6 +519,7 @@ type App struct {
 	jumpContext    *ui.Signal[model.PeerKey]
 	highlightPeer  *ui.Signal[model.PeerKey]
 	highlightQuery *ui.Signal[string]
+	stickyDate     *ui.Signal[string]
 	drafts         map[model.PeerKey]string
 	topicByPeer    map[model.PeerKey]int
 	msgPeer        map[int]model.PeerKey
@@ -651,6 +652,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		jumpContext:        ui.NewSignal[model.PeerKey](""),
 		highlightPeer:      ui.NewSignal[model.PeerKey](""),
 		highlightQuery:     ui.NewSignal(""),
+		stickyDate:         ui.NewSignal(""),
 		searchOpen:         ui.NewSignal(false),
 		searchScope:        ui.NewSignal("global"),
 		searchFilter:       ui.NewSignal(model.SearchFilterAll),
@@ -817,6 +819,7 @@ func (a *App) View() {
 	a.bar = c.TitleBar()
 	a.refreshProxyInfo()
 	a.startTicker()
+	a.startStickyDateTicker()
 	a.registerShortcuts()
 	active := c.WindowActive()
 	ui.Watch(func() bool { return active.Get() }, func(on, prev bool) {

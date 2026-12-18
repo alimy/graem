@@ -59,6 +59,11 @@ func (a *App) albumBubble(row model.ChatRow) {
 			a.bubbleFill(out, bg),
 			s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: theme.BubbleShadow}),
 		)
+		if row.Group == model.GroupSingle || row.Group == model.GroupLast {
+			bubble.Children(func() {
+				a.bubbleTail(out, a.bubbleTailColor(out, bg))
+			})
+		}
 		bubble.Children(func() {
 			if row.ShowSender && !out {
 				if name := a.albumSender(m); name != "" {

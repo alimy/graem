@@ -18,8 +18,9 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   search, Chats/Archive and custom-folder tabs with archive/unarchive,
   folder-create/rename/delete, color tags, drag-to-reorder and move-left/right
   actions, mark as read/unread, context menus and selection.
-- Chat view with date separators, unread divider, message grouping, incoming and
-  outgoing bubbles, sender names in groups, reply headers, service messages,
+- Chat view with date separators and a sticky date pill, unread divider, message
+  grouping, incoming and outgoing bubbles with tdesktop-style tails, sender
+  names in groups, reply headers, service messages,
   polls with voting and results, location/venue/contact cards, timestamps and
   read ticks. Forum supergroups show topic tabs with unread
   counters, General, topic creation and topic-scoped history and sending.

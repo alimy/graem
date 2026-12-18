@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/alimy/graem/internal/config"
@@ -3731,5 +3732,68 @@ func TestSearchContextReturnsToLatest(t *testing.T) {
 	}
 	if len(svc.historyLoads) != loads+1 {
 		t.Fatalf("latest reloads = %v", svc.historyLoads)
+	}
+}
+
+func TestBubbleTailCorners(t *testing.T) {
+	_, _, br, bl := bubbleCorners(model.GroupSingle, true)
+	if br != 0 || bl != theme.BubbleRadius {
+		t.Fatalf("outgoing single corners = %v %v", br, bl)
+	}
+	_, _, br, bl = bubbleCorners(model.GroupSingle, false)
+	if bl != 0 || br != theme.BubbleRadius {
+		t.Fatalf("incoming single corners = %v %v", br, bl)
+	}
+	_, _, br, bl = bubbleCorners(model.GroupMiddle, true)
+	if br != theme.BubbleSmall || bl != theme.BubbleRadius {
+		t.Fatalf("middle outgoing corners = %v %v", br, bl)
+	}
+}
+
+func TestStickyDateFollowsScroll(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	mira := &model.Peer{Key: model.UserKey(9), Kind: model.PeerUser, ID: 9, Title: "Mira"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(mira)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(mira)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(mira.Key))
+	now := time.Now()
+	messages := make([]*model.Message, 0, 50)
+	for i := 1; i <= 50; i++ {
+		m := model.NewMessage()
+		m.ID = i
+		m.Peer = mira.Key
+		m.From = mira.Key
+		m.Date = now.AddDate(0, 0, -1).Add(time.Duration(i) * time.Minute)
+		m.Text = "sticky date test"
+		messages = append(messages, m)
+	}
+	a.OnHistory(mira.Key, 0, messages, true, false)
+	tt := ui.NewTester(a.View, 800, 600)
+	h := a.reg.Histories[mira.Key]
+	target := 0
+	for i, row := range h.Rows {
+		if row.Msg != nil && row.Msg.ID == 25 {
+			target = i
+			break
+		}
+	}
+	a.msgList.ScrollTo(target, s.Center)
+	tt.Advance(400 * time.Millisecond)
+	if a.stickyDate.Peek() == "" {
+		t.Fatal("sticky date is empty after scrolling")
+	}
+	a.msgList.ScrollTo(0, s.Start)
+	tt.Advance(400 * time.Millisecond)
+	if a.stickyDate.Peek() != "" {
+		t.Fatalf("sticky date = %q with date row visible", a.stickyDate.Peek())
 	}
 }
