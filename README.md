@@ -45,8 +45,9 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   `messages.search`, with a scope switch, All/Photos/Videos/Files/Links filters,
   date presets in both scopes, a sender picker in chat search and a folder
   filter in global search, debounced input, paged results, chat/sender/date
-  previews, jump-to-message context loading, cached recent searches and local
-  chat/contact suggestions while typing.
+  previews, jump-to-message context loading with highlighted matches and a
+  “back to latest” bar, cached recent searches and local chat/contact
+  suggestions while typing.
 - Encrypted SQLite cache for peers, contacts, contact notes, dialogs, folders,
   forum topics, messages, entities, media and drafts, so the chat list and
   opened chats survive a restart. With a stored

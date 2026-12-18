@@ -1037,6 +1037,23 @@ func (a *App) searchResultTextView(m *model.Message) {
 	}).Style(searchResultText)
 }
 
+func (a *App) returnToLatest(peerKey model.PeerKey) {
+	peer := a.reg.Peer(peerKey)
+	if peer == nil {
+		return
+	}
+	a.jumpContext.Set("")
+	a.highlightPeer.Set("")
+	a.highlightQuery.Set("")
+	h := a.reg.EnsureHistory(peerKey)
+	if h != nil {
+		h.Loading = true
+		h.Primed = false
+		h.Rebuild()
+	}
+	a.service.LoadHistory(peer, a.topicIDFor(peer), 0, 50)
+}
+
 func (a *App) openSearchResult(m *model.Message) {
 	if m == nil {
 		return
@@ -1047,6 +1064,8 @@ func (a *App) openSearchResult(m *model.Message) {
 		return
 	}
 	a.recordRecentSearch(a.searchQuery.Peek())
+	a.highlightPeer.Set(m.Peer)
+	a.highlightQuery.Set(strings.TrimSpace(a.searchQuery.Peek()))
 	a.searchOpen.Set(false)
 	a.settingsOpen.Set(false)
 	a.setInfoOpen(false)
@@ -1082,7 +1101,7 @@ func (a *App) startHistoryAt(peer *model.Peer, targetID int) {
 	if h == nil {
 		return
 	}
-	a.jumpContext = peer.Key
+	a.jumpContext.Set(peer.Key)
 	h.Loading = true
 	h.Rebuild()
 	a.service.LoadHistoryAt(peer, a.topicIDFor(peer), targetID)

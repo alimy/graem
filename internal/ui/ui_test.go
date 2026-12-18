@@ -3672,3 +3672,64 @@ func TestInlineAudioReportsDownloadFailure(t *testing.T) {
 		t.Fatal("inline audio did not stop")
 	}
 }
+
+func TestSearchContextReturnsToLatest(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	tt := ui.NewTester(a.View, 800, 600)
+	a.openGlobalSearch()
+	a.searchQuery.Set("hello")
+	a.submitSearch()
+	result := model.NewMessage()
+	result.ID = 42
+	result.Peer = alice.Key
+	result.From = alice.Key
+	result.Date = time.Now()
+	result.Text = "hello search result"
+	a.OnSearchResults("hello", searchOptionsAll(), []*model.Message{result}, true, false)
+	tt.Frame()
+	if err := tt.Click("hello search result"); err != nil {
+		t.Fatal(err)
+	}
+	before, after := model.NewMessage(), model.NewMessage()
+	before.ID = 41
+	before.Peer = alice.Key
+	before.From = alice.Key
+	before.Date = result.Date.Add(-time.Minute)
+	before.Text = "before"
+	after.ID = 43
+	after.Peer = alice.Key
+	after.From = alice.Key
+	after.Date = result.Date.Add(time.Minute)
+	after.Text = "after"
+	a.OnHistoryAt(alice.Key, 0, []*model.Message{before, result, after}, result.ID)
+	tt.Frame()
+	if a.highlightPeer.Peek() != alice.Key || a.highlightQuery.Peek() != "hello" {
+		t.Fatalf("highlight = %q %q", a.highlightPeer.Peek(), a.highlightQuery.Peek())
+	}
+	if !tt.HasText("Search results for \"hello\"") || !tt.HasText("Back to latest") {
+		t.Fatalf("jump context banner missing: %v", tt.Texts())
+	}
+	loads := len(svc.historyLoads)
+	if err := tt.Click("Back to latest"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.jumpContext.Peek() != "" || a.highlightQuery.Peek() != "" || a.highlightPeer.Peek() != "" {
+		t.Fatalf("context after return = %q %q %q", a.jumpContext.Peek(), a.highlightPeer.Peek(), a.highlightQuery.Peek())
+	}
+	if len(svc.historyLoads) != loads+1 {
+		t.Fatalf("latest reloads = %v", svc.historyLoads)
+	}
+}

@@ -512,16 +512,18 @@ type App struct {
 	composerArea          *ui.TextAreaElement
 	msgList               *ui.ListElement[model.ChatRow, string]
 
-	searchSeq    int
-	searchPeer   model.PeerKey
-	jumpID       int
-	jumpPeer     model.PeerKey
-	jumpContext  model.PeerKey
-	drafts       map[model.PeerKey]string
-	topicByPeer  map[model.PeerKey]int
-	msgPeer      map[int]model.PeerKey
-	pollSelected map[string]map[string]bool
-	authForm     *authForm
+	searchSeq      int
+	searchPeer     model.PeerKey
+	jumpID         int
+	jumpPeer       model.PeerKey
+	jumpContext    *ui.Signal[model.PeerKey]
+	highlightPeer  *ui.Signal[model.PeerKey]
+	highlightQuery *ui.Signal[string]
+	drafts         map[model.PeerKey]string
+	topicByPeer    map[model.PeerKey]int
+	msgPeer        map[int]model.PeerKey
+	pollSelected   map[string]map[string]bool
+	authForm       *authForm
 }
 
 func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *App {
@@ -646,6 +648,9 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		inlineAudioErr:     ui.NewSignal(""),
 		inlineAudioPos:     ui.NewSignal[float64](0),
 		inlineAudioDur:     ui.NewSignal[float64](0),
+		jumpContext:        ui.NewSignal[model.PeerKey](""),
+		highlightPeer:      ui.NewSignal[model.PeerKey](""),
+		highlightQuery:     ui.NewSignal(""),
 		searchOpen:         ui.NewSignal(false),
 		searchScope:        ui.NewSignal("global"),
 		searchFilter:       ui.NewSignal(model.SearchFilterAll),
@@ -1049,6 +1054,10 @@ func (a *App) isNarrow() bool {
 }
 
 func (a *App) openChat(key model.PeerKey) {
+	if a.highlightPeer.Peek() != key && a.jumpContext.Peek() != key {
+		a.highlightPeer.Set("")
+		a.highlightQuery.Set("")
+	}
 	if key == "" {
 		return
 	}
@@ -1100,7 +1109,9 @@ func (a *App) openChat(key model.PeerKey) {
 	if jumpID > 0 && h != nil {
 		a.startHistoryAt(peer, jumpID)
 	} else if h != nil && !h.Loading && !h.Primed {
-		a.jumpContext = ""
+		a.jumpContext.Set("")
+		a.highlightPeer.Set("")
+		a.highlightQuery.Set("")
 		if (!peer.IsForum || a.activeTopic.Peek() == 1) && a.hooks.Store != nil && len(h.Messages) == 0 {
 			if cached, ok := a.hooks.Store.CachedMessages(key, 100); ok && len(cached) > 0 {
 				h.Messages = cached
@@ -2117,6 +2128,8 @@ func (a *App) resumeOfflineHistories() {
 func (a *App) OnLoggedOut() {
 	a.starting.Set(false)
 	a.infoDialogOpen.Set(false)
+	a.highlightPeer.Set("")
+	a.highlightQuery.Set("")
 	a.stopInlineAudio()
 	a.closeGIFs()
 	a.closeStickers()
@@ -2170,7 +2183,7 @@ func (a *App) OnLoggedOut() {
 	a.searchSeq++
 	a.jumpID = 0
 	a.jumpPeer = ""
-	a.jumpContext = ""
+	a.jumpContext.Set("")
 	a.forwardOpen.Set(false)
 	a.forwardQuery.Set("")
 	a.forwardMsgs = nil
@@ -2416,7 +2429,7 @@ func (a *App) OnDialogs(dialogs []*model.Dialog, peers []*model.Peer) {
 }
 
 func (a *App) OnHistory(peer model.PeerKey, topicID int, messages []*model.Message, done bool, older bool) {
-	if !older && a.jumpContext == peer {
+	if !older && a.jumpContext.Get() == peer {
 		return
 	}
 	h := a.reg.Histories[peer]
@@ -2528,6 +2541,9 @@ func (a *App) OnHistoryFailed(peer model.PeerKey, topicID int, older bool) {
 }
 
 func (a *App) OnHistoryAt(peer model.PeerKey, topicID int, messages []*model.Message, targetID int) {
+	if a.jumpContext.Get() != peer {
+		return
+	}
 	h := a.reg.EnsureHistory(peer)
 	if h == nil {
 		return

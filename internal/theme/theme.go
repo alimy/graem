@@ -54,6 +54,8 @@ var (
 
 	BubbleShadow = s.LightDark(s.RGBA(0, 0, 0, 0.1), s.RGBA(0, 0, 0, 0.28))
 
+	SearchHighlight = s.LightDark(s.RGBA(51, 144, 236, 0.22), s.RGBA(82, 136, 193, 0.38))
+
 	CloudLightText = s.RGB(0, 0, 0)
 	CloudLightLink = s.RGB(31, 111, 58)
 	CloudLightDate = s.RGBA(0, 0, 0, 0.5)

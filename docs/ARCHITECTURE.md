@@ -280,8 +280,13 @@ Opening a result loads context with `messages.getHistory` around the target
 (`OffsetID: target+1`, `AddOffset: -20`) and replaces that history with the
 returned window. The history is marked unprimed, so closing and reopening the
 chat reloads the latest page; scrolling to the target happens after the list
-rebuilds. A target that has since disappeared shows the surrounding context
-plus a toast.
+rebuilds. While the context is shown, a `jumpContext` signal drives a banner
+with the search query and a “Back to latest” action; returning clears the
+highlight state and requests the newest page, and late context responses are
+ignored. Query matches in message text are split into `ui.RichText` runs and
+filled with `theme.SearchHighlight`, composing with links, bold, code and
+other entities. A target that has since disappeared shows the surrounding
+context plus a toast.
 
 ## Media
 

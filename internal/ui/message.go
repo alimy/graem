@@ -532,26 +532,45 @@ func bubbleCorners(group model.GroupPosition, out bool) (float32, float32, float
 }
 
 func (a *App) messageText(m *model.Message, ink, link s.Color) {
+	highlight := ""
+	if m.Peer == a.highlightPeer.Get() {
+		highlight = a.highlightQuery.Get()
+	}
 	ui.RichText(func() {
-		a.textRuns(m.Text, m.Entities, ink, link)
+		a.textRuns(m.Text, m.Entities, ink, link, highlight)
 	}).Selectable().Style(
 		s.FontSize(func() float32 { return 13 * float32(a.messageFontScale.Get()) }),
 		s.LineHeight(1.32), s.TextColor(ink),
 	)
 }
 
-func (a *App) textRuns(text string, entities []model.Entity, ink, link s.Color) {
+func (a *App) textRuns(text string, entities []model.Entity, ink, link s.Color, highlight string) {
 	if text == "" {
 		return
 	}
-	if len(entities) == 0 {
+	if len(entities) == 0 && highlight == "" {
 		ui.Text(text)
 		return
 	}
-	type boundary struct {
-		at int
-	}
 	bounds := []int{0, len(text)}
+	var matches []int
+	if highlight != "" {
+		lowerText, lowerQuery := strings.ToLower(text), strings.ToLower(highlight)
+		for from := 0; lowerQuery != "" && from < len(lowerText); {
+			index := strings.Index(lowerText[from:], lowerQuery)
+			if index < 0 {
+				break
+			}
+			index += from
+			end := index + len(lowerQuery)
+			if end > len(text) {
+				break
+			}
+			matches = append(matches, index, end)
+			bounds = append(bounds, index, end)
+			from = end
+		}
+	}
 	converted := make([]model.Entity, 0, len(entities))
 	for _, e := range entities {
 		start := utf16ToByte(text, e.Offset)
@@ -623,6 +642,16 @@ func (a *App) textRuns(text string, entities []model.Entity, ink, link s.Color) 
 		}
 		if spoiler {
 			st = s.Of(st, s.TextColor(s.Palette.TextMuted), s.TextBackground(ink.Alpha(0.1)))
+		}
+		highlighted := false
+		for j := 0; j+1 < len(matches); j += 2 {
+			if matches[j] <= start && matches[j+1] >= end {
+				highlighted = true
+				break
+			}
+		}
+		if highlighted {
+			st = s.Of(st, s.TextBackground(theme.SearchHighlight))
 		}
 		if linkURL != "" {
 			el := ui.Link(chunk, linkURL).Style(st, s.TextColor(link), s.Underline(true))

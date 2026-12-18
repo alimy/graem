@@ -190,7 +190,9 @@ func (a *App) setActiveTopic(topicID int) {
 		return
 	}
 	a.prepareForumTopic(peer, topicID)
-	a.jumpContext = ""
+	a.jumpContext.Set("")
+	a.highlightPeer.Set("")
+	a.highlightQuery.Set("")
 	if h := a.currentHistory(); h != nil {
 		h.Loading = true
 		h.Rebuild()

@@ -67,7 +67,9 @@ func (a *App) albumBubble(row model.ChatRow) {
 			}
 			a.albumGrid(row.Album)
 			if caption := albumCaption(row.Album); caption != nil {
-				a.messageText(caption, ink, link)
+				ui.Dynamic(func() {
+					a.messageText(caption, ink, link)
+				})
 			}
 			a.messageFooter(row.Album[len(row.Album)-1], date, tick)
 			if row.Selecting {

@@ -121,6 +121,9 @@ func (a *App) chatWithPeer(key model.PeerKey) {
 		}, func() {
 			a.pinnedBar(key)
 		})
+		ui.Show(func() bool { return a.jumpContext.Get() == key }, func() {
+			a.jumpContextBar(key)
+		})
 		ui.ZStack().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 			ui.Show(func() bool { return a.chatWallpaper.Get() != nil }, func() {
 				ui.Image(a.chatWallpaper.Get()).Fit(ui.Cover).Style(s.Width(s.Fill), s.Height(s.Fill))
@@ -298,7 +301,7 @@ func (a *App) messageListView(key model.PeerKey) {
 			Style(s.Width(s.Fill), s.Height(s.Fill))
 		a.msgList = list
 		ui.Show(func() bool {
-			return list.Valid() && !list.AtEnd()
+			return list.Valid() && !list.AtEnd() && a.jumpContext.Get() != key
 		}, func() {
 			ui.Box().Style(
 				s.Position(s.Absolute), s.Right(18), s.Bottom(18),
@@ -330,6 +333,27 @@ func (a *App) messageRow(h *model.History, row model.ChatRow, r ui.ListRow) {
 	case model.RowMessage:
 		a.messageBubble(row)
 	}
+}
+
+func (a *App) jumpContextBar(key model.PeerKey) {
+	label := i18n.T("chat.jumpContext")
+	if query := strings.TrimSpace(a.highlightQuery.Get()); query != "" {
+		label = i18n.Tf("search.context", model.FirstLine(query, 60))
+	}
+	ui.Row().Style(
+		s.Width(s.Fill), s.Height(36), s.PaddingX(12), s.Gap(8),
+		s.Align(s.Center), s.Background(s.Palette.Background),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
+	).Children(func() {
+		ui.Icon(iconSearch).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.TextMuted))
+		ui.Text(label).Style(
+			s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Grow(1),
+		)
+		ui.Text(i18n.T("search.backToLatest")).Style(
+			s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Accent),
+			s.Cursor(s.CursorPointer),
+		).OnClick(func() { a.returnToLatest(key) })
+	})
 }
 
 func (a *App) topLoaderRow(h *model.History) {

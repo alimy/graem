@@ -342,6 +342,23 @@ func TestCaptureScreens(t *testing.T) {
 	mainTester.Frame()
 	save("search-suggestions.png", mainTester)
 	mainApp.closeGlobalSearch()
+	mainApp.highlightPeer.Set(alice.Key)
+	mainApp.highlightQuery.Set("Hello")
+	mainApp.jumpContext.Set(alice.Key)
+	if h := mainApp.reg.Histories[alice.Key]; h != nil {
+		h.Rebuild()
+	}
+	mainTester.Frame()
+	save("search-context.png", mainTester)
+	mainApp.SetThemeMode("dark")
+	mainTester.Frame()
+	save("search-context-dark.png", mainTester)
+	mainApp.SetThemeMode("light")
+	mainTester.Frame()
+	mainApp.highlightPeer.Set("")
+	mainApp.highlightQuery.Set("")
+	mainApp.jumpContext.Set("")
+	mainTester.Frame()
 	svc.inlineResults = &model.InlineResults{
 		QueryID: 42,
 		Results: []model.InlineResult{
