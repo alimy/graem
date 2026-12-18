@@ -313,6 +313,12 @@ type App struct {
 	audioErr           *ui.Signal[string]
 	audioPos           *ui.Signal[float64]
 	audioDuration      *ui.Signal[float64]
+	inlineAudioKey     *ui.Signal[string]
+	inlineAudioLoading *ui.Signal[bool]
+	inlineAudioPlaying *ui.Signal[bool]
+	inlineAudioErr     *ui.Signal[string]
+	inlineAudioPos     *ui.Signal[float64]
+	inlineAudioDur     *ui.Signal[float64]
 	searchOpen         *ui.Signal[bool]
 	searchScope        *ui.Signal[string]
 	searchFilter       *ui.Signal[model.SearchFilter]
@@ -498,6 +504,10 @@ type App struct {
 	audioPlayer           *audio.Player
 	audioData             []byte
 	audioSync             bool
+	inlineAudioPlayer     *audio.Player
+	inlineAudioData       []byte
+	inlineAudioSync       bool
+	inlineAudioGen        int
 	composer              ui.Element
 	composerArea          *ui.TextAreaElement
 	msgList               *ui.ListElement[model.ChatRow, string]
@@ -630,6 +640,12 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		audioErr:           ui.NewSignal(""),
 		audioPos:           ui.NewSignal[float64](0),
 		audioDuration:      ui.NewSignal[float64](0),
+		inlineAudioKey:     ui.NewSignal(""),
+		inlineAudioLoading: ui.NewSignal(false),
+		inlineAudioPlaying: ui.NewSignal(false),
+		inlineAudioErr:     ui.NewSignal(""),
+		inlineAudioPos:     ui.NewSignal[float64](0),
+		inlineAudioDur:     ui.NewSignal[float64](0),
 		searchOpen:         ui.NewSignal(false),
 		searchScope:        ui.NewSignal("global"),
 		searchFilter:       ui.NewSignal(model.SearchFilterAll),
@@ -2101,6 +2117,7 @@ func (a *App) resumeOfflineHistories() {
 func (a *App) OnLoggedOut() {
 	a.starting.Set(false)
 	a.infoDialogOpen.Set(false)
+	a.stopInlineAudio()
 	a.closeGIFs()
 	a.closeStickers()
 	a.locked.Set(false)

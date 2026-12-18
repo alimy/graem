@@ -110,6 +110,9 @@ func (a *App) messageBubble(row model.ChatRow) {
 			if m.Media.Location.Kind != model.LocationNone {
 				a.menuItem(menu, i18n.T("chat.saveAs"), iconDownload).OnClick(func() { a.downloadMedia(m) })
 			}
+			if m.Media.Kind == model.MediaVoice || m.Media.Kind == model.MediaAudio {
+				a.menuItem(menu, i18n.T("chat.audioPlayer"), iconVolume).OnClick(func() { a.openAudio(m) })
+			}
 			if m.Media.Kind == model.MediaPhoto || m.Media.Kind == model.MediaVideo {
 				menu.Separator()
 			}
@@ -407,6 +410,10 @@ func (a *App) documentView(m *model.Message) {
 		})
 		return
 	}
+	if media.Kind == model.MediaVoice || media.Kind == model.MediaAudio {
+		a.inlineAudioView(m)
+		return
+	}
 	icon := iconFile
 	name := media.FileName
 	if name == "" {
@@ -414,16 +421,6 @@ func (a *App) documentView(m *model.Message) {
 	}
 	sub := model.SizeLabel(media.Size)
 	switch media.Kind {
-	case model.MediaVoice:
-		icon = iconVolume
-		name = i18n.T("chat.voice")
-		sub = model.DurationLabel(media.Duration)
-	case model.MediaAudio:
-		icon = iconVolume
-		if media.Title != "" {
-			name = media.Title
-		}
-		sub = model.DurationLabel(media.Duration)
 	case model.MediaVideo:
 		icon = iconPlay
 		name = i18n.T("chat.video")

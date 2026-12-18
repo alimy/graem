@@ -3634,3 +3634,41 @@ func TestCloudThemeMigratesSelectedVariants(t *testing.T) {
 		t.Fatalf("migrated variants = %+v", cfg.CloudVariants)
 	}
 }
+
+func TestInlineAudioReportsDownloadFailure(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	mira := &model.Peer{Key: model.UserKey(9), Kind: model.PeerUser, ID: 9, Title: "Mira"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(mira)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(mira)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(mira.Key))
+	voice := model.NewMessage()
+	voice.ID = 3
+	voice.Peer = mira.Key
+	voice.From = mira.Key
+	voice.Media = model.Media{Kind: model.MediaVoice, Duration: 9, Location: model.MediaLocation{Kind: model.LocationDocument}}
+	a.OnHistory(mira.Key, 0, []*model.Message{voice}, true, false)
+	tt := ui.NewTester(a.View, 800, 600)
+	tt.Frame()
+	a.toggleInlineAudio(voice, 0)
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) && a.inlineAudioErr.Peek() == "" {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if a.inlineAudioErr.Peek() == "" || a.inlineAudioLoading.Peek() || a.inlineAudioPlaying.Peek() {
+		t.Fatalf("inline audio state = %q loading=%v playing=%v", a.inlineAudioErr.Peek(), a.inlineAudioLoading.Peek(), a.inlineAudioPlaying.Peek())
+	}
+	a.stopInlineAudio()
+	if a.inlineAudioKey.Peek() != "" {
+		t.Fatal("inline audio did not stop")
+	}
+}

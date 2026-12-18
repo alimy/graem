@@ -27,6 +27,7 @@ func (a *App) openAudio(m *model.Message) {
 		return
 	}
 	a.stopAudio()
+	a.stopInlineAudio()
 	a.audioMsg.Set(m)
 	a.audioOpen.Set(true)
 	a.audioLoading.Set(true)
@@ -217,5 +218,162 @@ func (a *App) audioControls() {
 				model.DurationLabel(int(a.audioPos.Get())),
 				model.DurationLabel(int(a.audioDuration.Get())))
 		}).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+	})
+}
+
+func audioMessageKey(m *model.Message) string {
+	if m == nil {
+		return ""
+	}
+	return fmt.Sprintf("%s:%d", m.Peer, m.ID)
+}
+
+func (a *App) toggleInlineAudio(m *model.Message, start float64) {
+	if m == nil || (m.Media.Kind != model.MediaVoice && m.Media.Kind != model.MediaAudio) ||
+		m.Media.Location.Kind == model.LocationNone {
+		return
+	}
+	key := audioMessageKey(m)
+	if a.inlineAudioKey.Peek() == key {
+		if a.inlineAudioLoading.Peek() {
+			return
+		}
+		if p := a.inlineAudioPlayer; p != nil {
+			if p.Playing() {
+				p.Pause()
+				a.inlineAudioPlaying.Set(false)
+			} else {
+				p.Play()
+				a.inlineAudioPlaying.Set(true)
+			}
+			return
+		}
+	}
+	a.startInlineAudio(m, start)
+}
+
+func (a *App) startInlineAudio(m *model.Message, start float64) {
+	a.stopInlineAudio()
+	if a.audioOpen.Peek() {
+		a.closeAudio()
+	}
+	key := audioMessageKey(m)
+	a.inlineAudioGen++
+	gen := a.inlineAudioGen
+	a.inlineAudioKey.Set(key)
+	a.inlineAudioLoading.Set(true)
+	a.inlineAudioPlaying.Set(false)
+	a.inlineAudioErr.Set("")
+	a.inlineAudioPos.Set(start)
+	a.inlineAudioDur.Set(float64(m.Media.Duration))
+	loc := m.Media.Location
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+		defer cancel()
+		data, err := a.downloadBytes(ctx, loc)
+		if err == nil && len(data) > 0 {
+			if wav, transcodeErr := transcodeOggOpus(data); transcodeErr == nil {
+				data = wav
+			}
+		}
+		if a.ctx == nil {
+			return
+		}
+		a.ctx.Post(func() {
+			if a.inlineAudioGen != gen || a.inlineAudioKey.Peek() != key {
+				return
+			}
+			if err != nil || len(data) == 0 {
+				a.inlineAudioLoading.Set(false)
+				a.inlineAudioErr.Set(i18n.T("audio.failed"))
+				return
+			}
+			player, openErr := audio.OpenStream(bytes.NewReader(data))
+			if openErr != nil {
+				a.inlineAudioLoading.Set(false)
+				a.inlineAudioErr.Set(i18n.T("audio.failed"))
+				return
+			}
+			a.inlineAudioPlayer = player
+			a.inlineAudioData = data
+			dur := player.Duration().Seconds()
+			if dur > 0 {
+				a.inlineAudioDur.Set(dur)
+			}
+			if start > 0 && dur > 0 {
+				if start >= dur {
+					start = 0
+				}
+				player.Seek(time.Duration(start * float64(time.Second)))
+				a.inlineAudioPos.Set(start)
+			}
+			a.inlineAudioLoading.Set(false)
+			player.Play()
+			a.inlineAudioPlaying.Set(true)
+			a.tickInlineAudio(gen)
+		})
+	}()
+}
+
+func (a *App) stopInlineAudio() {
+	a.inlineAudioGen++
+	if a.inlineAudioPlayer != nil {
+		a.inlineAudioPlayer.Close()
+		a.inlineAudioPlayer = nil
+	}
+	a.inlineAudioData = nil
+	a.inlineAudioKey.Set("")
+	a.inlineAudioLoading.Set(false)
+	a.inlineAudioPlaying.Set(false)
+	a.inlineAudioErr.Set("")
+	a.inlineAudioPos.Set(0)
+	a.inlineAudioDur.Set(0)
+}
+
+func (a *App) seekInlineAudio(m *model.Message, seconds float64) {
+	if a.inlineAudioKey.Peek() != audioMessageKey(m) {
+		return
+	}
+	if p := a.inlineAudioPlayer; p != nil {
+		dur := p.Duration().Seconds()
+		if dur > 0 {
+			seconds = max(0, min(seconds, dur))
+		}
+		a.inlineAudioSync = true
+		a.inlineAudioPos.Set(seconds)
+		a.inlineAudioSync = false
+		p.Seek(time.Duration(seconds * float64(time.Second)))
+		if !p.Playing() {
+			p.Play()
+			a.inlineAudioPlaying.Set(true)
+		}
+		return
+	}
+	a.inlineAudioPos.Set(seconds)
+}
+
+func (a *App) tickInlineAudio(gen int) {
+	if a.ctx == nil {
+		return
+	}
+	a.ctx.After(200*time.Millisecond, func() {
+		if gen != a.inlineAudioGen || a.inlineAudioKey.Peek() == "" {
+			return
+		}
+		if p := a.inlineAudioPlayer; p != nil {
+			dur := p.Duration().Seconds()
+			if dur > 0 {
+				a.inlineAudioDur.Set(dur)
+			}
+			pos := p.Position().Seconds()
+			if dur > 0 && pos >= dur-0.05 {
+				pos = dur
+			}
+			a.inlineAudioSync = true
+			a.inlineAudioPos.Set(pos)
+			a.inlineAudioSync = false
+			a.inlineAudioPlaying.Set(p.Playing())
+		}
+		a.tickInlineAudio(gen)
 	})
 }

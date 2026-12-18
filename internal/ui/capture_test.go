@@ -864,3 +864,50 @@ func TestCaptureCloudBubbles(t *testing.T) {
 	tt.Frame()
 	saveImage(t, dir, "cloud-dark.png", tt)
 }
+
+func TestCaptureVoiceMessages(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true, Sig: ui.NewSignal(0)}
+	mira := &model.Peer{Key: model.UserKey(9), Kind: model.PeerUser, ID: 9, Title: "Mira", Online: true, Sig: ui.NewSignal(0)}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(mira)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(mira)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(mira.Key))
+	voice := model.NewMessage()
+	voice.ID = 1
+	voice.Peer = mira.Key
+	voice.From = mira.Key
+	voice.Date = time.Now().Add(-4 * time.Minute)
+	voice.Media = model.Media{Kind: model.MediaVoice, Duration: 18, Size: 24000, Location: model.MediaLocation{Kind: model.LocationDocument, PhotoID: 10}}
+	audio := model.NewMessage()
+	audio.ID = 2
+	audio.Peer = mira.Key
+	audio.From = self.Key
+	audio.Out = true
+	audio.State = model.StateRead
+	audio.Date = time.Now().Add(-2 * time.Minute)
+	audio.Media = model.Media{Kind: model.MediaAudio, Duration: 215, Title: "Midnight Drive", FileName: "midnight-drive.mp3", Size: 4200000, Location: model.MediaLocation{Kind: model.LocationDocument, PhotoID: 11}}
+	a.OnHistory(mira.Key, 0, []*model.Message{voice, audio}, true, false)
+	a.inlineAudioKey.Set(audioMessageKey(audio))
+	a.inlineAudioDur.Set(215)
+	a.inlineAudioPos.Set(74)
+	a.inlineAudioPlaying.Set(true)
+	light := ui.NewTester(a.View, 800, 600)
+	light.Frame()
+	saveImage(t, dir, "voice-cards.png", light)
+	cfg.Theme = "dark"
+	a.SetThemeMode("dark")
+	light.Frame()
+	saveImage(t, dir, "voice-cards-dark.png", light)
+}

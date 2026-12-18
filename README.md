@@ -65,8 +65,9 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   downloads window with progress, cancel, retry, open and reveal actions, and
   a persistent file archive grouped by chat; a photo viewer
   with zoom, scrolling, previous/next navigation, album-aware swiping and
-  saving, a video viewer with play/pause, seeking and timestamps, and an audio
-  player with seeking for supported formats; the photo and video viewers open
+  saving, a video viewer with play/pause, seeking and timestamps, and inline
+  voice/audio playback with play/pause, waveform or progress seeking, timestamps
+  and an optional larger player dialog; the photo and video viewers open
   in their own native dialog windows over the chat, with a transparent title
   area that doubles as the window drag handle. Ogg Opus is transcoded
   through `ffmpeg` when the built-in decoders cannot play it.

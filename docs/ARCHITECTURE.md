@@ -236,9 +236,12 @@ Views are written once and follow signals.
   search adds a folder filter (`folder_id`). The options travel with the paging
   state, so a changed filter drops stale pages. Selecting a result closes the
   dialog and opens the chat at that message.
-- Voice/audio messages open a small `ui.Dialog` with a play/pause button, seek
-  slider and timestamps; downloaded bytes go through `mygo/audio` decoders
-  (MP3, Vorbis, FLAC, AAC, AIFF, MP4) and the player is closed with the dialog.
+- Voice/audio messages play inline in their bubble: a play/pause button, a
+  seekable generated waveform for voice messages or a progress bar for audio,
+  timestamps and download/error states. Downloading and decoding run off the
+  main thread, through `mygo/audio` decoders (MP3, Vorbis, FLAC, AAC, AIFF,
+  MP4); starting another message stops the previous player, and the context
+  menu can open the larger player dialog for the same message.
 - Video messages open a full-window `ui.DialogBase`; the downloaded bytes feed
   `ui/video.OpenData`, with a play/pause button, a position slider, timestamps
   and Space as a shortcut. Closing the dialog closes the player and drops its
