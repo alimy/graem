@@ -199,7 +199,9 @@ Views are written once and follow signals.
   6 DIP attached corners, 430 DIP maximum width and 11/8 DIP padding. The last
   message of a group gets a 0 DIP tail corner and a tdesktop-style pointed tail
   painted in the bubble's fill color (or the bottom cloud gradient color). Text entities
-  become `ui.RichText` runs; links become `ui.Link`. Reaction chips render
+  become `ui.RichText` runs; links become `ui.Link`. `messageEntityCustomEmoji`
+  runs become 18 DIP inline objects rendered by the custom-emoji document
+  runtime, with the original emoji as the fallback. Reaction chips render
   below the bubble (outside its background), align with the message side and
   toggle through `messages.sendReaction`; `updateMessageReactions` replaces the
   chip list. Custom-emoji documents are fetched with

@@ -4399,3 +4399,40 @@ func TestCustomEmojiCacheUsedOffline(t *testing.T) {
 		t.Fatalf("network custom emoji loaded despite cache: %v", svc.emojiIDs)
 	}
 }
+
+func TestInlineCustomEmojiRequestsDocument(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self, emojiDocs: []model.Sticker{{
+		DocumentID: 88, MimeType: "application/x-tgsticker", Emoji: "😺",
+		Location: model.MediaLocation{Kind: model.LocationDocument, PhotoID: 88},
+	}}}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	msg := model.NewMessage()
+	msg.ID = 1
+	msg.Peer = alice.Key
+	msg.From = alice.Key
+	msg.Text = "hi 😺"
+	msg.Entities = []model.Entity{{Kind: model.EntityCustomEmoji, Offset: 3, Length: 2, UserID: 88}}
+	a.OnHistory(alice.Key, 0, []*model.Message{msg}, true, false)
+	tt := ui.NewTester(a.View, 800, 600)
+	tt.Frame()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) && len(svc.emojiIDs) == 0 {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if len(svc.emojiIDs) != 1 || svc.emojiIDs[0] != 88 {
+		t.Fatalf("inline custom emoji request = %v", svc.emojiIDs)
+	}
+}

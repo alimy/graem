@@ -1075,3 +1075,56 @@ func TestCaptureStickySender(t *testing.T) {
 	tt.Advance(400 * time.Millisecond)
 	saveImage(t, dir, "sticky-sender-end.png", tt)
 }
+
+func TestCaptureInlineCustomEmoji(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true, Sig: ui.NewSignal(0)}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice", Sig: ui.NewSignal(0)}
+	var pngData bytes.Buffer
+	img := image.NewRGBA(image.Rect(0, 0, 32, 32))
+	for y := 0; y < 32; y++ {
+		for x := 0; x < 32; x++ {
+			img.Set(x, y, color.RGBA{R: 242, G: 92, B: 140, A: 255})
+		}
+	}
+	if err := png.Encode(&pngData, img); err != nil {
+		t.Fatal(err)
+	}
+	svc := &fakeService{ready: true, self: self, download: pngData.Bytes(), emojiDocs: []model.Sticker{{
+		DocumentID: 88, MimeType: "image/png", Emoji: "😺",
+		Location: model.MediaLocation{Kind: model.LocationDocument, PhotoID: 88},
+	}}}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	msg := model.NewMessage()
+	msg.ID = 1
+	msg.Peer = alice.Key
+	msg.From = alice.Key
+	msg.Date = time.Now()
+	msg.Text = "Hello 😺 inline!"
+	msg.Entities = []model.Entity{{Kind: model.EntityCustomEmoji, Offset: 6, Length: 2, UserID: 88}}
+	a.OnHistory(alice.Key, 0, []*model.Message{msg}, true, false)
+	tt := ui.NewTester(a.View, 800, 600)
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		tt.Frame()
+		if len(a.customEmoji) > 0 {
+			tt.Advance(100 * time.Millisecond)
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	saveImage(t, dir, "inline-emoji.png", tt)
+}

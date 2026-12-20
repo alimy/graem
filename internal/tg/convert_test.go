@@ -260,3 +260,12 @@ func TestParseReactions(t *testing.T) {
 		t.Fatalf("reactions = %+v", reactions)
 	}
 }
+
+func TestParseCustomEmojiEntity(t *testing.T) {
+	entities := parseEntities([]tg.MessageEntityClass{
+		&tg.MessageEntityCustomEmoji{Offset: 0, Length: 2, DocumentID: 12345},
+	})
+	if len(entities) != 1 || entities[0].Kind != model.EntityCustomEmoji || entities[0].UserID != 12345 {
+		t.Fatalf("custom emoji entity = %+v", entities)
+	}
+}

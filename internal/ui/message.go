@@ -739,6 +739,7 @@ func (a *App) textRuns(text string, entities []model.Entity, ink, link s.Color, 
 	if text == "" {
 		return
 	}
+	a.customEmojiRev.Get()
 	if len(entities) == 0 && highlight == "" {
 		ui.Text(text)
 		return
@@ -790,6 +791,7 @@ func (a *App) textRuns(text string, entities []model.Entity, ink, link s.Color, 
 			bold, italic, underline, strike, code, spoiler bool
 			linkURL                                        string
 			mention                                        bool
+			customEmojiID                                  int64
 		)
 		for _, e := range converted {
 			if e.Offset <= start && e.Length >= end {
@@ -812,6 +814,8 @@ func (a *App) textRuns(text string, entities []model.Entity, ink, link s.Color, 
 					linkURL = e.URL
 				case model.EntityMention, model.EntityHashtag:
 					mention = true
+				case model.EntityCustomEmoji:
+					customEmojiID = e.UserID
 				}
 			}
 		}
@@ -844,7 +848,9 @@ func (a *App) textRuns(text string, entities []model.Entity, ink, link s.Color, 
 		if highlighted {
 			st = s.Of(st, s.TextBackground(theme.SearchHighlight))
 		}
-		if linkURL != "" {
+		if customEmojiID != 0 {
+			a.inlineCustomEmoji(customEmojiID, chunk, highlighted)
+		} else if linkURL != "" {
 			el := ui.Link(chunk, linkURL).Style(st, s.TextColor(link), s.Underline(true))
 			if _, _, _, ok := parseTelegramLink(linkURL); ok {
 				el.OnClick(func() { a.openTelegramLink(linkURL) })
@@ -855,6 +861,19 @@ func (a *App) textRuns(text string, entities []model.Entity, ink, link s.Color, 
 			ui.Text(chunk).Style(st)
 		}
 	}
+}
+
+func (a *App) inlineCustomEmoji(documentID int64, fallback string, highlighted bool) {
+	box := ui.Box().Style(
+		s.Width(18), s.Height(18), s.Radius(3),
+		s.Align(s.Center), s.Justify(s.Center),
+	).Label(fallback)
+	if highlighted {
+		box.Style(s.Background(theme.SearchHighlight))
+	}
+	box.Children(func() {
+		a.reactionEmojiView(model.MessageReaction{DocumentID: documentID, Emoji: fallback}, 18)
+	})
 }
 
 func utf16ToByte(s string, u16 int) int {
