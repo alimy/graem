@@ -95,6 +95,14 @@ func (a *App) albumBubble(row model.ChatRow) {
 				a.menuItem(menu, i18n.T("chat.edit"), iconEdit).OnClick(func() { a.editMessage(caption) })
 			}
 			a.menuItem(menu, i18n.T("chat.forward"), iconForward).OnClick(func() { a.openForwardMessages(row.Album) })
+			ids := make([]int, 0, len(row.Album))
+			for _, message := range row.Album {
+				if message != nil && message.ID > 0 {
+					ids = append(ids, message.ID)
+				}
+			}
+			a.menuItem(menu, i18n.T("chat.saveToSaved"), iconBookmark).
+				OnClick(func() { a.saveMessagesToSaved(row.Peer.Key, ids) })
 			if !a.selecting(row.Peer.Key) {
 				a.menuItem(menu, i18n.T("chat.select"), iconSelect).
 					OnClick(func() { a.startAlbumSelection(row.Peer.Key, row.Album) })

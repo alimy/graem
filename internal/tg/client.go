@@ -37,6 +37,7 @@ type Client struct {
 	log     *logging.Logger
 	handler Handler
 	proxy   *system.Proxy
+	mtproxy *MTProxy
 	storage session.Storage
 
 	telegram   *telegram.Client
@@ -69,13 +70,14 @@ type Client struct {
 	lastTyping atomic.Int64
 }
 
-func New(cfg *config.Config, paths config.Paths, log *logging.Logger, handler Handler, proxy *system.Proxy, storage session.Storage) *Client {
+func New(cfg *config.Config, paths config.Paths, log *logging.Logger, handler Handler, proxy *system.Proxy, storage session.Storage, mtproxy *MTProxy) *Client {
 	return &Client{
 		cfg:      cfg,
 		paths:    paths,
 		log:      log,
 		handler:  handler,
 		proxy:    proxy,
+		mtproxy:  mtproxy,
 		storage:  storage,
 		authCmds: make(chan authCommand, 8),
 		qrEvents: make(chan qrEvent, 8),
@@ -113,8 +115,9 @@ func (c *Client) Start(ctx context.Context) error {
 	})
 	c.gaps = gaps
 
-	client := telegram.NewClient(c.cfg.APIID, c.cfg.APIHash, telegram.Options{
-		Resolver:       dcs.Plain(dcs.PlainOptions{Dial: c.proxy.DialContext}),
+	resolver := dcs.Plain(dcs.PlainOptions{Dial: c.proxy.DialContext})
+	options := telegram.Options{
+		Resolver:       resolver,
 		SessionStorage: c.sessionStorage(),
 		UpdateHandler:  gaps,
 		Middlewares: []telegram.Middleware{
@@ -129,7 +132,16 @@ func (c *Client) Start(ctx context.Context) error {
 			LangCode:       "en",
 		},
 		Logger: c.log.Gotd("gotd"),
-	})
+	}
+	if c.mtproxy != nil {
+		resolver, err := dcs.MTProxy(c.mtproxy.Addr, c.mtproxy.Secret, dcs.MTProxyOptions{})
+		if err != nil {
+			return fmt.Errorf("create MTProto proxy resolver: %w", err)
+		}
+		options.Resolver = resolver
+		options.DCList = dcs.Prod()
+	}
+	client := telegram.NewClient(c.cfg.APIID, c.cfg.APIHash, options)
 	c.telegram = client
 	c.api = client.API()
 	c.registerUpdates(&dispatcher)
@@ -140,6 +152,9 @@ func (c *Client) Start(ctx context.Context) error {
 	}
 	if c.proxy != nil {
 		fields = append(fields, zapString("proxy", c.proxy.Display()), zapString("proxy_source", c.proxy.Source))
+	}
+	if c.mtproxy != nil {
+		fields = append(fields, zapString("mtproxy", c.mtproxy.Addr))
 	}
 	c.log.Zap.Info("starting Telegram client", fields...)
 	return client.Run(ctx, c.run)

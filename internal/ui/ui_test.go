@@ -174,6 +174,10 @@ type fakeService struct {
 	manualErr             error
 	pacSource             string
 	pacErr                error
+	mtHost                string
+	mtPort                int
+	mtSecret              string
+	mtErr                 error
 	download              []byte
 	downloadHold          bool
 	exportMessages        []*model.Message
@@ -574,6 +578,12 @@ func (f *fakeService) SetPACProxy(source string) error {
 	f.pacSource = source
 	return f.pacErr
 }
+
+func (f *fakeService) SetMTProxy(host string, port int, secret string) error {
+	f.proxyMode = "mtproxy"
+	f.mtHost, f.mtPort, f.mtSecret = host, port, secret
+	return f.mtErr
+}
 func (f *fakeService) TestConnection() { f.connectionTests++ }
 func (f *fakeService) SetManualProxy(scheme, host string, port int, username, password string) error {
 	f.proxyMode = "manual"
@@ -853,12 +863,14 @@ func TestProxySettingsDialog(t *testing.T) {
 }
 
 type fakeStore struct {
-	cached  map[model.PeerKey][]*model.Message
-	topics  map[model.PeerKey][]model.Topic
-	notes   map[model.PeerKey]string
-	loaded  []model.PeerKey
-	saved   int
-	deleted int
+	cached      map[model.PeerKey][]*model.Message
+	stickerSets []model.StickerSet
+	stickerDocs map[int64][]model.Sticker
+	topics      map[model.PeerKey][]model.Topic
+	notes       map[model.PeerKey]string
+	loaded      []model.PeerKey
+	saved       int
+	deleted     int
 }
 
 func (f *fakeStore) PersistPeers([]*model.Peer)    {}
@@ -889,6 +901,24 @@ func (f *fakeStore) PersistMessages(model.PeerKey, []*model.Message)         { f
 func (f *fakeStore) PersistDeleteMessages(model.PeerKey, []int)              { f.deleted++ }
 func (f *fakeStore) PersistClearHistory(model.PeerKey)                       {}
 func (f *fakeStore) PersistDeleteChat(model.PeerKey)                         {}
+func (f *fakeStore) PersistStickerSets(sets []model.StickerSet)              { f.stickerSets = sets }
+
+func (f *fakeStore) PersistStickerSet(set model.StickerSet, stickers []model.Sticker) {
+	if f.stickerDocs == nil {
+		f.stickerDocs = map[int64][]model.Sticker{}
+	}
+	f.stickerDocs[set.ID] = stickers
+}
+
+func (f *fakeStore) CachedStickerSets() ([]model.StickerSet, bool) {
+	return f.stickerSets, len(f.stickerSets) > 0
+}
+
+func (f *fakeStore) CachedStickerSet(setID int64) ([]model.Sticker, bool) {
+	stickers, ok := f.stickerDocs[setID]
+	return stickers, ok
+}
+
 func (f *fakeStore) CachedMessages(peer model.PeerKey, limit int) ([]*model.Message, bool) {
 	f.loaded = append(f.loaded, peer)
 	msgs, ok := f.cached[peer]
@@ -3913,5 +3943,168 @@ func TestPACProxyFormSavesSettings(t *testing.T) {
 	tt.Frame()
 	if svc.pacSource != "https://example.com/proxy.pac" || a.proxyMode.Peek() != "pac" || a.proxyOpen.Peek() {
 		t.Fatalf("PAC proxy = %+v mode=%q open=%v", svc, a.proxyMode.Peek(), a.proxyOpen.Peek())
+	}
+}
+
+func TestStickerSetsLoadFromCacheOffline(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	stickers := []model.Sticker{{DocumentID: 11, AccessHash: 22, Emoji: "😺", MimeType: "application/x-tgsticker"}}
+	storage := &fakeStore{
+		stickerSets: []model.StickerSet{{ID: 5, AccessHash: 6, Title: "Cached", Count: 1}},
+		stickerDocs: map[int64][]model.Sticker{5: stickers},
+	}
+	svc := &fakeService{ready: true, stickerErr: errors.New("offline")}
+	a := newTestApp(&cfg, svc, Hooks{Store: storage})
+	tt := ui.NewTester(a.View, 800, 600)
+	a.openStickerTab()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) && (len(a.stickerSets.Peek()) == 0 || len(a.stickers.Peek()) == 0) {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if len(a.stickerSets.Peek()) != 1 || len(a.stickers.Peek()) != 1 {
+		t.Fatalf("cached sticker panel = %v %v", a.stickerSets.Peek(), a.stickers.Peek())
+	}
+	if a.stickerErr.Peek() != "" {
+		t.Fatalf("offline error shown over cache: %q", a.stickerErr.Peek())
+	}
+}
+
+func TestStickerSetsPersistFetchedData(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	set := model.StickerSet{ID: 9, AccessHash: 10, Title: "Network", Count: 1}
+	stickers := []model.Sticker{{DocumentID: 12, AccessHash: 13, Emoji: "🐱", MimeType: "application/x-tgsticker"}}
+	storage := &fakeStore{}
+	svc := &fakeService{ready: true, stickerSets: []model.StickerSet{set}, stickerSetDocs: map[int64][]model.Sticker{set.ID: stickers}}
+	a := newTestApp(&cfg, svc, Hooks{Store: storage})
+	tt := ui.NewTester(a.View, 800, 600)
+	a.openStickerTab()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) && (len(storage.stickerSets) == 0 || len(storage.stickerDocs[set.ID]) == 0) {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if len(storage.stickerSets) != 1 || storage.stickerSets[0].ID != set.ID || len(storage.stickerDocs[set.ID]) != 1 {
+		t.Fatalf("persisted sticker cache = %v %v", storage.stickerSets, storage.stickerDocs)
+	}
+}
+
+func TestDesktopShortcuts(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	d := model.NewDialog(alice)
+	d.TopMessageID = 10
+	d.ReadInboxMaxID = 10
+	a.reg.Dialogs = []*model.Dialog{d}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	tt := ui.NewTester(a.View, 900, 640)
+	a.selected.Set(string(alice.Key))
+	out := model.NewMessage()
+	out.ID = 9
+	out.Peer = alice.Key
+	out.From = self.Key
+	out.Out = true
+	out.Text = "outgoing"
+	out.Date = time.Now()
+	a.OnHistory(alice.Key, 0, []*model.Message{out}, true, false)
+	tt.Frame()
+	tt.Key(ui.Ctrl, ui.KeyE)
+	tt.Frame()
+	if a.editing.Peek() != out || a.draft.Peek() != "outgoing" {
+		t.Fatalf("Ctrl+E edit = %+v %q", a.editing.Peek(), a.draft.Peek())
+	}
+	a.cancelComposerMode()
+	a.draft.Set("")
+	tt.Key(ui.Ctrl|ui.Shift, ui.KeyU)
+	tt.Frame()
+	if svc.unreadPeer != alice.Key || !svc.unreadState {
+		t.Fatalf("Ctrl+Shift+U unread = %v %v", svc.unreadPeer, svc.unreadState)
+	}
+	tt.Key(ui.Ctrl, ui.KeyF)
+	tt.Frame()
+	if !a.searchOpen.Peek() || a.searchScope.Peek() != "chat" || a.searchPeer != alice.Key {
+		t.Fatalf("Ctrl+F search = open=%v scope=%q peer=%q", a.searchOpen.Peek(), a.searchScope.Peek(), a.searchPeer)
+	}
+	a.closeGlobalSearch()
+	if h := a.reg.Histories[alice.Key]; h != nil {
+		h.Selecting = true
+		h.Selected = map[int]bool{out.ID: true}
+		tt.Frame()
+		tt.Key(0, ui.KeyEscape)
+		tt.Frame()
+		if h.Selecting {
+			t.Fatal("Escape did not clear message selection")
+		}
+	}
+}
+
+func TestMTProxyFormSavesSettings(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true, proxyMode: "system"}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.screen.Set(ScreenMain)
+	a.ready.Set(true)
+	a.settingsPage.Set("advanced")
+	a.OpenSettings()
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	if err := tt.Click("Connection type"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("MTProto proxy"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("Secret") || !tt.HasText("Host") {
+		t.Fatalf("MTProto form missing: %v", tt.Texts())
+	}
+	a.proxyMTHost.Set("mtproxy.example")
+	a.proxyMTPort.Set("443")
+	a.proxyMTSecret.Set("0123456789abcdef0123456789abcdef")
+	tt.Frame()
+	if err := tt.Click("Save"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if svc.mtHost != "mtproxy.example" || svc.mtPort != 443 || svc.mtSecret == "" ||
+		a.proxyMode.Peek() != "mtproxy" || a.proxyOpen.Peek() {
+		t.Fatalf("MTProto proxy = %+v mode=%q open=%v", svc, a.proxyMode.Peek(), a.proxyOpen.Peek())
+	}
+}
+
+func TestSaveMessageToSavedMessages(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.saveMessagesToSaved(alice.Key, []int{5, 6})
+	if len(svc.forwards) != 1 {
+		t.Fatalf("forwards = %+v", svc.forwards)
+	}
+	got := svc.forwards[0]
+	if got.to != self.Key || got.from != alice.Key || len(got.ids) != 2 || got.ids[0] != 5 || got.ids[1] != 6 {
+		t.Fatalf("saved forward = %+v", got)
 	}
 }

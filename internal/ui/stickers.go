@@ -18,8 +18,36 @@ func (a *App) openStickerTab() {
 }
 
 func (a *App) loadStickerSets() {
-	a.stickerSetsLoading.Set(true)
+	if a.stickerSetsLoading.Peek() {
+		return
+	}
+	if a.stickerSetsFetched {
+		return
+	}
 	a.stickerErr.Set("")
+	cachedSets, hasCache := []model.StickerSet(nil), false
+	if a.hooks.Store != nil {
+		cachedSets, hasCache = a.hooks.Store.CachedStickerSets()
+	}
+	if hasCache {
+		a.stickerSets.Set(cachedSets)
+		a.stickerSetsLoading.Set(false)
+		index := a.stickerSetIndex.Peek()
+		if index < 0 || index >= len(cachedSets) {
+			index = 0
+			a.stickerSetIndex.Set(0)
+		}
+		if len(cachedSets) > 0 {
+			a.loadStickers(cachedSets[index])
+		}
+	} else {
+		a.stickerSetsLoading.Set(true)
+		a.stickerSets.Set(nil)
+	}
+	a.fetchStickerSets(hasCache)
+}
+
+func (a *App) fetchStickerSets(quiet bool) {
 	go func() {
 		sets, err := a.service.LoadStickerSets()
 		post := func(fn func()) {
@@ -32,27 +60,71 @@ func (a *App) loadStickerSets() {
 		post(func() {
 			a.stickerSetsLoading.Set(false)
 			if err != nil {
-				a.stickerErr.Set(err.Error())
+				if !quiet {
+					a.stickerErr.Set(err.Error())
+				}
 				return
 			}
+			a.stickerSetsFetched = true
+			a.stickerErr.Set("")
+			selected := model.StickerSet{}
+			if old := a.stickerSets.Peek(); len(old) > 0 {
+				if index := a.stickerSetIndex.Peek(); index >= 0 && index < len(old) {
+					selected = old[index]
+				}
+			}
 			a.stickerSets.Set(sets)
-			if len(sets) > 0 {
-				a.stickerSetIndex.Set(0)
-				a.loadStickers(sets[0])
+			if a.hooks.Store != nil {
+				a.hooks.Store.PersistStickerSets(sets)
+			}
+			if len(sets) == 0 {
+				a.stickers.Set(nil)
+				a.stickersLoading.Set(false)
+				return
+			}
+			index := 0
+			if selected.ID != 0 {
+				for i, set := range sets {
+					if set.ID == selected.ID {
+						index = i
+						break
+					}
+				}
+			}
+			a.stickerSetIndex.Set(index)
+			if selected.ID == 0 || sets[index].ID != selected.ID || len(a.stickers.Peek()) == 0 {
+				a.loadStickers(sets[index])
 			}
 		})
 	}()
 }
 
 func (a *App) loadStickers(set model.StickerSet) {
-	if stickers, ok := a.stickerCache[set.ID]; ok {
+	a.stickerErr.Set("")
+	if stickers, ok := a.stickerCache[set.ID]; ok && len(stickers) > 0 {
 		a.stickers.Set(stickers)
 		a.stickersLoading.Set(false)
 		return
 	}
+	if a.hooks.Store != nil {
+		if stickers, ok := a.hooks.Store.CachedStickerSet(set.ID); ok && len(stickers) > 0 {
+			a.stickerCache[set.ID] = stickers
+			a.stickers.Set(stickers)
+			a.stickersLoading.Set(false)
+			a.fetchStickerSet(set, true)
+			return
+		}
+	}
 	a.stickers.Set(nil)
 	a.stickersLoading.Set(true)
-	a.stickerErr.Set("")
+	a.fetchStickerSet(set, false)
+}
+
+func (a *App) fetchStickerSet(set model.StickerSet, quiet bool) {
+	if a.stickerSetFetching[set.ID] {
+		return
+	}
+	a.stickerSetFetching[set.ID] = true
 	go func() {
 		stickers, err := a.service.LoadStickerSet(set)
 		post := func(fn func()) {
@@ -63,19 +135,43 @@ func (a *App) loadStickers(set model.StickerSet) {
 			fn()
 		}
 		post(func() {
-			if a.stickerSetIndex.Peek() < 0 || a.stickerSetIndex.Peek() >= len(a.stickerSets.Peek()) ||
-				a.stickerSets.Peek()[a.stickerSetIndex.Peek()].ID != set.ID {
-				return
-			}
-			a.stickersLoading.Set(false)
+			delete(a.stickerSetFetching, set.ID)
 			if err != nil {
-				a.stickerErr.Set(err.Error())
+				if !quiet && a.selectedStickerSet(set.ID) {
+					a.stickersLoading.Set(false)
+					a.stickerErr.Set(err.Error())
+				}
 				return
 			}
 			a.stickerCache[set.ID] = stickers
+			if a.hooks.Store != nil {
+				a.hooks.Store.PersistStickerSet(set, stickers)
+			}
+			if !a.selectedStickerSet(set.ID) {
+				return
+			}
+			a.stickersLoading.Set(false)
+			a.stickerErr.Set("")
 			a.stickers.Set(stickers)
 		})
 	}()
+}
+
+func (a *App) resetStickerSets() {
+	a.stickerSets.Set(nil)
+	a.stickers.Set(nil)
+	a.stickerSetsLoading.Set(false)
+	a.stickerSetsFetched = false
+	a.stickerSetFetching = map[int64]bool{}
+	a.stickerCache = map[int64][]model.Sticker{}
+	a.stickerSetIndex.Set(0)
+	a.stickerErr.Set("")
+}
+
+func (a *App) selectedStickerSet(setID int64) bool {
+	sets := a.stickerSets.Peek()
+	index := a.stickerSetIndex.Peek()
+	return index >= 0 && index < len(sets) && sets[index].ID == setID
 }
 
 func (a *App) selectStickerSet(index int) {

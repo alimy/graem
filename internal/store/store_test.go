@@ -258,3 +258,37 @@ func TestEncryptedStoreAndPlainMigration(t *testing.T) {
 	}
 	_ = reopened.Close()
 }
+
+func TestStickerSetsRoundTrip(t *testing.T) {
+	s := testStore(t)
+	first := model.StickerSet{ID: 1, AccessHash: 11, Title: "Cats", ShortName: "cats", Count: 2}
+	second := model.StickerSet{ID: 2, AccessHash: 22, Title: "Dogs", ShortName: "dogs", Count: 1}
+	s.SaveStickerSets([]model.StickerSet{first, second})
+	stickers := []model.Sticker{
+		{
+			DocumentID: 101, AccessHash: 111, FileReference: []byte{1, 2}, Emoji: "😺",
+			MimeType: "application/x-tgsticker", Width: 512, Height: 512,
+			Location: model.MediaLocation{Kind: model.LocationDocument, PhotoID: 101, AccessHash: 111, FileReference: []byte{1, 2}, DCID: 2},
+			Thumb:    model.MediaLocation{Kind: model.LocationDocument, PhotoID: 101, AccessHash: 111, FileReference: []byte{1, 2}, ThumbSize: "m", DCID: 2},
+		},
+		{
+			DocumentID: 102, AccessHash: 112, FileReference: []byte{3}, Emoji: "🐱",
+			MimeType: "image/webp", Width: 128, Height: 128,
+			Location: model.MediaLocation{Kind: model.LocationDocument, PhotoID: 102, AccessHash: 112, FileReference: []byte{3}, DCID: 4},
+		},
+	}
+	s.SaveStickerSet(first, stickers)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := s.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	sets, ok := s.LoadStickerSets()
+	if !ok || len(sets) != 2 || sets[0].ID != 1 || sets[1].ID != 2 {
+		t.Fatalf("sticker sets = %+v ok=%v", sets, ok)
+	}
+	got, ok := s.LoadStickerSet(1)
+	if !ok || len(got) != 2 || got[0].DocumentID != 101 || got[0].Emoji != "😺" || got[0].Thumb.ThumbSize != "m" || string(got[0].FileReference) != string([]byte{1, 2}) {
+		t.Fatalf("stickers = %+v ok=%v", got, ok)
+	}
+}

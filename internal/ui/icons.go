@@ -40,6 +40,7 @@ var (
 	iconPhoto    = svg(`<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 4 4 3-3 4 4"/>`)
 	iconPlay     = svg(`<path d="m9 6 9 6-9 6V6Z"/>`)
 	iconPause    = svg(`<path d="M9 6v12M15 6v12"/>`)
+	iconBookmark = svg(`<path d="M6 3h12v18l-6-4-6 4V3Z"/>`)
 	iconNetwork  = svg(`<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4a13 13 0 0 1 0 16M12 4a13 13 0 0 0 0 16"/>`)
 	iconLock     = svg(`<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>`)
 	iconBell     = svg(`<path d="M6 10a6 6 0 0 1 12 0c0 4.5 2 5.5 2 5.5H4S6 14.5 6 10Z"/><path d="M10 19a2 2 0 0 0 4 0"/>`)

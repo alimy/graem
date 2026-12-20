@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -176,16 +177,20 @@ func (a *App) startTG() {
 			cancel()
 			return
 		}
+		mtproxy := a.detectMTProxy()
 		a.proxy = proxy
-		a.proxyDetected = proxy != nil
-		if proxy != nil {
+		a.proxyDetected = proxy != nil || mtproxy != nil
+		switch {
+		case mtproxy != nil:
+			a.proxyDetail = mtproxy.Display()
+		case proxy != nil:
 			a.proxyDetail = proxy.Display()
-		} else {
+		default:
 			a.proxyDetail = ""
 		}
 		a.tgCancel = cancel
 		a.tgDone = done
-		client := graemtg.New(a.cfg, a.paths, a.log, a, proxy, a.sessionStore)
+		client := graemtg.New(a.cfg, a.paths, a.log, a, proxy, a.sessionStore, mtproxy)
 		a.tg = client
 		a.tgStarting = false
 		a.mu.Unlock()
@@ -211,6 +216,8 @@ func (a *App) detectProxy() *system.Proxy {
 			return nil
 		}
 		return proxy
+	case "mtproxy":
+		return nil
 	case "pac":
 		ctx, cancel := context.WithTimeout(a.ctx, 20*time.Second)
 		defer cancel()
@@ -234,6 +241,18 @@ func (a *App) detectProxy() *system.Proxy {
 			zapString("proxy", proxy.Display()),
 			zapString("source", proxy.Source),
 		)
+	}
+	return proxy
+}
+
+func (a *App) detectMTProxy() *graemtg.MTProxy {
+	if a.cfg.ProxyMode != "mtproxy" {
+		return nil
+	}
+	proxy, err := graemtg.ParseMTProxy(a.cfg.ProxyMTProtoHost, a.cfg.ProxyMTProtoPort, a.cfg.ProxyMTProtoSecret)
+	if err != nil {
+		a.log.Zap.Warn("MTProto proxy is invalid", zapErr(err))
+		return nil
 	}
 	return proxy
 }
@@ -991,6 +1010,26 @@ func (a *App) SetProxyMode(mode string) {
 	go a.restartTG()
 }
 
+func (a *App) SetMTProxy(host string, port int, secret string) error {
+	proxy, err := graemtg.ParseMTProxy(host, port, secret)
+	if err != nil {
+		return err
+	}
+	normalizedHost, normalizedPort, _ := net.SplitHostPort(proxy.Addr)
+	parsedPort, _ := strconv.Atoi(normalizedPort)
+	old := *a.cfg
+	a.cfg.ProxyMode = "mtproxy"
+	a.cfg.ProxyMTProtoHost = normalizedHost
+	a.cfg.ProxyMTProtoPort = parsedPort
+	a.cfg.ProxyMTProtoSecret = strings.TrimSpace(secret)
+	if err := a.saveConfig(); err != nil {
+		*a.cfg = old
+		return err
+	}
+	go a.restartTG()
+	return nil
+}
+
 func (a *App) SetPACProxy(source string) error {
 	source = strings.TrimSpace(source)
 	if err := system.ValidatePACSource(source); err != nil {
@@ -1648,6 +1687,32 @@ func (a *App) PersistDeleteChat(peer model.PeerKey) {
 	if s := a.currentStore(); s != nil {
 		s.DeleteChat(peer)
 	}
+}
+
+func (a *App) PersistStickerSets(sets []model.StickerSet) {
+	if s := a.currentStore(); s != nil {
+		s.SaveStickerSets(sets)
+	}
+}
+
+func (a *App) PersistStickerSet(set model.StickerSet, stickers []model.Sticker) {
+	if s := a.currentStore(); s != nil {
+		s.SaveStickerSet(set, stickers)
+	}
+}
+
+func (a *App) CachedStickerSets() ([]model.StickerSet, bool) {
+	if s := a.currentStore(); s != nil {
+		return s.LoadStickerSets()
+	}
+	return nil, false
+}
+
+func (a *App) CachedStickerSet(setID int64) ([]model.Sticker, bool) {
+	if s := a.currentStore(); s != nil {
+		return s.LoadStickerSet(setID)
+	}
+	return nil, false
 }
 
 func (a *App) CachedMessages(peer model.PeerKey, limit int) ([]*model.Message, bool) {

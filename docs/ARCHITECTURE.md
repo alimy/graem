@@ -188,7 +188,9 @@ Views are written once and follow signals.
   `messages.getDialogs(folder_id)` and cached in the UI.
 - The message list is a variable-height `ui.List` over `History.RowsSig`, with
   `FollowEnd`. Only visible rows are built; rows read peer/message signals so
-  avatars and ticks update without rebuilding the list.
+  avatars and ticks update without rebuilding the list. Each message/date/
+  unread row gets an accessibility label (sender, time, preview); icon-only
+  controls are focusable buttons or menu buttons with localized labels.
 - Bubbles use the tdesktop palette (`s.LightDark` pairs), 12 DIP corners with
   6 DIP attached corners, 430 DIP maximum width and 11/8 DIP padding. The last
   message of a group gets a 0 DIP tail corner and a tdesktop-style pointed tail
@@ -329,8 +331,10 @@ coordinate in the system browser when clicked.
 The emoji panel's Stickers tab loads `messages.getAllStickers`, then each
 chosen set with `messages.getStickerSet`; stickers show document thumbnails
 through the media cache and are sent with `messages.sendMedia` and
-`inputMediaDocument`. Loaded sets and documents are kept in memory for the
-session.
+`inputMediaDocument`. The set list and each set's documents are cached in
+SQLite; the panel renders the cached copy immediately and refreshes it from
+the network in the background, so it stays usable offline and picks up new
+file references when online.
 
 Inline mode: a draft that starts with `@username query` triggers
 `messages.getInlineBotResults` after a 300ms debounce; results appear in a
@@ -380,7 +384,7 @@ between calls because the player copies each frame.
 ## Storage
 
 Each authorized account gets `data/accounts/<self_id>/cache.db`. The file is
-created with mode `0600`, uses WAL, and starts with `PRAGMA user_version = 1`
+created with mode `0600`, uses WAL, and starts with `PRAGMA user_version = 4`
 (the schema version in `meta`). It is a pure-Go SQLite database
 (`modernc.org/sqlite`), so Linux, macOS and Windows builds need no cgo.
 `data/account.json` (also `0600`) stores the last user id and display name so
@@ -399,6 +403,7 @@ the same entities and fields, not the same file format.
 | `messages`, `message_entities` | `HistoryItem` and `TextWithEntities` (text, date, edit date, reply, forward, state, TTL, service flag, formatted ranges) |
 | `photos`, `documents`, `message_media` | `PhotoData`, `DocumentData`, `Media` (file references, dimensions, mime, size, spoiler, thumb) |
 | `drafts` | `Data::Draft` (text, entities, reply, edit target) |
+| `sticker_sets`, `sticker_docs` | `StickerSet`, `DocumentData` for installed stickers (access hashes, file references, emoji, thumb sizes, order) |
 | `meta` | local schema/account metadata |
 
 Write path:
@@ -424,6 +429,9 @@ Read path:
   cache. Only opened chats have messages cached, matching a lazy cache.
 - Media rows are joined back into `model.MediaLocation`, so cached photo and
   file cards can redraw (and download) without a round trip.
+- Sticker sets and documents load through `CachedStickerSets` and
+  `CachedStickerSet`; the UI shows them at once, then refreshes the list and
+  selected set from Telegram, persisting the new file references.
 
 ## Settings and proxy UI
 
@@ -433,7 +441,7 @@ and export writes the cached contact peers with mode `0600`.
 
 Settings > Advanced has a tdesktop-style **Connection** section. Its
 **Connection type** row shows the detected or manual proxy and opens a dialog
-with four choices:
+with five choices:
 
 - **Disable proxy** and **Use system proxy settings** apply immediately, save
   `proxy_mode` and restart the Telegram client.
@@ -447,16 +455,27 @@ with four choices:
   `shExpMatch`, `isInNet`, date/time ranges and DNS helpers); each Telegram
   dial evaluates `FindProxyForURL`, tries the returned proxies in order and
   falls back to `DIRECT`.
+- **MTProto proxy** accepts a host, port and a 16-byte secret in hex or base64
+  (including the `dd`/`ee` prefixes and fake-TLS secrets), stores the fields in
+  `proxy_mtproto_*`, and reconnects through gotd's `dcs.MTProxy` resolver with
+  `dcs.Prod()`. The secret remains in the 0600 config file and is never logged.
   The form and options scroll inside the dialog while **Detect again** and the
   actions stay fixed at the bottom.
 
 The dialog follows tdesktop's proxy box wording and immediate application.
+The About page lists the main keyboard shortcuts; the root view registers them
+in `registerShortcuts` (chat/global search, attach, edit last message, mark
+unread, settings, chat switching and Escape handling). Chat and chat-list
+context menus show matching accelerator labels where tdesktop has one. The
+message and album menus can forward the selected messages to Saved Messages
+(and show the same action for a single message).
 
 System-proxy changes are watched only in `system` mode; `manual` uses the saved
-endpoint, `pac` uses the saved script and `disabled` dials directly. GNOME,
-macOS and Windows auto-config URLs are detected as PAC scripts in `system`
-mode. The same `systemproxy.Proxy` type serves SOCKS5, HTTP CONNECT and PAC
-selection for all sources.
+endpoint, `pac` uses the saved script, `mtproxy` uses gotd's MTProxy resolver
+and `disabled` dials directly. GNOME, macOS and Windows auto-config URLs are
+detected as PAC scripts in `system` mode. `systemproxy.Proxy` serves SOCKS5,
+HTTP CONNECT and PAC selection; MTProto proxies bypass it and supply their own
+resolver to the Telegram client.
 
 ## Configuration and logging
 

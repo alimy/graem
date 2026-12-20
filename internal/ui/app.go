@@ -121,6 +121,7 @@ type Service interface {
 	SetProxyMode(mode string)
 	SetManualProxy(scheme, host string, port int, username, password string) error
 	SetPACProxy(source string) error
+	SetMTProxy(host string, port int, secret string) error
 	ProxyStatus() (mode, detail string, detected bool)
 	DetectSystemProxy() (detail string, detected bool)
 	IsReady() bool
@@ -142,6 +143,10 @@ type Store interface {
 	PersistClearHistory(peer model.PeerKey)
 	PersistDeleteChat(peer model.PeerKey)
 	CachedMessages(peer model.PeerKey, limit int) ([]*model.Message, bool)
+	PersistStickerSets(sets []model.StickerSet)
+	PersistStickerSet(set model.StickerSet, stickers []model.Sticker)
+	CachedStickerSets() ([]model.StickerSet, bool)
+	CachedStickerSet(setID int64) ([]model.Sticker, bool)
 }
 
 type NotifyOptions struct {
@@ -242,6 +247,8 @@ type App struct {
 	stickerSetIndex    *ui.Signal[int]
 	stickers           *ui.Signal[[]model.Sticker]
 	stickerSetsLoading *ui.Signal[bool]
+	stickerSetsFetched bool
+	stickerSetFetching map[int64]bool
 	stickersLoading    *ui.Signal[bool]
 	stickerErr         *ui.Signal[string]
 	stickerCache       map[int64][]model.Sticker
@@ -272,6 +279,9 @@ type App struct {
 	proxyChoice        *ui.Signal[string]
 	proxyScheme        *ui.Signal[string]
 	proxyPACURL        *ui.Signal[string]
+	proxyMTHost        *ui.Signal[string]
+	proxyMTPort        *ui.Signal[string]
+	proxyMTSecret      *ui.Signal[string]
 	proxyHost          *ui.Signal[string]
 	proxyPort          *ui.Signal[string]
 	proxyUser          *ui.Signal[string]
@@ -591,6 +601,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		stickerSetIndex:    ui.NewSignal(0),
 		stickers:           ui.NewSignalFunc[[]model.Sticker](nil, nil),
 		stickerSetsLoading: ui.NewSignal(false),
+		stickerSetFetching: map[int64]bool{},
 		stickersLoading:    ui.NewSignal(false),
 		stickerErr:         ui.NewSignal(""),
 		stickerCache:       map[int64][]model.Sticker{},
@@ -614,6 +625,9 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		proxyChoice:        ui.NewSignal(cfg.ProxyMode),
 		proxyScheme:        ui.NewSignal(proxySchemeValue(cfg.ProxyScheme)),
 		proxyPACURL:        ui.NewSignal(cfg.ProxyPACURL),
+		proxyMTHost:        ui.NewSignal(cfg.ProxyMTProtoHost),
+		proxyMTPort:        ui.NewSignal(proxyPortText(cfg.ProxyMTProtoPort)),
+		proxyMTSecret:      ui.NewSignal(cfg.ProxyMTProtoSecret),
 		proxyHost:          ui.NewSignal(cfg.ProxyHost),
 		proxyPort:          ui.NewSignal(proxyPortText(cfg.ProxyPort)),
 		proxyUser:          ui.NewSignal(cfg.ProxyUsername),
@@ -947,7 +961,7 @@ func (a *App) titleBar() {
 func (a *App) buildMainMenu(m *ui.Menu) {
 	styleMenu(m)
 	if a.ready.Get() {
-		a.menuItem(m, i18n.T("menu.settings"), iconSettings).OnClick(a.openSettings)
+		a.menuItem(m, i18n.T("menu.settings"), iconSettings).Shortcut(ui.Ctrl, ui.KeyComma).OnClick(a.openSettings)
 		a.menuItem(m, i18n.T("menu.downloads"), iconDownload).OnClick(a.openDownloads)
 		a.menuItem(m, i18n.T("menu.files"), iconFile).OnClick(a.openFileArchive)
 	}
@@ -989,14 +1003,22 @@ func (a *App) startTicker() {
 }
 
 func (a *App) registerShortcuts() {
-	ui.Shortcut(ui.Ctrl, ui.KeyF, a.focusSearch)
+	ui.Shortcut(ui.Ctrl, ui.KeyF, a.chatSearchShortcut)
 	ui.Shortcut(ui.Ctrl|ui.Shift, ui.KeyF, a.openGlobalSearch)
 	ui.Shortcut(ui.Ctrl, ui.KeyComma, a.openSettings)
+	ui.Shortcut(ui.Ctrl, ui.KeyO, a.attachFile)
+	ui.Shortcut(ui.Ctrl, ui.KeyE, a.editLastMessage)
+	ui.Shortcut(ui.Ctrl|ui.Shift, ui.KeyU, a.markCurrentChatUnread)
 	ui.Shortcut(ui.Ctrl, ui.KeyTab, func() { a.switchChat(1) })
 	ui.Shortcut(ui.Ctrl|ui.Shift, ui.KeyTab, func() { a.switchChat(-1) })
 	ui.Shortcut(ui.Ctrl, ui.KeyQ, func() { mygo.App.Quit() })
 	ui.Shortcut(0, ui.KeyEscape, func() {
+		key := model.PeerKey(a.selected.Peek())
 		switch {
+		case key != "" && a.selecting(key):
+			a.clearSelection(key)
+		case a.attachOpen.Get() || a.emojiOpen.Get():
+			a.CloseComposerPopovers()
 		case a.infoOpen.Get():
 			a.setInfoOpen(false)
 		case a.settingsOpen.Get():
@@ -1005,6 +1027,35 @@ func (a *App) registerShortcuts() {
 			a.closeChat()
 		}
 	})
+}
+
+func (a *App) chatSearchShortcut() {
+	if a.searchOpen.Peek() && a.searchScope.Peek() == "chat" {
+		if a.searchDialogEl.Valid() {
+			a.searchDialogEl.Focus()
+		}
+		return
+	}
+	if a.selectedPeer() != nil {
+		a.openChatSearch()
+		return
+	}
+	a.focusSearch()
+}
+
+func (a *App) editLastMessage() {
+	if a.editing.Peek() != nil || a.replyTo.Peek() != nil || strings.TrimSpace(a.draft.Peek()) != "" {
+		return
+	}
+	if m := a.lastEditableOutgoing(); m != nil {
+		a.editMessage(m)
+	}
+}
+
+func (a *App) markCurrentChatUnread() {
+	if d := a.selectedDialog(); d != nil {
+		a.markDialogUnread(d)
+	}
 }
 
 func (a *App) mainView() {
@@ -2152,6 +2203,7 @@ func (a *App) OnLoggedOut() {
 	a.stopInlineAudio()
 	a.closeGIFs()
 	a.closeStickers()
+	a.resetStickerSets()
 	a.locked.Set(false)
 	a.passcodeEnabled.Set(false)
 	a.lockPass.Set("")

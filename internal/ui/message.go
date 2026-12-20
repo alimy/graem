@@ -13,6 +13,16 @@ import (
 	"github.com/alimy/graem/internal/theme"
 )
 
+func (a *App) saveMessagesToSaved(peerKey model.PeerKey, ids []int) {
+	self := a.self()
+	from := a.reg.Peer(peerKey)
+	if self == nil || from == nil || len(ids) == 0 {
+		return
+	}
+	a.service.ForwardMessages(self, from, ids)
+	a.toast(i18n.T("chat.savedToSaved"))
+}
+
 func (a *App) messageBubble(row model.ChatRow) {
 	m := row.Msg
 	if m == nil {
@@ -134,6 +144,8 @@ func (a *App) messageBubble(row model.ChatRow) {
 			}
 			if !m.Service && m.ID > 0 {
 				a.menuItem(menu, i18n.T("chat.forward"), iconForward).OnClick(func() { a.openForward(m) })
+				a.menuItem(menu, i18n.T("chat.saveToSaved"), iconBookmark).
+					OnClick(func() { a.saveMessagesToSaved(m.Peer, []int{m.ID}) })
 				if !a.selecting(m.Peer) {
 					a.menuItem(menu, i18n.T("chat.select"), iconSelect).
 						OnClick(func() { a.startSelection(m.Peer, m.ID) })

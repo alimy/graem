@@ -138,3 +138,14 @@ func TestPACProxyNormalize(t *testing.T) {
 		t.Fatalf("PAC config = %+v", cfg)
 	}
 }
+
+func TestMTProxyNormalize(t *testing.T) {
+	cfg := Config{
+		ProxyMode: "mtproxy", ProxyMTProtoHost: "  proxy.example ",
+		ProxyMTProtoPort: 443, ProxyMTProtoSecret: "  dd0123 ",
+	}
+	cfg.normalize()
+	if cfg.ProxyMode != "mtproxy" || cfg.ProxyMTProtoHost != "proxy.example" || cfg.ProxyMTProtoPort != 443 || cfg.ProxyMTProtoSecret != "dd0123" {
+		t.Fatalf("MTProxy config = %+v", cfg)
+	}
+}

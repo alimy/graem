@@ -20,7 +20,7 @@ import (
 //go:embed schema.sql
 var schemaSQL string
 
-const SchemaVersion = 3
+const SchemaVersion = 4
 
 type Store struct {
 	db      *sql.DB

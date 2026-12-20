@@ -231,7 +231,9 @@ func (a *App) dialogRow(d *model.Dialog, r ui.ListRow) {
 		if d.Unread > 0 {
 			a.menuItem(m, i18n.T("chats.markRead"), iconCheck).OnClick(func() { a.markDialogRead(d) })
 		} else {
-			a.menuItem(m, i18n.T("chats.markUnread"), iconBell).OnClick(func() { a.markDialogUnread(d) })
+			a.menuItem(m, i18n.T("chats.markUnread"), iconBell).
+				Shortcut(ui.Ctrl|ui.Shift, ui.KeyU).
+				OnClick(func() { a.markDialogUnread(d) })
 		}
 		if d.Pinned {
 			a.menuItem(m, i18n.T("chats.unpin"), iconPin).OnClick(func() { a.pinDialog(d) })

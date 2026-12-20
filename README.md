@@ -21,7 +21,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
 - Chat view with date separators and a sticky date pill, unread divider, message
   grouping, incoming and outgoing bubbles with tdesktop-style tails, sender
   names in groups, a pinned current-sender avatar above the composer in group
-  chats, reply headers, service messages,
+  chats, reply headers, service messages, “Save to Saved Messages” in message
+  and album menus,
   polls with voting and results, location/venue/contact cards, timestamps and
   read ticks. Forum supergroups show topic tabs with unread
   counters, General, topic creation and topic-scoped history and sending.
@@ -42,7 +43,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   the selected one; t.me links in messages
   open the target chat at the linked message.
 - Real-time updates: new/edit/delete, read receipts, typing and online status,
-  dialog pinning.
+  dialog pinning. Message rows and icon buttons expose accessibility labels,
+  and icon-only controls are focusable buttons with roles.
 - Global and in-chat message search through `messages.searchGlobal` and
   `messages.search`, with a scope switch, All/Photos/Videos/Files/Links filters,
   date presets in both scopes, a sender picker in chat search and a folder
@@ -51,8 +53,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   “back to latest” bar, cached recent searches and local chat/contact
   suggestions while typing.
 - Encrypted SQLite cache for peers, contacts, contact notes, dialogs, folders,
-  forum topics, messages, entities, media and drafts, so the chat list and
-  opened chats survive a restart. With a stored
+  forum topics, messages, entities, media, drafts, and sticker sets/documents,
+  so the chat list, opened chats and sticker panel survive a restart. With a stored
   session it also starts straight from the cache while the network reconnects.
   The schema mirrors tdesktop's data model (see
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
@@ -76,8 +78,9 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   through `ffmpeg` when the built-in decoders cannot play it.
 - Proxy support: automatic system detection (environment, GNOME, macOS and
   Windows settings, including platform PAC auto-config), explicit PAC scripts
-  over HTTP(S) or local files, and a manual SOCKS5/HTTP proxy with optional
-  authentication, in a tdesktop-style connection dialog in Settings > Advanced.
+  over HTTP(S) or local files, a manual SOCKS5/HTTP proxy with optional
+  authentication, and Telegram MTProto proxies, in a tdesktop-style connection
+  dialog in Settings > Advanced.
 - Light, dark and system themes using the classic tdesktop palette, plus four
   local chat-background palettes and cloud themes from `account.getThemes` with
   their base theme, accent color, outgoing message gradient and wallpaper.
@@ -146,6 +149,9 @@ Credentials are read from the environment or from
   "auto_download_metered": false,
   "proxy_mode": "system",
   "proxy_pac_url": "",
+  "proxy_mtproto_host": "",
+  "proxy_mtproto_port": 0,
+  "proxy_mtproto_secret": "",
   "proxy_scheme": "socks5",
   "proxy_host": "",
   "proxy_port": 0,
@@ -164,7 +170,7 @@ export GRAEM_API_HASH=0123456789abcdef0123456789abcdef
 
 Other variables: `GRAEM_DATA_DIR`, `GRAEM_CACHE_DIR`, `GRAEM_SESSION`
 (session file path), `GRAEM_PROXY_MODE` (`system`, `disabled`, `manual` or
-`pac`), `GRAEM_PROXY_PAC_URL` and `GRAEM_LOG_LEVEL`.
+`pac`, `mtproxy`), `GRAEM_PROXY_PAC_URL` and `GRAEM_LOG_LEVEL`.
 
 The API values supplied through the environment are not written back when
 settings are saved.
@@ -216,12 +222,15 @@ and media cache respectively.
 | Shortcut | Action |
 |---|---|
 | Enter / Shift+Enter | Send / new line |
-| Ctrl+F | Focus chat-list search |
+| Ctrl+F | Search the current chat; with no chat, focus chat-list search |
 | Ctrl+Shift+F | Global message search |
+| Ctrl+O | Attach a file |
+| Ctrl+E | Edit the last outgoing message |
+| Ctrl+Shift+U | Mark the current chat as unread |
 | Ctrl+, | Settings |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous chat |
 | Ctrl+Q | Quit |
-| Esc | Close info/settings/viewer or leave a narrow chat |
+| Esc | Clear selection/popovers, close info/settings/viewer or leave a narrow chat |
 | ← / → | Previous / next photo in the viewer |
 | + / − / 0 | Zoom in / out / reset in the viewer |
 | Ctrl+S | Save the open photo |
@@ -298,8 +307,9 @@ goroutines and posts results back with `Window.Update`. See
 - System proxy detection covers environment variables and the GNOME, macOS and
   Windows settings. Manual SOCKS5/HTTP proxies are configured in Settings >
   Advanced, with a connection test that reports latency or failure. PAC
-  scripts are supported through an explicit URL or local file, and system
-  auto-config URLs are detected. MTProto proxies are not implemented yet. A network that cannot reach Telegram
+  scripts are supported through an explicit URL or local file, system
+  auto-config URLs are detected, and MTProto proxies accept hex or base64
+  secrets. A network that cannot reach Telegram
   keeps Graem on the connecting screen or on the cached account.
 - Message tails and some fine tdesktop layout details are simplified in M1.
 - Attachments are uploaded as photos or plain documents; captions are supported.

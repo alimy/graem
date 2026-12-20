@@ -2,6 +2,7 @@ package appui
 
 import (
 	"fmt"
+	"net"
 	"strconv"
 	"strings"
 	"time"
@@ -44,6 +45,16 @@ func (a *App) proxyLabel() string {
 			return i18n.T("proxy.pacNoSource")
 		}
 		return i18n.Tf("proxy.pacValue", detail)
+	case "mtproxy":
+		host := strings.TrimSpace(a.cfg.ProxyMTProtoHost)
+		if host == "" {
+			return i18n.T("proxy.mtprotoNoSource")
+		}
+		port := a.cfg.ProxyMTProtoPort
+		if port == 0 {
+			port = 443
+		}
+		return i18n.Tf("proxy.mtprotoValue", net.JoinHostPort(host, strconv.Itoa(port)))
 	default:
 		detail := a.proxyDetail.Get()
 		if a.proxyDetected.Get() && detail != "" {
@@ -126,6 +137,13 @@ func (a *App) loadProxyForm() {
 	a.proxyUser.Set(a.cfg.ProxyUsername)
 	a.proxyPass.Set(a.cfg.ProxyPassword)
 	a.proxyPACURL.Set(a.cfg.ProxyPACURL)
+	a.proxyMTHost.Set(a.cfg.ProxyMTProtoHost)
+	port = ""
+	if a.cfg.ProxyMTProtoPort > 0 {
+		port = strconv.Itoa(a.cfg.ProxyMTProtoPort)
+	}
+	a.proxyMTPort.Set(port)
+	a.proxyMTSecret.Set(a.cfg.ProxyMTProtoSecret)
 }
 
 func (a *App) refreshProxyInfo() {
@@ -145,7 +163,7 @@ func (a *App) refreshProxyInfo() {
 
 func (a *App) selectProxyChoice(mode string) {
 	a.proxyFormErr.Set("")
-	if mode == "manual" || mode == "pac" {
+	if mode == "manual" || mode == "pac" || mode == "mtproxy" {
 		a.proxyChoice.Set(mode)
 		return
 	}
@@ -168,11 +186,50 @@ func (a *App) selectProxyMode(mode string) {
 }
 
 func (a *App) saveProxyChoice() {
-	if a.proxyChoice.Peek() == "pac" {
+	switch a.proxyChoice.Peek() {
+	case "pac":
 		a.savePACProxy()
+	case "mtproxy":
+		a.saveMTProxy()
+	default:
+		a.saveManualProxy()
+	}
+}
+
+func (a *App) saveMTProxy() {
+	if a.proxyChoice.Peek() != "mtproxy" {
 		return
 	}
-	a.saveManualProxy()
+	host := strings.TrimSpace(a.proxyMTHost.Peek())
+	secret := strings.TrimSpace(a.proxyMTSecret.Peek())
+	if host == "" {
+		a.proxyFormErr.Set(i18n.T("proxy.hostRequired"))
+		return
+	}
+	if secret == "" {
+		a.proxyFormErr.Set(i18n.T("proxy.secretRequired"))
+		return
+	}
+	port := 443
+	if raw := strings.TrimSpace(a.proxyMTPort.Peek()); raw != "" {
+		value, err := strconv.Atoi(raw)
+		if err != nil || value < 1 || value > 65535 {
+			a.proxyFormErr.Set(i18n.T("proxy.invalidPort"))
+			return
+		}
+		port = value
+	}
+	if err := a.service.SetMTProxy(host, port, secret); err != nil {
+		a.proxyFormErr.Set(err.Error())
+		return
+	}
+	a.proxyFormErr.Set("")
+	a.proxyMode.Set("mtproxy")
+	a.proxyChoice.Set("mtproxy")
+	a.proxyDetail.Set(i18n.Tf("proxy.mtprotoValue", net.JoinHostPort(host, strconv.Itoa(port))))
+	a.proxyDetected.Set(true)
+	a.proxyOpen.Set(false)
+	a.toast(i18n.T("proxy.reconnectingMTProto"))
 }
 
 func (a *App) savePACProxy() {
@@ -233,18 +290,23 @@ func (a *App) saveManualProxy() {
 func (a *App) proxyDialog() {
 	ui.Dialog(a.proxyOpen, func(panel ui.Element) {
 		panel.Label(i18n.T("proxy.settings"))
-		panel.Style(s.Width(s.Percent(92)), s.MaxWidth(480), s.MaxHeight(s.Percent(98)), s.Padding(22), s.Gap(10))
+		panel.Style(s.Width(s.Percent(92)), s.MaxWidth(480), s.Height(s.Percent(96)), s.MaxHeight(680), s.Padding(18), s.Gap(8))
 		ui.Text(i18n.T("proxy.settings")).Style(
 			s.FontSize(20), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text),
 		)
-		ui.Text(i18n.T("proxy.about")).Style(
-			s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.4), s.MaxWidth(430),
-		)
+		ui.Show(func() bool {
+			return a.proxyChoice.Get() == "system" || a.proxyChoice.Get() == "disabled"
+		}, func() {
+			ui.Text(i18n.T("proxy.about")).Style(
+				s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.4), s.MaxWidth(430),
+			)
+		})
 		ui.Box().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Overflow(s.Scroll)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
 				a.proxyOptionRow("disabled", i18n.T("proxy.disable"), i18n.T("proxy.disableHint"))
 				a.proxyOptionRow("system", i18n.T("proxy.useSystem"), i18n.T("proxy.useSystemHint"))
 				a.proxyOptionRow("manual", i18n.T("proxy.manual"), i18n.T("proxy.manualHint"))
+				a.proxyOptionRow("mtproxy", i18n.T("proxy.mtproto"), i18n.T("proxy.mtprotoHint"))
 				a.proxyOptionRow("pac", i18n.T("proxy.pac"), i18n.T("proxy.pacHint"))
 				ui.Show(func() bool { return a.proxyChoice.Get() == "manual" }, func() {
 					a.proxyManualForm()
@@ -252,7 +314,11 @@ func (a *App) proxyDialog() {
 					ui.Show(func() bool { return a.proxyChoice.Get() == "pac" }, func() {
 						a.proxyPACForm()
 					}, func() {
-						a.proxyDetectedBox()
+						ui.Show(func() bool { return a.proxyChoice.Get() == "mtproxy" }, func() {
+							a.proxyMTProtoForm()
+						}, func() {
+							a.proxyDetectedBox()
+						})
 					})
 				})
 			})
@@ -260,7 +326,7 @@ func (a *App) proxyDialog() {
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8), s.PaddingTop(2)).Children(func() {
 			ui.Button(i18n.T("proxy.detectAgain")).OnClick(a.refreshProxyInfo)
 			ui.Show(func() bool {
-				return a.proxyChoice.Get() == "manual" || a.proxyChoice.Get() == "pac"
+				return a.proxyChoice.Get() == "manual" || a.proxyChoice.Get() == "pac" || a.proxyChoice.Get() == "mtproxy"
 			}, func() {
 				ui.Button(i18n.T("proxy.cancel")).OnClick(a.cancelProxyManual)
 				ui.PrimaryButton(i18n.T("proxy.save")).OnClick(a.saveProxyChoice)
@@ -339,7 +405,7 @@ func (a *App) OnConnectionCheck(latency time.Duration, err error) {
 
 func (a *App) proxyManualForm() {
 	ui.Column().Style(
-		s.Width(s.Fill), s.Gap(8), s.Padding(10), s.Radius(8),
+		s.Width(s.Fill), s.Gap(6), s.Padding(8), s.Radius(8),
 		s.Background(s.Palette.Surface),
 	).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
@@ -349,41 +415,57 @@ func (a *App) proxyManualForm() {
 			ui.Box().Style(s.Grow(1))
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.End)).Children(func() {
-			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-				ui.Text(i18n.T("proxy.host")).Style(proxyFieldLabel)
-				ui.TextInput(a.proxyHost).
-					Placeholder("127.0.0.1").
-					Style(proxyField).
-					Label(i18n.T("proxy.host"))
-			})
-			ui.Column().Style(s.Width(78), s.Gap(2)).Children(func() {
-				ui.Text(i18n.T("proxy.port")).Style(proxyFieldLabel)
-				ui.TextInput(a.proxyPort).
-					Placeholder(func() string {
-						if a.proxyScheme.Get() == "socks5" {
-							return "1080"
-						}
-						return "80"
-					}).
-					Style(proxyField).
-					Label(i18n.T("proxy.port"))
-			})
+			ui.TextInput(a.proxyHost).
+				Placeholder(i18n.T("proxy.host")).
+				Style(proxyField, s.Grow(1)).
+				Label(i18n.T("proxy.host"))
+			ui.TextInput(a.proxyPort).
+				Placeholder(func() string {
+					if a.proxyScheme.Get() == "socks5" {
+						return "1080"
+					}
+					return "80"
+				}).
+				Style(proxyField, s.Width(78)).
+				Label(i18n.T("proxy.port"))
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.End)).Children(func() {
-			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-				ui.Text(i18n.T("proxy.username")).Style(proxyFieldLabel)
-				ui.TextInput(a.proxyUser).
-					Style(proxyField).
-					Label(i18n.T("proxy.username"))
-			})
-			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-				ui.Text(i18n.T("proxy.password")).Style(proxyFieldLabel)
-				ui.TextInput(a.proxyPass).
-					Password(true).
-					Style(proxyField).
-					Label(i18n.T("proxy.password"))
-			})
+			ui.TextInput(a.proxyUser).
+				Placeholder(i18n.T("proxy.username")).
+				Style(proxyField, s.Grow(1)).
+				Label(i18n.T("proxy.username"))
+			ui.TextInput(a.proxyPass).
+				Password(true).
+				Placeholder(i18n.T("proxy.password")).
+				Style(proxyField, s.Grow(1)).
+				Label(i18n.T("proxy.password"))
 		})
+		ui.Show(func() bool { return a.proxyFormErr.Get() != "" }, func() {
+			ui.Text(func() string { return a.proxyFormErr.Get() }).Style(proxyFormErr)
+		})
+	})
+}
+
+func (a *App) proxyMTProtoForm() {
+	ui.Column().Style(
+		s.Width(s.Fill), s.Gap(6), s.Padding(8), s.Radius(8),
+		s.Background(s.Palette.Surface),
+	).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.End)).Children(func() {
+			ui.TextInput(a.proxyMTHost).
+				Placeholder(i18n.T("proxy.host")).
+				Style(proxyField, s.Grow(1)).
+				Label(i18n.T("proxy.host"))
+			ui.TextInput(a.proxyMTPort).
+				Placeholder(i18n.T("proxy.port")).
+				Style(proxyField, s.Width(78)).
+				Label(i18n.T("proxy.port"))
+		})
+		ui.TextInput(a.proxyMTSecret).
+			Password(true).
+			Placeholder(i18n.T("proxy.secret")).
+			Style(proxyField).
+			Label(i18n.T("proxy.secret"))
 		ui.Show(func() bool { return a.proxyFormErr.Get() != "" }, func() {
 			ui.Text(func() string { return a.proxyFormErr.Get() }).Style(proxyFormErr)
 		})
@@ -392,7 +474,7 @@ func (a *App) proxyManualForm() {
 
 func (a *App) proxyPACForm() {
 	ui.Column().Style(
-		s.Width(s.Fill), s.Gap(8), s.Padding(10), s.Radius(8),
+		s.Width(s.Fill), s.Gap(6), s.Padding(8), s.Radius(8),
 		s.Background(s.Palette.Surface),
 	).Children(func() {
 		ui.Text(i18n.T("proxy.pacURL")).Style(proxyFieldLabel)
@@ -435,7 +517,7 @@ func (a *App) proxySchemeChip(mode, label string) {
 
 func (a *App) proxyOptionRow(mode, title, hint string) {
 	ui.Row().Style(
-		s.Width(s.Fill), s.MinHeight(52), s.Padding(8, 10), s.Gap(10),
+		s.Width(s.Fill), s.MinHeight(46), s.Padding(5, 10), s.Gap(8),
 		s.Direction(s.Horizontal), s.Align(s.Center), s.Radius(8),
 		s.Background(func() s.Color {
 			if a.proxyChoice.Get() == mode {
@@ -456,8 +538,10 @@ func (a *App) proxyOptionRow(mode, title, hint string) {
 			})
 		})
 		ui.Column().Style(s.Grow(1), s.Gap(1)).Children(func() {
-			ui.Text(title).Style(s.FontSize(14), s.FontWeight(s.Medium), s.TextColor(s.Palette.Text))
-			ui.Text(hint).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))
+			ui.Text(title).Style(s.FontSize(13), s.FontWeight(s.Medium), s.TextColor(s.Palette.Text))
+			ui.Show(func() bool { return a.proxyChoice.Get() == mode }, func() {
+				ui.Text(hint).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.MaxLines(1))
+			})
 		})
 	}).OnClick(func() {
 		a.selectProxyChoice(mode)

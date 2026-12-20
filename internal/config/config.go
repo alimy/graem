@@ -47,6 +47,9 @@ type Config struct {
 	RecentSearches       []string       `json:"recent_searches"`
 	ProxyMode            string         `json:"proxy_mode"`
 	ProxyPACURL          string         `json:"proxy_pac_url"`
+	ProxyMTProtoHost     string         `json:"proxy_mtproto_host"`
+	ProxyMTProtoPort     int            `json:"proxy_mtproto_port"`
+	ProxyMTProtoSecret   string         `json:"proxy_mtproto_secret"`
 	ProxyScheme          string         `json:"proxy_scheme"`
 	ProxyHost            string         `json:"proxy_host"`
 	ProxyPort            int            `json:"proxy_port"`
@@ -218,11 +221,16 @@ func (c *Config) normalize() {
 	}
 	c.RecentSearches = searches
 	switch c.ProxyMode {
-	case "system", "disabled", "manual", "pac":
+	case "system", "disabled", "manual", "pac", "mtproxy":
 	default:
 		c.ProxyMode = "system"
 	}
 	c.ProxyPACURL = strings.TrimSpace(c.ProxyPACURL)
+	c.ProxyMTProtoHost = strings.TrimSpace(c.ProxyMTProtoHost)
+	c.ProxyMTProtoSecret = strings.TrimSpace(c.ProxyMTProtoSecret)
+	if c.ProxyMTProtoPort < 0 || c.ProxyMTProtoPort > 65535 {
+		c.ProxyMTProtoPort = 0
+	}
 	switch strings.ToLower(strings.TrimSpace(c.ProxyScheme)) {
 	case "socks", "socks5", "socks5h":
 		c.ProxyScheme = "socks5"

@@ -201,6 +201,8 @@ func (a *App) chatHeaderView(key model.PeerKey, peer *model.Peer, dialog *model.
 		a.menuIconButton(iconMore, 36, func(m *ui.Menu) {
 			styleMenu(m)
 			if dialog != nil {
+				a.menuItem(m, i18n.T("chat.search"), iconSearch).Shortcut(ui.Ctrl, ui.KeyF).OnClick(a.openChatSearch)
+				m.Separator()
 				a.menuItem(m, i18n.T("chat.export"), iconExport).OnClick(a.openExportChat)
 				a.menuSubmenu(m, i18n.T("chat.notifications.mute"), iconMute, func(m *ui.Menu) {
 					a.notificationMenu(m, dialog)
@@ -484,6 +486,11 @@ func (a *App) messageListView(key model.PeerKey) {
 }
 
 func (a *App) messageRow(h *model.History, row model.ChatRow, r ui.ListRow) {
+	if r.Element().Valid() {
+		if label := a.messageRowLabel(row); label != "" {
+			r.Element().Label(label)
+		}
+	}
 	switch row.Kind {
 	case model.RowTop:
 		a.topLoaderRow(h)
@@ -527,6 +534,50 @@ func (a *App) bubbleTail(out bool, color s.Color) {
 		path.Close()
 		p.FillPath(path, color)
 	})
+}
+
+func (a *App) messageRowLabel(row model.ChatRow) string {
+	switch row.Kind {
+	case model.RowDate:
+		return i18n.DateLabel(row.Date, time.Now())
+	case model.RowUnread:
+		return i18n.T("chat.unread")
+	case model.RowMessage:
+		m := row.Msg
+		if m == nil && len(row.Album) > 0 {
+			m = row.Album[0]
+		}
+		if m == nil {
+			return ""
+		}
+		if m.Service {
+			return a.serviceText(m)
+		}
+		sender := ""
+		if m.Out {
+			sender = i18n.T("search.you")
+		} else {
+			key := m.From
+			if key == "" {
+				key = m.Peer
+			}
+			if from := a.reg.Peer(key); from != nil {
+				from.Sig.Get()
+				sender = from.DisplayName()
+			}
+		}
+		parts := make([]string, 0, 3)
+		if sender != "" {
+			parts = append(parts, sender)
+		}
+		parts = append(parts, i18n.TimeLabel(m.Date, time.Now()))
+		if preview := model.FirstLine(a.messagePreview(m), 120); preview != "" {
+			parts = append(parts, preview)
+		}
+		return strings.Join(parts, ", ")
+	default:
+		return ""
+	}
 }
 
 func (a *App) jumpContextBar(key model.PeerKey) {
@@ -733,14 +784,75 @@ func (a *App) menuIconButton(icon *ui.SVG, size float32, build func(*ui.Menu)) u
 }
 
 func (a *App) iconButtonElement(icon *ui.SVG, size float32, onClick func()) ui.Element {
-	return ui.Box().Style(
+	el := ui.Box().Style(
 		s.Width(size), s.Height(size), s.Radius(size/2),
 		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
 		s.Background(s.Transparent), s.Hover(s.Background(s.Palette.SurfaceHover)),
 		ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 90 * time.Millisecond}, Colors: true}),
-	).Children(func() {
+	).Focusable().Role(ui.RoleButton)
+	if label := iconButtonLabel(icon); label != "" {
+		el.Label(label)
+	}
+	return el.Children(func() {
 		ui.Icon(icon).Style(s.Width(20), s.Height(20), s.TextColor(s.Palette.TextMuted))
 	}).OnClick(onClick)
+}
+
+func iconButtonLabel(icon *ui.SVG) string {
+	switch icon {
+	case iconClose:
+		return i18n.T("common.close")
+	case iconBack:
+		return i18n.T("chat.back")
+	case iconSearch:
+		return i18n.T("chat.search")
+	case iconMenu:
+		return i18n.T("menu.main")
+	case iconMore:
+		return i18n.T("common.more")
+	case iconSidebar:
+		return i18n.T("chat.info")
+	case iconSend:
+		return i18n.T("chat.send")
+	case iconAttach:
+		return i18n.T("chat.attach")
+	case iconEmoji:
+		return i18n.T("chat.emoji")
+	case iconMute:
+		return i18n.T("chat.notifications.mute")
+	case iconVolume:
+		return i18n.T("chat.audio")
+	case iconPlay:
+		return i18n.T("common.play")
+	case iconPause:
+		return i18n.T("common.pause")
+	case iconDownload:
+		return i18n.T("common.download")
+	case iconDelete:
+		return i18n.T("common.delete")
+	case iconEdit:
+		return i18n.T("common.edit")
+	case iconUser:
+		return i18n.T("common.user")
+	case iconSettings:
+		return i18n.T("menu.settings")
+	case iconPhoto:
+		return i18n.T("chat.photo")
+	case iconPin:
+		return i18n.T("chat.pin")
+	case iconReply:
+		return i18n.T("chat.reply")
+	case iconForward:
+		return i18n.T("chat.forward")
+	case iconCopy:
+		return i18n.T("chat.copy")
+	case iconFile:
+		return i18n.T("menu.files")
+	case iconDown:
+		return i18n.T("common.scrollDown")
+	default:
+		return ""
+	}
 }
 
 type emojiCategory struct {

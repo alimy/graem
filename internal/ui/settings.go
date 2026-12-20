@@ -335,9 +335,27 @@ func (a *App) settingsAbout() {
 	ui.Text(i18n.T("settings.version")+" "+config.Version).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 	ui.Text(i18n.T("settings.about.text")).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.MaxWidth(520), s.Padding(8, 0))
 	ui.Text("MyGo v1.0.0-beta.13 · gotd/td v0.180.0 · zap").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Font("monospace"))
+	ui.Text(i18n.T("settings.shortcuts")).Style(settingsSectionTitle, s.PaddingTop(18))
+	a.shortcutRow("Ctrl + F", i18n.T("shortcuts.chatSearch"))
+	a.shortcutRow("Ctrl + Shift + F", i18n.T("shortcuts.globalSearch"))
+	a.shortcutRow("Ctrl + O", i18n.T("shortcuts.attach"))
+	a.shortcutRow("Ctrl + E", i18n.T("shortcuts.editLast"))
+	a.shortcutRow("Ctrl + Shift + U", i18n.T("shortcuts.markUnread"))
+	a.shortcutRow("Ctrl + Tab", i18n.T("shortcuts.nextChat"))
+	a.shortcutRow("Ctrl + Shift + Tab", i18n.T("shortcuts.previousChat"))
+	a.shortcutRow("Ctrl + ,", i18n.T("shortcuts.settings"))
 	ui.Row().Style(s.PaddingTop(18)).Children(func() {
 		ui.Button(i18n.T("settings.logout")).Style(s.Width(160), s.Height(38)).OnClick(a.logout)
 		ui.Button(i18n.T("menu.quit")).Style(s.Width(110), s.Height(38), s.MarginLeft(10)).OnClick(func() { mygo.App.Quit() })
+	})
+}
+
+func (a *App) shortcutRow(keys, label string) {
+	ui.Row().Style(settingsRowStyle, s.Padding(6, 12)).Children(func() {
+		ui.Text(keys).Style(
+			s.Width(150), s.FontSize(12), s.Font("monospace"), s.TextColor(s.Palette.TextMuted),
+		)
+		ui.Text(label).Style(s.FontSize(13), s.TextColor(s.Palette.Text))
 	})
 }
 
