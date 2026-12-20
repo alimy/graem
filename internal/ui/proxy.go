@@ -38,6 +38,12 @@ func (a *App) proxyLabel() string {
 			return i18n.T("proxy.manualNoProxy")
 		}
 		return i18n.Tf("proxy.manualValue", detail)
+	case "pac":
+		detail := strings.TrimSpace(a.cfg.ProxyPACURL)
+		if detail == "" {
+			return i18n.T("proxy.pacNoSource")
+		}
+		return i18n.Tf("proxy.pacValue", detail)
 	default:
 		detail := a.proxyDetail.Get()
 		if a.proxyDetected.Get() && detail != "" {
@@ -119,6 +125,7 @@ func (a *App) loadProxyForm() {
 	a.proxyPort.Set(port)
 	a.proxyUser.Set(a.cfg.ProxyUsername)
 	a.proxyPass.Set(a.cfg.ProxyPassword)
+	a.proxyPACURL.Set(a.cfg.ProxyPACURL)
 }
 
 func (a *App) refreshProxyInfo() {
@@ -138,8 +145,8 @@ func (a *App) refreshProxyInfo() {
 
 func (a *App) selectProxyChoice(mode string) {
 	a.proxyFormErr.Set("")
-	if mode == "manual" {
-		a.proxyChoice.Set("manual")
+	if mode == "manual" || mode == "pac" {
+		a.proxyChoice.Set(mode)
 		return
 	}
 	a.proxyChoice.Set(mode)
@@ -158,6 +165,36 @@ func (a *App) selectProxyMode(mode string) {
 		a.toast(i18n.T("proxy.reconnectingDirect"))
 	}
 	a.refreshProxyInfo()
+}
+
+func (a *App) saveProxyChoice() {
+	if a.proxyChoice.Peek() == "pac" {
+		a.savePACProxy()
+		return
+	}
+	a.saveManualProxy()
+}
+
+func (a *App) savePACProxy() {
+	if a.proxyChoice.Peek() != "pac" {
+		return
+	}
+	source := strings.TrimSpace(a.proxyPACURL.Peek())
+	if source == "" {
+		a.proxyFormErr.Set(i18n.T("proxy.pacRequired"))
+		return
+	}
+	if err := a.service.SetPACProxy(source); err != nil {
+		a.proxyFormErr.Set(err.Error())
+		return
+	}
+	a.proxyFormErr.Set("")
+	a.proxyMode.Set("pac")
+	a.proxyChoice.Set("pac")
+	a.proxyDetail.Set(i18n.Tf("proxy.pacValue", source))
+	a.proxyDetected.Set(true)
+	a.proxyOpen.Set(false)
+	a.toast(i18n.T("proxy.reconnectingPAC"))
 }
 
 func (a *App) saveManualProxy() {
@@ -208,18 +245,25 @@ func (a *App) proxyDialog() {
 				a.proxyOptionRow("disabled", i18n.T("proxy.disable"), i18n.T("proxy.disableHint"))
 				a.proxyOptionRow("system", i18n.T("proxy.useSystem"), i18n.T("proxy.useSystemHint"))
 				a.proxyOptionRow("manual", i18n.T("proxy.manual"), i18n.T("proxy.manualHint"))
+				a.proxyOptionRow("pac", i18n.T("proxy.pac"), i18n.T("proxy.pacHint"))
 				ui.Show(func() bool { return a.proxyChoice.Get() == "manual" }, func() {
 					a.proxyManualForm()
 				}, func() {
-					a.proxyDetectedBox()
+					ui.Show(func() bool { return a.proxyChoice.Get() == "pac" }, func() {
+						a.proxyPACForm()
+					}, func() {
+						a.proxyDetectedBox()
+					})
 				})
 			})
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8), s.PaddingTop(2)).Children(func() {
 			ui.Button(i18n.T("proxy.detectAgain")).OnClick(a.refreshProxyInfo)
-			ui.Show(func() bool { return a.proxyChoice.Get() == "manual" }, func() {
+			ui.Show(func() bool {
+				return a.proxyChoice.Get() == "manual" || a.proxyChoice.Get() == "pac"
+			}, func() {
 				ui.Button(i18n.T("proxy.cancel")).OnClick(a.cancelProxyManual)
-				ui.PrimaryButton(i18n.T("proxy.save")).OnClick(a.saveManualProxy)
+				ui.PrimaryButton(i18n.T("proxy.save")).OnClick(a.saveProxyChoice)
 			}, func() {
 				ui.Button(i18n.T("proxy.close")).OnClick(a.closeProxySettings)
 			})
@@ -340,6 +384,23 @@ func (a *App) proxyManualForm() {
 					Label(i18n.T("proxy.password"))
 			})
 		})
+		ui.Show(func() bool { return a.proxyFormErr.Get() != "" }, func() {
+			ui.Text(func() string { return a.proxyFormErr.Get() }).Style(proxyFormErr)
+		})
+	})
+}
+
+func (a *App) proxyPACForm() {
+	ui.Column().Style(
+		s.Width(s.Fill), s.Gap(8), s.Padding(10), s.Radius(8),
+		s.Background(s.Palette.Surface),
+	).Children(func() {
+		ui.Text(i18n.T("proxy.pacURL")).Style(proxyFieldLabel)
+		ui.TextInput(a.proxyPACURL).
+			Placeholder(i18n.T("proxy.pacPlaceholder")).
+			Style(proxyField).
+			Label(i18n.T("proxy.pacURL"))
+		ui.Text(i18n.T("proxy.pacFormHint")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(3))
 		ui.Show(func() bool { return a.proxyFormErr.Get() != "" }, func() {
 			ui.Text(func() string { return a.proxyFormErr.Get() }).Style(proxyFormErr)
 		})

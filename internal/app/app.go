@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -210,8 +211,18 @@ func (a *App) detectProxy() *system.Proxy {
 			return nil
 		}
 		return proxy
+	case "pac":
+		ctx, cancel := context.WithTimeout(a.ctx, 20*time.Second)
+		defer cancel()
+		proxy, err := system.PAC(ctx, a.cfg.ProxyPACURL)
+		if err != nil {
+			a.log.Zap.Warn("PAC proxy is invalid", zapErr(err))
+			a.post(func() { a.ui.ShowToast(i18n.T("proxy.pacFailed")) })
+			return nil
+		}
+		return proxy
 	}
-	ctx, cancel := context.WithTimeout(a.ctx, 4*time.Second)
+	ctx, cancel := context.WithTimeout(a.ctx, 10*time.Second)
 	defer cancel()
 	proxy, err := system.Detect(ctx)
 	if err != nil {
@@ -260,7 +271,7 @@ func (a *App) checkSystemProxy() {
 		return
 	}
 	go func() {
-		ctx, cancel := context.WithTimeout(a.ctx, 4*time.Second)
+		ctx, cancel := context.WithTimeout(a.ctx, 10*time.Second)
 		defer cancel()
 		detected, err := system.Detect(ctx)
 		if err != nil || a.cfg.ProxyMode != "system" {
@@ -277,7 +288,7 @@ func (a *App) checkSystemProxy() {
 }
 
 func proxyKey(p *system.Proxy) string {
-	if p == nil || p.URL == nil {
+	if p == nil {
 		return ""
 	}
 	return p.Display() + "|" + p.Source
@@ -978,6 +989,22 @@ func (a *App) SetProxyMode(mode string) {
 	a.cfg.ProxyMode = mode
 	_ = a.saveConfig()
 	go a.restartTG()
+}
+
+func (a *App) SetPACProxy(source string) error {
+	source = strings.TrimSpace(source)
+	if err := system.ValidatePACSource(source); err != nil {
+		return err
+	}
+	old := *a.cfg
+	a.cfg.ProxyMode = "pac"
+	a.cfg.ProxyPACURL = source
+	if err := a.saveConfig(); err != nil {
+		*a.cfg = old
+		return err
+	}
+	go a.restartTG()
+	return nil
 }
 
 func (a *App) SetManualProxy(scheme, host string, port int, username, password string) error {

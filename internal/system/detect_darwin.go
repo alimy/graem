@@ -9,9 +9,9 @@ import (
 )
 
 func detectPlatform(ctx context.Context) (*Proxy, error) {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, "scutil", "--proxy").Output()
+	runCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	out, err := exec.CommandContext(runCtx, "scutil", "--proxy").Output()
+	cancel()
 	if err != nil {
 		return nil, nil
 	}
@@ -22,6 +22,13 @@ func detectPlatform(ctx context.Context) (*Proxy, error) {
 			continue
 		}
 		values[strings.TrimSpace(key)] = strings.TrimSpace(value)
+	}
+	if values["ProxyAutoConfigEnable"] == "1" {
+		if source := strings.TrimSpace(values["ProxyAutoConfigURLString"]); source != "" {
+			if proxy, err := PAC(ctx, source); err == nil {
+				return proxy, nil
+			}
+		}
 	}
 	if values["SOCKSEnable"] == "1" {
 		if host := values["SOCKSProxy"]; host != "" {

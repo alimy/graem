@@ -9,7 +9,7 @@ main.go
   internal/model     session registry and chat-row model (main-thread only)
   internal/media     media disk cache and bitmap signals
   internal/store     SQLite cache for peers, dialogs, messages and drafts
-  internal/system    system proxy detection and SOCKS/HTTP tunnels
+  internal/system    system/PAC proxy detection and SOCKS/HTTP tunnels
   internal/tg        gotd client, auth, updates and RPC
   internal/theme     tdesktop palette, metrics, colors
   internal/i18n      English / Simplified Chinese strings
@@ -433,21 +433,30 @@ and export writes the cached contact peers with mode `0600`.
 
 Settings > Advanced has a tdesktop-style **Connection** section. Its
 **Connection type** row shows the detected or manual proxy and opens a dialog
-with three choices:
+with four choices:
 
 - **Disable proxy** and **Use system proxy settings** apply immediately, save
   `proxy_mode` and restart the Telegram client.
 - **Manual proxy** shows a SOCKS5/HTTP selector, host, port, username and
   password. **Save** validates and normalizes the endpoint through
   `systemproxy.Manual`, writes the fields to the 0600 config file, keeps the
-  password out of logs, and reconnects. The form and options scroll inside the
-  dialog while **Detect again** and the actions stay fixed at the bottom.
+  password out of logs, and reconnects.
+- **Automatic (PAC)** accepts an HTTP(S) URL or a local script path, stores it
+  as `proxy_pac_url`, and reconnects through `systemproxy.PAC`. The PAC script
+  runs in goja with the standard helper functions (`dnsDomainIs`,
+  `shExpMatch`, `isInNet`, date/time ranges and DNS helpers); each Telegram
+  dial evaluates `FindProxyForURL`, tries the returned proxies in order and
+  falls back to `DIRECT`.
+  The form and options scroll inside the dialog while **Detect again** and the
+  actions stay fixed at the bottom.
 
 The dialog follows tdesktop's proxy box wording and immediate application.
 
 System-proxy changes are watched only in `system` mode; `manual` uses the saved
-endpoint and `disabled` dials directly. The same `systemproxy.Proxy` type serves
-SOCKS5 and HTTP CONNECT for both sources.
+endpoint, `pac` uses the saved script and `disabled` dials directly. GNOME,
+macOS and Windows auto-config URLs are detected as PAC scripts in `system`
+mode. The same `systemproxy.Proxy` type serves SOCKS5, HTTP CONNECT and PAC
+selection for all sources.
 
 ## Configuration and logging
 

@@ -130,3 +130,11 @@ func TestManualProxyNormalize(t *testing.T) {
 		t.Fatalf("port without host = %+v", cfg)
 	}
 }
+
+func TestPACProxyNormalize(t *testing.T) {
+	cfg := Config{ProxyMode: "pac", ProxyPACURL: "  https://example.com/proxy.pac  "}
+	cfg.normalize()
+	if cfg.ProxyMode != "pac" || cfg.ProxyPACURL != "https://example.com/proxy.pac" {
+		t.Fatalf("PAC config = %+v", cfg)
+	}
+}

@@ -13,7 +13,17 @@ func detectPlatform(ctx context.Context) (*Proxy, error) {
 		return nil, nil
 	}
 	mode, err := gsettingsGet(ctx, "org.gnome.system.proxy", "mode")
-	if err != nil || mode != "manual" {
+	if err != nil {
+		return nil, nil
+	}
+	if mode == "auto" {
+		source, _ := gsettingsGet(ctx, "org.gnome.system.proxy", "autoconfig-url")
+		if strings.TrimSpace(source) != "" {
+			return PAC(ctx, source)
+		}
+		return nil, nil
+	}
+	if mode != "manual" {
 		return nil, nil
 	}
 	if host, port := gsettingsProxy(ctx, "org.gnome.system.proxy.socks"); host != "" && port > 0 {

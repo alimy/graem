@@ -172,6 +172,8 @@ type fakeService struct {
 	manualUser            string
 	manualPass            string
 	manualErr             error
+	pacSource             string
+	pacErr                error
 	download              []byte
 	downloadHold          bool
 	exportMessages        []*model.Message
@@ -566,7 +568,13 @@ func (f *fakeService) SetSessionPasscode(current, next string) error {
 	return nil
 }
 func (f *fakeService) SetProxyMode(mode string) { f.proxyMode = mode }
-func (f *fakeService) TestConnection()          { f.connectionTests++ }
+
+func (f *fakeService) SetPACProxy(source string) error {
+	f.proxyMode = "pac"
+	f.pacSource = source
+	return f.pacErr
+}
+func (f *fakeService) TestConnection() { f.connectionTests++ }
 func (f *fakeService) SetManualProxy(scheme, host string, port int, username, password string) error {
 	f.proxyMode = "manual"
 	f.manualScheme = scheme
@@ -3862,5 +3870,48 @@ func TestStickySenderFollowsVisibleSender(t *testing.T) {
 	tt.Advance(400 * time.Millisecond)
 	if peer := a.stickySender.Peek(); peer != nil {
 		t.Fatalf("sticky sender = %v with the real avatar visible", peer)
+	}
+}
+
+func TestPACProxyFormSavesSettings(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true, proxyMode: "system"}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.screen.Set(ScreenMain)
+	a.ready.Set(true)
+	a.settingsPage.Set("advanced")
+	a.OpenSettings()
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	if err := tt.Click("Connection type"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("Automatic (PAC)"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("PAC script URL") {
+		t.Fatalf("PAC form missing: %v", tt.Texts())
+	}
+	a.proxyPACURL.Set("")
+	tt.Frame()
+	if err := tt.Click("Save"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if svc.pacSource != "" || !tt.HasText(i18n.T("proxy.pacRequired")) {
+		t.Fatalf("empty PAC source was saved: %q", svc.pacSource)
+	}
+	a.proxyPACURL.Set("https://example.com/proxy.pac")
+	tt.Frame()
+	if err := tt.Click("Save"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if svc.pacSource != "https://example.com/proxy.pac" || a.proxyMode.Peek() != "pac" || a.proxyOpen.Peek() {
+		t.Fatalf("PAC proxy = %+v mode=%q open=%v", svc, a.proxyMode.Peek(), a.proxyOpen.Peek())
 	}
 }

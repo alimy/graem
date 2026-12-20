@@ -75,8 +75,9 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   area that doubles as the window drag handle. Ogg Opus is transcoded
   through `ffmpeg` when the built-in decoders cannot play it.
 - Proxy support: automatic system detection (environment, GNOME, macOS and
-  Windows settings) plus a manual SOCKS5/HTTP proxy with optional authentication,
-  in a tdesktop-style connection dialog in Settings > Advanced.
+  Windows settings, including platform PAC auto-config), explicit PAC scripts
+  over HTTP(S) or local files, and a manual SOCKS5/HTTP proxy with optional
+  authentication, in a tdesktop-style connection dialog in Settings > Advanced.
 - Light, dark and system themes using the classic tdesktop palette, plus four
   local chat-background palettes and cloud themes from `account.getThemes` with
   their base theme, accent color, outgoing message gradient and wallpaper.
@@ -144,6 +145,7 @@ Credentials are read from the environment or from
   "auto_download_max_mb": 10,
   "auto_download_metered": false,
   "proxy_mode": "system",
+  "proxy_pac_url": "",
   "proxy_scheme": "socks5",
   "proxy_host": "",
   "proxy_port": 0,
@@ -161,8 +163,8 @@ export GRAEM_API_HASH=0123456789abcdef0123456789abcdef
 ```
 
 Other variables: `GRAEM_DATA_DIR`, `GRAEM_CACHE_DIR`, `GRAEM_SESSION`
-(session file path), `GRAEM_PROXY_MODE` (`system` or `disabled`) and
-`GRAEM_LOG_LEVEL`.
+(session file path), `GRAEM_PROXY_MODE` (`system`, `disabled`, `manual` or
+`pac`), `GRAEM_PROXY_PAC_URL` and `GRAEM_LOG_LEVEL`.
 
 The API values supplied through the environment are not written back when
 settings are saved.
@@ -295,9 +297,9 @@ goroutines and posts results back with `Window.Update`. See
   0600 config file.
 - System proxy detection covers environment variables and the GNOME, macOS and
   Windows settings. Manual SOCKS5/HTTP proxies are configured in Settings >
-  Advanced, with a connection test that reports latency or failure;
-  PAC/automatic configuration scripts and MTProto proxies are not implemented
-  yet. A network that cannot reach Telegram
+  Advanced, with a connection test that reports latency or failure. PAC
+  scripts are supported through an explicit URL or local file, and system
+  auto-config URLs are detected. MTProto proxies are not implemented yet. A network that cannot reach Telegram
   keeps Graem on the connecting screen or on the cached account.
 - Message tails and some fine tdesktop layout details are simplified in M1.
 - Attachments are uploaded as photos or plain documents; captions are supported.

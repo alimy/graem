@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -159,5 +160,63 @@ func TestManualProxy(t *testing.T) {
 	}
 	if _, err := Manual("socks5", "127.0.0.1", 70000, "", ""); err == nil {
 		t.Fatal("invalid port accepted")
+	}
+}
+
+func TestPACFindProxyForURL(t *testing.T) {
+	script := `
+function FindProxyForURL(url, host) {
+  if (shExpMatch(host, "*.telegram.org")) return "SOCKS5 127.0.0.1:1080; DIRECT";
+  if (dnsDomainIs(host, ".example.com")) return "PROXY proxy.local:8080; HTTPS secure.local:8443";
+  if (isPlainHostName(host)) return "DIRECT";
+  return "DIRECT";
+}`
+	p, err := newPACScript([]byte(script))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := p.proxiesFor("149.154.167.51:443")
+	if len(got) != 1 || got[0] != nil {
+		t.Fatalf("IP result = %+v", got)
+	}
+	got = p.proxiesFor("dc1.telegram.org:443")
+	if len(got) != 2 || got[0] == nil || got[0].URL.Scheme != "socks5" || got[0].URL.Host != "127.0.0.1:1080" || got[1] != nil {
+		t.Fatalf("telegram result = %+v", got)
+	}
+	got = p.proxiesFor("api.example.com:443")
+	if len(got) != 2 || got[0] == nil || got[0].URL.Scheme != "http" || got[0].URL.Host != "proxy.local:8080" ||
+		got[1] == nil || got[1].URL.Scheme != "https" || got[1].URL.Host != "secure.local:8443" {
+		t.Fatalf("example result = %+v", got)
+	}
+}
+
+func TestPACDefaultsAndDirect(t *testing.T) {
+	if got := parsePACResult("PROXY proxy.local; DIRECT"); len(got) != 2 || got[0].URL.Host != "proxy.local:80" {
+		t.Fatalf("proxy defaults = %+v", got)
+	}
+	if got := parsePACResult("SOCKS proxy.local"); len(got) != 1 || got[0].URL.Host != "proxy.local:1080" {
+		t.Fatalf("socks defaults = %+v", got)
+	}
+	if _, err := newPACScript([]byte(`function FindProxyForURL(){}`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := newPACScript([]byte(`var x = 1;`)); err == nil {
+		t.Fatal("script without FindProxyForURL accepted")
+	}
+}
+
+func TestPACLoadsLocalFile(t *testing.T) {
+	dir := t.TempDir()
+	path := dir + "/proxy.pac"
+	script := `function FindProxyForURL(url, host) { return "PROXY proxy.local:3128"; }`
+	if err := os.WriteFile(path, []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p, err := PAC(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.URL != nil || !strings.Contains(p.Display(), "proxy.pac") {
+		t.Fatalf("PAC proxy = %+v display=%q", p, p.Display())
 	}
 }

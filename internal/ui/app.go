@@ -120,6 +120,7 @@ type Service interface {
 	TestConnection()
 	SetProxyMode(mode string)
 	SetManualProxy(scheme, host string, port int, username, password string) error
+	SetPACProxy(source string) error
 	ProxyStatus() (mode, detail string, detected bool)
 	DetectSystemProxy() (detail string, detected bool)
 	IsReady() bool
@@ -270,6 +271,7 @@ type App struct {
 	proxyMode          *ui.Signal[string]
 	proxyChoice        *ui.Signal[string]
 	proxyScheme        *ui.Signal[string]
+	proxyPACURL        *ui.Signal[string]
 	proxyHost          *ui.Signal[string]
 	proxyPort          *ui.Signal[string]
 	proxyUser          *ui.Signal[string]
@@ -611,6 +613,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		proxyMode:          ui.NewSignal(cfg.ProxyMode),
 		proxyChoice:        ui.NewSignal(cfg.ProxyMode),
 		proxyScheme:        ui.NewSignal(proxySchemeValue(cfg.ProxyScheme)),
+		proxyPACURL:        ui.NewSignal(cfg.ProxyPACURL),
 		proxyHost:          ui.NewSignal(cfg.ProxyHost),
 		proxyPort:          ui.NewSignal(proxyPortText(cfg.ProxyPort)),
 		proxyUser:          ui.NewSignal(cfg.ProxyUsername),

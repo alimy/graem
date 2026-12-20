@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -22,6 +23,7 @@ type Proxy struct {
 	URL     *url.URL
 	NoProxy string
 	Source  string
+	pac     *pacScript
 }
 
 func Detect(ctx context.Context) (*Proxy, error) {
@@ -149,7 +151,13 @@ func (p *Proxy) Address() string {
 }
 
 func (p *Proxy) Display() string {
-	if p == nil || p.URL == nil {
+	if p == nil {
+		return ""
+	}
+	if p.pac != nil {
+		return p.Source
+	}
+	if p.URL == nil {
 		return ""
 	}
 	u := *p.URL
@@ -160,9 +168,46 @@ func (p *Proxy) Display() string {
 }
 
 func (p *Proxy) DialContext(ctx context.Context, network, addr string) (net.Conn, error) {
-	if p == nil || p.URL == nil {
+	if p == nil {
 		return directDial(ctx, network, addr)
 	}
+	if p.pac != nil {
+		return p.dialPAC(ctx, network, addr)
+	}
+	if p.URL == nil {
+		return directDial(ctx, network, addr)
+	}
+	return p.dialFixed(ctx, network, addr)
+}
+
+func (p *Proxy) dialPAC(ctx context.Context, network, addr string) (net.Conn, error) {
+	candidates := p.pac.proxiesFor(addr)
+	if len(candidates) == 0 {
+		return directDial(ctx, network, addr)
+	}
+	var lastErr error
+	for _, candidate := range candidates {
+		var (
+			conn net.Conn
+			err  error
+		)
+		if candidate == nil {
+			conn, err = directDial(ctx, network, addr)
+		} else {
+			conn, err = candidate.dialFixed(ctx, network, addr)
+		}
+		if err == nil {
+			return conn, nil
+		}
+		lastErr = err
+	}
+	if lastErr == nil {
+		lastErr = errors.New("PAC returned no usable proxy")
+	}
+	return nil, lastErr
+}
+
+func (p *Proxy) dialFixed(ctx context.Context, network, addr string) (net.Conn, error) {
 	if p.bypass(addr) {
 		return directDial(ctx, network, addr)
 	}

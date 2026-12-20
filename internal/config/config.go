@@ -46,6 +46,7 @@ type Config struct {
 	AutoDownloadMetered  bool           `json:"auto_download_metered"`
 	RecentSearches       []string       `json:"recent_searches"`
 	ProxyMode            string         `json:"proxy_mode"`
+	ProxyPACURL          string         `json:"proxy_pac_url"`
 	ProxyScheme          string         `json:"proxy_scheme"`
 	ProxyHost            string         `json:"proxy_host"`
 	ProxyPort            int            `json:"proxy_port"`
@@ -217,10 +218,11 @@ func (c *Config) normalize() {
 	}
 	c.RecentSearches = searches
 	switch c.ProxyMode {
-	case "system", "disabled", "manual":
+	case "system", "disabled", "manual", "pac":
 	default:
 		c.ProxyMode = "system"
 	}
+	c.ProxyPACURL = strings.TrimSpace(c.ProxyPACURL)
 	switch strings.ToLower(strings.TrimSpace(c.ProxyScheme)) {
 	case "socks", "socks5", "socks5h":
 		c.ProxyScheme = "socks5"
@@ -308,6 +310,9 @@ func applyEnv(c *Config) {
 	}
 	if v := strings.TrimSpace(os.Getenv("GRAEM_PROXY_MODE")); v != "" {
 		c.ProxyMode = v
+	}
+	if v := strings.TrimSpace(os.Getenv("GRAEM_PROXY_PAC_URL")); v != "" {
+		c.ProxyPACURL = v
 	}
 }
 
