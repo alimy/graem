@@ -670,6 +670,12 @@ func (a *App) ToggleTodo(peer *model.Peer, msgID int, ids []int, done bool) {
 	}
 }
 
+func (a *App) SendReaction(peer *model.Peer, msgID int, emoji string) {
+	if c := a.tgClient(); c != nil {
+		c.SendReaction(peer, msgID, emoji)
+	}
+}
+
 func (a *App) EditMessage(peer *model.Peer, id int, text string) {
 	if c := a.tgClient(); c != nil {
 		c.EditMessage(peer, id, text)
@@ -1447,6 +1453,12 @@ func (a *App) OnPollUpdate(peer model.PeerKey, msgID int, poll *model.Poll) {
 func (a *App) OnMessageID(randomID int64, id int) {
 	a.post(func() {
 		a.ui.OnMessageID(randomID, id)
+	})
+}
+
+func (a *App) OnMessageReactions(peer model.PeerKey, msgID int, reactions []model.MessageReaction) {
+	a.post(func() {
+		a.ui.OnMessageReactions(peer, msgID, reactions)
 	})
 }
 

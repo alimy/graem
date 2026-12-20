@@ -117,6 +117,10 @@ func TestCaptureScreens(t *testing.T) {
 	m1.From = alice.Key
 	m1.Date = time.Now().Add(-3 * time.Minute)
 	m1.Text = "Hello there! How are you?"
+	m1.Reactions = []model.MessageReaction{
+		{Emoji: "❤️", Count: 2, Chosen: true},
+		{Emoji: "🔥", Count: 1},
+	}
 	m2 := model.NewMessage()
 	m2.ID = 2
 	m2.Peer = alice.Key
@@ -125,6 +129,10 @@ func TestCaptureScreens(t *testing.T) {
 	m2.State = model.StateRead
 	m2.Date = time.Now().Add(-2 * time.Minute)
 	m2.Text = "I'm fine, thanks. See you at noon."
+	m2.Reactions = []model.MessageReaction{
+		{Emoji: "👍", Count: 1, Chosen: true},
+		{Emoji: "🎉", Count: 4},
+	}
 	mainApp.OnHistory(alice.Key, 0, []*model.Message{m1, m2}, true, false)
 	mainTester := ui.NewTester(mainApp.View, 800, 600)
 	mainTester.Advance(200 * time.Millisecond)

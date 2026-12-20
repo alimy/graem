@@ -17,6 +17,8 @@ close the gap with tdesktop in layers, without changing the architecture:
 - Premium, gifts, TON, Business pages and giveaways.
 - Packaging for Linux/macOS/Windows, code signing and auto-update.
 - Full tdesktop context menus, keyboard map and accessibility polish.
+- Custom-emoji and paid reactions are not rendered; only standard emoji
+  reactions are shown.
 
 ## Known M1 simplifications
 

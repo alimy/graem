@@ -246,3 +246,17 @@ func TestParseTGSStickerWithoutAttributes(t *testing.T) {
 		t.Fatalf("location = %+v", media.Location)
 	}
 }
+
+func TestParseReactions(t *testing.T) {
+	chosen := tg.ReactionCount{Reaction: &tg.ReactionEmoji{Emoticon: "❤️"}, Count: 2}
+	chosen.SetChosenOrder(3)
+	reactions := parseReactions(tg.MessageReactions{Results: []tg.ReactionCount{
+		chosen,
+		{Reaction: &tg.ReactionEmoji{Emoticon: "🔥"}, Count: 1},
+		{Reaction: &tg.ReactionCustomEmoji{DocumentID: 42}, Count: 5},
+	}})
+	if len(reactions) != 2 || reactions[0].Emoji != "❤️" || !reactions[0].Chosen || reactions[0].Count != 2 ||
+		reactions[1].Emoji != "🔥" || reactions[1].Chosen {
+		t.Fatalf("reactions = %+v", reactions)
+	}
+}

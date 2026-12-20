@@ -1,6 +1,7 @@
 package appui
 
 import (
+	"fmt"
 	"math"
 	"sort"
 	"strings"
@@ -12,6 +13,131 @@ import (
 	"github.com/alimy/graem/internal/model"
 	"github.com/alimy/graem/internal/theme"
 )
+
+var reactionEmojis = []string{"👍", "❤️", "🔥", "🎉", "😢", "😮", "👎"}
+
+func (a *App) fillReactionMenu(menu *ui.Menu, m *model.Message) {
+	if m == nil {
+		return
+	}
+	chosen := ""
+	for _, reaction := range m.Reactions {
+		if reaction.Chosen {
+			chosen = reaction.Emoji
+			break
+		}
+	}
+	for _, emoji := range reactionEmojis {
+		emoji := emoji
+		menu.Item(emoji).Checked(chosen == emoji).OnClick(func() { a.toggleReaction(m, emoji) })
+	}
+}
+
+func (a *App) toggleReaction(m *model.Message, emoji string) {
+	if m == nil || m.ID <= 0 {
+		return
+	}
+	peer := a.reg.Peer(m.Peer)
+	if peer == nil {
+		return
+	}
+	chosen := ""
+	for _, reaction := range m.Reactions {
+		if reaction.Chosen {
+			chosen = reaction.Emoji
+			break
+		}
+	}
+	target := emoji
+	if chosen == emoji {
+		target = ""
+	}
+	a.applyLocalReaction(m, target)
+	a.service.SendReaction(peer, m.ID, target)
+}
+
+func (a *App) applyLocalReaction(m *model.Message, emoji string) {
+	if m == nil {
+		return
+	}
+	next := make([]model.MessageReaction, 0, len(m.Reactions)+1)
+	found := false
+	for _, reaction := range m.Reactions {
+		if reaction.Chosen && reaction.Emoji != emoji {
+			reaction.Count--
+			reaction.Chosen = false
+		}
+		if reaction.Emoji == emoji {
+			reaction.Count++
+			reaction.Chosen = true
+			found = true
+		}
+		if reaction.Count > 0 {
+			next = append(next, reaction)
+		}
+	}
+	if emoji != "" && !found {
+		next = append(next, model.MessageReaction{Emoji: emoji, Count: 1, Chosen: true})
+	}
+	m.Reactions = next
+	m.Touch()
+	if h := a.reg.Histories[m.Peer]; h != nil {
+		h.Rebuild()
+	}
+}
+
+func (a *App) reactionChips(m *model.Message, out bool, selecting bool) {
+	if m == nil || len(m.Reactions) == 0 {
+		return
+	}
+	justify := s.Start
+	if out {
+		justify = s.End
+	}
+	ui.Row().Style(s.Width(s.Fill), s.Justify(justify), s.Gap(4), s.PaddingTop(3)).Children(func() {
+		for _, reaction := range m.Reactions {
+			reaction := reaction
+			chip := ui.Row().Style(
+				s.MinHeight(22), s.Padding(2, 7), s.Radius(11),
+				s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4),
+				s.Cursor(func() s.CursorShape {
+					if selecting {
+						return s.CursorDefault
+					}
+					return s.CursorPointer
+				}()),
+				s.Background(func() s.Color {
+					if reaction.Chosen {
+						return theme.Accent.Alpha(0.16)
+					}
+					return s.Palette.Surface
+				}),
+				s.BorderWidth(1),
+				s.BorderColor(func() s.Color {
+					if reaction.Chosen {
+						return theme.Accent
+					}
+					return s.Palette.Border
+				}),
+				s.Hover(s.Background(s.Palette.SurfaceHover)),
+			).Label(i18n.Tf("chat.reactionCount", reaction.Emoji, reaction.Count)).Children(func() {
+				ui.Text(reaction.Emoji).Style(s.FontSize(13))
+				ui.Text(fmt.Sprint(reaction.Count)).Style(
+					s.FontSize(11),
+					s.TextColor(func() s.Color {
+						if reaction.Chosen {
+							return theme.Accent
+						}
+						return s.Palette.TextMuted
+					}),
+				)
+			})
+			if !selecting {
+				chip.OnClick(func() { a.toggleReaction(m, reaction.Emoji) })
+			}
+		}
+	})
+}
 
 func (a *App) saveMessagesToSaved(peerKey model.PeerKey, ids []int) {
 	self := a.self()
@@ -77,92 +203,108 @@ func (a *App) messageBubble(row model.ChatRow) {
 		if row.Selecting {
 			a.selectionCheck(row)
 		}
-		bubble := ui.Column().Style(
-			s.MaxWidth(theme.BubbleMaxWidth),
-			s.MinWidth(theme.BubbleMinWidth),
-			s.PaddingY(func() float32 { return theme.BubblePadY * a.messageDensityScale() }),
-			s.PaddingX(theme.BubblePadX),
-			s.Radius(bubbleCorners(row.Group, out)),
-		)
-		if tail := row.Group == model.GroupSingle || row.Group == model.GroupLast; tail {
-			if m.Media.Kind != model.MediaSticker {
-				bubble.Children(func() {
-					a.bubbleTail(out, a.bubbleTailColor(out, bg))
-				})
-			}
+		columnAlign := s.Start
+		if out {
+			columnAlign = s.End
 		}
-		if m.Media.Kind == model.MediaSticker {
-			bubble.Style(s.Background(s.Transparent), s.Padding(0), s.MinWidth(0))
-		} else {
-			bubble.Style(
-				a.bubbleFill(out, bg),
-				s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: theme.BubbleShadow}),
+		content := ui.Column().Style(s.MaxWidth(theme.BubbleMaxWidth), s.MinWidth(0), s.Align(columnAlign))
+		content.Children(func() {
+			bubble := ui.Column().Style(
+				s.MaxWidth(theme.BubbleMaxWidth),
+				s.MinWidth(theme.BubbleMinWidth),
+				s.PaddingY(func() float32 { return theme.BubblePadY * a.messageDensityScale() }),
+				s.PaddingX(theme.BubblePadX),
+				s.Radius(bubbleCorners(row.Group, out)),
 			)
-		}
-		bubble.Children(func() {
-			ui.Dynamic(func() {
-				m.Rev.Get()
-				a.messageBody(m, row, ink, link, date, tick)
-			})
-			if row.Selecting {
-				ui.Box().Style(
-					s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
-					s.Cursor(s.CursorPointer),
-				).OnClick(func() { a.toggleSelection(m.Peer, m.ID) })
-			}
-		})
-		bubble.OnClick(func() {
-			if row.Selecting {
-				a.toggleSelection(m.Peer, m.ID)
-			}
-		})
-		bubble.ContextMenu(func(menu *ui.Menu) {
-			styleMenu(menu)
-			if m.Media.Kind == model.MediaPhoto && m.Media.Location.Kind != model.LocationNone {
-				a.menuItem(menu, i18n.T("chat.viewPhoto"), iconPhoto).OnClick(func() { a.openPhoto(m) })
-			}
-			if m.Media.Kind == model.MediaVideo && m.Media.Location.Kind != model.LocationNone {
-				a.menuItem(menu, i18n.T("chat.viewVideo"), iconPlay).OnClick(func() { a.openVideo(m) })
-			}
-			if m.Media.Location.Kind != model.LocationNone {
-				a.menuItem(menu, i18n.T("chat.saveAs"), iconDownload).OnClick(func() { a.downloadMedia(m) })
-			}
-			if m.Media.Kind == model.MediaVoice || m.Media.Kind == model.MediaAudio {
-				a.menuItem(menu, i18n.T("chat.audioPlayer"), iconVolume).OnClick(func() { a.openAudio(m) })
-			}
-			if m.Media.Kind == model.MediaPhoto || m.Media.Kind == model.MediaVideo {
-				menu.Separator()
-			}
-			a.menuItem(menu, i18n.T("chat.copy"), iconCopy).Disabled(m.Text == "").
-				OnClick(func() { a.copyMessage(m) })
-			if m.ID > 0 {
-				a.menuItem(menu, i18n.T("chat.copyLink"), iconLink).OnClick(func() { a.copyMessageLink(m) })
-			}
-			a.menuItem(menu, i18n.T("chat.reply"), iconReply).OnClick(func() { a.replyToMessage(m) })
-			if m.ReplyToID > 0 {
-				a.menuItem(menu, i18n.T("chat.goToReply"), iconNext).OnClick(func() { a.goToReply(m) })
-			}
-			if !m.Service && m.ID > 0 {
-				a.menuItem(menu, i18n.T("chat.forward"), iconForward).OnClick(func() { a.openForward(m) })
-				a.menuItem(menu, i18n.T("chat.saveToSaved"), iconBookmark).
-					OnClick(func() { a.saveMessagesToSaved(m.Peer, []int{m.ID}) })
-				if !a.selecting(m.Peer) {
-					a.menuItem(menu, i18n.T("chat.select"), iconSelect).
-						OnClick(func() { a.startSelection(m.Peer, m.ID) })
+			if tail := row.Group == model.GroupSingle || row.Group == model.GroupLast; tail {
+				if m.Media.Kind != model.MediaSticker {
+					bubble.Children(func() {
+						a.bubbleTail(out, a.bubbleTailColor(out, bg))
+					})
 				}
 			}
-			if m.Out && m.ID > 0 {
-				a.menuItem(menu, i18n.T("chat.edit"), iconEdit).OnClick(func() { a.editMessage(m) })
-			}
-			if m.Pinned {
-				a.menuItem(menu, i18n.T("chat.unpin"), iconPin).OnClick(func() { a.pinMessage(m) })
+			if m.Media.Kind == model.MediaSticker {
+				bubble.Style(s.Background(s.Transparent), s.Padding(0), s.MinWidth(0))
 			} else {
-				a.menuItem(menu, i18n.T("chat.pin"), iconPin).OnClick(func() { a.pinMessage(m) })
+				bubble.Style(
+					a.bubbleFill(out, bg),
+					s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: theme.BubbleShadow}),
+				)
 			}
-			menu.Separator()
-			a.menuItem(menu, i18n.T("chat.delete"), iconDelete).Danger().
-				IconColor(s.Palette.Danger).
-				OnClick(func() { a.deleteMessage(m) })
+			bubble.Children(func() {
+				ui.Dynamic(func() {
+					m.Rev.Get()
+					a.messageBody(m, row, ink, link, date, tick)
+				})
+				if row.Selecting {
+					ui.Box().Style(
+						s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
+						s.Cursor(s.CursorPointer),
+					).OnClick(func() { a.toggleSelection(m.Peer, m.ID) })
+				}
+			})
+			bubble.OnClick(func() {
+				if row.Selecting {
+					a.toggleSelection(m.Peer, m.ID)
+				}
+			})
+			bubble.ContextMenu(func(menu *ui.Menu) {
+				styleMenu(menu)
+				if m.Media.Kind == model.MediaPhoto && m.Media.Location.Kind != model.LocationNone {
+					a.menuItem(menu, i18n.T("chat.viewPhoto"), iconPhoto).OnClick(func() { a.openPhoto(m) })
+				}
+				if m.Media.Kind == model.MediaVideo && m.Media.Location.Kind != model.LocationNone {
+					a.menuItem(menu, i18n.T("chat.viewVideo"), iconPlay).OnClick(func() { a.openVideo(m) })
+				}
+				if m.Media.Location.Kind != model.LocationNone {
+					a.menuItem(menu, i18n.T("chat.saveAs"), iconDownload).OnClick(func() { a.downloadMedia(m) })
+				}
+				if m.Media.Kind == model.MediaVoice || m.Media.Kind == model.MediaAudio {
+					a.menuItem(menu, i18n.T("chat.audioPlayer"), iconVolume).OnClick(func() { a.openAudio(m) })
+				}
+				if m.Media.Kind == model.MediaPhoto || m.Media.Kind == model.MediaVideo {
+					menu.Separator()
+				}
+				a.menuItem(menu, i18n.T("chat.copy"), iconCopy).Disabled(m.Text == "").
+					OnClick(func() { a.copyMessage(m) })
+				if m.ID > 0 {
+					a.menuItem(menu, i18n.T("chat.copyLink"), iconLink).OnClick(func() { a.copyMessageLink(m) })
+				}
+				a.menuItem(menu, i18n.T("chat.reply"), iconReply).OnClick(func() { a.replyToMessage(m) })
+				if m.ReplyToID > 0 {
+					a.menuItem(menu, i18n.T("chat.goToReply"), iconNext).OnClick(func() { a.goToReply(m) })
+				}
+				if !m.Service && m.ID > 0 {
+					a.menuItem(menu, i18n.T("chat.forward"), iconForward).OnClick(func() { a.openForward(m) })
+					a.menuItem(menu, i18n.T("chat.saveToSaved"), iconBookmark).
+						OnClick(func() { a.saveMessagesToSaved(m.Peer, []int{m.ID}) })
+					if !a.selecting(m.Peer) {
+						a.menuItem(menu, i18n.T("chat.select"), iconSelect).
+							OnClick(func() { a.startSelection(m.Peer, m.ID) })
+					}
+				}
+				if m.Out && m.ID > 0 {
+					a.menuItem(menu, i18n.T("chat.edit"), iconEdit).OnClick(func() { a.editMessage(m) })
+				}
+				if !m.Service && m.ID > 0 {
+					a.menuSubmenu(menu, i18n.T("chat.react"), iconEmoji, func(sub *ui.Menu) {
+						a.fillReactionMenu(sub, m)
+					})
+				}
+				if m.Pinned {
+					a.menuItem(menu, i18n.T("chat.unpin"), iconPin).OnClick(func() { a.pinMessage(m) })
+				} else {
+					a.menuItem(menu, i18n.T("chat.pin"), iconPin).OnClick(func() { a.pinMessage(m) })
+				}
+				menu.Separator()
+				a.menuItem(menu, i18n.T("chat.delete"), iconDelete).Danger().
+					IconColor(s.Palette.Danger).
+					OnClick(func() { a.deleteMessage(m) })
+			})
+			ui.Dynamic(func() {
+				m.Rev.Get()
+				a.reactionChips(m, out, row.Selecting)
+			})
 		})
 	})
 }

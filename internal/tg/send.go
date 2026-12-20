@@ -18,6 +18,36 @@ import (
 	"github.com/alimy/graem/internal/model"
 )
 
+func (c *Client) SendReaction(peer *model.Peer, msgID int, emoji string) {
+	if peer == nil || msgID <= 0 || !c.ready.Load() {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		input, err := inputPeer(peer)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		req := &tg.MessagesSendReactionRequest{
+			Peer:        input,
+			MsgID:       msgID,
+			AddToRecent: true,
+		}
+		if emoji != "" {
+			req.Reaction = []tg.ReactionClass{&tg.ReactionEmoji{Emoticon: emoji}}
+		}
+		res, err := c.api.MessagesSendReaction(ctx, req)
+		if err != nil {
+			c.log.Zap.Warn("send reaction", zapString("peer", string(peer.Key)), zapInt("msg_id", msgID), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		c.consumeUpdates(res)
+	}()
+}
+
 func (c *Client) SendText(peer *model.Peer, text string, replyTo, topicID int) int64 {
 	id := randomID()
 	if peer == nil || strings.TrimSpace(text) == "" {

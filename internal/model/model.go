@@ -558,7 +558,14 @@ type Message struct {
 	TTLPeriod    int
 	State        MessageState
 	RandomID     int64
+	Reactions    []MessageReaction
 	Rev          *ui.Signal[int]
+}
+
+type MessageReaction struct {
+	Emoji  string
+	Count  int
+	Chosen bool
 }
 
 func NewMessage() *Message {
@@ -577,6 +584,7 @@ func (m *Message) Copy() *Message {
 	}
 	cp := *m
 	cp.Entities = append([]Entity(nil), m.Entities...)
+	cp.Reactions = append([]MessageReaction(nil), m.Reactions...)
 	return &cp
 }
 

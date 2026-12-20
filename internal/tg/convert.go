@@ -387,6 +387,9 @@ func (c *Client) parseUserMessage(m *tg.Message, es entitySet) *model.Message {
 		msg.State = model.StateSent
 	}
 	msg.Entities = parseEntities(m.Entities)
+	if reactions, ok := m.GetReactions(); ok {
+		msg.Reactions = parseReactions(reactions)
+	}
 	if header, ok := m.ReplyTo.(*tg.MessageReplyHeader); ok {
 		msg.ReplyToID = header.ReplyToMsgID
 		msg.TopicID = replyTopicID(header)
@@ -408,6 +411,23 @@ func (c *Client) parseUserMessage(m *tg.Message, es entitySet) *model.Message {
 		msg.Media = c.parseMedia(m.Media, es)
 	}
 	return msg
+}
+
+func parseReactions(reactions tg.MessageReactions) []model.MessageReaction {
+	out := make([]model.MessageReaction, 0, len(reactions.Results))
+	for _, count := range reactions.Results {
+		emoji, ok := count.Reaction.(*tg.ReactionEmoji)
+		if !ok || emoji.Emoticon == "" || count.Count <= 0 {
+			continue
+		}
+		_, chosen := count.GetChosenOrder()
+		out = append(out, model.MessageReaction{
+			Emoji:  emoji.Emoticon,
+			Count:  count.Count,
+			Chosen: chosen,
+		})
+	}
+	return out
 }
 
 func forwardName(f tg.MessageFwdHeader, c *Client, es entitySet) string {

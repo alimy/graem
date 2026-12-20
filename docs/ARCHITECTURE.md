@@ -195,7 +195,10 @@ Views are written once and follow signals.
   6 DIP attached corners, 430 DIP maximum width and 11/8 DIP padding. The last
   message of a group gets a 0 DIP tail corner and a tdesktop-style pointed tail
   painted in the bubble's fill color (or the bottom cloud gradient color). Text entities
-  become `ui.RichText` runs; links become `ui.Link`.
+  become `ui.RichText` runs; links become `ui.Link`. Reaction chips render
+  below the bubble (outside its background), align with the message side and
+  toggle through `messages.sendReaction`; `updateMessageReactions` replaces the
+  chip list, and custom-emoji reactions are ignored for now.
 - A sticky date pill overlays the top of the message list when a date separator
   has scrolled out of view. A 50 ms ticker reads `ui.List.Visible`, scans back
   to the nearest date row and updates `App.stickyDate`; it hides while the date
@@ -289,6 +292,10 @@ keeps a cursor per scope: the `messagesSlice.next_rate`, the last message's peer
 (`offset_peer`) and ID, or the last date when no rate is given. New searches
 bump a sequence so late responses cannot overwrite a newer query or filter; the
 UI appends and de-duplicates pages by peer+message ID.
+
+Message updates include `updateMessageReactions`; it carries the peer, message
+ID and `messageReactions`, which are converted to emoji/count/chosen chips and
+posted to the UI thread.
 
 Opening a result loads context with `messages.getHistory` around the target
 (`OffsetID: target+1`, `AddOffset: -20`) and replaces that history with the

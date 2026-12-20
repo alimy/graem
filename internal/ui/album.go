@@ -50,67 +50,93 @@ func (a *App) albumBubble(row model.ChatRow) {
 		if row.Selecting {
 			a.selectionCheck(row)
 		}
-		bubble := ui.Column().Style(
-			s.MaxWidth(theme.BubbleMaxWidth),
-			s.MinWidth(theme.BubbleMinWidth),
-			s.PaddingY(func() float32 { return theme.BubblePadY * a.messageDensityScale() }),
-			s.PaddingX(theme.BubblePadX),
-			s.Radius(bubbleCorners(row.Group, out)),
-			a.bubbleFill(out, bg),
-			s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: theme.BubbleShadow}),
-		)
-		if row.Group == model.GroupSingle || row.Group == model.GroupLast {
-			bubble.Children(func() {
-				a.bubbleTail(out, a.bubbleTailColor(out, bg))
-			})
+		columnAlign := s.Start
+		if out {
+			columnAlign = s.End
 		}
-		bubble.Children(func() {
-			if row.ShowSender && !out {
-				if name := a.albumSender(m); name != "" {
-					ui.Text(name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(link), s.SingleLine(true))
-				}
-			}
-			a.albumGrid(row.Album)
-			if caption := albumCaption(row.Album); caption != nil {
-				ui.Dynamic(func() {
-					a.messageText(caption, ink, link)
+		content := ui.Column().Style(s.MaxWidth(theme.BubbleMaxWidth), s.MinWidth(0), s.Align(columnAlign))
+		content.Children(func() {
+			bubble := ui.Column().Style(
+				s.MaxWidth(theme.BubbleMaxWidth),
+				s.MinWidth(theme.BubbleMinWidth),
+				s.PaddingY(func() float32 { return theme.BubblePadY * a.messageDensityScale() }),
+				s.PaddingX(theme.BubblePadX),
+				s.Radius(bubbleCorners(row.Group, out)),
+				a.bubbleFill(out, bg),
+				s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: theme.BubbleShadow}),
+			)
+			if row.Group == model.GroupSingle || row.Group == model.GroupLast {
+				bubble.Children(func() {
+					a.bubbleTail(out, a.bubbleTailColor(out, bg))
 				})
 			}
-			a.messageFooter(row.Album[len(row.Album)-1], date, tick)
-			if row.Selecting {
-				ui.Box().Style(
-					s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
-					s.Cursor(s.CursorPointer),
-				).OnClick(func() { a.toggleAlbumSelection(row.Peer.Key, row.Album) })
-			}
-		})
-		bubble.ContextMenu(func(menu *ui.Menu) {
-			styleMenu(menu)
-			caption := albumCaption(row.Album)
-			a.menuItem(menu, i18n.T("chat.copy"), iconCopy).Disabled(caption == nil).
-				OnClick(func() { a.copyMessage(caption) })
-			a.menuItem(menu, i18n.T("chat.copyLink"), iconLink).OnClick(func() { a.copyMessageLink(m) })
-			a.menuItem(menu, i18n.T("chat.reply"), iconReply).OnClick(func() { a.replyToMessage(m) })
-			if caption != nil && caption.Out && caption.ID > 0 {
-				a.menuItem(menu, i18n.T("chat.edit"), iconEdit).OnClick(func() { a.editMessage(caption) })
-			}
-			a.menuItem(menu, i18n.T("chat.forward"), iconForward).OnClick(func() { a.openForwardMessages(row.Album) })
-			ids := make([]int, 0, len(row.Album))
-			for _, message := range row.Album {
-				if message != nil && message.ID > 0 {
-					ids = append(ids, message.ID)
+			bubble.Children(func() {
+				if row.ShowSender && !out {
+					if name := a.albumSender(m); name != "" {
+						ui.Text(name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(link), s.SingleLine(true))
+					}
 				}
+				a.albumGrid(row.Album)
+				if caption := albumCaption(row.Album); caption != nil {
+					ui.Dynamic(func() {
+						a.messageText(caption, ink, link)
+					})
+				}
+				a.messageFooter(row.Album[len(row.Album)-1], date, tick)
+				if row.Selecting {
+					ui.Box().Style(
+						s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
+						s.Cursor(s.CursorPointer),
+					).OnClick(func() { a.toggleAlbumSelection(row.Peer.Key, row.Album) })
+				}
+			})
+			bubble.ContextMenu(func(menu *ui.Menu) {
+				styleMenu(menu)
+				caption := albumCaption(row.Album)
+				a.menuItem(menu, i18n.T("chat.copy"), iconCopy).Disabled(caption == nil).
+					OnClick(func() { a.copyMessage(caption) })
+				a.menuItem(menu, i18n.T("chat.copyLink"), iconLink).OnClick(func() { a.copyMessageLink(m) })
+				a.menuItem(menu, i18n.T("chat.reply"), iconReply).OnClick(func() { a.replyToMessage(m) })
+				if caption != nil && caption.Out && caption.ID > 0 {
+					a.menuItem(menu, i18n.T("chat.edit"), iconEdit).OnClick(func() { a.editMessage(caption) })
+				}
+				a.menuItem(menu, i18n.T("chat.forward"), iconForward).OnClick(func() { a.openForwardMessages(row.Album) })
+				ids := make([]int, 0, len(row.Album))
+				for _, message := range row.Album {
+					if message != nil && message.ID > 0 {
+						ids = append(ids, message.ID)
+					}
+				}
+				a.menuItem(menu, i18n.T("chat.saveToSaved"), iconBookmark).
+					OnClick(func() { a.saveMessagesToSaved(row.Peer.Key, ids) })
+				if !a.selecting(row.Peer.Key) {
+					a.menuItem(menu, i18n.T("chat.select"), iconSelect).
+						OnClick(func() { a.startAlbumSelection(row.Peer.Key, row.Album) })
+				}
+				reactionMsg := row.Album[len(row.Album)-1]
+				if caption := albumCaption(row.Album); caption != nil {
+					reactionMsg = caption
+				}
+				if reactionMsg != nil && reactionMsg.ID > 0 {
+					a.menuSubmenu(menu, i18n.T("chat.react"), iconEmoji, func(sub *ui.Menu) {
+						a.fillReactionMenu(sub, reactionMsg)
+					})
+				}
+				menu.Separator()
+				a.menuItem(menu, i18n.T("chat.delete"), iconDelete).Danger().
+					IconColor(s.Palette.Danger).
+					OnClick(func() { a.deleteAlbum(row.Album) })
+			})
+			reactionMsg := row.Album[len(row.Album)-1]
+			if caption := albumCaption(row.Album); caption != nil {
+				reactionMsg = caption
 			}
-			a.menuItem(menu, i18n.T("chat.saveToSaved"), iconBookmark).
-				OnClick(func() { a.saveMessagesToSaved(row.Peer.Key, ids) })
-			if !a.selecting(row.Peer.Key) {
-				a.menuItem(menu, i18n.T("chat.select"), iconSelect).
-					OnClick(func() { a.startAlbumSelection(row.Peer.Key, row.Album) })
-			}
-			menu.Separator()
-			a.menuItem(menu, i18n.T("chat.delete"), iconDelete).Danger().
-				IconColor(s.Palette.Danger).
-				OnClick(func() { a.deleteAlbum(row.Album) })
+			ui.Dynamic(func() {
+				if reactionMsg != nil {
+					reactionMsg.Rev.Get()
+					a.reactionChips(reactionMsg, out, row.Selecting)
+				}
+			})
 		})
 	})
 }

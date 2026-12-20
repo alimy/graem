@@ -89,6 +89,7 @@ type Handler interface {
 	OnPollUpdate(peer model.PeerKey, msgID int, poll *model.Poll)
 	OnChatDeleted(peer model.PeerKey)
 	OnMessageID(randomID int64, id int)
+	OnMessageReactions(peer model.PeerKey, msgID int, reactions []model.MessageReaction)
 	OnSendFailed(randomID int64, err error)
 	OnForwarded(peer model.PeerKey)
 	OnScheduled(peer model.PeerKey)

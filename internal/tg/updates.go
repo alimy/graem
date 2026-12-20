@@ -41,6 +41,15 @@ func (c *Client) registerUpdates(d *tg.UpdateDispatcher) {
 		c.handler.OnMessageID(u.RandomID, u.ID)
 		return nil
 	})
+	d.OnMessageReactions(func(ctx context.Context, e tg.Entities, u *tg.UpdateMessageReactions) error {
+		c.emitEntities(e)
+		peer := keyFromPeer(u.Peer)
+		if peer == "" {
+			return nil
+		}
+		c.handler.OnMessageReactions(peer, u.MsgID, parseReactions(u.Reactions))
+		return nil
+	})
 	d.OnReadHistoryInbox(func(ctx context.Context, e tg.Entities, u *tg.UpdateReadHistoryInbox) error {
 		c.emitEntities(e)
 		c.handler.OnReadInbox(keyFromPeer(u.Peer), u.MaxID, u.StillUnreadCount)

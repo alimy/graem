@@ -84,6 +84,9 @@ type fakeService struct {
 	deletedScheduled      []int
 	sentScheduled         []int
 	editedPeer            model.PeerKey
+	reactionPeer          model.PeerKey
+	reactionMsgID         int
+	reactionEmoji         string
 	votePeer              model.PeerKey
 	voteMsgID             int
 	voteOptions           [][]byte
@@ -420,6 +423,12 @@ func (f *fakeService) ForwardMessages(to, from *model.Peer, ids []int) {
 }
 func (f *fakeService) DeleteMessages(*model.Peer, []int) {}
 func (f *fakeService) PinMessage(*model.Peer, int, bool) {}
+func (f *fakeService) SendReaction(peer *model.Peer, msgID int, emoji string) {
+	if peer != nil {
+		f.reactionPeer, f.reactionMsgID, f.reactionEmoji = peer.Key, msgID, emoji
+	}
+}
+
 func (f *fakeService) VotePoll(peer *model.Peer, msgID int, options [][]byte) {
 	if peer != nil {
 		f.votePeer, f.voteMsgID = peer.Key, msgID
@@ -4106,5 +4115,58 @@ func TestSaveMessageToSavedMessages(t *testing.T) {
 	got := svc.forwards[0]
 	if got.to != self.Key || got.from != alice.Key || len(got.ids) != 2 || got.ids[0] != 5 || got.ids[1] != 6 {
 		t.Fatalf("saved forward = %+v", got)
+	}
+}
+
+func TestToggleReactionAppliesLocally(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	msg := model.NewMessage()
+	msg.ID = 9
+	msg.Peer = alice.Key
+	msg.From = alice.Key
+	msg.Text = "react to me"
+	a.toggleReaction(msg, "👍")
+	if svc.reactionPeer != alice.Key || svc.reactionMsgID != 9 || svc.reactionEmoji != "👍" {
+		t.Fatalf("sent reaction = %v %d %q", svc.reactionPeer, svc.reactionMsgID, svc.reactionEmoji)
+	}
+	if len(msg.Reactions) != 1 || msg.Reactions[0].Count != 1 || !msg.Reactions[0].Chosen {
+		t.Fatalf("reactions after add = %+v", msg.Reactions)
+	}
+	a.toggleReaction(msg, "👍")
+	if len(msg.Reactions) != 0 || svc.reactionEmoji != "" {
+		t.Fatalf("reactions after remove = %+v sent=%q", msg.Reactions, svc.reactionEmoji)
+	}
+	a.toggleReaction(msg, "🔥")
+	a.toggleReaction(msg, "❤️")
+	if len(msg.Reactions) != 1 || msg.Reactions[0].Emoji != "❤️" || !msg.Reactions[0].Chosen || msg.Reactions[0].Count != 1 {
+		t.Fatalf("reactions after switch = %+v", msg.Reactions)
+	}
+}
+
+func TestReactionUpdateReplacesChips(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	a := newTestApp(&cfg, &fakeService{ready: true}, Hooks{})
+	a.reg.UpsertPeer(alice)
+	msg := model.NewMessage()
+	msg.ID = 4
+	msg.Peer = alice.Key
+	msg.From = alice.Key
+	a.reg.Histories[alice.Key] = model.NewHistory(alice)
+	a.reg.Histories[alice.Key].Messages = []*model.Message{msg}
+	a.OnMessageReactions(alice.Key, 4, []model.MessageReaction{{Emoji: "🔥", Count: 3, Chosen: true}})
+	if len(msg.Reactions) != 1 || msg.Reactions[0].Count != 3 || !msg.Reactions[0].Chosen {
+		t.Fatalf("reaction update = %+v", msg.Reactions)
 	}
 }

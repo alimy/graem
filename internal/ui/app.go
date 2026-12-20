@@ -91,6 +91,7 @@ type Service interface {
 	DeleteMessages(peer *model.Peer, ids []int)
 	PinMessage(peer *model.Peer, id int, unpin bool)
 	VotePoll(peer *model.Peer, msgID int, options [][]byte)
+	SendReaction(peer *model.Peer, msgID int, emoji string)
 	ReadHistory(peer *model.Peer, maxID int)
 	MarkDialogUnread(peer *model.Peer, unread bool)
 	SetTyping(peer *model.Peer, topicID int)
@@ -2931,6 +2932,20 @@ func (a *App) OnChatDeleted(peer model.PeerKey) {
 		a.hooks.Store.PersistDeleteChat(peer)
 	}
 	a.removePeer(peer)
+}
+
+func (a *App) OnMessageReactions(peer model.PeerKey, msgID int, reactions []model.MessageReaction) {
+	h := a.reg.Histories[peer]
+	if h == nil {
+		return
+	}
+	m := h.MessageByID(msgID)
+	if m == nil {
+		return
+	}
+	m.Reactions = append([]model.MessageReaction(nil), reactions...)
+	m.Touch()
+	h.Rebuild()
 }
 
 func (a *App) OnMessageID(randomID int64, id int) {
