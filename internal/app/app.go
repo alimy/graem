@@ -670,10 +670,24 @@ func (a *App) ToggleTodo(peer *model.Peer, msgID int, ids []int, done bool) {
 	}
 }
 
-func (a *App) SendReaction(peer *model.Peer, msgID int, emoji string) {
+func (a *App) SendReaction(peer *model.Peer, msgID int, emoji string, documentID int64) {
 	if c := a.tgClient(); c != nil {
-		c.SendReaction(peer, msgID, emoji)
+		c.SendReaction(peer, msgID, emoji, documentID)
 	}
+}
+
+func (a *App) LoadReactionList(peer *model.Peer, msgID int) ([]model.ReactionUser, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadReactionList(peer, msgID)
+	}
+	return nil, errors.New("telegram client is not ready")
+}
+
+func (a *App) LoadCustomEmoji(ids []int64) ([]model.Sticker, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadCustomEmoji(ids)
+	}
+	return nil, errors.New("telegram client is not ready")
 }
 
 func (a *App) EditMessage(peer *model.Peer, id int, text string) {

@@ -563,9 +563,17 @@ type Message struct {
 }
 
 type MessageReaction struct {
-	Emoji  string
-	Count  int
-	Chosen bool
+	Emoji      string
+	DocumentID int64
+	Count      int
+	Chosen     bool
+}
+
+type ReactionUser struct {
+	Peer       *Peer
+	Emoji      string
+	DocumentID int64
+	Date       time.Time
 }
 
 func NewMessage() *Message {

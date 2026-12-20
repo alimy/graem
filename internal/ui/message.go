@@ -29,11 +29,11 @@ func (a *App) fillReactionMenu(menu *ui.Menu, m *model.Message) {
 	}
 	for _, emoji := range reactionEmojis {
 		emoji := emoji
-		menu.Item(emoji).Checked(chosen == emoji).OnClick(func() { a.toggleReaction(m, emoji) })
+		menu.Item(emoji).Checked(chosen == emoji).OnClick(func() { a.toggleReaction(m, emoji, 0) })
 	}
 }
 
-func (a *App) toggleReaction(m *model.Message, emoji string) {
+func (a *App) toggleReaction(m *model.Message, emoji string, documentID int64) {
 	if m == nil || m.ID <= 0 {
 		return
 	}
@@ -41,33 +41,37 @@ func (a *App) toggleReaction(m *model.Message, emoji string) {
 	if peer == nil {
 		return
 	}
-	chosen := ""
+	chosenEmoji, chosenDocument := "", int64(0)
 	for _, reaction := range m.Reactions {
 		if reaction.Chosen {
-			chosen = reaction.Emoji
+			chosenEmoji, chosenDocument = reaction.Emoji, reaction.DocumentID
 			break
 		}
 	}
-	target := emoji
-	if chosen == emoji {
-		target = ""
+	targetEmoji, targetDocument := emoji, documentID
+	if chosenEmoji == emoji && chosenDocument == documentID {
+		targetEmoji, targetDocument = "", 0
 	}
-	a.applyLocalReaction(m, target)
-	a.service.SendReaction(peer, m.ID, target)
+	a.applyLocalReaction(m, targetEmoji, targetDocument)
+	a.service.SendReaction(peer, m.ID, targetEmoji, targetDocument)
 }
 
-func (a *App) applyLocalReaction(m *model.Message, emoji string) {
+func sameReaction(reaction model.MessageReaction, emoji string, documentID int64) bool {
+	return reaction.Emoji == emoji && reaction.DocumentID == documentID
+}
+
+func (a *App) applyLocalReaction(m *model.Message, emoji string, documentID int64) {
 	if m == nil {
 		return
 	}
 	next := make([]model.MessageReaction, 0, len(m.Reactions)+1)
 	found := false
 	for _, reaction := range m.Reactions {
-		if reaction.Chosen && reaction.Emoji != emoji {
+		if reaction.Chosen && !sameReaction(reaction, emoji, documentID) {
 			reaction.Count--
 			reaction.Chosen = false
 		}
-		if reaction.Emoji == emoji {
+		if sameReaction(reaction, emoji, documentID) {
 			reaction.Count++
 			reaction.Chosen = true
 			found = true
@@ -76,8 +80,8 @@ func (a *App) applyLocalReaction(m *model.Message, emoji string) {
 			next = append(next, reaction)
 		}
 	}
-	if emoji != "" && !found {
-		next = append(next, model.MessageReaction{Emoji: emoji, Count: 1, Chosen: true})
+	if (emoji != "" || documentID != 0) && !found {
+		next = append(next, model.MessageReaction{Emoji: emoji, DocumentID: documentID, Count: 1, Chosen: true})
 	}
 	m.Reactions = next
 	m.Touch()
@@ -90,6 +94,7 @@ func (a *App) reactionChips(m *model.Message, out bool, selecting bool) {
 	if m == nil || len(m.Reactions) == 0 {
 		return
 	}
+	a.customEmojiRev.Get()
 	justify := s.Start
 	if out {
 		justify = s.End
@@ -120,8 +125,14 @@ func (a *App) reactionChips(m *model.Message, out bool, selecting bool) {
 					return s.Palette.Border
 				}),
 				s.Hover(s.Background(s.Palette.SurfaceHover)),
-			).Label(i18n.Tf("chat.reactionCount", reaction.Emoji, reaction.Count)).Children(func() {
-				ui.Text(reaction.Emoji).Style(s.FontSize(13))
+			).Label(func() string {
+				label := reaction.Emoji
+				if label == "" {
+					label = i18n.T("chat.customReaction")
+				}
+				return i18n.Tf("chat.reactionCount", label, reaction.Count)
+			}()).Children(func() {
+				a.reactionEmojiView(reaction, 18)
 				ui.Text(fmt.Sprint(reaction.Count)).Style(
 					s.FontSize(11),
 					s.TextColor(func() s.Color {
@@ -133,7 +144,7 @@ func (a *App) reactionChips(m *model.Message, out bool, selecting bool) {
 				)
 			})
 			if !selecting {
-				chip.OnClick(func() { a.toggleReaction(m, reaction.Emoji) })
+				chip.OnClick(func() { a.toggleReaction(m, reaction.Emoji, reaction.DocumentID) })
 			}
 		}
 	})
@@ -522,10 +533,18 @@ func (a *App) photoView(media model.Media, maxW, maxH float32, auto bool, onClic
 }
 
 func (a *App) staticStickerView(media model.Media) {
-	ui.Box().Style(s.Width(180), s.Height(180)).Children(func() {
+	a.staticStickerViewSize(media, 180)
+}
+
+func (a *App) staticStickerViewSize(media model.Media, size float32) {
+	placeholder := i18n.T("chat.sticker")
+	if size < 40 {
+		placeholder = "✦"
+	}
+	ui.Box().Style(s.Width(size), s.Height(size)).Children(func() {
 		ui.Dynamic(func() {
 			if a.media == nil {
-				ui.Text(i18n.T("chat.sticker")).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
+				ui.Text(placeholder).Style(s.FontSize(min(size*0.7, 13)), s.TextColor(s.Palette.TextMuted))
 				return
 			}
 			location := media.Thumb
@@ -533,14 +552,14 @@ func (a *App) staticStickerView(media model.Media) {
 				location = media.Location
 			}
 			if location.Kind == model.LocationNone {
-				ui.Text(i18n.T("chat.sticker")).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
+				ui.Text(placeholder).Style(s.FontSize(min(size*0.7, 13)), s.TextColor(s.Palette.TextMuted))
 				return
 			}
-			sig := a.media.Get(location, 320)
+			sig := a.media.Get(location, int(size*2))
 			if bitmap := sig.Get(); bitmap != nil {
-				ui.Image(bitmap).Fit(ui.Contain).Style(s.Width(180), s.Height(180))
+				ui.Image(bitmap).Fit(ui.Contain).Style(s.Width(size), s.Height(size))
 			} else {
-				ui.Column().Style(s.Width(180), s.Height(180), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				ui.Column().Style(s.Width(size), s.Height(size), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 					ui.Spinner()
 				})
 			}

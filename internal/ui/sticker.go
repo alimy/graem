@@ -40,13 +40,21 @@ func (a *App) stickerView(m *model.Message) {
 	if m == nil {
 		return
 	}
-	if !animatedSticker(m.Media) || m.Media.Location.Kind == model.LocationNone {
-		a.staticStickerView(m.Media)
+	onError := func() {
+		if peer := a.reg.Peer(m.Peer); peer != nil {
+			a.service.RefreshMessages(peer, []int{m.ID})
+		}
+	}
+	a.stickerCanvas(gifKey(m), 180, m.Media, onError)
+}
+
+func (a *App) stickerCanvas(key string, size float32, media model.Media, onLocationError func()) {
+	if !animatedSticker(media) || media.Location.Kind == model.LocationNone {
+		a.staticStickerViewSize(media, size)
 		return
 	}
-	key := gifKey(m)
 	ui.Box().Style(
-		s.Width(180), s.Height(180),
+		s.Width(size), s.Height(size),
 		s.Align(s.Center), s.Justify(s.Center),
 	).Children(func() {
 		ui.DynamicOn(func() int { return a.stickerSignal(key).Get() }, func(_ int) {
@@ -59,33 +67,41 @@ func (a *App) stickerView(m *model.Message) {
 				return
 			}
 			if !a.stickerFailed[key] {
-				a.loadSticker(m)
+				a.loadStickerMedia(key, media, onLocationError)
 			}
-			a.staticStickerView(m.Media)
+			a.staticStickerViewSize(media, size)
 		})
 	})
 }
 
 func (a *App) loadSticker(m *model.Message) {
-	if m == nil || m.Media.Location.Kind == model.LocationNone {
+	if m == nil {
 		return
 	}
-	key := gifKey(m)
+	a.loadStickerMedia(gifKey(m), m.Media, func() {
+		if peer := a.reg.Peer(m.Peer); peer != nil {
+			a.service.RefreshMessages(peer, []int{m.ID})
+		}
+	})
+}
+
+func (a *App) loadStickerMedia(key string, media model.Media, onLocationError func()) {
+	if media.Location.Kind == model.LocationNone {
+		return
+	}
 	if a.stickerRuntimes[key] != nil || a.stickerLoading[key] || a.stickerFailed[key] {
 		return
 	}
 	a.stickerLoading[key] = true
-	loc := m.Media.Location
-	mime := strings.ToLower(m.Media.MimeType)
+	loc := media.Location
+	mime := strings.ToLower(media.MimeType)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		data, err := a.downloadBytes(ctx, loc)
 		cancel()
 		if err != nil || len(data) == 0 {
-			if err != nil && stickerLocationError(err) {
-				if peer := a.reg.Peer(m.Peer); peer != nil {
-					a.service.RefreshMessages(peer, []int{m.ID})
-				}
+			if err != nil && stickerLocationError(err) && onLocationError != nil {
+				onLocationError()
 			}
 			if a.ctx != nil {
 				a.ctx.Post(func() { a.failSticker(key) })

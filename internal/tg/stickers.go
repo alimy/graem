@@ -56,45 +56,138 @@ func (c *Client) LoadStickerSet(set model.StickerSet) ([]model.Sticker, error) {
 	}
 	out := make([]model.Sticker, 0, len(res.Documents))
 	for _, raw := range res.Documents {
-		doc, ok := raw.(*tg.Document)
-		if !ok {
-			continue
+		if doc, ok := raw.(*tg.Document); ok {
+			if sticker, ok := stickerFromDocument(doc); ok {
+				out = append(out, sticker)
+			}
 		}
-		sticker := model.Sticker{
-			DocumentID:    doc.ID,
+	}
+	return out, nil
+}
+
+func (c *Client) LoadCustomEmoji(ids []int64) ([]model.Sticker, error) {
+	if !c.ready.Load() || len(ids) == 0 {
+		return nil, errString("telegram client is not ready")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	raw, err := c.api.MessagesGetCustomEmojiDocuments(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.Sticker, 0, len(raw))
+	for _, value := range raw {
+		if doc, ok := value.(*tg.Document); ok {
+			if sticker, ok := stickerFromDocument(doc); ok {
+				out = append(out, sticker)
+			}
+		}
+	}
+	return out, nil
+}
+
+func stickerFromDocument(doc *tg.Document) (model.Sticker, bool) {
+	if doc == nil {
+		return model.Sticker{}, false
+	}
+	sticker := model.Sticker{
+		DocumentID:    doc.ID,
+		AccessHash:    doc.AccessHash,
+		FileReference: append([]byte(nil), doc.FileReference...),
+		MimeType:      doc.MimeType,
+		Location: model.MediaLocation{
+			Kind:          model.LocationDocument,
+			PhotoID:       doc.ID,
 			AccessHash:    doc.AccessHash,
 			FileReference: append([]byte(nil), doc.FileReference...),
-			MimeType:      doc.MimeType,
-			Location: model.MediaLocation{
-				Kind:          model.LocationDocument,
-				PhotoID:       doc.ID,
-				AccessHash:    doc.AccessHash,
-				FileReference: append([]byte(nil), doc.FileReference...),
-				DCID:          doc.DCID,
-			},
+			DCID:          doc.DCID,
+		},
+	}
+	if w, h, thumb := documentThumb(doc.Thumbs); thumb != "" {
+		sticker.Thumb = model.MediaLocation{
+			Kind:          model.LocationDocument,
+			PhotoID:       doc.ID,
+			AccessHash:    doc.AccessHash,
+			FileReference: append([]byte(nil), doc.FileReference...),
+			ThumbSize:     thumb,
+			DCID:          doc.DCID,
 		}
-		if w, h, thumb := documentThumb(doc.Thumbs); thumb != "" {
-			sticker.Thumb = model.MediaLocation{
-				Kind:          model.LocationDocument,
-				PhotoID:       doc.ID,
-				AccessHash:    doc.AccessHash,
-				FileReference: append([]byte(nil), doc.FileReference...),
-				ThumbSize:     thumb,
-				DCID:          doc.DCID,
-			}
-			sticker.Width, sticker.Height = w, h
-		}
-		for _, attr := range doc.Attributes {
-			switch a := attr.(type) {
-			case *tg.DocumentAttributeSticker:
-				sticker.Emoji = a.Alt
-			case *tg.DocumentAttributeImageSize:
-				if sticker.Width == 0 {
-					sticker.Width, sticker.Height = a.W, a.H
-				}
+		sticker.Width, sticker.Height = w, h
+	}
+	for _, attr := range doc.Attributes {
+		switch a := attr.(type) {
+		case *tg.DocumentAttributeSticker:
+			sticker.Emoji = a.Alt
+		case *tg.DocumentAttributeCustomEmoji:
+			sticker.Emoji = a.Alt
+		case *tg.DocumentAttributeImageSize:
+			if sticker.Width == 0 {
+				sticker.Width, sticker.Height = a.W, a.H
 			}
 		}
-		out = append(out, sticker)
+	}
+	return sticker, true
+}
+
+func (c *Client) LoadReactionList(peer *model.Peer, msgID int) ([]model.ReactionUser, error) {
+	if !c.ready.Load() || peer == nil || msgID <= 0 {
+		return nil, errString("telegram client is not ready")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	input, err := inputPeer(peer)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := c.api.MessagesGetMessageReactionsList(ctx, &tg.MessagesGetMessageReactionsListRequest{
+		Peer:  input,
+		ID:    msgID,
+		Limit: 100,
+	})
+	if err != nil {
+		return nil, err
+	}
+	list := raw
+	if list == nil {
+		return nil, errString("no reaction list")
+	}
+	peers := map[model.PeerKey]*model.Peer{}
+	for _, rawUser := range list.Users {
+		if user, ok := rawUser.(*tg.User); ok {
+			if p := peerFromUser(user); p != nil {
+				peers[p.Key] = p
+			}
+		}
+	}
+	for _, rawChat := range list.Chats {
+		switch chat := rawChat.(type) {
+		case *tg.Chat:
+			if p := peerFromChat(chat); p != nil {
+				peers[p.Key] = p
+			}
+		case *tg.Channel:
+			if p := peerFromChannel(chat); p != nil {
+				peers[p.Key] = p
+			}
+		}
+	}
+	out := make([]model.ReactionUser, 0, len(list.Reactions))
+	for _, reaction := range list.Reactions {
+		key := keyFromPeer(reaction.PeerID)
+		entry := model.ReactionUser{
+			Peer: peers[key],
+			Date: time.Unix(int64(reaction.Date), 0),
+		}
+		if entry.Peer == nil && key != "" {
+			entry.Peer = &model.Peer{Key: key, Kind: key.Kind(), ID: key.ID(), Title: string(key)}
+		}
+		switch value := reaction.Reaction.(type) {
+		case *tg.ReactionEmoji:
+			entry.Emoji = value.Emoticon
+		case *tg.ReactionCustomEmoji:
+			entry.DocumentID = value.DocumentID
+		}
+		out = append(out, entry)
 	}
 	return out, nil
 }

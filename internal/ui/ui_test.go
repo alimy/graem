@@ -87,6 +87,14 @@ type fakeService struct {
 	reactionPeer          model.PeerKey
 	reactionMsgID         int
 	reactionEmoji         string
+	reactionDocID         int64
+	emojiIDs              []int64
+	emojiDocs             []model.Sticker
+	emojiErr              error
+	reactionUsers         []model.ReactionUser
+	reactionErr           error
+	reactionUsersPeer     *model.Peer
+	reactionUsersMsgID    int
 	votePeer              model.PeerKey
 	voteMsgID             int
 	voteOptions           [][]byte
@@ -423,10 +431,21 @@ func (f *fakeService) ForwardMessages(to, from *model.Peer, ids []int) {
 }
 func (f *fakeService) DeleteMessages(*model.Peer, []int) {}
 func (f *fakeService) PinMessage(*model.Peer, int, bool) {}
-func (f *fakeService) SendReaction(peer *model.Peer, msgID int, emoji string) {
+func (f *fakeService) SendReaction(peer *model.Peer, msgID int, emoji string, documentID int64) {
 	if peer != nil {
 		f.reactionPeer, f.reactionMsgID, f.reactionEmoji = peer.Key, msgID, emoji
+		f.reactionDocID = documentID
 	}
+}
+
+func (f *fakeService) LoadCustomEmoji(ids []int64) ([]model.Sticker, error) {
+	f.emojiIDs = append([]int64(nil), ids...)
+	return f.emojiDocs, f.emojiErr
+}
+
+func (f *fakeService) LoadReactionList(peer *model.Peer, msgID int) ([]model.ReactionUser, error) {
+	f.reactionUsersPeer, f.reactionUsersMsgID = peer, msgID
+	return f.reactionUsers, f.reactionErr
 }
 
 func (f *fakeService) VotePoll(peer *model.Peer, msgID int, options [][]byte) {
@@ -4134,21 +4153,29 @@ func TestToggleReactionAppliesLocally(t *testing.T) {
 	msg.Peer = alice.Key
 	msg.From = alice.Key
 	msg.Text = "react to me"
-	a.toggleReaction(msg, "👍")
+	a.toggleReaction(msg, "👍", 0)
 	if svc.reactionPeer != alice.Key || svc.reactionMsgID != 9 || svc.reactionEmoji != "👍" {
 		t.Fatalf("sent reaction = %v %d %q", svc.reactionPeer, svc.reactionMsgID, svc.reactionEmoji)
 	}
 	if len(msg.Reactions) != 1 || msg.Reactions[0].Count != 1 || !msg.Reactions[0].Chosen {
 		t.Fatalf("reactions after add = %+v", msg.Reactions)
 	}
-	a.toggleReaction(msg, "👍")
+	a.toggleReaction(msg, "👍", 0)
 	if len(msg.Reactions) != 0 || svc.reactionEmoji != "" {
 		t.Fatalf("reactions after remove = %+v sent=%q", msg.Reactions, svc.reactionEmoji)
 	}
-	a.toggleReaction(msg, "🔥")
-	a.toggleReaction(msg, "❤️")
+	a.toggleReaction(msg, "🔥", 0)
+	a.toggleReaction(msg, "❤️", 0)
 	if len(msg.Reactions) != 1 || msg.Reactions[0].Emoji != "❤️" || !msg.Reactions[0].Chosen || msg.Reactions[0].Count != 1 {
 		t.Fatalf("reactions after switch = %+v", msg.Reactions)
+	}
+	a.toggleReaction(msg, "", 88)
+	if len(msg.Reactions) != 1 || msg.Reactions[0].DocumentID != 88 || !msg.Reactions[0].Chosen || svc.reactionDocID != 88 {
+		t.Fatalf("custom reaction = %+v doc=%d", msg.Reactions, svc.reactionDocID)
+	}
+	a.toggleReaction(msg, "", 88)
+	if len(msg.Reactions) != 0 || svc.reactionDocID != 0 || svc.reactionEmoji != "" {
+		t.Fatalf("custom reaction removal = %+v doc=%d emoji=%q", msg.Reactions, svc.reactionDocID, svc.reactionEmoji)
 	}
 }
 
@@ -4169,4 +4196,71 @@ func TestReactionUpdateReplacesChips(t *testing.T) {
 	if len(msg.Reactions) != 1 || msg.Reactions[0].Count != 3 || !msg.Reactions[0].Chosen {
 		t.Fatalf("reaction update = %+v", msg.Reactions)
 	}
+}
+
+func TestCustomEmojiReactionLoadsDocument(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	svc := &fakeService{ready: true, emojiDocs: []model.Sticker{{
+		DocumentID: 88, MimeType: "application/x-tgsticker", Emoji: "🐱",
+		Location: model.MediaLocation{Kind: model.LocationDocument, PhotoID: 88},
+	}}}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(alice)
+	a.ensureCustomEmoji(88)
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, ok := a.customEmoji[88]; ok {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if len(svc.emojiIDs) != 1 || svc.emojiIDs[0] != 88 {
+		t.Fatalf("custom emoji request = %v", svc.emojiIDs)
+	}
+	if sticker, ok := a.customEmoji[88]; !ok || sticker.MimeType != "application/x-tgsticker" {
+		t.Fatalf("custom emoji cache = %+v", a.customEmoji)
+	}
+}
+
+func TestReactionListDialog(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	svc := &fakeService{
+		ready: true, self: self,
+		reactionUsers: []model.ReactionUser{{Peer: alice, Emoji: "❤️", Date: time.Now()}},
+	}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.selected.Set(string(alice.Key))
+	msg := model.NewMessage()
+	msg.ID = 7
+	msg.Peer = alice.Key
+	msg.From = alice.Key
+	msg.Text = "reactions"
+	msg.Reactions = []model.MessageReaction{{Emoji: "❤️", Count: 1}}
+	a.reg.Histories[alice.Key] = model.NewHistory(alice)
+	a.reg.Histories[alice.Key].Messages = []*model.Message{msg}
+	tt := ui.NewTester(a.View, 800, 600)
+	a.openReactionList(msg)
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) && a.reactionLoading.Peek() {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	tt.Frame()
+	if svc.reactionUsersMsgID != 7 || svc.reactionUsersPeer != alice || !tt.HasText("Alice") {
+		t.Fatalf("reaction list = peer=%v id=%d texts=%v", svc.reactionUsersPeer, svc.reactionUsersMsgID, tt.Texts())
+	}
+	if !a.reactionOpen.Peek() {
+		t.Fatal("reaction list dialog closed")
+	}
+	a.closeReactionList()
 }

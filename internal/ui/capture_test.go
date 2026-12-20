@@ -137,6 +137,15 @@ func TestCaptureScreens(t *testing.T) {
 	mainTester := ui.NewTester(mainApp.View, 800, 600)
 	mainTester.Advance(200 * time.Millisecond)
 	save("main.png", mainTester)
+	svc.reactionUsers = []model.ReactionUser{
+		{Peer: alice, Emoji: "❤️", Date: time.Now().Add(-time.Minute)},
+		{Peer: bob, Emoji: "🔥", Date: time.Now().Add(-2 * time.Minute)},
+	}
+	mainApp.openReactionList(m1)
+	mainTester.Advance(200 * time.Millisecond)
+	save("reactions.png", mainTester)
+	mainApp.closeReactionList()
+	mainTester.Frame()
 	if err := mainTester.Click("Main menu"); err != nil {
 		t.Fatal(err)
 	}

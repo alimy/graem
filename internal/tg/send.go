@@ -18,7 +18,7 @@ import (
 	"github.com/alimy/graem/internal/model"
 )
 
-func (c *Client) SendReaction(peer *model.Peer, msgID int, emoji string) {
+func (c *Client) SendReaction(peer *model.Peer, msgID int, emoji string, documentID int64) {
 	if peer == nil || msgID <= 0 || !c.ready.Load() {
 		return
 	}
@@ -35,7 +35,10 @@ func (c *Client) SendReaction(peer *model.Peer, msgID int, emoji string) {
 			MsgID:       msgID,
 			AddToRecent: true,
 		}
-		if emoji != "" {
+		switch {
+		case documentID != 0:
+			req.Reaction = []tg.ReactionClass{&tg.ReactionCustomEmoji{DocumentID: documentID}}
+		case emoji != "":
 			req.Reaction = []tg.ReactionClass{&tg.ReactionEmoji{Emoticon: emoji}}
 		}
 		res, err := c.api.MessagesSendReaction(ctx, req)

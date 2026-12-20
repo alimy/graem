@@ -91,7 +91,9 @@ type Service interface {
 	DeleteMessages(peer *model.Peer, ids []int)
 	PinMessage(peer *model.Peer, id int, unpin bool)
 	VotePoll(peer *model.Peer, msgID int, options [][]byte)
-	SendReaction(peer *model.Peer, msgID int, emoji string)
+	SendReaction(peer *model.Peer, msgID int, emoji string, documentID int64)
+	LoadCustomEmoji(ids []int64) ([]model.Sticker, error)
+	LoadReactionList(peer *model.Peer, msgID int) ([]model.ReactionUser, error)
 	ReadHistory(peer *model.Peer, maxID int)
 	MarkDialogUnread(peer *model.Peer, unread bool)
 	SetTyping(peer *model.Peer, topicID int)
@@ -250,6 +252,16 @@ type App struct {
 	stickerSetsLoading *ui.Signal[bool]
 	stickerSetsFetched bool
 	stickerSetFetching map[int64]bool
+	customEmoji        map[int64]model.Sticker
+	customEmojiLoading map[int64]bool
+	customEmojiFailed  map[int64]bool
+	customEmojiRev     *ui.Signal[int]
+	reactionOpen       *ui.Signal[bool]
+	reactionUsers      *ui.Signal[[]model.ReactionUser]
+	reactionLoading    *ui.Signal[bool]
+	reactionErr        *ui.Signal[string]
+	reactionPeer       *model.Peer
+	reactionMsg        *model.Message
 	stickersLoading    *ui.Signal[bool]
 	stickerErr         *ui.Signal[string]
 	stickerCache       map[int64][]model.Sticker
@@ -603,6 +615,14 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		stickers:           ui.NewSignalFunc[[]model.Sticker](nil, nil),
 		stickerSetsLoading: ui.NewSignal(false),
 		stickerSetFetching: map[int64]bool{},
+		customEmoji:        map[int64]model.Sticker{},
+		customEmojiLoading: map[int64]bool{},
+		customEmojiFailed:  map[int64]bool{},
+		customEmojiRev:     ui.NewSignal(0),
+		reactionOpen:       ui.NewSignal(false),
+		reactionUsers:      ui.NewSignalFunc[[]model.ReactionUser](nil, nil),
+		reactionLoading:    ui.NewSignal(false),
+		reactionErr:        ui.NewSignal(""),
 		stickersLoading:    ui.NewSignal(false),
 		stickerErr:         ui.NewSignal(""),
 		stickerCache:       map[int64][]model.Sticker{},
@@ -898,6 +918,7 @@ func (a *App) View() {
 	a.topicCreateDialog()
 	a.contactDialog()
 	a.chatInfoDialog()
+	a.reactionUsersDialog()
 	if a.hooks.OpenWindow == nil {
 		a.passcodeDialog()
 		a.cloudThemesDialog()
@@ -2205,6 +2226,10 @@ func (a *App) OnLoggedOut() {
 	a.closeGIFs()
 	a.closeStickers()
 	a.resetStickerSets()
+	a.customEmoji = map[int64]model.Sticker{}
+	a.customEmojiLoading = map[int64]bool{}
+	a.customEmojiFailed = map[int64]bool{}
+	a.customEmojiRev.Set(0)
 	a.locked.Set(false)
 	a.passcodeEnabled.Set(false)
 	a.lockPass.Set("")
@@ -2243,6 +2268,7 @@ func (a *App) OnLoggedOut() {
 	a.closeFileArchive()
 	a.fileArchive.Set(nil)
 	a.closeAudio()
+	a.closeReactionList()
 	a.searchOpen.Set(false)
 	a.searchScope.Set("global")
 	a.searchFilter.Set(model.SearchFilterAll)

@@ -416,16 +416,21 @@ func (c *Client) parseUserMessage(m *tg.Message, es entitySet) *model.Message {
 func parseReactions(reactions tg.MessageReactions) []model.MessageReaction {
 	out := make([]model.MessageReaction, 0, len(reactions.Results))
 	for _, count := range reactions.Results {
-		emoji, ok := count.Reaction.(*tg.ReactionEmoji)
-		if !ok || emoji.Emoticon == "" || count.Count <= 0 {
+		if count.Count <= 0 {
 			continue
 		}
-		_, chosen := count.GetChosenOrder()
-		out = append(out, model.MessageReaction{
-			Emoji:  emoji.Emoticon,
-			Count:  count.Count,
-			Chosen: chosen,
-		})
+		reaction := model.MessageReaction{Count: count.Count}
+		switch value := count.Reaction.(type) {
+		case *tg.ReactionEmoji:
+			reaction.Emoji = value.Emoticon
+		case *tg.ReactionCustomEmoji:
+			reaction.DocumentID = value.DocumentID
+		}
+		if reaction.Emoji == "" && reaction.DocumentID == 0 {
+			continue
+		}
+		_, reaction.Chosen = count.GetChosenOrder()
+		out = append(out, reaction)
 	}
 	return out
 }

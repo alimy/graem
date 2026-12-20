@@ -198,7 +198,10 @@ Views are written once and follow signals.
   become `ui.RichText` runs; links become `ui.Link`. Reaction chips render
   below the bubble (outside its background), align with the message side and
   toggle through `messages.sendReaction`; `updateMessageReactions` replaces the
-  chip list, and custom-emoji reactions are ignored for now.
+  chip list. Custom-emoji documents are fetched with
+  `messages.getCustomEmojiDocuments` and rendered through the same TGS/WebP
+  sticker runtime. A reaction-details dialog calls
+  `messages.getMessageReactionsList` and lists the reacting peers.
 - A sticky date pill overlays the top of the message list when a date separator
   has scrolled out of view. A 50 ms ticker reads `ui.List.Visible`, scans back
   to the nearest date row and updates `App.stickyDate`; it hides while the date
