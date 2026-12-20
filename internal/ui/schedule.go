@@ -2,8 +2,11 @@ package appui
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/egoist/mygo"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -32,6 +35,9 @@ func (a *App) openSchedule() {
 	a.scheduleReply = 0
 	a.scheduleExistingID = 0
 	a.scheduleExistingMedia = model.MediaNone
+	a.scheduleExistingName = ""
+	a.scheduleMediaPath = ""
+	a.scheduleMediaName = ""
 	if m := a.replyTo.Peek(); m != nil {
 		a.scheduleReply = m.ID
 	}
@@ -69,6 +75,9 @@ func (a *App) openReschedule(m *model.Message) {
 	a.scheduleReply = m.ReplyToID
 	a.scheduleExistingID = m.ID
 	a.scheduleExistingMedia = m.Media.Kind
+	a.scheduleExistingName = scheduleMediaName(m.Media)
+	a.scheduleMediaPath = ""
+	a.scheduleMediaName = ""
 	a.scheduleText.Set(m.Text)
 	a.scheduleDate.Set(m.Date)
 	a.scheduleRepeat.Set(m.RepeatPeriod)
@@ -86,7 +95,7 @@ func (a *App) openReschedule(m *model.Message) {
 func (a *App) saveSchedule() {
 	text := strings.TrimSpace(a.scheduleText.Peek())
 	existing := a.scheduleExistingID
-	if text == "" && !(existing > 0 && a.scheduleExistingMedia != model.MediaNone) {
+	if text == "" && !(existing > 0 && (a.scheduleExistingMedia != model.MediaNone || a.scheduleMediaPath != "")) {
 		a.scheduleErr.Set(i18n.T("schedule.required"))
 		return
 	}
@@ -103,9 +112,16 @@ func (a *App) saveSchedule() {
 	topicID := a.topicIDFor(peer)
 	repeat := a.scheduleRepeat.Peek()
 	if existing > 0 {
-		a.service.EditScheduled(peer, existing, text, when, repeat)
+		if a.scheduleMediaPath != "" {
+			a.service.ReplaceScheduledMedia(peer, existing, a.scheduleMediaPath, text, when, repeat)
+			a.scheduleMediaPath = ""
+			a.scheduleMediaName = ""
+		} else {
+			a.service.EditScheduled(peer, existing, text, when, repeat)
+		}
 		a.scheduleExistingID = 0
 		a.scheduleExistingMedia = model.MediaNone
+		a.scheduleExistingName = ""
 	} else {
 		a.service.SendTextScheduled(peer, text, when, a.scheduleReply, topicID, repeat)
 	}
@@ -174,6 +190,11 @@ func (a *App) scheduleDialog() {
 				ui.MenuButton(a.repeatLabel(a.scheduleRepeat.Get()), a.openRepeatMenu)
 			})
 		})
+		ui.Show(func() bool {
+			return a.scheduleExistingID > 0 || a.scheduleMediaPath != ""
+		}, func() {
+			a.scheduleMediaRow()
+		})
 		ui.Show(func() bool { return a.scheduleErr.Get() != "" }, func() {
 			ui.Text(func() string { return a.scheduleErr.Get() }).Style(profileError)
 		})
@@ -182,6 +203,73 @@ func (a *App) scheduleDialog() {
 			ui.PrimaryButton(i18n.T("schedule.send")).OnClick(a.saveSchedule)
 		})
 	})
+}
+
+func scheduleMediaName(media model.Media) string {
+	if media.FileName != "" {
+		return media.FileName
+	}
+	if media.Title != "" {
+		return media.Title
+	}
+	switch media.Kind {
+	case model.MediaPhoto:
+		return i18n.T("chat.photo")
+	case model.MediaVideo:
+		return i18n.T("chat.video")
+	case model.MediaVoice:
+		return i18n.T("chat.voice")
+	case model.MediaAudio:
+		return i18n.T("chat.audio")
+	default:
+		return i18n.T("chat.file")
+	}
+}
+
+func (a *App) scheduleMediaRow() {
+	label := a.scheduleExistingName
+	if a.scheduleMediaPath != "" {
+		label = a.scheduleMediaName
+	}
+	if label == "" {
+		label = i18n.T("schedule.noMedia")
+	}
+	buttonLabel := i18n.T("schedule.replaceMedia")
+	if a.scheduleExistingMedia == model.MediaNone && a.scheduleMediaPath == "" {
+		buttonLabel = i18n.T("schedule.addMedia")
+	}
+	ui.Row().Style(
+		s.Width(s.Fill), s.MinHeight(40), s.Padding(6, 10), s.Gap(8),
+		s.Align(s.Center), s.Radius(8), s.Background(s.Palette.Surface),
+	).Children(func() {
+		ui.Icon(iconAttach).Style(s.Width(18), s.Height(18), s.TextColor(s.Palette.TextMuted))
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+			ui.Text(i18n.T("schedule.media")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+			ui.Text(label).Style(s.FontSize(13), s.SingleLine(true))
+		})
+		ui.Button(buttonLabel).Style(s.Height(30)).OnClick(a.pickScheduleMedia)
+	})
+}
+
+func (a *App) pickScheduleMedia() {
+	ctx := a.ctx
+	go func() {
+		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+			Title:    i18n.T("schedule.replaceMedia"),
+			Multiple: false,
+		})
+		if err != nil || len(paths) == 0 {
+			return
+		}
+		if ctx == nil {
+			return
+		}
+		ctx.Post(func() {
+			a.scheduleMediaPath = paths[0]
+			a.scheduleMediaName = filepath.Base(paths[0])
+			a.scheduleErr.Set("")
+		})
+	}()
 }
 
 var (

@@ -31,5 +31,5 @@ close the gap with tdesktop in layers, without changing the architecture:
 - The session and cache are encrypted; without a passcode the cache key file sits beside the database. Account switching is disabled while a session passcode is set. Manual proxy credentials are stored in the 0600 config file.
 - The cache covers peers, contacts, dialogs, opened-chat messages, media references, drafts and sticker sets/documents, and can show the last account before the network connects. It does not yet mirror tdesktop's trusted-peer store.
 - Multi-select supports forward/copy/delete, including forwarding to Saved
-  Messages from the picker. Scheduled messages can be rescheduled and repeated;
-  replacing their media file is not implemented.
+  Messages from the picker. Scheduled messages can be rescheduled, repeated,
+  and have their media replaced or added.

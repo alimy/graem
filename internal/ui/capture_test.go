@@ -99,6 +99,7 @@ func TestCaptureScreens(t *testing.T) {
 	bobDialog := model.NewDialog(bob)
 	bobDialog.LastText = "Photo"
 	bobDialog.Unread = 3
+	bobDialog.UnreadReactions = 2
 	bobDialog.LastKind = "photo"
 	bobDialog.LastDate = time.Now().Add(-time.Hour)
 	svc := &fakeService{ready: true, self: self}
@@ -862,6 +863,10 @@ func TestCaptureScheduledList(t *testing.T) {
 	a.OnScheduledMessages(alice.Key, []*model.Message{m1, m2})
 	tt.Frame()
 	saveImage(t, dir, "scheduled-list.png", tt)
+	m1.Media = model.Media{Kind: model.MediaPhoto, FileName: "report.jpg"}
+	a.openReschedule(m1)
+	tt.Advance(100 * time.Millisecond)
+	saveImage(t, dir, "schedule-edit.png", tt)
 }
 
 func TestCaptureCloudBubbles(t *testing.T) {

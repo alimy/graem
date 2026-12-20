@@ -17,7 +17,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
 - Chat list with avatars, unread counters, pinning, mute, online dots, local
   search, Chats/Archive and custom-folder tabs with archive/unarchive,
   folder-create/rename/delete, color tags, drag-to-reorder and move-left/right
-  actions, mark as read/unread, context menus and selection.
+  actions, mark as read/unread, an unread-reaction heart badge, context menus
+  and selection.
 - Chat view with date separators and a sticky date pill, unread divider, message
   grouping, incoming and outgoing bubbles with tdesktop-style tails, sender
   names in groups, a pinned current-sender avatar above the composer in group
@@ -28,8 +29,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   read ticks. Forum supergroups show topic tabs with unread
   counters, General, topic creation and topic-scoped history and sending.
 - Sending text (Enter sends, Shift+Enter adds a line), optimistic pending
-  messages, replies, forwarding, scheduled messages with date/caption editing
-  and   repeat periods, editing, deleting, copying and pinning messages, and an
+  messages, replies, forwarding, scheduled messages with date/caption editing,
+  media replacement and repeat periods, editing, deleting, copying and pinning messages, and an
   emoji/sticker panel with categories and installed sticker sets, both opened
   by hover or click and closed when the pointer leaves or the window loses
   focus; the attach menu sends files, locations/venues
@@ -291,8 +292,8 @@ goroutines and posts results back with `Window.Update`. See
   channel members, not basic-group members.
 - Multi-select covers batch forwarding, copying and deleting; Saved Messages is
   available from the forward picker. Scheduled text and media messages can be
-  listed, sent now, cancelled, given a new date or caption and repeated; replacing
-  the media file itself is not implemented.
+  listed, sent now, cancelled, given a new date or caption and repeated, and
+  their media file can be replaced or added.
 - The SQLite cache stores the subset of tdesktop's cache needed by M1 (no
   stickers, trusted peers, search suggestions or file locations). Its key file
   is 0600; without a session passcode that key is stored next to the database,

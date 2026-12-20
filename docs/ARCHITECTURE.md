@@ -121,7 +121,11 @@ prefilled from the draft; `SendTextScheduled` sets `messages.sendMessage`'s
 `ScheduleDate` and confirms success through `OnScheduled`. The chat menu opens a
 scheduled list backed by `messages.getScheduledHistory`, with send-now
 (`messages.sendScheduledMessages`), cancel (`messages.deleteScheduledMessages`)
-and text reschedule (delete then send with a new `ScheduleDate`) actions.
+and text reschedule (delete then send with a new `ScheduleDate`) actions. The
+edit dialog also offers **Replace media**/**Add media**: the chosen file is
+uploaded and `messages.editMessage` receives an `InputMediaUploadedPhoto` or
+`InputMediaUploadedDocument` together with the schedule date and repeat period,
+so the existing scheduled message keeps its ID and schedule.
 
 Forwarding is not optimistic: the message menu or the selection bar opens a
 filtered dialog picker, then `messages.forwardMessages` runs with fresh random

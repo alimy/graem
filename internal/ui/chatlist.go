@@ -47,12 +47,17 @@ var (
 		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10),
 		s.Hover(s.Background(theme.DialogHover)),
 	)
-	dialogName = s.Of(s.FontSize(13), s.FontWeight(s.Semibold), s.SingleLine(true), s.Grow(1))
-	dialogPrev = s.Of(s.FontSize(13), s.SingleLine(true), s.Grow(1))
-	dialogTime = s.Of(s.FontSize(12), s.SingleLine(true))
-	unreadText = s.Of(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(s.RGB(255, 255, 255)))
-	unreadPill = s.Of(s.Height(theme.UnreadBadge), s.MinWidth(theme.UnreadBadge), s.PaddingX(5), s.Radius(theme.UnreadBadge/2), s.Align(s.Center), s.Justify(s.Center))
-	onlineDot  = s.Of(
+	dialogName   = s.Of(s.FontSize(13), s.FontWeight(s.Semibold), s.SingleLine(true), s.Grow(1))
+	dialogPrev   = s.Of(s.FontSize(13), s.SingleLine(true), s.Grow(1))
+	dialogTime   = s.Of(s.FontSize(12), s.SingleLine(true))
+	unreadText   = s.Of(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(s.RGB(255, 255, 255)))
+	unreadPill   = s.Of(s.Height(theme.UnreadBadge), s.MinWidth(theme.UnreadBadge), s.PaddingX(5), s.Radius(theme.UnreadBadge/2), s.Align(s.Center), s.Justify(s.Center))
+	reactionPill = s.Of(
+		s.Height(theme.UnreadBadge), s.MinWidth(theme.UnreadBadge), s.PaddingX(4),
+		s.Radius(theme.UnreadBadge/2), s.Direction(s.Horizontal),
+		s.Align(s.Center), s.Justify(s.Center), s.Gap(2),
+	)
+	onlineDot = s.Of(
 		s.Width(10), s.Height(10), s.Radius(5),
 		s.Position(s.Absolute), s.Right(0), s.Bottom(0),
 		s.Background(theme.Online), s.BorderWidth(2), s.BorderColor(theme.DialogBG),
@@ -205,6 +210,30 @@ func (a *App) dialogRow(d *model.Dialog, r ui.ListRow) {
 					d.Sig.Get()
 					return a.previewText(d)
 				}).Style(dialogPrev, s.TextColor(ink(theme.PreviewText)))
+				ui.Show(func() bool {
+					d.Sig.Get()
+					return d.UnreadReactions > 0
+				}, func() {
+					ui.Row().Style(reactionPill, s.Background(func() s.Color {
+						if r.Selected() {
+							return s.Palette.AccentText.Alpha(0.18)
+						}
+						if d.Muted {
+							return theme.UnreadMutedBG
+						}
+						return theme.UnreadBG
+					})).Label(func() string {
+						d.Sig.Get()
+						return i18n.Tf("chats.unreadReactions", d.UnreadReactions)
+					}).Children(func() {
+						ui.Icon(iconHeart).Style(s.Width(11), s.Height(11), s.TextColor(s.RGB(255, 255, 255)))
+						ui.Show(func() bool { d.Sig.Get(); return d.UnreadReactions > 1 }, func() {
+							ui.Text(func() string { d.Sig.Get(); return fmt.Sprint(d.UnreadReactions) }).Style(
+								s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(s.RGB(255, 255, 255)),
+							)
+						})
+					})
+				})
 				ui.Show(func() bool {
 					d.Sig.Get()
 					return d.Unread > 0

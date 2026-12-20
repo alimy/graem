@@ -88,6 +88,8 @@ type fakeService struct {
 	reactionMsgID         int
 	reactionEmoji         string
 	reactionDocID         int64
+	readReactionPeer      model.PeerKey
+	readReactionTopic     int
 	emojiIDs              []int64
 	emojiDocs             []model.Sticker
 	emojiErr              error
@@ -204,6 +206,15 @@ type fakeService struct {
 	stickerSetDocs        map[int64][]model.Sticker
 	stickerErr            error
 	sentSticker           model.Sticker
+	replacedMedia         *scheduledMediaReplacement
+}
+
+type scheduledMediaReplacement struct {
+	id      int
+	path    string
+	caption string
+	date    time.Time
+	repeat  int
 }
 
 func (f *fakeService) StartQR()                        { f.qrStarted = true }
@@ -282,6 +293,10 @@ func (f *fakeService) SendText(_ *model.Peer, text string, _ int, topicID int) i
 func (f *fakeService) SendTextScheduled(_ *model.Peer, text string, when time.Time, replyTo, _, repeat int) int64 {
 	f.scheduledText, f.scheduledWhen, f.scheduledReply, f.scheduledRepeat = text, when, replyTo, repeat
 	return 1
+}
+
+func (f *fakeService) ReplaceScheduledMedia(_ *model.Peer, id int, path, caption string, when time.Time, repeat int) {
+	f.replacedMedia = &scheduledMediaReplacement{id: id, path: path, caption: caption, date: when, repeat: repeat}
 }
 
 func (f *fakeService) EditScheduled(_ *model.Peer, id int, text string, when time.Time, repeat int) {
@@ -455,7 +470,12 @@ func (f *fakeService) VotePoll(peer *model.Peer, msgID int, options [][]byte) {
 	f.voteOptions = append([][]byte(nil), options...)
 }
 func (f *fakeService) ReadHistory(*model.Peer, int) {}
-func (f *fakeService) SetTyping(*model.Peer, int)   {}
+func (f *fakeService) ReadReactions(peer *model.Peer, topicID int) {
+	if peer != nil {
+		f.readReactionPeer, f.readReactionTopic = peer.Key, topicID
+	}
+}
+func (f *fakeService) SetTyping(*model.Peer, int) {}
 func (f *fakeService) MarkDialogUnread(peer *model.Peer, unread bool) {
 	if peer != nil {
 		f.unreadPeer = peer.Key
@@ -4263,4 +4283,80 @@ func TestReactionListDialog(t *testing.T) {
 		t.Fatal("reaction list dialog closed")
 	}
 	a.closeReactionList()
+}
+
+func TestScheduledMediaReplacement(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	msg := model.NewMessage()
+	msg.ID = 21
+	msg.Peer = alice.Key
+	msg.From = self.Key
+	msg.Out = true
+	msg.Date = time.Now().Add(time.Hour)
+	msg.Media = model.Media{Kind: model.MediaPhoto, FileName: "old.jpg"}
+	a.scheduledPeer = alice.Key
+	a.scheduledMsgs.Set([]*model.Message{msg})
+	a.openReschedule(msg)
+	if a.scheduleExistingID != 21 || a.scheduleExistingMedia != model.MediaPhoto || a.scheduleExistingName != "old.jpg" {
+		t.Fatalf("reschedule media = %d %v %q", a.scheduleExistingID, a.scheduleExistingMedia, a.scheduleExistingName)
+	}
+	a.scheduleMediaPath = "/tmp/new.jpg"
+	a.scheduleMediaName = "new.jpg"
+	a.scheduleText.Set("")
+	a.scheduleDate.Set(time.Now().Add(2 * time.Hour))
+	a.saveSchedule()
+	if svc.replacedMedia == nil || svc.replacedMedia.id != 21 || svc.replacedMedia.path != "/tmp/new.jpg" ||
+		svc.replacedMedia.caption != "" || svc.replacedMedia.repeat != 0 {
+		t.Fatalf("replaced media = %+v", svc.replacedMedia)
+	}
+	if a.scheduleOpen.Peek() {
+		t.Fatal("schedule dialog stayed open")
+	}
+}
+
+func TestMarkActiveChatReadClearsUnreadReactions(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(alice)
+	d := model.NewDialog(alice)
+	d.TopMessageID = 10
+	d.ReadInboxMaxID = 10
+	d.UnreadReactions = 2
+	a.reg.Dialogs = []*model.Dialog{d}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	h := model.NewHistory(alice)
+	h.Messages = []*model.Message{func() *model.Message {
+		m := model.NewMessage()
+		m.ID = 10
+		m.Peer = alice.Key
+		m.From = alice.Key
+		m.Text = "hello"
+		return m
+	}()}
+	h.Rebuild()
+	a.reg.Histories[alice.Key] = h
+	a.selected.Set(string(alice.Key))
+	tt := ui.NewTester(a.View, 800, 600)
+	tt.Frame()
+	a.markActiveChatRead()
+	if svc.readReactionPeer != alice.Key || d.UnreadReactions != 0 {
+		t.Fatalf("read reactions = %q %d", svc.readReactionPeer, d.UnreadReactions)
+	}
 }

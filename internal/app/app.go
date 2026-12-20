@@ -610,6 +610,12 @@ func (a *App) SendTextScheduled(peer *model.Peer, text string, when time.Time, r
 	return 0
 }
 
+func (a *App) ReplaceScheduledMedia(peer *model.Peer, id int, path, caption string, when time.Time, repeat int) {
+	if c := a.tgClient(); c != nil {
+		c.ReplaceScheduledMedia(peer, id, path, caption, when, repeat)
+	}
+}
+
 func (a *App) EditScheduled(peer *model.Peer, id int, text string, when time.Time, repeat int) {
 	if c := a.tgClient(); c != nil {
 		c.EditScheduled(peer, id, text, when, repeat)
@@ -813,6 +819,12 @@ func (a *App) PinMessage(peer *model.Peer, id int, unpin bool) {
 func (a *App) VotePoll(peer *model.Peer, msgID int, options [][]byte) {
 	if c := a.tgClient(); c != nil {
 		c.VotePoll(peer, msgID, options)
+	}
+}
+
+func (a *App) ReadReactions(peer *model.Peer, topicID int) {
+	if c := a.tgClient(); c != nil {
+		c.ReadReactions(peer, topicID)
 	}
 }
 

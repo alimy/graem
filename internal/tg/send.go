@@ -153,6 +153,65 @@ func (c *Client) EditScheduled(peer *model.Peer, id int, text string, when time.
 	}()
 }
 
+func (c *Client) ReplaceScheduledMedia(peer *model.Peer, id int, path, caption string, when time.Time, repeat int) {
+	if peer == nil || id <= 0 || path == "" || !c.ready.Load() {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		defer cancel()
+		input, err := inputPeer(peer)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		u := uploader.NewUploader(c.api).WithThreads(4)
+		file, err := u.FromPath(ctx, path)
+		if err != nil {
+			c.log.Zap.Warn("upload replacement media", zapString("path", path), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		ext := strings.ToLower(filepath.Ext(path))
+		var media tg.InputMediaClass
+		switch ext {
+		case ".jpg", ".jpeg", ".png", ".webp":
+			media = &tg.InputMediaUploadedPhoto{File: file}
+		default:
+			mimeType := mime.TypeByExtension(ext)
+			if mimeType == "" {
+				mimeType = "application/octet-stream"
+			}
+			media = &tg.InputMediaUploadedDocument{
+				File:      file,
+				ForceFile: true,
+				MimeType:  mimeType,
+				Attributes: []tg.DocumentAttributeClass{
+					&tg.DocumentAttributeFilename{FileName: filepath.Base(path)},
+				},
+			}
+		}
+		req := &tg.MessagesEditMessageRequest{
+			Peer:    input,
+			ID:      id,
+			Message: caption,
+			Media:   media,
+		}
+		req.SetScheduleDate(int(when.Unix()))
+		if repeat > 0 {
+			req.SetScheduleRepeatPeriod(repeat)
+		}
+		res, err := c.api.MessagesEditMessage(ctx, req)
+		if err != nil {
+			c.log.Zap.Warn("replace scheduled media", zapString("peer", string(peer.Key)), zapInt("id", id), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		c.consumeUpdates(res)
+		c.handler.OnScheduled(peer.Key)
+	}()
+}
+
 func (c *Client) SendFile(peer *model.Peer, path, caption string, replyTo, topicID int) {
 	if peer == nil || path == "" {
 		return
@@ -632,6 +691,29 @@ func (c *Client) PinMessage(peer *model.Peer, id int, unpin bool) {
 			Unpin: unpin,
 		})
 		if err != nil {
+			c.handler.OnError(err)
+		}
+	}()
+}
+
+func (c *Client) ReadReactions(peer *model.Peer, topicID int) {
+	if peer == nil || !c.ready.Load() {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		input, err := inputPeer(peer)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		req := &tg.MessagesReadReactionsRequest{Peer: input}
+		if topicID > 1 {
+			req.SetTopMsgID(topicID)
+		}
+		if _, err := c.api.MessagesReadReactions(ctx, req); err != nil {
+			c.log.Zap.Warn("read reactions", zapString("peer", string(peer.Key)), zapErr(err))
 			c.handler.OnError(err)
 		}
 	}()

@@ -61,6 +61,7 @@ type Service interface {
 	SearchChatMore(peer *model.Peer, query string, opts model.SearchOptions)
 	SendText(peer *model.Peer, text string, replyTo, topicID int) int64
 	SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo, topicID, repeat int) int64
+	ReplaceScheduledMedia(peer *model.Peer, id int, path, caption string, when time.Time, repeat int)
 	EditScheduled(peer *model.Peer, id int, text string, when time.Time, repeat int)
 	LoadScheduled(peer *model.Peer)
 	DeleteScheduled(peer *model.Peer, ids []int)
@@ -95,6 +96,7 @@ type Service interface {
 	LoadCustomEmoji(ids []int64) ([]model.Sticker, error)
 	LoadReactionList(peer *model.Peer, msgID int) ([]model.ReactionUser, error)
 	ReadHistory(peer *model.Peer, maxID int)
+	ReadReactions(peer *model.Peer, topicID int)
 	MarkDialogUnread(peer *model.Peer, unread bool)
 	SetTyping(peer *model.Peer, topicID int)
 	SetNotifySettings(peer *model.Peer, settings model.NotifySettings)
@@ -516,6 +518,9 @@ type App struct {
 	scheduleReply         int
 	scheduleExistingID    int
 	scheduleExistingMedia model.MediaKind
+	scheduleExistingName  string
+	scheduleMediaPath     string
+	scheduleMediaName     string
 	scheduledPeer         model.PeerKey
 	locationPeer          model.PeerKey
 	contactSendPeer       model.PeerKey
@@ -1218,6 +1223,11 @@ func (a *App) openChat(key model.PeerKey) {
 	if d := a.reg.Dialog(key); d != nil && d.TopMessageID > 0 {
 		a.reg.MarkReadInbox(key, d.TopMessageID, 0)
 		a.service.ReadHistory(peer, d.TopMessageID)
+		if d.UnreadReactions > 0 {
+			a.service.ReadReactions(peer, a.topicIDFor(peer))
+			d.UnreadReactions = 0
+			d.Touch()
+		}
 		a.saveDialog(d)
 		a.updateBadge()
 	}
@@ -1881,16 +1891,28 @@ func (a *App) pinDialog(d *model.Dialog) {
 
 func (a *App) markActiveChatRead() {
 	d := a.selectedDialog()
-	if d == nil || d.Peer == nil || d.Unread == 0 || d.TopMessageID == 0 {
+	if d == nil || d.Peer == nil || d.TopMessageID == 0 {
 		return
 	}
 	if a.msgList != nil && a.msgList.Valid() && !a.msgList.AtEnd() {
 		return
 	}
-	a.service.ReadHistory(d.Peer, d.TopMessageID)
-	a.reg.MarkReadInbox(d.Peer.Key, d.TopMessageID, 0)
-	a.saveDialog(d)
-	a.updateBadge()
+	changed := false
+	if d.Unread > 0 {
+		a.service.ReadHistory(d.Peer, d.TopMessageID)
+		a.reg.MarkReadInbox(d.Peer.Key, d.TopMessageID, 0)
+		changed = true
+	}
+	if d.UnreadReactions > 0 {
+		a.service.ReadReactions(d.Peer, a.topicIDFor(d.Peer))
+		d.UnreadReactions = 0
+		d.Touch()
+		changed = true
+	}
+	if changed {
+		a.saveDialog(d)
+		a.updateBadge()
+	}
 }
 
 func (a *App) markDialogRead(d *model.Dialog) {
@@ -1903,6 +1925,11 @@ func (a *App) markDialogRead(d *model.Dialog) {
 	}
 	a.service.ReadHistory(d.Peer, maxID)
 	a.reg.MarkReadInbox(d.Peer.Key, maxID, 0)
+	if d.UnreadReactions > 0 {
+		a.service.ReadReactions(d.Peer, a.topicIDFor(d.Peer))
+		d.UnreadReactions = 0
+		d.Touch()
+	}
 	a.updateBadge()
 }
 
