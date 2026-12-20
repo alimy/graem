@@ -200,13 +200,15 @@ Views are written once and follow signals.
   message of a group gets a 0 DIP tail corner and a tdesktop-style pointed tail
   painted in the bubble's fill color (or the bottom cloud gradient color). Text entities
   become `ui.RichText` runs; links become `ui.Link`. `messageEntityCustomEmoji`
-  runs become 18 DIP inline objects rendered by the custom-emoji document
-  runtime, with the original emoji as the fallback. Reaction chips render
+  runs become 18 DIP inline objects rendered from cached custom-emoji
+  thumbnails, with the original emoji as the fallback. Custom emoji reactions
+  use the same static thumbnail path rather than the animated sticker video
+  runtime, so switching chats cannot churn GStreamer players on the main
+  thread. Reaction chips render
   below the bubble (outside its background), align with the message side and
   toggle through `messages.sendReaction`; `updateMessageReactions` replaces the
   chip list. Custom-emoji documents are fetched with
-  `messages.getCustomEmojiDocuments` and rendered through the same TGS/WebP
-  sticker runtime. A reaction-details dialog calls
+  `messages.getCustomEmojiDocuments` and rendered from their cached thumbnails. A reaction-details dialog calls
   `messages.getMessageReactionsList` and lists the reacting peers.
 - A sticky date pill overlays the top of the message list when a date separator
   has scrolled out of view. A 50 ms ticker reads `ui.List.Visible`, scans back

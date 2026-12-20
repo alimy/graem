@@ -1,8 +1,6 @@
 package appui
 
 import (
-	"fmt"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -15,23 +13,29 @@ func (a *App) reactionEmojiView(reaction model.MessageReaction, size float32) {
 		return
 	}
 	if sticker, ok := a.customEmoji[reaction.DocumentID]; ok {
-		a.stickerCanvas(
-			fmt.Sprintf("emoji:%d", reaction.DocumentID),
-			size,
-			model.Media{
-				Kind:     model.MediaSticker,
-				MimeType: sticker.MimeType,
-				Location: sticker.Location,
-				Thumb:    sticker.Thumb,
-				Width:    sticker.Width,
-				Height:   sticker.Height,
-			},
-			nil,
-		)
+		a.staticStickerViewSize(model.Media{
+			Kind:     model.MediaSticker,
+			MimeType: sticker.MimeType,
+			Location: sticker.Location,
+			Thumb:    sticker.Thumb,
+			Width:    sticker.Width,
+			Height:   sticker.Height,
+		}, size)
 		return
 	}
 	a.ensureCustomEmoji(reaction.DocumentID)
 	ui.Text("✦").Style(s.FontSize(size*0.72), s.TextColor(s.Palette.TextMuted))
+}
+
+func (a *App) bumpCustomEmoji() {
+	update := func() {
+		a.customEmojiRev.Update(func(v int) int { return v + 1 })
+	}
+	if a.ctx != nil {
+		a.ctx.Post(update)
+		return
+	}
+	update()
 }
 
 func (a *App) ensureCustomEmoji(documentID int64) {
@@ -48,10 +52,7 @@ func (a *App) ensureCustomEmoji(documentID int64) {
 					a.customEmoji[doc.DocumentID] = doc
 				}
 			}
-			if a.hooks.Store != nil {
-				a.hooks.Store.PersistCustomEmoji(docs)
-			}
-			a.customEmojiRev.Update(func(v int) int { return v + 1 })
+			a.bumpCustomEmoji()
 			return
 		}
 	}

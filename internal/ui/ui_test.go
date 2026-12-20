@@ -4436,3 +4436,86 @@ func TestInlineCustomEmojiRequestsDocument(t *testing.T) {
 		t.Fatalf("inline custom emoji request = %v", svc.emojiIDs)
 	}
 }
+
+func TestCustomEmojiDoesNotCreateVideoRuntimes(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self, emojiDocs: []model.Sticker{{
+		DocumentID: 88, MimeType: "application/x-tgsticker", Emoji: "😺",
+		Location: model.MediaLocation{Kind: model.LocationDocument, PhotoID: 88},
+	}}}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	msg := model.NewMessage()
+	msg.ID = 1
+	msg.Peer = alice.Key
+	msg.From = alice.Key
+	msg.Text = "hi 😺"
+	msg.Entities = []model.Entity{{Kind: model.EntityCustomEmoji, Offset: 3, Length: 2, UserID: 88}}
+	msg.Reactions = []model.MessageReaction{{DocumentID: 88, Count: 1}}
+	a.OnHistory(alice.Key, 0, []*model.Message{msg}, true, false)
+	tt := ui.NewTester(a.View, 800, 600)
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		tt.Frame()
+		if len(a.customEmoji) > 0 {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if len(a.stickerRuntimes) != 0 {
+		t.Fatalf("custom emoji created video runtimes: %d", len(a.stickerRuntimes))
+	}
+}
+
+func TestSwitchChatsWithCustomEmojiDoesNotHang(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	bob := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Bob"}
+	svc := &fakeService{ready: true, self: self, emojiDocs: []model.Sticker{{
+		DocumentID: 88, MimeType: "image/png", Emoji: "😺",
+		Location: model.MediaLocation{Kind: model.LocationDocument, PhotoID: 88},
+	}}}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.UpsertPeer(bob)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice), model.NewDialog(bob)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	newMsg := func(peer *model.Peer, id int) *model.Message {
+		m := model.NewMessage()
+		m.ID = id
+		m.Peer = peer.Key
+		m.From = peer.Key
+		m.Text = "hi 😺"
+		m.Entities = []model.Entity{{Kind: model.EntityCustomEmoji, Offset: 3, Length: 2, UserID: 88}}
+		m.Reactions = []model.MessageReaction{{DocumentID: 88, Count: 1}}
+		return m
+	}
+	a.OnHistory(alice.Key, 0, []*model.Message{newMsg(alice, 1)}, true, false)
+	a.OnHistory(bob.Key, 0, []*model.Message{newMsg(bob, 2)}, true, false)
+	tt := ui.NewTester(a.View, 800, 600)
+	for i := 0; i < 10; i++ {
+		a.openChat(alice.Key)
+		tt.Frame()
+		a.openChat(bob.Key)
+		tt.Frame()
+	}
+	if len(a.stickerRuntimes) != 0 {
+		t.Fatalf("custom emoji switch created video runtimes: %d", len(a.stickerRuntimes))
+	}
+}

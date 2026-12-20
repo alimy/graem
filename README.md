@@ -22,8 +22,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
 - Chat view with date separators and a sticky date pill, unread divider, message
   grouping, incoming and outgoing bubbles with tdesktop-style tails, sender
   names in groups, a pinned current-sender avatar above the composer in group
-  chats, reply headers, service messages, inline animated custom emoji, emoji
-  reaction chips with toggling, custom emoji reactions, a reaction-details
+  chats, reply headers, service messages, inline custom emoji, emoji reaction
+  chips with toggling, custom emoji reactions, a reaction-details
   dialog and “Save to Saved Messages” in message and album menus,
   polls with voting and results, location/venue/contact cards, timestamps and
   read ticks. Forum supergroups show topic tabs with unread
