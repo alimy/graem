@@ -55,8 +55,9 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   “back to latest” bar, cached recent searches and local chat/contact
   suggestions while typing.
 - Encrypted SQLite cache for peers, contacts, contact notes, dialogs, folders,
-  forum topics, messages, entities, media, drafts, and sticker sets/documents,
-  so the chat list, opened chats and sticker panel survive a restart. With a stored
+  forum topics, messages, entities, media, drafts, sticker sets/documents,
+  message reactions and custom-emoji documents, so the chat list, opened
+  chats, reactions and sticker panel survive a restart. With a stored
   session it also starts straight from the cache while the network reconnects.
   The schema mirrors tdesktop's data model (see
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).

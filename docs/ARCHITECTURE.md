@@ -398,7 +398,7 @@ between calls because the player copies each frame.
 ## Storage
 
 Each authorized account gets `data/accounts/<self_id>/cache.db`. The file is
-created with mode `0600`, uses WAL, and starts with `PRAGMA user_version = 4`
+created with mode `0600`, uses WAL, and starts with `PRAGMA user_version = 5`
 (the schema version in `meta`). It is a pure-Go SQLite database
 (`modernc.org/sqlite`), so Linux, macOS and Windows builds need no cgo.
 `data/account.json` (also `0600`) stores the last user id and display name so
@@ -418,6 +418,8 @@ the same entities and fields, not the same file format.
 | `photos`, `documents`, `message_media` | `PhotoData`, `DocumentData`, `Media` (file references, dimensions, mime, size, spoiler, thumb) |
 | `drafts` | `Data::Draft` (text, entities, reply, edit target) |
 | `sticker_sets`, `sticker_docs` | `StickerSet`, `DocumentData` for installed stickers (access hashes, file references, emoji, thumb sizes, order) |
+| `custom_emoji_docs` | `DocumentData` for custom emoji used in reactions |
+| `messages.reactions_json` | reaction counts/chosen/custom document IDs for cached messages |
 | `meta` | local schema/account metadata |
 
 Write path:
@@ -446,6 +448,9 @@ Read path:
 - Sticker sets and documents load through `CachedStickerSets` and
   `CachedStickerSet`; the UI shows them at once, then refreshes the list and
   selected set from Telegram, persisting the new file references.
+- Message reactions are stored as JSON with each message; custom-emoji
+  documents are cached through `CachedCustomEmoji`, so reaction chips can
+  render after a restart with no network.
 
 ## Settings and proxy UI
 

@@ -41,6 +41,20 @@ func (a *App) ensureCustomEmoji(documentID int64) {
 	if _, ok := a.customEmoji[documentID]; ok {
 		return
 	}
+	if a.hooks.Store != nil {
+		if docs, ok := a.hooks.Store.CachedCustomEmoji([]int64{documentID}); ok {
+			for _, doc := range docs {
+				if doc.DocumentID != 0 {
+					a.customEmoji[doc.DocumentID] = doc
+				}
+			}
+			if a.hooks.Store != nil {
+				a.hooks.Store.PersistCustomEmoji(docs)
+			}
+			a.customEmojiRev.Update(func(v int) int { return v + 1 })
+			return
+		}
+	}
 	a.customEmojiLoading[documentID] = true
 	go func() {
 		docs, err := a.service.LoadCustomEmoji([]int64{documentID})
@@ -62,6 +76,9 @@ func (a *App) ensureCustomEmoji(documentID int64) {
 				if doc.DocumentID != 0 {
 					a.customEmoji[doc.DocumentID] = doc
 				}
+			}
+			if a.hooks.Store != nil {
+				a.hooks.Store.PersistCustomEmoji(docs)
 			}
 			a.customEmojiRev.Update(func(v int) int { return v + 1 })
 		})

@@ -88,6 +88,9 @@ func (a *App) applyLocalReaction(m *model.Message, emoji string, documentID int6
 	if h := a.reg.Histories[m.Peer]; h != nil {
 		h.Rebuild()
 	}
+	if a.hooks.Store != nil && a.cacheableMessage(m) {
+		a.hooks.Store.PersistMessages(m.Peer, []*model.Message{m})
+	}
 }
 
 func (a *App) reactionChips(m *model.Message, out bool, selecting bool) {

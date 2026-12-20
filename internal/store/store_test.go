@@ -120,6 +120,7 @@ func TestMessagesMediaAndDelete(t *testing.T) {
 	photo.Date = now
 	photo.Text = "photo 😀"
 	photo.Entities = []model.Entity{{Kind: model.EntityBold, Offset: 0, Length: 5}}
+	photo.Reactions = []model.MessageReaction{{Emoji: "❤️", Count: 2, Chosen: true}}
 	photo.Media = model.Media{
 		Kind: model.MediaPhoto, Width: 640, Height: 480,
 		Location: model.MediaLocation{
@@ -290,5 +291,25 @@ func TestStickerSetsRoundTrip(t *testing.T) {
 	got, ok := s.LoadStickerSet(1)
 	if !ok || len(got) != 2 || got[0].DocumentID != 101 || got[0].Emoji != "😺" || got[0].Thumb.ThumbSize != "m" || string(got[0].FileReference) != string([]byte{1, 2}) {
 		t.Fatalf("stickers = %+v ok=%v", got, ok)
+	}
+}
+
+func TestCustomEmojiRoundTrip(t *testing.T) {
+	s := testStore(t)
+	docs := []model.Sticker{{
+		DocumentID: 501, AccessHash: 502, FileReference: []byte{7},
+		MimeType: "application/x-tgsticker", Emoji: "🐱",
+		Location: model.MediaLocation{Kind: model.LocationDocument, PhotoID: 501, AccessHash: 502, FileReference: []byte{7}, DCID: 2},
+		Thumb:    model.MediaLocation{Kind: model.LocationDocument, PhotoID: 501, AccessHash: 502, FileReference: []byte{7}, ThumbSize: "m", DCID: 2},
+	}}
+	s.SaveCustomEmoji(docs)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := s.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got, ok := s.LoadCustomEmoji([]int64{501})
+	if !ok || len(got) != 1 || got[0].DocumentID != 501 || got[0].MimeType != "application/x-tgsticker" || got[0].Thumb.ThumbSize != "m" {
+		t.Fatalf("custom emoji = %+v ok=%v", got, ok)
 	}
 }

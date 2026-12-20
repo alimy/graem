@@ -1753,6 +1753,19 @@ func (a *App) CachedStickerSet(setID int64) ([]model.Sticker, bool) {
 	return nil, false
 }
 
+func (a *App) PersistCustomEmoji(docs []model.Sticker) {
+	if s := a.currentStore(); s != nil {
+		s.SaveCustomEmoji(docs)
+	}
+}
+
+func (a *App) CachedCustomEmoji(ids []int64) ([]model.Sticker, bool) {
+	if s := a.currentStore(); s != nil {
+		return s.LoadCustomEmoji(ids)
+	}
+	return nil, false
+}
+
 func (a *App) CachedMessages(peer model.PeerKey, limit int) ([]*model.Message, bool) {
 	s := a.currentStore()
 	if s == nil {

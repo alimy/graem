@@ -914,6 +914,7 @@ type fakeStore struct {
 	cached      map[model.PeerKey][]*model.Message
 	stickerSets []model.StickerSet
 	stickerDocs map[int64][]model.Sticker
+	emojiDocs   map[int64]model.Sticker
 	topics      map[model.PeerKey][]model.Topic
 	notes       map[model.PeerKey]string
 	loaded      []model.PeerKey
@@ -965,6 +966,25 @@ func (f *fakeStore) CachedStickerSets() ([]model.StickerSet, bool) {
 func (f *fakeStore) CachedStickerSet(setID int64) ([]model.Sticker, bool) {
 	stickers, ok := f.stickerDocs[setID]
 	return stickers, ok
+}
+
+func (f *fakeStore) PersistCustomEmoji(docs []model.Sticker) {
+	if f.emojiDocs == nil {
+		f.emojiDocs = map[int64]model.Sticker{}
+	}
+	for _, doc := range docs {
+		f.emojiDocs[doc.DocumentID] = doc
+	}
+}
+
+func (f *fakeStore) CachedCustomEmoji(ids []int64) ([]model.Sticker, bool) {
+	out := make([]model.Sticker, 0, len(ids))
+	for _, id := range ids {
+		if doc, ok := f.emojiDocs[id]; ok {
+			out = append(out, doc)
+		}
+	}
+	return out, len(out) > 0
 }
 
 func (f *fakeStore) CachedMessages(peer model.PeerKey, limit int) ([]*model.Message, bool) {
@@ -4358,5 +4378,24 @@ func TestMarkActiveChatReadClearsUnreadReactions(t *testing.T) {
 	a.markActiveChatRead()
 	if svc.readReactionPeer != alice.Key || d.UnreadReactions != 0 {
 		t.Fatalf("read reactions = %q %d", svc.readReactionPeer, d.UnreadReactions)
+	}
+}
+
+func TestCustomEmojiCacheUsedOffline(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	storage := &fakeStore{emojiDocs: map[int64]model.Sticker{77: {
+		DocumentID: 77, MimeType: "application/x-tgsticker", Emoji: "🔥",
+		Location: model.MediaLocation{Kind: model.LocationDocument, PhotoID: 77},
+	}}}
+	svc := &fakeService{ready: true, emojiErr: errors.New("offline")}
+	a := newTestApp(&cfg, svc, Hooks{Store: storage})
+	a.ensureCustomEmoji(77)
+	if sticker, ok := a.customEmoji[77]; !ok || sticker.MimeType != "application/x-tgsticker" {
+		t.Fatalf("cached custom emoji = %+v", a.customEmoji)
+	}
+	if len(svc.emojiIDs) != 0 {
+		t.Fatalf("network custom emoji loaded despite cache: %v", svc.emojiIDs)
 	}
 }

@@ -152,6 +152,8 @@ type Store interface {
 	PersistStickerSet(set model.StickerSet, stickers []model.Sticker)
 	CachedStickerSets() ([]model.StickerSet, bool)
 	CachedStickerSet(setID int64) ([]model.Sticker, bool)
+	PersistCustomEmoji(docs []model.Sticker)
+	CachedCustomEmoji(ids []int64) ([]model.Sticker, bool)
 }
 
 type NotifyOptions struct {
@@ -2999,6 +3001,9 @@ func (a *App) OnMessageReactions(peer model.PeerKey, msgID int, reactions []mode
 	m.Reactions = append([]model.MessageReaction(nil), reactions...)
 	m.Touch()
 	h.Rebuild()
+	if a.hooks.Store != nil && a.cacheableMessage(m) {
+		a.hooks.Store.PersistMessages(m.Peer, []*model.Message{m})
+	}
 }
 
 func (a *App) OnMessageID(randomID int64, id int) {

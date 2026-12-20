@@ -1,4 +1,4 @@
-PRAGMA user_version = 4;
+PRAGMA user_version = 5;
 
 CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
@@ -181,6 +181,7 @@ CREATE TABLE IF NOT EXISTS messages (
     ttl_period     INTEGER NOT NULL DEFAULT 0,
     state          INTEGER NOT NULL DEFAULT 0,
     random_id      INTEGER NOT NULL DEFAULT 0,
+    reactions_json TEXT    NOT NULL DEFAULT '[]',
     PRIMARY KEY (peer_kind, peer_id, msg_id),
     FOREIGN KEY (peer_kind, peer_id) REFERENCES peers(peer_kind, peer_id) ON DELETE CASCADE
 );
@@ -250,3 +251,16 @@ CREATE TABLE IF NOT EXISTS sticker_docs (
     FOREIGN KEY (set_id) REFERENCES sticker_sets(set_id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS sticker_docs_order ON sticker_docs(set_id, position);
+
+CREATE TABLE IF NOT EXISTS custom_emoji_docs (
+    document_id    INTEGER PRIMARY KEY,
+    access_hash    INTEGER NOT NULL DEFAULT 0,
+    file_reference BLOB,
+    dc_id          INTEGER NOT NULL DEFAULT 0,
+    mime_type      TEXT    NOT NULL DEFAULT '',
+    width          INTEGER NOT NULL DEFAULT 0,
+    height         INTEGER NOT NULL DEFAULT 0,
+    emoji          TEXT    NOT NULL DEFAULT '',
+    thumb_size     TEXT    NOT NULL DEFAULT '',
+    updated_at     INTEGER NOT NULL DEFAULT 0
+);

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/alimy/graem/internal/model"
@@ -153,4 +154,105 @@ FROM sticker_docs WHERE set_id = ? ORDER BY position, document_id`, setID)
 		stickers = append(stickers, sticker)
 	}
 	return stickers, len(stickers) > 0
+}
+
+func marshalReactions(reactions []model.MessageReaction) string {
+	if len(reactions) == 0 {
+		return "[]"
+	}
+	data, err := json.Marshal(reactions)
+	if err != nil {
+		return "[]"
+	}
+	return string(data)
+}
+
+func unmarshalReactions(raw string) []model.MessageReaction {
+	if raw == "" {
+		return nil
+	}
+	var reactions []model.MessageReaction
+	if err := json.Unmarshal([]byte(raw), &reactions); err != nil {
+		return nil
+	}
+	return reactions
+}
+
+func (s *Store) SaveCustomEmoji(docs []model.Sticker) {
+	copies := make([]model.Sticker, 0, len(docs))
+	for _, doc := range docs {
+		if doc.DocumentID == 0 {
+			continue
+		}
+		doc.FileReference = append([]byte(nil), doc.FileReference...)
+		doc.Location.FileReference = append([]byte(nil), doc.Location.FileReference...)
+		doc.Thumb.FileReference = append([]byte(nil), doc.Thumb.FileReference...)
+		copies = append(copies, doc)
+	}
+	if len(copies) == 0 {
+		return
+	}
+	s.schedule(func(ctx context.Context) error {
+		tx, err := s.db.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+		for _, doc := range copies {
+			if _, err := tx.ExecContext(ctx, `
+INSERT INTO custom_emoji_docs(
+    document_id, access_hash, file_reference, dc_id, mime_type,
+    width, height, emoji, thumb_size, updated_at
+) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(document_id) DO UPDATE SET
+    access_hash = excluded.access_hash,
+    file_reference = excluded.file_reference,
+    dc_id = excluded.dc_id,
+    mime_type = excluded.mime_type,
+    width = excluded.width,
+    height = excluded.height,
+    emoji = excluded.emoji,
+    thumb_size = excluded.thumb_size,
+    updated_at = excluded.updated_at`,
+				doc.DocumentID, doc.AccessHash, doc.FileReference, doc.Location.DCID,
+				doc.MimeType, doc.Width, doc.Height, doc.Emoji, doc.Thumb.ThumbSize, time.Now().Unix(),
+			); err != nil {
+				return err
+			}
+		}
+		return tx.Commit()
+	})
+}
+
+func (s *Store) LoadCustomEmoji(ids []int64) ([]model.Sticker, bool) {
+	if s == nil || len(ids) == 0 {
+		return nil, false
+	}
+	out := make([]model.Sticker, 0, len(ids))
+	for _, id := range ids {
+		var (
+			doc   model.Sticker
+			dcID  int
+			thumb string
+		)
+		err := s.db.QueryRow(`
+SELECT document_id, access_hash, file_reference, dc_id, mime_type, width, height, emoji, thumb_size
+FROM custom_emoji_docs WHERE document_id = ?`, id).
+			Scan(&doc.DocumentID, &doc.AccessHash, &doc.FileReference, &dcID, &doc.MimeType, &doc.Width, &doc.Height, &doc.Emoji, &thumb)
+		if err != nil {
+			continue
+		}
+		doc.Location = model.MediaLocation{
+			Kind: model.LocationDocument, PhotoID: doc.DocumentID, AccessHash: doc.AccessHash,
+			FileReference: append([]byte(nil), doc.FileReference...), DCID: dcID,
+		}
+		if thumb != "" {
+			doc.Thumb = model.MediaLocation{
+				Kind: model.LocationDocument, PhotoID: doc.DocumentID, AccessHash: doc.AccessHash,
+				FileReference: append([]byte(nil), doc.FileReference...), ThumbSize: thumb, DCID: dcID,
+			}
+		}
+		out = append(out, doc)
+	}
+	return out, len(out) > 0
 }

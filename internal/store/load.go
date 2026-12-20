@@ -317,7 +317,7 @@ func (s *Store) LoadMessages(ctx context.Context, peer model.PeerKey, limit int)
 	rows, err := s.db.QueryContext(ctx, `
 SELECT msg_id, from_kind, from_id, date, text, is_out, reply_to_msg_id,
        edit_date, pinned, views, forwards, fwd_from, post_author, grouped_id,
-       service, service_kind, service_text, ttl_period, state, random_id
+       service, service_kind, service_text, ttl_period, state, random_id, reactions_json
 FROM messages
 WHERE peer_kind = ? AND peer_id = ?
 ORDER BY date DESC, msg_id DESC
@@ -335,11 +335,11 @@ LIMIT ?`, kind, peer.ID(), limit)
 		var grouped int64
 		var out, serviceFlag int
 		var randomID int64
-		var text, fwdFrom, postAuthor, serviceKind, serviceText string
+		var text, fwdFrom, postAuthor, serviceKind, serviceText, reactionsJSON string
 		if err := rows.Scan(
 			&m.ID, &fromKind, &fromID, &date, &text, &out, &replyID,
 			&editDate, &pinned, &views, &forwards, &fwdFrom, &postAuthor, &grouped,
-			&serviceFlag, &serviceKind, &serviceText, &ttl, &state, &randomID,
+			&serviceFlag, &serviceKind, &serviceText, &ttl, &state, &randomID, &reactionsJSON,
 		); err != nil {
 			return nil, err
 		}
@@ -364,6 +364,7 @@ LIMIT ?`, kind, peer.ID(), limit)
 		m.TTLPeriod = ttl
 		m.State = model.MessageState(state)
 		m.RandomID = randomID
+		m.Reactions = unmarshalReactions(reactionsJSON)
 		messages = append(messages, m)
 	}
 	if err := rows.Err(); err != nil {
