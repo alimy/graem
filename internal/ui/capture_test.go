@@ -339,6 +339,18 @@ func TestCaptureScreens(t *testing.T) {
 	}
 	mainTester.Frame()
 	save("settings-privacy.png", mainTester)
+	svc.authorizations = []model.Authorization{
+		{Hash: 1, Current: true, DeviceModel: "MacBook Pro", Platform: "macOS", SystemVersion: "14.5", AppName: "Graem", DateActive: time.Now()},
+		{Hash: 2, DeviceModel: "Pixel 8", Platform: "Android", SystemVersion: "15", IP: "203.0.113.4", Country: "NL", DateActive: time.Now().Add(-2 * time.Hour)},
+	}
+	mainApp.settingsPage.Set("devices")
+	mainApp.loadAuthorizations()
+	for i := 0; i < 100 && (mainApp.authsLoading.Peek() || !mainApp.authsLoaded); i++ {
+		mainTester.Advance(10 * time.Millisecond)
+		mainTester.Frame()
+	}
+	mainTester.Frame()
+	save("settings-devices.png", mainTester)
 	mainApp.openProxySettings()
 	mainTester.Frame()
 	save("proxy.png", mainTester)

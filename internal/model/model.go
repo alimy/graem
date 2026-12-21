@@ -573,6 +573,21 @@ type PrivacySetting struct {
 	Value string
 }
 
+type Authorization struct {
+	Hash            int64
+	Current         bool
+	DeviceModel     string
+	Platform        string
+	SystemVersion   string
+	AppName         string
+	AppVersion      string
+	IP              string
+	Country         string
+	PasswordPending bool
+	DateCreated     time.Time
+	DateActive      time.Time
+}
+
 type MessageReaction struct {
 	Emoji      string
 	DocumentID int64

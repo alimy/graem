@@ -38,6 +38,7 @@ var (
 	iconUser     = svg(`<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>`)
 	iconVolume   = svg(`<path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 9a4 4 0 0 1 0 6"/>`)
 	iconPhone    = svg(`<path d="M7 4 9 8 7.5 9.5a14 14 0 0 0 7 7L16 15l4 2v3a2 2 0 0 1-2 2A16 16 0 0 1 2 6a2 2 0 0 1 2-2h3Z"/>`)
+	iconLaptop   = svg(`<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2.5 19h19"/>`)
 	iconPhoto    = svg(`<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 4 4 3-3 4 4"/>`)
 	iconPlay     = svg(`<path d="m9 6 9 6-9 6V6Z"/>`)
 	iconPause    = svg(`<path d="M9 6v12M15 6v12"/>`)

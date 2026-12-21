@@ -487,6 +487,11 @@ each row writes one of everybody/contacts/nobody back through
 `account.setPrivacy`. The reads and writes run in goroutines and show an error
 with retry rather than blocking the settings window.
 
+Settings > Devices lists active sessions from `account.getAuthorizations`, marks
+the current one and signs out another device through
+`account.resetAuthorization`, or all others at once. The list loads and the
+actions run in goroutines.
+
 Settings > Data and Storage shows the media-cache size and file count, the
 message-cache database size, a **Clear media cache** action that removes cached
 photos, stickers, voice and video files while keeping saved downloads, and a

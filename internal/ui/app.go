@@ -66,6 +66,9 @@ type Service interface {
 	TranslateMessage(peer *model.Peer, msgID int, toLang string) (string, error)
 	LoadPrivacy() ([]model.PrivacySetting, error)
 	SetPrivacy(key, value string) error
+	LoadAuthorizations() ([]model.Authorization, error)
+	TerminateAuthorization(hash int64) error
+	TerminateOtherAuthorizations() error
 	LoadScheduled(peer *model.Peer)
 	DeleteScheduled(peer *model.Peer, ids []int)
 	SendScheduledNow(peer *model.Peer, ids []int)
@@ -513,6 +516,10 @@ type App struct {
 	privacyLoading    *ui.Signal[bool]
 	privacyErr        *ui.Signal[string]
 	privacyRev        *ui.Signal[int]
+	authorizations    *ui.Signal[[]model.Authorization]
+	authsLoading      *ui.Signal[bool]
+	authsErr          *ui.Signal[string]
+	authsLoaded       bool
 	metered           atomic.Bool
 	autoDownloads     map[string]bool
 	mapPreviewer      *maps.Previewer
@@ -887,6 +894,9 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		privacyLoading:     ui.NewSignal(false),
 		privacyErr:         ui.NewSignal(""),
 		privacyRev:         ui.NewSignal(0),
+		authorizations:     ui.NewSignalFunc[[]model.Authorization](nil, nil),
+		authsLoading:       ui.NewSignal(false),
+		authsErr:           ui.NewSignal(""),
 		autoDownloads:      map[string]bool{},
 		mapPreviews:        map[string]*ui.Signal[*ui.Bitmap]{},
 		mapFailures:        map[string]bool{},
@@ -2354,6 +2364,9 @@ func (a *App) OnLoggedOut() {
 	a.privacyValues = map[string]string{}
 	a.privacyLoaded = false
 	a.privacyErr.Set("")
+	a.authorizations.Set(nil)
+	a.authsLoaded = false
+	a.authsErr.Set("")
 	a.cacheMediaFiles.Set(0)
 	a.cacheMediaBytes.Set(0)
 	a.cacheDBBytes.Set(0)

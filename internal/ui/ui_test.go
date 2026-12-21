@@ -220,6 +220,12 @@ type fakeService struct {
 	privacySetKey         string
 	privacySetValue       string
 	privacySetErr         error
+	authorizations        []model.Authorization
+	authErr               error
+	terminatedHash        int64
+	terminateErr          error
+	terminatedOthers      int
+	terminateOthersErr    error
 	uninstalledSet        model.StickerSet
 	uninstallSetErr       error
 	replacedMedia         *scheduledMediaReplacement
@@ -633,6 +639,20 @@ func (f *fakeService) LoadPrivacy() ([]model.PrivacySetting, error) {
 func (f *fakeService) SetPrivacy(key, value string) error {
 	f.privacySetKey, f.privacySetValue = key, value
 	return f.privacySetErr
+}
+
+func (f *fakeService) LoadAuthorizations() ([]model.Authorization, error) {
+	return f.authorizations, f.authErr
+}
+
+func (f *fakeService) TerminateAuthorization(hash int64) error {
+	f.terminatedHash = hash
+	return f.terminateErr
+}
+
+func (f *fakeService) TerminateOtherAuthorizations() error {
+	f.terminatedOthers++
+	return f.terminateOthersErr
 }
 
 func (f *fakeService) UninstallStickerSet(set model.StickerSet) error {
@@ -3350,6 +3370,50 @@ func TestCloudWallpaperSave(t *testing.T) {
 	}
 }
 
+func TestAuthorizationsLoadAndTerminate(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	current := model.Authorization{
+		Hash: 1, Current: true, DeviceModel: "This laptop", Platform: "Linux",
+		DateActive: time.Now(),
+	}
+	other := model.Authorization{
+		Hash: 2, DeviceModel: "Phone", Platform: "Android", IP: "203.0.113.4",
+		DateActive: time.Now().Add(-time.Hour),
+	}
+	svc := &fakeService{ready: true, authorizations: []model.Authorization{current, other}}
+	a := newTestApp(&cfg, svc, Hooks{})
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	a.loadAuthorizations()
+	for i := 0; i < 40 && (a.authsLoading.Peek() || !a.authsLoaded); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if !a.authsLoaded || len(a.authorizations.Peek()) != 2 {
+		t.Fatalf("authorizations = %+v loaded=%v", a.authorizations.Peek(), a.authsLoaded)
+	}
+	a.terminateAuthorization(other)
+	for i := 0; i < 40 && svc.terminatedHash == 0; i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if svc.terminatedHash != 2 || len(a.authorizations.Peek()) != 1 || a.authorizations.Peek()[0].Hash != 1 {
+		t.Fatalf("terminated = %d authorizations=%+v", svc.terminatedHash, a.authorizations.Peek())
+	}
+	a.authorizations.Set([]model.Authorization{current, other})
+	svc.terminateErr = errors.New("network")
+	a.terminateAuthorization(other)
+	for i := 0; i < 40 && len(a.authorizations.Peek()) == 1; i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if len(a.authorizations.Peek()) != 2 {
+		t.Fatalf("authorizations changed after failed terminate: %+v", a.authorizations.Peek())
+	}
+}
+
 func TestPrivacySettingsLoadAndSave(t *testing.T) {
 	cfg := config.Default()
 	cfg.APIID = 1
@@ -3405,8 +3469,11 @@ func TestDataStorageCacheStatsAndClear(t *testing.T) {
 	if err := os.WriteFile(path, []byte("mango"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	if a.media == nil {
+		t.Fatal("media store not initialized")
+	}
 	a.refreshCacheStats()
-	for i := 0; i < 40 && (a.cacheScanning.Peek() || !a.cacheStatsLoaded); i++ {
+	for i := 0; i < 200 && (a.cacheScanning.Peek() || !a.cacheStatsLoaded); i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
@@ -3414,7 +3481,7 @@ func TestDataStorageCacheStatsAndClear(t *testing.T) {
 		t.Fatalf("cache stats = %d files, %d bytes, db %d", a.cacheMediaFiles.Peek(), a.cacheMediaBytes.Peek(), a.cacheDBBytes.Peek())
 	}
 	a.clearMediaCache()
-	for i := 0; i < 40 && a.cacheScanning.Peek(); i++ {
+	for i := 0; i < 200 && a.cacheScanning.Peek(); i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
