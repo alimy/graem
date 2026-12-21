@@ -205,6 +205,9 @@ type fakeService struct {
 	stickerSets           []model.StickerSet
 	stickerSetDocs        map[int64][]model.Sticker
 	stickerErr            error
+	stickerSearchQuery    string
+	stickerSearchResults  []model.Sticker
+	stickerSearchErr      error
 	sentSticker           model.Sticker
 	replacedMedia         *scheduledMediaReplacement
 }
@@ -574,6 +577,11 @@ func (f *fakeService) LoadStickerSets() ([]model.StickerSet, error) {
 
 func (f *fakeService) LoadStickerSet(set model.StickerSet) ([]model.Sticker, error) {
 	return f.stickerSetDocs[set.ID], f.stickerErr
+}
+
+func (f *fakeService) SearchStickers(query string) ([]model.Sticker, error) {
+	f.stickerSearchQuery = query
+	return f.stickerSearchResults, f.stickerSearchErr
 }
 
 func (f *fakeService) SendSticker(peer *model.Peer, sticker model.Sticker, replyTo, topicID int) int64 {
@@ -4554,5 +4562,28 @@ func TestProxyLinkImport(t *testing.T) {
 	a.applyProxyImport()
 	if a.proxyChoice.Peek() != "mtproxy" || a.proxyMTHost.Peek() != "mtproxy.example" || a.proxyMTSecret.Peek() == "" {
 		t.Fatalf("imported MTProto proxy = %q %q", a.proxyChoice.Peek(), a.proxyMTHost.Peek())
+	}
+}
+
+func TestStickerSearchShowsResults(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	results := []model.Sticker{{DocumentID: 501, AccessHash: 502, Emoji: "🐱", MimeType: "image/webp"}}
+	svc := &fakeService{ready: true, stickerSearchResults: results}
+	a := newTestApp(&cfg, svc, Hooks{})
+	tt := ui.NewTester(a.View, 800, 600)
+	a.openStickerTab()
+	a.stickerSearch.Set("cat")
+	a.stickerSearchChanged("cat")
+	for i := 0; i < 20 && svc.stickerSearchQuery == ""; i++ {
+		tt.Advance(50 * time.Millisecond)
+		tt.Frame()
+	}
+	if svc.stickerSearchQuery != "cat" {
+		t.Fatalf("sticker search query = %q", svc.stickerSearchQuery)
+	}
+	if a.stickerSearching.Peek() || len(a.stickerSearchDocs.Peek()) != 1 || a.stickerSearchDocs.Peek()[0].DocumentID != 501 {
+		t.Fatalf("sticker search state = searching=%v docs=%+v", a.stickerSearching.Peek(), a.stickerSearchDocs.Peek())
 	}
 }

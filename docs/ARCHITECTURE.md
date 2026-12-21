@@ -352,7 +352,8 @@ through the media cache and are sent with `messages.sendMedia` and
 `inputMediaDocument`. The set list and each set's documents are cached in
 SQLite; the panel renders the cached copy immediately and refreshes it from
 the network in the background, so it stays usable offline and picks up new
-file references when online.
+file references when online. The sticker search field debounces input and
+calls `messages.searchStickers`, rendering document results in the same grid.
 
 Inline mode: a draft that starts with `@username query` triggers
 `messages.getInlineBotResults` after a 300ms debounce; results appear in a

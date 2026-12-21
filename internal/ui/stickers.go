@@ -2,6 +2,7 @@ package appui
 
 import (
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -12,6 +13,8 @@ import (
 
 func (a *App) openStickerTab() {
 	a.emojiTab.Set("stickers")
+	a.stickerSearch.Set("")
+	a.stickerSearchChanged("")
 	if len(a.stickerSets.Peek()) == 0 && !a.stickerSetsLoading.Peek() && a.stickerErr.Peek() == "" {
 		a.loadStickerSets()
 	}
@@ -199,7 +202,19 @@ func (a *App) sendSticker(sticker model.Sticker) {
 }
 
 func (a *App) stickerPanel() {
+	ui.TextInput(a.stickerSearch).
+		Placeholder(i18n.T("stickers.search")).
+		OnChange(func() { a.stickerSearchChanged(a.stickerSearch.Peek()) }).
+		Style(
+			s.Width(s.Fill), s.Height(30), s.PaddingX(10), s.FontSize(12), s.Radius(6),
+			s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		).
+		Label(i18n.T("stickers.search"))
 	ui.Dynamic(func() {
+		if strings.TrimSpace(a.stickerSearch.Get()) != "" {
+			a.stickerSearchResultsView()
+			return
+		}
 		if a.stickerSetsLoading.Get() {
 			ui.Row().Style(s.Width(s.Fill), s.Height(260), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
 				ui.Spinner()
@@ -234,8 +249,76 @@ func (a *App) stickerPanel() {
 				})
 				return
 			}
-			a.stickerGrid()
+			a.stickerGrid(a.stickers.Get())
 		})
+	})
+}
+
+func (a *App) stickerSearchChanged(query string) {
+	a.stickerSearchSeq++
+	seq := a.stickerSearchSeq
+	query = strings.TrimSpace(query)
+	if query == "" {
+		a.stickerSearching.Set(false)
+		a.stickerSearchErr.Set("")
+		a.stickerSearchDocs.Set(nil)
+		return
+	}
+	a.stickerSearching.Set(true)
+	a.stickerSearchErr.Set("")
+	a.stickerSearchDocs.Set(nil)
+	if a.ctx == nil {
+		return
+	}
+	a.ctx.After(300*time.Millisecond, func() {
+		if seq != a.stickerSearchSeq || strings.TrimSpace(a.stickerSearch.Peek()) == "" {
+			return
+		}
+		go func() {
+			docs, err := a.service.SearchStickers(query)
+			post := func(fn func()) {
+				if a.ctx != nil {
+					a.ctx.Post(fn)
+					return
+				}
+				fn()
+			}
+			post(func() {
+				if seq != a.stickerSearchSeq {
+					return
+				}
+				a.stickerSearching.Set(false)
+				if err != nil {
+					a.stickerSearchErr.Set(err.Error())
+					return
+				}
+				a.stickerSearchDocs.Set(docs)
+			})
+		}()
+	})
+}
+
+func (a *App) stickerSearchResultsView() {
+	if a.stickerSearching.Get() {
+		ui.Row().Style(s.Width(s.Fill), s.Height(250), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
+			ui.Spinner()
+			ui.Text(i18n.T("stickers.searching")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+		})
+		return
+	}
+	if errText := a.stickerSearchErr.Get(); errText != "" {
+		ui.Text(errText).Style(s.FontSize(11), s.TextColor(s.Palette.Danger), s.MaxLines(2), s.Padding(8))
+		return
+	}
+	docs := a.stickerSearchDocs.Get()
+	if len(docs) == 0 {
+		ui.Column().Style(s.Width(s.Fill), s.Height(250), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			ui.Text(i18n.T("stickers.noResults")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+		})
+		return
+	}
+	ui.Box().Style(s.Width(s.Fill), s.Height(250)).Children(func() {
+		a.stickerGrid(docs)
 	})
 }
 
@@ -267,8 +350,7 @@ func (a *App) stickerSetBar(sets []model.StickerSet) {
 	})
 }
 
-func (a *App) stickerGrid() {
-	stickers := a.stickers.Get()
+func (a *App) stickerGrid(stickers []model.Sticker) {
 	if len(stickers) == 0 {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 			ui.Text(i18n.T("stickers.empty")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))

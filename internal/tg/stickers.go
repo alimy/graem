@@ -129,6 +129,41 @@ func stickerFromDocument(doc *tg.Document) (model.Sticker, bool) {
 	return sticker, true
 }
 
+func (c *Client) SearchStickers(query string) ([]model.Sticker, error) {
+	query = strings.TrimSpace(query)
+	if !c.ready.Load() || query == "" {
+		return nil, errString("sticker search is empty")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	raw, err := c.api.MessagesSearchStickers(ctx, &tg.MessagesSearchStickersRequest{
+		Q:        query,
+		LangCode: []string{"en"},
+		Limit:    50,
+	})
+	if err != nil {
+		return nil, err
+	}
+	var docs []tg.DocumentClass
+	switch value := raw.(type) {
+	case *tg.MessagesFoundStickers:
+		docs = value.Stickers
+	case *tg.MessagesFoundStickersNotModified:
+		return nil, nil
+	default:
+		return nil, errString("no sticker search results")
+	}
+	out := make([]model.Sticker, 0, len(docs))
+	for _, rawDoc := range docs {
+		if doc, ok := rawDoc.(*tg.Document); ok {
+			if sticker, ok := stickerFromDocument(doc); ok {
+				out = append(out, sticker)
+			}
+		}
+	}
+	return out, nil
+}
+
 func (c *Client) LoadReactionList(peer *model.Peer, msgID int) ([]model.ReactionUser, error) {
 	if !c.ready.Load() || peer == nil || msgID <= 0 {
 		return nil, errString("telegram client is not ready")

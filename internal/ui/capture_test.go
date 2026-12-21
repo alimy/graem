@@ -428,6 +428,18 @@ func TestCaptureScreens(t *testing.T) {
 	}
 	mainTester.Frame()
 	save("stickers.png", mainTester)
+	svc.stickerSearchResults = stickerDocs[:6]
+	mainApp.stickerSearch.Set("cat")
+	mainApp.stickerSearchChanged("cat")
+	deadlineSearch := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadlineSearch) {
+		mainTester.Frame()
+		if !mainApp.stickerSearching.Peek() && len(mainApp.stickerSearchDocs.Peek()) > 0 {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	save("stickers-search.png", mainTester)
 	mainApp.CloseComposerPopovers()
 }
 

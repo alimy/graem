@@ -113,6 +113,7 @@ type Service interface {
 	SendInlineResult(peer *model.Peer, queryID int64, resultID string, replyTo, topicID int) int64
 	LoadStickerSets() ([]model.StickerSet, error)
 	LoadStickerSet(set model.StickerSet) ([]model.Sticker, error)
+	SearchStickers(query string) ([]model.Sticker, error)
 	SendSticker(peer *model.Peer, sticker model.Sticker, replyTo, topicID int) int64
 	AvatarLocation(peer *model.Peer) (model.MediaLocation, bool)
 	Accounts() []model.Account
@@ -268,6 +269,11 @@ type App struct {
 	reactionMsg        *model.Message
 	stickersLoading    *ui.Signal[bool]
 	stickerErr         *ui.Signal[string]
+	stickerSearch      *ui.Signal[string]
+	stickerSearching   *ui.Signal[bool]
+	stickerSearchErr   *ui.Signal[string]
+	stickerSearchDocs  *ui.Signal[[]model.Sticker]
+	stickerSearchSeq   int
 	stickerCache       map[int64][]model.Sticker
 	attachOpen         *ui.Signal[bool]
 	inlineOpen         *ui.Signal[bool]
@@ -635,6 +641,10 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		reactionErr:        ui.NewSignal(""),
 		stickersLoading:    ui.NewSignal(false),
 		stickerErr:         ui.NewSignal(""),
+		stickerSearch:      ui.NewSignal(""),
+		stickerSearching:   ui.NewSignal(false),
+		stickerSearchErr:   ui.NewSignal(""),
+		stickerSearchDocs:  ui.NewSignalFunc[[]model.Sticker](nil, nil),
 		stickerCache:       map[int64][]model.Sticker{},
 		attachOpen:         ui.NewSignal(false),
 		inlineOpen:         ui.NewSignal(false),

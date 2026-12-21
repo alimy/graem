@@ -924,6 +924,13 @@ func (a *App) LoadStickerSet(set model.StickerSet) ([]model.Sticker, error) {
 	return nil, errors.New("telegram client is not ready")
 }
 
+func (a *App) SearchStickers(query string) ([]model.Sticker, error) {
+	if c := a.tgClient(); c != nil {
+		return c.SearchStickers(query)
+	}
+	return nil, errors.New("telegram client is not ready")
+}
+
 func (a *App) SendSticker(peer *model.Peer, sticker model.Sticker, replyTo, topicID int) int64 {
 	if c := a.tgClient(); c != nil {
 		return c.SendSticker(peer, sticker, replyTo, topicID)
