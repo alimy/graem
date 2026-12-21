@@ -568,6 +568,11 @@ type Message struct {
 	Rev                *ui.Signal[int]
 }
 
+type PrivacySetting struct {
+	Key   string
+	Value string
+}
+
 type MessageReaction struct {
 	Emoji      string
 	DocumentID int64

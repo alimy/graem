@@ -215,6 +215,11 @@ type fakeService struct {
 	sentGif               model.Sticker
 	removedGif            model.Sticker
 	removeGifErr          error
+	privacySettings       []model.PrivacySetting
+	privacyErr            error
+	privacySetKey         string
+	privacySetValue       string
+	privacySetErr         error
 	uninstalledSet        model.StickerSet
 	uninstallSetErr       error
 	replacedMedia         *scheduledMediaReplacement
@@ -619,6 +624,15 @@ func (f *fakeService) SendGif(peer *model.Peer, gif model.Sticker, replyTo, topi
 func (f *fakeService) RemoveSavedGif(gif model.Sticker) error {
 	f.removedGif = gif
 	return f.removeGifErr
+}
+
+func (f *fakeService) LoadPrivacy() ([]model.PrivacySetting, error) {
+	return f.privacySettings, f.privacyErr
+}
+
+func (f *fakeService) SetPrivacy(key, value string) error {
+	f.privacySetKey, f.privacySetValue = key, value
+	return f.privacySetErr
 }
 
 func (f *fakeService) UninstallStickerSet(set model.StickerSet) error {
@@ -3333,6 +3347,44 @@ func TestCloudWallpaperSave(t *testing.T) {
 	a.clearCloudWallpaper()
 	if cfg.CloudWallpaperFile != "" || a.chatWallpaper.Peek() != nil {
 		t.Fatalf("cleared wallpaper = %q %v", cfg.CloudWallpaperFile, a.chatWallpaper.Peek())
+	}
+}
+
+func TestPrivacySettingsLoadAndSave(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true, privacySettings: []model.PrivacySetting{
+		{Key: "last_seen", Value: "contacts"},
+		{Key: "profile_photo", Value: "everybody"},
+	}}
+	a := newTestApp(&cfg, svc, Hooks{})
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	a.loadPrivacy()
+	for i := 0; i < 40 && (a.privacyLoading.Peek() || !a.privacyLoaded); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if !a.privacyLoaded || a.privacyValues["last_seen"] != "contacts" || a.privacyValues["profile_photo"] != "everybody" {
+		t.Fatalf("privacy values = %+v", a.privacyValues)
+	}
+	a.setPrivacy("last_seen", "nobody")
+	for i := 0; i < 40 && svc.privacySetKey == ""; i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if svc.privacySetKey != "last_seen" || svc.privacySetValue != "nobody" || a.privacyValues["last_seen"] != "nobody" {
+		t.Fatalf("privacy save = %q %q values=%+v", svc.privacySetKey, svc.privacySetValue, a.privacyValues)
+	}
+	svc.privacySetErr = errors.New("network")
+	a.setPrivacy("profile_photo", "nobody")
+	for i := 0; i < 40 && a.privacyValues["profile_photo"] != "everybody"; i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if a.privacyValues["profile_photo"] != "everybody" {
+		t.Fatalf("privacy not restored: %+v", a.privacyValues)
 	}
 }
 

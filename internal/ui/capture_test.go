@@ -322,6 +322,23 @@ func TestCaptureScreens(t *testing.T) {
 	}
 	mainTester.Frame()
 	save("settings-data.png", mainTester)
+	svc.privacySettings = []model.PrivacySetting{
+		{Key: "last_seen", Value: "contacts"},
+		{Key: "profile_photo", Value: "everybody"},
+		{Key: "calls", Value: "nobody"},
+		{Key: "phone_number", Value: "contacts"},
+		{Key: "groups", Value: "everybody"},
+		{Key: "voice_messages", Value: "contacts"},
+		{Key: "forwards", Value: "everybody"},
+	}
+	mainApp.settingsPage.Set("privacy")
+	mainApp.loadPrivacy()
+	for i := 0; i < 100 && (mainApp.privacyLoading.Peek() || !mainApp.privacyLoaded); i++ {
+		mainTester.Advance(10 * time.Millisecond)
+		mainTester.Frame()
+	}
+	mainTester.Frame()
+	save("settings-privacy.png", mainTester)
 	mainApp.openProxySettings()
 	mainTester.Frame()
 	save("proxy.png", mainTester)

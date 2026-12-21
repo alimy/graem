@@ -94,8 +94,9 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   member list, join requests, member removal and admin promotion/demotion with
   rank and common rights (where the account is an admin), contact notes,
   settings in its own window
-  (account with name/username/bio/photo editing, notifications and sound, theme,
-  interface scale,
+  (account with name/username/bio/photo editing, notifications and sound,
+  privacy and security with last-seen/photo/call/phone/group/voice/forward
+  visibility, theme, interface scale,
   language, message text size/density, session passcode, data paths, data and
   storage cache stats with media-cache clearing and database compaction,
   about, logout), desktop notifications and unread badge, and per-chat notification

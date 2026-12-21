@@ -64,6 +64,8 @@ type Service interface {
 	ReplaceScheduledMedia(peer *model.Peer, id int, path, caption string, when time.Time, repeat int)
 	EditScheduled(peer *model.Peer, id int, text string, when time.Time, repeat int)
 	TranslateMessage(peer *model.Peer, msgID int, toLang string) (string, error)
+	LoadPrivacy() ([]model.PrivacySetting, error)
+	SetPrivacy(key, value string) error
 	LoadScheduled(peer *model.Peer)
 	DeleteScheduled(peer *model.Peer, ids []int)
 	SendScheduledNow(peer *model.Peer, ids []int)
@@ -506,6 +508,11 @@ type App struct {
 	cacheDBBytes      *ui.Signal[int64]
 	cacheScanning     *ui.Signal[bool]
 	cacheStatsLoaded  bool
+	privacyValues     map[string]string
+	privacyLoaded     bool
+	privacyLoading    *ui.Signal[bool]
+	privacyErr        *ui.Signal[string]
+	privacyRev        *ui.Signal[int]
 	metered           atomic.Bool
 	autoDownloads     map[string]bool
 	mapPreviewer      *maps.Previewer
@@ -876,6 +883,10 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		cacheMediaFiles:    ui.NewSignal(0),
 		cacheDBBytes:       ui.NewSignal(int64(0)),
 		cacheScanning:      ui.NewSignal(false),
+		privacyValues:      map[string]string{},
+		privacyLoading:     ui.NewSignal(false),
+		privacyErr:         ui.NewSignal(""),
+		privacyRev:         ui.NewSignal(0),
 		autoDownloads:      map[string]bool{},
 		mapPreviews:        map[string]*ui.Signal[*ui.Bitmap]{},
 		mapFailures:        map[string]bool{},
@@ -2340,6 +2351,9 @@ func (a *App) OnLoggedOut() {
 	a.closeStickers()
 	a.resetStickerSets()
 	a.cacheStatsLoaded = false
+	a.privacyValues = map[string]string{}
+	a.privacyLoaded = false
+	a.privacyErr.Set("")
 	a.cacheMediaFiles.Set(0)
 	a.cacheMediaBytes.Set(0)
 	a.cacheDBBytes.Set(0)

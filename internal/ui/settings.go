@@ -48,6 +48,7 @@ func (a *App) settingsView() {
 			})
 			a.settingsNavItem("account", i18n.T("settings.account"))
 			a.settingsNavItem("notifications", i18n.T("settings.notifications"))
+			a.settingsNavItem("privacy", i18n.T("settings.privacy"))
 			a.settingsNavItem("chat", i18n.T("settings.chat"))
 			a.settingsNavItem("data", i18n.T("settings.data"))
 			a.settingsNavItem("advanced", i18n.T("settings.advanced"))
@@ -67,6 +68,8 @@ func (a *App) settingsPages() {
 				a.settingsNotifications()
 			case "chat":
 				a.settingsChat()
+			case "privacy":
+				a.settingsPrivacy()
 			case "data":
 				a.settingsData()
 			case "advanced":
@@ -92,6 +95,7 @@ func (a *App) settingsWindowView() {
 			ui.Column().Style(settingsNavStyle).Children(func() {
 				a.settingsNavItem("account", i18n.T("settings.account"))
 				a.settingsNavItem("notifications", i18n.T("settings.notifications"))
+				a.settingsNavItem("privacy", i18n.T("settings.privacy"))
 				a.settingsNavItem("chat", i18n.T("settings.chat"))
 				a.settingsNavItem("data", i18n.T("settings.data"))
 				a.settingsNavItem("advanced", i18n.T("settings.advanced"))
@@ -132,6 +136,9 @@ func (a *App) settingsNavItem(id, label string) {
 		a.settingsPage.Set(id)
 		if id == "data" {
 			a.refreshCacheStats()
+		}
+		if id == "privacy" {
+			a.loadPrivacy()
 		}
 	})
 }

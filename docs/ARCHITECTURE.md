@@ -481,6 +481,12 @@ Read path:
 
 ## Settings and proxy UI
 
+Settings > Privacy and Security loads `account.getPrivacy` for last seen,
+profile photo, calls, phone number, group invites, voice messages and forwards;
+each row writes one of everybody/contacts/nobody back through
+`account.setPrivacy`. The reads and writes run in goroutines and show an error
+with retry rather than blocking the settings window.
+
 Settings > Data and Storage shows the media-cache size and file count, the
 message-cache database size, a **Clear media cache** action that removes cached
 photos, stickers, voice and video files while keeping saved downloads, and a

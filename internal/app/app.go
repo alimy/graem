@@ -616,6 +616,20 @@ func (a *App) ReplaceScheduledMedia(peer *model.Peer, id int, path, caption stri
 	}
 }
 
+func (a *App) LoadPrivacy() ([]model.PrivacySetting, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadPrivacy()
+	}
+	return nil, errors.New("telegram client is not ready")
+}
+
+func (a *App) SetPrivacy(key, value string) error {
+	if c := a.tgClient(); c != nil {
+		return c.SetPrivacy(key, value)
+	}
+	return errors.New("telegram client is not ready")
+}
+
 func (a *App) TranslateMessage(peer *model.Peer, msgID int, toLang string) (string, error) {
 	if c := a.tgClient(); c != nil {
 		return c.TranslateMessage(peer, msgID, toLang)
