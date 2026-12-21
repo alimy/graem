@@ -304,6 +304,9 @@ type App struct {
 	proxyUser          *ui.Signal[string]
 	proxyPass          *ui.Signal[string]
 	proxyFormErr       *ui.Signal[string]
+	proxyImportOpen    *ui.Signal[bool]
+	proxyImportText    *ui.Signal[string]
+	proxyImportErr     *ui.Signal[string]
 	downloadsOpen      *ui.Signal[bool]
 	downloads          *ui.Signal[[]*DownloadTask]
 	exportOpen         *ui.Signal[bool]
@@ -661,6 +664,9 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		proxyUser:          ui.NewSignal(cfg.ProxyUsername),
 		proxyPass:          ui.NewSignal(cfg.ProxyPassword),
 		proxyFormErr:       ui.NewSignal(""),
+		proxyImportOpen:    ui.NewSignal(false),
+		proxyImportText:    ui.NewSignal(""),
+		proxyImportErr:     ui.NewSignal(""),
 		downloadsOpen:      ui.NewSignal(false),
 		downloads:          ui.NewSignalFunc[[]*DownloadTask](nil, nil),
 		filesOpen:          ui.NewSignal(false),
@@ -896,6 +902,7 @@ func (a *App) View() {
 	})
 	if a.hooks.OpenWindow == nil {
 		a.proxyDialog()
+		a.proxyImportDialog()
 	}
 	a.viewer()
 	a.videoViewer()

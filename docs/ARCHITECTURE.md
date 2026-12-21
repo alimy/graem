@@ -478,6 +478,9 @@ with five choices:
   `shExpMatch`, `isInNet`, date/time ranges and DNS helpers); each Telegram
   dial evaluates `FindProxyForURL`, tries the returned proxies in order and
   falls back to `DIRECT`.
+- **Import link or QR** parses `t.me/socks`, `t.me/proxy`, `tg://socks` and
+  `tg://proxy` links (gozxing decodes QR images) and fills the matching manual
+  or MTProto form for review; nothing is applied until Save.
 - **MTProto proxy** accepts a host, port and a 16-byte secret in hex or base64
   (including the `dd`/`ee` prefixes and fake-TLS secrets), stores the fields in
   `proxy_mtproto_*`, and reconnects through gotd's `dcs.MTProxy` resolver with

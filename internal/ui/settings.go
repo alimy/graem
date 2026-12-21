@@ -100,6 +100,7 @@ func (a *App) settingsWindowView() {
 	})
 	a.profileDialog()
 	a.proxyDialog()
+	a.proxyImportDialog()
 	a.passcodeDialog()
 	a.cloudThemesDialog()
 }

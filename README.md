@@ -82,8 +82,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
 - Proxy support: automatic system detection (environment, GNOME, macOS and
   Windows settings, including platform PAC auto-config), explicit PAC scripts
   over HTTP(S) or local files, a manual SOCKS5/HTTP proxy with optional
-  authentication, and Telegram MTProto proxies, in a tdesktop-style connection
-  dialog in Settings > Advanced.
+  authentication, and Telegram MTProto proxies, with t.me/tg:// link and QR
+  import, in a tdesktop-style connection dialog in Settings > Advanced.
 - Light, dark and system themes using the classic tdesktop palette, plus four
   local chat-background palettes and cloud themes from `account.getThemes` with
   their base theme, accent color, outgoing message gradient and wallpaper.

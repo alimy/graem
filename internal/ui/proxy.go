@@ -2,16 +2,24 @@ package appui
 
 import (
 	"fmt"
+	"image"
+	_ "image/gif"
+	_ "image/jpeg"
+	_ "image/png"
 	"net"
+	"os"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	_ "golang.org/x/image/webp"
 
 	"github.com/alimy/graem/internal/config"
 	"github.com/alimy/graem/internal/i18n"
+	"github.com/alimy/graem/internal/system"
 	graemtg "github.com/alimy/graem/internal/tg"
 )
 
@@ -110,6 +118,7 @@ func (a *App) openProxySettings() {
 }
 
 func (a *App) closeProxySettings() {
+	a.proxyImportOpen.Set(false)
 	a.proxyChoice.Set(a.proxyMode.Peek())
 	a.proxyFormErr.Set("")
 	a.proxyOpen.Set(false)
@@ -323,7 +332,9 @@ func (a *App) proxyDialog() {
 				})
 			})
 		})
-		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8), s.PaddingTop(2)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.PaddingTop(2)).Children(func() {
+			ui.Button(i18n.T("proxy.import")).OnClick(a.openProxyImport)
+			ui.Box().Style(s.Grow(1))
 			ui.Button(i18n.T("proxy.detectAgain")).OnClick(a.refreshProxyInfo)
 			ui.Show(func() bool {
 				return a.proxyChoice.Get() == "manual" || a.proxyChoice.Get() == "pac" || a.proxyChoice.Get() == "mtproxy"
@@ -335,6 +346,119 @@ func (a *App) proxyDialog() {
 			})
 		})
 	})
+}
+
+func (a *App) openProxyImport() {
+	a.proxyImportText.Set("")
+	a.proxyImportErr.Set("")
+	a.proxyImportOpen.Set(true)
+}
+
+func (a *App) closeProxyImport() {
+	a.proxyImportOpen.Set(false)
+}
+
+func (a *App) proxyImportDialog() {
+	ui.Dialog(a.proxyImportOpen, func(panel ui.Element) {
+		panel.Label(i18n.T("proxy.importTitle"))
+		panel.Style(s.Width(s.Percent(90)), s.MaxWidth(480), s.Padding(18), s.Gap(10))
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+			ui.Text(i18n.T("proxy.importTitle")).Style(
+				s.FontSize(18), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.Grow(1),
+			)
+			a.iconButton(iconClose, 32, a.closeProxyImport)
+		})
+		ui.Text(i18n.T("proxy.importHint")).Style(
+			s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(3),
+		)
+		ui.TextInput(a.proxyImportText).
+			Placeholder("https://t.me/proxy?server=…&port=…&secret=…").
+			OnSubmit(a.applyProxyImport).
+			Style(proxyField).
+			Label(i18n.T("proxy.importLink"))
+		ui.Show(func() bool { return a.proxyImportErr.Get() != "" }, func() {
+			ui.Text(func() string { return a.proxyImportErr.Get() }).Style(proxyFormErr)
+		})
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+			ui.Button(i18n.T("proxy.importQR")).OnClick(a.chooseProxyQR)
+			ui.Box().Style(s.Grow(1))
+			ui.Button(i18n.T("common.cancel")).OnClick(a.closeProxyImport)
+			ui.PrimaryButton(i18n.T("proxy.importAction")).OnClick(a.applyProxyImport)
+		})
+	})
+}
+
+func (a *App) chooseProxyQR() {
+	ctx := a.ctx
+	go func() {
+		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+			Title:   i18n.T("proxy.importQR"),
+			Filters: []mygo.FileFilter{{Name: i18n.T("proxy.importQR"), MIMETypes: []string{"image/*"}}},
+		})
+		if err != nil || len(paths) == 0 {
+			return
+		}
+		file, err := os.Open(paths[0])
+		if err != nil {
+			if ctx != nil {
+				ctx.Post(func() { a.proxyImportErr.Set(err.Error()) })
+			}
+			return
+		}
+		img, _, decodeErr := image.Decode(file)
+		_ = file.Close()
+		if decodeErr != nil {
+			if ctx != nil {
+				ctx.Post(func() { a.proxyImportErr.Set(decodeErr.Error()) })
+			}
+			return
+		}
+		payload, err := system.DecodeProxyQR(img)
+		if ctx == nil {
+			return
+		}
+		ctx.Post(func() {
+			if err != nil {
+				a.proxyImportErr.Set(err.Error())
+				return
+			}
+			a.proxyImportText.Set(payload)
+			a.proxyImportErr.Set("")
+			a.applyProxyImport()
+		})
+	}()
+}
+
+func (a *App) applyProxyImport() {
+	link, err := system.ParseProxyLink(a.proxyImportText.Peek())
+	if err != nil {
+		a.proxyImportErr.Set(err.Error())
+		return
+	}
+	switch link.Kind {
+	case "mtproxy":
+		if _, err := graemtg.ParseMTProxy(link.Host, link.Port, link.Secret); err != nil {
+			a.proxyImportErr.Set(err.Error())
+			return
+		}
+		a.proxyMTHost.Set(link.Host)
+		a.proxyMTPort.Set(strconv.Itoa(link.Port))
+		a.proxyMTSecret.Set(link.Secret)
+		a.proxyChoice.Set("mtproxy")
+	case "socks":
+		a.proxyScheme.Set(link.Scheme)
+		a.proxyHost.Set(link.Host)
+		a.proxyPort.Set(strconv.Itoa(link.Port))
+		a.proxyUser.Set(link.Username)
+		a.proxyPass.Set(link.Password)
+		a.proxyChoice.Set("manual")
+	default:
+		a.proxyImportErr.Set(i18n.T("proxy.importInvalid"))
+		return
+	}
+	a.proxyFormErr.Set("")
+	a.proxyImportOpen.Set(false)
+	a.toast(i18n.T("proxy.imported"))
 }
 
 func (a *App) proxyDetectedBox() {

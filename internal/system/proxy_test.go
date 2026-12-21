@@ -3,6 +3,9 @@ package system
 import (
 	"bufio"
 	"context"
+	"image"
+	"image/color"
+	"image/draw"
 	"io"
 	"net"
 	"net/url"
@@ -10,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"rsc.io/qr"
 )
 
 func TestFromEnvironment(t *testing.T) {
@@ -218,5 +223,53 @@ func TestPACLoadsLocalFile(t *testing.T) {
 	}
 	if p.URL != nil || !strings.Contains(p.Display(), "proxy.pac") {
 		t.Fatalf("PAC proxy = %+v display=%q", p, p.Display())
+	}
+}
+
+func TestParseProxyLinks(t *testing.T) {
+	socks, err := ParseProxyLink("https://t.me/socks?server=proxy.example&port=1081&user=u&pass=p")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if socks.Kind != "socks" || socks.Scheme != "socks5" || socks.Host != "proxy.example" || socks.Port != 1081 || socks.Username != "u" || socks.Password != "p" {
+		t.Fatalf("socks link = %+v", socks)
+	}
+	mt, err := ParseProxyLink("tg://proxy?server=mtproxy.example&port=443&secret=dd0123456789abcdef0123456789abcdef")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mt.Kind != "mtproxy" || mt.Host != "mtproxy.example" || mt.Port != 443 || mt.Secret == "" {
+		t.Fatalf("MTProto link = %+v", mt)
+	}
+	if _, err := ParseProxyLink("https://example.com/proxy?server=x&port=1&secret=y"); err == nil {
+		t.Fatal("unsupported host accepted")
+	}
+}
+
+func TestDecodeProxyQR(t *testing.T) {
+	const link = "https://t.me/socks?server=proxy.example&port=1080&user=u&pass=p"
+	code, err := qr.Encode(link, qr.M)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const scale, margin = 8, 32
+	size := code.Size*scale + margin*2
+	img := image.NewRGBA(image.Rect(0, 0, size, size))
+	draw.Draw(img, img.Bounds(), image.NewUniform(color.White), image.Point{}, draw.Src)
+	for y := 0; y < code.Size; y++ {
+		for x := 0; x < code.Size; x++ {
+			if code.Black(x, y) {
+				draw.Draw(img,
+					image.Rect(margin+x*scale, margin+y*scale, margin+(x+1)*scale, margin+(y+1)*scale),
+					image.NewUniform(color.Black), image.Point{}, draw.Src)
+			}
+		}
+	}
+	got, err := DecodeProxyQR(img)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != link {
+		t.Fatalf("decoded QR = %q", got)
 	}
 }

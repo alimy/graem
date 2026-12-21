@@ -4519,3 +4519,40 @@ func TestSwitchChatsWithCustomEmojiDoesNotHang(t *testing.T) {
 		t.Fatalf("custom emoji switch created video runtimes: %d", len(a.stickerRuntimes))
 	}
 }
+
+func TestProxyLinkImport(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true, proxyMode: "system"}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.screen.Set(ScreenMain)
+	a.ready.Set(true)
+	a.settingsPage.Set("advanced")
+	a.OpenSettings()
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	if err := tt.Click("Connection type"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("Import link or QR"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	a.proxyImportText.Set("https://t.me/socks?server=proxy.example&port=1081&user=u&pass=p")
+	tt.Frame()
+	if err := tt.Click("Import"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.proxyChoice.Peek() != "manual" || a.proxyHost.Peek() != "proxy.example" ||
+		a.proxyPort.Peek() != "1081" || a.proxyUser.Peek() != "u" || a.proxyPass.Peek() != "p" || a.proxyImportOpen.Peek() {
+		t.Fatalf("imported manual proxy = %q %q %q %q %q open=%v", a.proxyChoice.Peek(), a.proxyHost.Peek(), a.proxyPort.Peek(), a.proxyUser.Peek(), a.proxyPass.Peek(), a.proxyImportOpen.Peek())
+	}
+	a.proxyImportText.Set("https://t.me/proxy?server=mtproxy.example&port=443&secret=dd0123456789abcdef0123456789abcdef")
+	a.applyProxyImport()
+	if a.proxyChoice.Peek() != "mtproxy" || a.proxyMTHost.Peek() != "mtproxy.example" || a.proxyMTSecret.Peek() == "" {
+		t.Fatalf("imported MTProto proxy = %q %q", a.proxyChoice.Peek(), a.proxyMTHost.Peek())
+	}
+}
