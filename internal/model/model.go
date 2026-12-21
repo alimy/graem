@@ -495,6 +495,7 @@ type Media struct {
 	Width        int
 	Height       int
 	Duration     int
+	Waveform     []uint8
 	Title        string
 	Description  string
 	SiteName     string

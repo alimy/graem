@@ -218,6 +218,7 @@ CREATE TABLE IF NOT EXISTS message_media (
     width              INTEGER NOT NULL DEFAULT 0,
     height             INTEGER NOT NULL DEFAULT 0,
     duration           INTEGER NOT NULL DEFAULT 0,
+    waveform           BLOB,
     file_name          TEXT    NOT NULL DEFAULT '',
     mime_type          TEXT    NOT NULL DEFAULT '',
     size               INTEGER NOT NULL DEFAULT 0,

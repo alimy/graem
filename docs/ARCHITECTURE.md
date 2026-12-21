@@ -273,7 +273,8 @@ Views are written once and follow signals.
   state, so a changed filter drops stale pages. Selecting a result closes the
   dialog and opens the chat at that message.
 - Voice/audio messages play inline in their bubble: a play/pause button, a
-  seekable generated waveform for voice messages or a progress bar for audio,
+  seekable waveform for voice messages (decoded from Telegram's bit-packed
+  5-bit samples, with a deterministic fallback) or a progress bar for audio,
   timestamps and download/error states. Downloading and decoding run off the
   main thread, through `mygo/audio` decoders (MP3, Vorbis, FLAC, AAC, AIFF,
   MP4); starting another message stops the previous player, and the context
@@ -430,7 +431,7 @@ the same entities and fields, not the same file format.
 | `contacts` | `UserData::isContact` / `mutualContact` and the contact list |
 | `dialogs` | `Dialogs::Entry` / `History` (unread/read inbox, top message, pin, mute, TTL, folder, notification settings) |
 | `messages`, `message_entities` | `HistoryItem` and `TextWithEntities` (text, date, edit date, reply, forward, state, TTL, service flag, formatted ranges) |
-| `photos`, `documents`, `message_media` | `PhotoData`, `DocumentData`, `Media` (file references, dimensions, mime, size, spoiler, thumb) |
+| `photos`, `documents`, `message_media` | `PhotoData`, `DocumentData`, `Media` (file references, dimensions, mime, size, spoiler, thumb, voice waveform) |
 | `drafts` | `Data::Draft` (text, entities, reply, edit target) |
 | `sticker_sets`, `sticker_docs` | `StickerSet`, `DocumentData` for installed stickers (access hashes, file references, emoji, thumb sizes, order) |
 | `custom_emoji_docs` | `DocumentData` for custom emoji used in reactions |

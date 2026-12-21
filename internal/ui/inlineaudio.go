@@ -96,7 +96,7 @@ func (a *App) inlineAudioProgress(m *model.Message, voice bool, link, date s.Col
 		).Label(i18n.T("audio.seek")).Draw(func(p *ui.Painter, r ui.Rect) {
 			width = r.W
 			if voice {
-				a.drawVoiceBars(p, r, m.ID, float32(fraction), link, date)
+				a.drawVoiceBars(p, r, m.ID, m.Media.Waveform, float32(fraction), link, date)
 				return
 			}
 			y := r.Y + r.H/2 - 2
@@ -133,13 +133,13 @@ func (a *App) inlineAudioProgress(m *model.Message, voice bool, link, date s.Col
 	})
 }
 
-func (a *App) drawVoiceBars(p *ui.Painter, r ui.Rect, id int, progress float32, link, date s.Color) {
+func (a *App) drawVoiceBars(p *ui.Painter, r ui.Rect, id int, waveform []uint8, progress float32, link, date s.Color) {
 	const step = 4.0
 	count := max(int(r.W/step), 8)
 	barW := max((r.W-float32(count-1)*2)/float32(count), 1.5)
 	for i := 0; i < count; i++ {
 		x := r.X + float32(i)*step
-		h := 3 + voiceBarHeight(id, i)*(r.H-6)
+		h := 3 + voiceBarHeight(id, i, waveform, count)*(r.H-6)
 		color := date.Alpha(0.42)
 		if (float32(i)+1)/float32(count) <= progress {
 			color = link
@@ -148,7 +148,21 @@ func (a *App) drawVoiceBars(p *ui.Painter, r ui.Rect, id int, progress float32, 
 	}
 }
 
-func voiceBarHeight(id, index int) float32 {
+func voiceBarHeight(id, index int, waveform []uint8, count int) float32 {
+	if len(waveform) > 0 && count > 0 {
+		start := index * len(waveform) / count
+		end := (index + 1) * len(waveform) / count
+		if end <= start {
+			end = min(start+1, len(waveform))
+		}
+		var peak uint8
+		for _, value := range waveform[start:end] {
+			if value > peak {
+				peak = value
+			}
+		}
+		return 0.12 + 0.88*float32(min(peak, 31))/31
+	}
 	x := uint32(id)*2654435761 + uint32(index)*2246822519
 	x ^= x >> 13
 	x *= 1274126177

@@ -981,7 +981,11 @@ func TestCaptureVoiceMessages(t *testing.T) {
 	voice.Peer = mira.Key
 	voice.From = mira.Key
 	voice.Date = time.Now().Add(-4 * time.Minute)
-	voice.Media = model.Media{Kind: model.MediaVoice, Duration: 18, Size: 24000, Location: model.MediaLocation{Kind: model.LocationDocument, PhotoID: 10}}
+	waveform := make([]uint8, 48)
+	for i := range waveform {
+		waveform[i] = uint8(4 + (i*11+7)%24)
+	}
+	voice.Media = model.Media{Kind: model.MediaVoice, Duration: 18, Size: 24000, Waveform: waveform, Location: model.MediaLocation{Kind: model.LocationDocument, PhotoID: 10}}
 	audio := model.NewMessage()
 	audio.ID = 2
 	audio.Peer = mira.Key

@@ -612,8 +612,8 @@ ON CONFLICT(document_id) DO UPDATE SET
 INSERT INTO message_media(
     peer_kind, peer_id, msg_id, media_kind, photo_id, document_id,
     location_thumb_size, thumb_size, thumb_width, thumb_height,
-    width, height, duration, file_name, mime_type, size, title, description, site_name
-) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    width, height, duration, waveform, file_name, mime_type, size, title, description, site_name
+) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(peer_kind, peer_id, msg_id) DO UPDATE SET
     media_kind = excluded.media_kind,
     photo_id = excluded.photo_id,
@@ -625,6 +625,7 @@ ON CONFLICT(peer_kind, peer_id, msg_id) DO UPDATE SET
     width = excluded.width,
     height = excluded.height,
     duration = excluded.duration,
+    waveform = excluded.waveform,
     file_name = excluded.file_name,
     mime_type = excluded.mime_type,
     size = excluded.size,
@@ -633,7 +634,7 @@ ON CONFLICT(peer_kind, peer_id, msg_id) DO UPDATE SET
     site_name = excluded.site_name`,
 		kind, m.Peer.ID(), m.ID, int(media.Kind), photoID, documentID,
 		media.Location.ThumbSize, media.Thumb.ThumbSize, 0, 0,
-		media.Width, media.Height, media.Duration, media.FileName, media.MimeType, media.Size,
+		media.Width, media.Height, media.Duration, media.Waveform, media.FileName, media.MimeType, media.Size,
 		media.Title, media.Description, media.SiteName,
 	)
 	return err

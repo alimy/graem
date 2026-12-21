@@ -20,7 +20,7 @@ import (
 //go:embed schema.sql
 var schemaSQL string
 
-const SchemaVersion = 6
+const SchemaVersion = 7
 
 type Store struct {
 	db      *sql.DB
@@ -106,6 +106,13 @@ func open(path string, key []byte, onError func(error)) (*Store, error) {
 		return nil, err
 	}
 	if err := ensureColumn(ctx, db, "dialogs", "notify_sound", "INTEGER NOT NULL DEFAULT 1"); err != nil {
+		_ = db.Close()
+		if closer != nil {
+			_ = closer.Close()
+		}
+		return nil, err
+	}
+	if err := ensureColumn(ctx, db, "message_media", "waveform", "BLOB"); err != nil {
 		_ = db.Close()
 		if closer != nil {
 			_ = closer.Close()

@@ -22,8 +22,6 @@ close the gap with tdesktop in layers, without changing the architecture:
 
 ## Known M1 simplifications
 
-- Voice waveforms are generated locally from the message ID rather than coming
-  from Telegram's waveform data.
 - Info panel is a third column/overlay rather than the full tdesktop
   section-stack implementation.
 - Settings cover the core account/notification/chat/advanced pages, not every

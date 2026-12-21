@@ -643,6 +643,7 @@ func (c *Client) parseMedia(media tg.MessageMediaClass, es entitySet) model.Medi
 				}
 			case *tg.DocumentAttributeAudio:
 				m.Duration = a.Duration
+				m.Waveform = decodeWaveform(a.Waveform)
 				m.Title = a.Title
 				if a.Performer != "" {
 					m.Title = strings.TrimSpace(a.Title + " — " + a.Performer)

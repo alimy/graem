@@ -451,7 +451,7 @@ func loadMessageMedia(ctx context.Context, db *sql.DB, peer model.PeerKey, minID
 	rows, err := db.QueryContext(ctx, `
 SELECT mm.msg_id, mm.media_kind, mm.photo_id, mm.document_id,
        mm.location_thumb_size, mm.thumb_size, mm.width, mm.height, mm.duration,
-       mm.file_name, mm.mime_type, mm.size, mm.title, mm.description, mm.site_name,
+       mm.waveform, mm.file_name, mm.mime_type, mm.size, mm.title, mm.description, mm.site_name,
        p.access_hash, p.file_reference, p.dc_id, p.width, p.height,
        d.access_hash, d.file_reference, d.dc_id, d.width, d.height
 FROM message_media mm
@@ -471,6 +471,7 @@ WHERE mm.peer_kind = ? AND mm.peer_id = ? AND mm.msg_id >= ? AND mm.msg_id <= ?`
 			locationThumb, thumb                  string
 			width, height, duration, size         int
 			fileName, mimeType, title, desc, site string
+			waveform                              []byte
 			photoAccess, photoDC, pW, pH          sql.NullInt64
 			photoRef                              []byte
 			docAccess, docDC, dW, dH              sql.NullInt64
@@ -478,7 +479,7 @@ WHERE mm.peer_kind = ? AND mm.peer_id = ? AND mm.msg_id >= ? AND mm.msg_id <= ?`
 		)
 		if err := rows.Scan(
 			&id, &kind, &photoID, &documentID,
-			&locationThumb, &thumb, &width, &height, &duration,
+			&locationThumb, &thumb, &width, &height, &duration, &waveform,
 			&fileName, &mimeType, &size, &title, &desc, &site,
 			&photoAccess, &photoRef, &photoDC, &pW, &pH,
 			&docAccess, &docRef, &docDC, &dW, &dH,
@@ -497,6 +498,7 @@ WHERE mm.peer_kind = ? AND mm.peer_id = ? AND mm.msg_id >= ? AND mm.msg_id <= ?`
 			Width:       width,
 			Height:      height,
 			Duration:    duration,
+			Waveform:    waveform,
 			Title:       title,
 			Description: desc,
 			SiteName:    site,
