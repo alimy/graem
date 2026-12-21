@@ -212,6 +212,8 @@ type fakeService struct {
 	savedGifs             []model.Sticker
 	savedGifsErr          error
 	sentGif               model.Sticker
+	removedGif            model.Sticker
+	removeGifErr          error
 	replacedMedia         *scheduledMediaReplacement
 	translatedPeer        *model.Peer
 	translatedMsgID       int
@@ -609,6 +611,11 @@ func (f *fakeService) LoadSavedGifs() ([]model.Sticker, error) {
 func (f *fakeService) SendGif(peer *model.Peer, gif model.Sticker, replyTo, topicID int) int64 {
 	f.sentGif = gif
 	return 1
+}
+
+func (f *fakeService) RemoveSavedGif(gif model.Sticker) error {
+	f.removedGif = gif
+	return f.removeGifErr
 }
 
 func (f *fakeService) AvatarLocation(*model.Peer) (model.MediaLocation, bool) {
@@ -4628,6 +4635,36 @@ func TestSavedGifsPanel(t *testing.T) {
 		t.Fatalf("gif panel state = tab=%q loading=%v gifs=%+v", a.emojiTab.Peek(), a.savedGifsLoading.Peek(), a.savedGifs.Peek())
 	}
 	tt.Frame()
+}
+
+func TestRemoveSavedGif(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	gif := model.Sticker{DocumentID: 701, AccessHash: 702, MimeType: "video/mp4"}
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	tt := ui.NewTester(a.View, 800, 600)
+	a.savedGifsFetched = true
+	a.savedGifs.Set([]model.Sticker{gif, {DocumentID: 703, AccessHash: 704}})
+	a.removeSavedGif(gif)
+	for i := 0; i < 40 && svc.removedGif.DocumentID == 0; i++ {
+		tt.Advance(50 * time.Millisecond)
+		tt.Frame()
+	}
+	if svc.removedGif.DocumentID != 701 || len(a.savedGifs.Peek()) != 1 || a.savedGifs.Peek()[0].DocumentID != 703 {
+		t.Fatalf("removed gif = %+v, remaining = %+v", svc.removedGif, a.savedGifs.Peek())
+	}
+	svc.removeGifErr = errors.New("network")
+	a.savedGifs.Set([]model.Sticker{gif})
+	a.removeSavedGif(gif)
+	for i := 0; i < 40 && len(a.savedGifs.Peek()) == 0; i++ {
+		tt.Advance(50 * time.Millisecond)
+		tt.Frame()
+	}
+	if len(a.savedGifs.Peek()) != 1 || a.savedGifs.Peek()[0].DocumentID != 701 {
+		t.Fatalf("gif not restored after error: %+v", a.savedGifs.Peek())
+	}
 }
 
 func TestMessageTranslationDialog(t *testing.T) {

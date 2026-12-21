@@ -260,6 +260,23 @@ func (c *Client) SendGif(peer *model.Peer, gif model.Sticker, replyTo, topicID i
 	return c.sendDocumentMedia(peer, gif, replyTo, topicID, "send gif")
 }
 
+func (c *Client) RemoveSavedGif(gif model.Sticker) error {
+	if !c.ready.Load() || gif.DocumentID == 0 {
+		return errString("telegram client is not ready")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	_, err := c.api.MessagesSaveGif(ctx, &tg.MessagesSaveGifRequest{
+		ID: &tg.InputDocument{
+			ID:            gif.DocumentID,
+			AccessHash:    gif.AccessHash,
+			FileReference: gif.FileReference,
+		},
+		Unsave: true,
+	})
+	return err
+}
+
 func (c *Client) sendDocumentMedia(peer *model.Peer, doc model.Sticker, replyTo, topicID int, label string) int64 {
 	id := randomID()
 	if peer == nil || doc.DocumentID == 0 || !c.ready.Load() {

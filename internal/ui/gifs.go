@@ -94,7 +94,7 @@ func (a *App) gifGrid(gifs []model.Sticker) {
 }
 
 func (a *App) gifCell(gif model.Sticker) {
-	ui.Box().Style(
+	el := ui.Box().Style(
 		s.Width(66), s.Height(66), s.Radius(6),
 		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
 		s.Hover(s.Background(s.Palette.SurfaceHover)),
@@ -116,6 +116,55 @@ func (a *App) gifCell(gif model.Sticker) {
 				a.gifBadge()
 			})
 		}).OnClick(func() { a.sendGif(gif) })
+	el.ContextMenu(func(m *ui.Menu) {
+		styleMenu(m)
+		a.menuItem(m, i18n.T("gifs.send"), iconForward).OnClick(func() { a.sendGif(gif) })
+		a.menuItem(m, i18n.T("gifs.remove"), iconDelete).OnClick(func() { a.removeSavedGif(gif) })
+	})
+}
+
+func (a *App) removeSavedGif(gif model.Sticker) {
+	gifs := a.savedGifs.Peek()
+	index := -1
+	for i, item := range gifs {
+		if item.DocumentID == gif.DocumentID {
+			index = i
+			break
+		}
+	}
+	if index < 0 {
+		return
+	}
+	remaining := make([]model.Sticker, 0, len(gifs)-1)
+	remaining = append(remaining, gifs[:index]...)
+	remaining = append(remaining, gifs[index+1:]...)
+	a.savedGifs.Set(remaining)
+	go func() {
+		if err := a.service.RemoveSavedGif(gif); err != nil {
+			post := func(fn func()) {
+				if a.ctx != nil {
+					a.ctx.Post(fn)
+					return
+				}
+				fn()
+			}
+			post(func() {
+				current := a.savedGifs.Peek()
+				for _, item := range current {
+					if item.DocumentID == gif.DocumentID {
+						return
+					}
+				}
+				at := min(index, len(current))
+				restored := make([]model.Sticker, 0, len(current)+1)
+				restored = append(restored, current[:at]...)
+				restored = append(restored, gif)
+				restored = append(restored, current[at:]...)
+				a.savedGifs.Set(restored)
+				a.toast(i18n.T("gifs.removeFailed"))
+			})
+		}
+	}()
 }
 
 func (a *App) gifBadge() {

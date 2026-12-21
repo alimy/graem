@@ -463,6 +463,9 @@ func TestCaptureScreens(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	save("gifs.png", mainTester)
+	mainTester.RightClickAt(ui.Point{X: 540, Y: 300})
+	mainTester.Frame()
+	save("gifs-menu.png", mainTester)
 	mainApp.CloseComposerPopovers()
 }
 

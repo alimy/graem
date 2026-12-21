@@ -364,7 +364,8 @@ the network in the background, so it stays usable offline and picks up new
 file references when online. The sticker search field debounces input and
 calls `messages.searchStickers`, rendering document results in the same grid.
 The GIFs tab loads `messages.getSavedGifs` and sends a clicked document with
-`messages.sendMedia` using an `InputMediaDocument` reference.
+`messages.sendMedia` using an `InputMediaDocument` reference; its context menu
+can unsave a GIF through `messages.saveGif` and restores the tile if that fails.
 
 Inline mode: a draft that starts with `@username query` triggers
 `messages.getInlineBotResults` after a 300ms debounce; results appear in a
