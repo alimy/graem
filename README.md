@@ -260,8 +260,10 @@ and media cache respectively.
   tdesktop palette/metrics, English/Chinese strings with localized dates and
   times, settings and zap.
 
-All UI and model mutation runs on the main thread; network work runs in gotd
-goroutines and posts results back with `Window.Update`. See
+All UI and model mutation runs on the main thread; network work, SQLite
+cache reads, media decoding and GIF/sticker player construction run in
+background goroutines and post results back with `Window.Update`, so opening
+a chat never waits on a busy cache. See
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the details.
 
 ## Known limitations

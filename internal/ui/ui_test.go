@@ -954,6 +954,16 @@ func TestProxySettingsDialog(t *testing.T) {
 	}
 }
 
+type blockingCacheStore struct {
+	*fakeStore
+	release chan struct{}
+}
+
+func (s *blockingCacheStore) CachedMessages(peer model.PeerKey, limit int) ([]*model.Message, bool) {
+	<-s.release
+	return s.fakeStore.CachedMessages(peer, limit)
+}
+
 type fakeStore struct {
 	cached      map[model.PeerKey][]*model.Message
 	stickerSets []model.StickerSet
@@ -1060,12 +1070,54 @@ func TestCachedMessagesShownWhenOpeningChat(t *testing.T) {
 	a.OnReady(alice)
 	a.selected.Set(string(alice.Key))
 	tt := ui.NewTester(a.View, 800, 600)
-	tt.Frame()
+	for i := 0; i < 40 && !tt.HasText("cached message"); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
 	if len(st.loaded) == 0 || st.loaded[0] != alice.Key {
 		t.Fatalf("cached load = %v", st.loaded)
 	}
 	if !tt.HasText("cached message") {
 		t.Fatalf("cached message missing: %v", tt.Texts())
+	}
+}
+
+func TestCachedMessagesReadDoesNotBlockChatOpen(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice", Sig: ui.NewSignal(0)}
+	d := model.NewDialog(alice)
+	d.LastText = "cached"
+	d.LastDate = time.Now()
+	m := model.NewMessage()
+	m.ID = 6
+	m.Peer = alice.Key
+	m.From = alice.Key
+	m.Date = time.Now()
+	m.Text = "slow cached message"
+	base := &fakeStore{cached: map[model.PeerKey][]*model.Message{alice.Key: {m}}}
+	st := &blockingCacheStore{fakeStore: base, release: make(chan struct{})}
+	a := newTestApp(&cfg, &fakeService{ready: true}, Hooks{Store: st})
+	a.reg.UpsertPeer(alice)
+	a.reg.Dialogs = []*model.Dialog{d}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(alice)
+	a.selected.Set(string(alice.Key))
+	tt := ui.NewTester(a.View, 800, 600)
+	tt.Frame()
+	start := time.Now()
+	a.openChat(alice.Key)
+	if elapsed := time.Since(start); elapsed > 100*time.Millisecond {
+		t.Fatalf("opening a chat blocked on cached messages for %s", elapsed)
+	}
+	close(st.release)
+	for i := 0; i < 40 && !tt.HasText("slow cached message"); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if !tt.HasText("slow cached message") {
+		t.Fatalf("cached message missing after load: %v", tt.Texts())
 	}
 }
 
@@ -3239,8 +3291,12 @@ func TestForumCachedTopics(t *testing.T) {
 	a.reg.Self = self
 	a.OnReady(self)
 	tt := ui.NewTester(a.View, 900, 700)
-	a.openChat(forum.Key)
 	tt.Frame()
+	a.openChat(forum.Key)
+	for i := 0; i < 40 && !tt.HasText("Cached topic"); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
 	if !tt.HasText("Cached topic") {
 		t.Fatalf("cached topics missing: %v", tt.Texts())
 	}
@@ -4435,7 +4491,16 @@ func TestCustomEmojiCacheUsedOffline(t *testing.T) {
 	}}}
 	svc := &fakeService{ready: true, emojiErr: errors.New("offline")}
 	a := newTestApp(&cfg, svc, Hooks{Store: storage})
+	tt := ui.NewTester(a.View, 800, 600)
+	tt.Frame()
 	a.ensureCustomEmoji(77)
+	for i := 0; i < 40; i++ {
+		if _, ok := a.customEmoji[77]; ok {
+			break
+		}
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
 	if sticker, ok := a.customEmoji[77]; !ok || sticker.MimeType != "application/x-tgsticker" {
 		t.Fatalf("cached custom emoji = %+v", a.customEmoji)
 	}

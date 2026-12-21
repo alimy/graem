@@ -28,39 +28,40 @@ func (a *App) loadStickerSets() {
 		return
 	}
 	a.stickerErr.Set("")
-	cachedSets, hasCache := []model.StickerSet(nil), false
-	if a.hooks.Store != nil {
-		cachedSets, hasCache = a.hooks.Store.CachedStickerSets()
+	a.stickerSetsLoading.Set(true)
+	a.stickerSets.Set(nil)
+	store := a.hooks.Store
+	if store == nil {
+		a.fetchStickerSets(false)
+		return
 	}
-	if hasCache {
-		a.stickerSets.Set(cachedSets)
-		a.stickerSetsLoading.Set(false)
-		index := a.stickerSetIndex.Peek()
-		if index < 0 || index >= len(cachedSets) {
-			index = 0
-			a.stickerSetIndex.Set(0)
-		}
-		if len(cachedSets) > 0 {
-			a.loadStickers(cachedSets[index])
-		}
-	} else {
-		a.stickerSetsLoading.Set(true)
-		a.stickerSets.Set(nil)
-	}
-	a.fetchStickerSets(hasCache)
+	go func() {
+		cachedSets, hasCache := store.CachedStickerSets()
+		a.postUI(func() {
+			if a.stickerSetsFetched {
+				return
+			}
+			if hasCache && len(cachedSets) > 0 {
+				a.stickerSets.Set(cachedSets)
+				a.stickerSetsLoading.Set(false)
+				index := a.stickerSetIndex.Peek()
+				if index < 0 || index >= len(cachedSets) {
+					index = 0
+					a.stickerSetIndex.Set(0)
+				}
+				a.loadStickers(cachedSets[index])
+				a.fetchStickerSets(true)
+				return
+			}
+			a.fetchStickerSets(false)
+		})
+	}()
 }
 
 func (a *App) fetchStickerSets(quiet bool) {
 	go func() {
 		sets, err := a.service.LoadStickerSets()
-		post := func(fn func()) {
-			if a.ctx != nil {
-				a.ctx.Post(fn)
-				return
-			}
-			fn()
-		}
-		post(func() {
+		a.postUI(func() {
 			a.stickerSetsLoading.Set(false)
 			if err != nil {
 				if !quiet {
@@ -109,18 +110,32 @@ func (a *App) loadStickers(set model.StickerSet) {
 		a.stickersLoading.Set(false)
 		return
 	}
-	if a.hooks.Store != nil {
-		if stickers, ok := a.hooks.Store.CachedStickerSet(set.ID); ok && len(stickers) > 0 {
-			a.stickerCache[set.ID] = stickers
-			a.stickers.Set(stickers)
-			a.stickersLoading.Set(false)
-			a.fetchStickerSet(set, true)
-			return
-		}
-	}
 	a.stickers.Set(nil)
 	a.stickersLoading.Set(true)
-	a.fetchStickerSet(set, false)
+	store := a.hooks.Store
+	if store == nil {
+		a.fetchStickerSet(set, false)
+		return
+	}
+	go func() {
+		stickers, ok := store.CachedStickerSet(set.ID)
+		a.postUI(func() {
+			if !a.selectedStickerSet(set.ID) {
+				return
+			}
+			if !a.stickersLoading.Peek() && len(a.stickers.Peek()) > 0 {
+				return
+			}
+			if ok && len(stickers) > 0 {
+				a.stickerCache[set.ID] = stickers
+				a.stickers.Set(stickers)
+				a.stickersLoading.Set(false)
+				a.fetchStickerSet(set, true)
+				return
+			}
+			a.fetchStickerSet(set, false)
+		})
+	}()
 }
 
 func (a *App) fetchStickerSet(set model.StickerSet, quiet bool) {
@@ -130,14 +145,7 @@ func (a *App) fetchStickerSet(set model.StickerSet, quiet bool) {
 	a.stickerSetFetching[set.ID] = true
 	go func() {
 		stickers, err := a.service.LoadStickerSet(set)
-		post := func(fn func()) {
-			if a.ctx != nil {
-				a.ctx.Post(fn)
-				return
-			}
-			fn()
-		}
-		post(func() {
+		a.postUI(func() {
 			delete(a.stickerSetFetching, set.ID)
 			if err != nil {
 				if !quiet && a.selectedStickerSet(set.ID) {

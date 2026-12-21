@@ -1224,12 +1224,23 @@ func (a *App) openChat(key model.PeerKey) {
 		}
 		a.prepareForumTopic(peer, topicID)
 		a.topics.Set(nil)
-		if a.hooks.Store != nil {
-			if cached, ok := a.hooks.Store.CachedTopics(peer.Key); ok {
-				a.topics.Set(cached)
-			}
-		}
 		a.topicsLoading.Set(true)
+		if a.hooks.Store != nil {
+			key := peer.Key
+			go func() {
+				cached, ok := a.hooks.Store.CachedTopics(key)
+				if !ok || len(cached) == 0 {
+					return
+				}
+				a.postUI(func() {
+					if a.selected.Peek() != string(key) || len(a.topics.Peek()) > 0 {
+						return
+					}
+					a.topics.Set(cached)
+					a.topicsLoading.Set(false)
+				})
+			}()
+		}
 		a.service.LoadTopics(peer)
 	} else {
 		a.activeTopic.Set(0)
@@ -1250,13 +1261,26 @@ func (a *App) openChat(key model.PeerKey) {
 		a.highlightPeer.Set("")
 		a.highlightQuery.Set("")
 		if (!peer.IsForum || a.activeTopic.Peek() == 1) && a.hooks.Store != nil && len(h.Messages) == 0 {
-			if cached, ok := a.hooks.Store.CachedMessages(key, 100); ok && len(cached) > 0 {
-				h.Messages = cached
-				if d := a.reg.Dialog(key); d != nil {
-					h.ReadInboxMaxID = d.ReadInboxMaxID
+			go func() {
+				cached, ok := a.hooks.Store.CachedMessages(key, 100)
+				if !ok || len(cached) == 0 {
+					return
 				}
-				h.Rebuild()
-			}
+				a.postUI(func() {
+					if a.selected.Peek() != string(key) {
+						return
+					}
+					current := a.reg.Histories[key]
+					if current == nil || len(current.Messages) > 0 {
+						return
+					}
+					current.Messages = cached
+					if d := a.reg.Dialog(key); d != nil {
+						current.ReadInboxMaxID = d.ReadInboxMaxID
+					}
+					current.Rebuild()
+				})
+			}()
 		}
 		h.Loading = true
 		h.Rebuild()
@@ -1281,6 +1305,14 @@ func (a *App) openChat(key model.PeerKey) {
 
 func (a *App) closeChat() {
 	a.narrowChat.Set(false)
+}
+
+func (a *App) postUI(fn func()) {
+	if a.ctx != nil {
+		a.ctx.Post(fn)
+		return
+	}
+	fn()
 }
 
 func (a *App) focusComposer() {

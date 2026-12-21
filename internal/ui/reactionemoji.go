@@ -45,28 +45,40 @@ func (a *App) ensureCustomEmoji(documentID int64) {
 	if _, ok := a.customEmoji[documentID]; ok {
 		return
 	}
-	if a.hooks.Store != nil {
-		if docs, ok := a.hooks.Store.CachedCustomEmoji([]int64{documentID}); ok {
-			for _, doc := range docs {
-				if doc.DocumentID != 0 {
-					a.customEmoji[doc.DocumentID] = doc
-				}
-			}
-			a.bumpCustomEmoji()
-			return
-		}
-	}
 	a.customEmojiLoading[documentID] = true
+	store := a.hooks.Store
+	if store == nil {
+		a.fetchCustomEmoji(documentID)
+		return
+	}
 	go func() {
-		docs, err := a.service.LoadCustomEmoji([]int64{documentID})
-		post := func(fn func()) {
-			if a.ctx != nil {
-				a.ctx.Post(fn)
+		docs, ok := store.CachedCustomEmoji([]int64{documentID})
+		a.postUI(func() {
+			if !a.customEmojiLoading[documentID] {
 				return
 			}
-			fn()
-		}
-		post(func() {
+			if ok && len(docs) > 0 {
+				delete(a.customEmojiLoading, documentID)
+				for _, doc := range docs {
+					if doc.DocumentID != 0 {
+						a.customEmoji[doc.DocumentID] = doc
+					}
+				}
+				a.bumpCustomEmoji()
+				return
+			}
+			a.fetchCustomEmoji(documentID)
+		})
+	}()
+}
+
+func (a *App) fetchCustomEmoji(documentID int64) {
+	if !a.customEmojiLoading[documentID] {
+		a.customEmojiLoading[documentID] = true
+	}
+	go func() {
+		docs, err := a.service.LoadCustomEmoji([]int64{documentID})
+		a.postUI(func() {
 			delete(a.customEmojiLoading, documentID)
 			if err != nil || len(docs) == 0 {
 				a.customEmojiFailed[documentID] = true

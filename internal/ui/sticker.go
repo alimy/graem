@@ -216,7 +216,7 @@ func (a *App) evictStickers() {
 		key := a.stickerOrder[0]
 		a.stickerOrder = a.stickerOrder[1:]
 		if runtime := a.stickerRuntimes[key]; runtime != nil {
-			runtime.close()
+			go runtime.close()
 		}
 		delete(a.stickerRuntimes, key)
 		delete(a.stickerFailed, key)
@@ -225,12 +225,13 @@ func (a *App) evictStickers() {
 }
 
 func (a *App) closeStickers() {
-	for _, runtime := range a.stickerRuntimes {
-		runtime.close()
-	}
+	runtimes := a.stickerRuntimes
 	a.stickerRuntimes = map[string]*stickerRuntime{}
 	a.stickerOrder = nil
 	a.stickerLoading = map[string]bool{}
 	a.stickerFailed = map[string]bool{}
 	a.stickerSignals = map[string]*ui.Signal[int]{}
+	for _, runtime := range runtimes {
+		go runtime.close()
+	}
 }

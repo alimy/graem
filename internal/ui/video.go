@@ -44,20 +44,28 @@ func (a *App) openVideo(m *model.Message) {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 		defer cancel()
 		data, err := a.downloadBytes(ctx, loc)
+		var player *ui.VideoPlayer
+		var openErr error
+		if err == nil && len(data) > 0 {
+			player, openErr = myvideo.OpenData(data)
+		}
 		if a.ctx == nil {
+			if player != nil {
+				player.Close()
+			}
 			return
 		}
 		a.ctx.Post(func() {
 			if !a.videoOpen.Peek() || a.videoMsg.Peek() != m {
+				if player != nil {
+					go player.Close()
+				}
 				return
 			}
-			if err != nil || len(data) == 0 {
-				a.videoLoading.Set(false)
-				a.videoErr.Set(i18n.T("video.failed"))
-				return
-			}
-			player, openErr := myvideo.OpenData(data)
-			if openErr != nil {
+			if err != nil || len(data) == 0 || openErr != nil || player == nil {
+				if player != nil {
+					go player.Close()
+				}
 				a.videoLoading.Set(false)
 				a.videoErr.Set(i18n.T("video.failed"))
 				return
@@ -73,12 +81,13 @@ func (a *App) openVideo(m *model.Message) {
 }
 
 func (a *App) stopVideo() {
-	if a.videoPlayer != nil {
-		a.videoPlayer.Close()
-		a.videoPlayer = nil
-	}
+	player := a.videoPlayer
+	a.videoPlayer = nil
 	a.videoData = nil
 	a.videoSync = false
+	if player != nil {
+		go player.Close()
+	}
 }
 
 func (a *App) closeVideo() {

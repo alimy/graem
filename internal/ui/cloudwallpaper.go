@@ -14,29 +14,25 @@ import (
 )
 
 func (a *App) loadCloudWallpaper() {
-	set := func(bitmap *ui.Bitmap) {
-		if a.ctx == nil {
-			a.chatWallpaper.Set(bitmap)
-			return
-		}
-		a.ctx.After(0, func() { a.chatWallpaper.Set(bitmap) })
-	}
 	path := strings.TrimSpace(a.cfg.CloudWallpaperFile)
 	if path == "" {
-		set(nil)
+		a.chatWallpaper.Set(nil)
 		return
 	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		set(nil)
-		return
-	}
-	img, _, err := image.Decode(bytes.NewReader(data))
-	if err != nil {
-		set(nil)
-		return
-	}
-	set(ui.NewBitmap(img))
+	go func() {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			a.postUI(func() { a.chatWallpaper.Set(nil) })
+			return
+		}
+		img, _, err := image.Decode(bytes.NewReader(data))
+		if err != nil {
+			a.postUI(func() { a.chatWallpaper.Set(nil) })
+			return
+		}
+		bitmap := ui.NewBitmap(img)
+		a.postUI(func() { a.chatWallpaper.Set(bitmap) })
+	}()
 }
 
 func (a *App) saveCloudWallpaper(data []byte) {

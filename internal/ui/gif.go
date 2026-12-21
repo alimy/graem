@@ -82,22 +82,25 @@ func (a *App) loadGIF(m *model.Message) {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
 		data, err := a.downloadBytes(ctx, loc)
-		if a.ctx == nil {
+		if err != nil || len(data) == 0 {
+			a.postUI(func() {
+				delete(a.gifLoading, key)
+				a.gifFailed[key] = true
+				a.gifRev.Update(func(v int) int { return v + 1 })
+			})
 			return
 		}
-		a.ctx.Post(func() {
+		player, openErr := newGIFPlayer(data, apng)
+		if openErr != nil {
+			a.postUI(func() {
+				delete(a.gifLoading, key)
+				a.gifFailed[key] = true
+				a.gifRev.Update(func(v int) int { return v + 1 })
+			})
+			return
+		}
+		a.postUI(func() {
 			delete(a.gifLoading, key)
-			if err != nil || len(data) == 0 {
-				a.gifFailed[key] = true
-				a.gifRev.Update(func(v int) int { return v + 1 })
-				return
-			}
-			player, openErr := newGIFPlayer(data, apng)
-			if openErr != nil {
-				a.gifFailed[key] = true
-				a.gifRev.Update(func(v int) int { return v + 1 })
-				return
-			}
 			player.SetLoop(true)
 			player.Play()
 			a.gifPlayers[key] = player
@@ -134,7 +137,7 @@ func (a *App) evictGIFs() {
 		key := a.gifOrder[0]
 		a.gifOrder = a.gifOrder[1:]
 		if player := a.gifPlayers[key]; player != nil {
-			player.Close()
+			go player.Close()
 		}
 		delete(a.gifPlayers, key)
 		delete(a.gifFailed, key)
@@ -142,11 +145,12 @@ func (a *App) evictGIFs() {
 }
 
 func (a *App) closeGIFs() {
-	for _, player := range a.gifPlayers {
-		player.Close()
-	}
+	players := a.gifPlayers
 	a.gifPlayers = map[string]*ui.VideoPlayer{}
 	a.gifOrder = nil
 	a.gifLoading = map[string]bool{}
 	a.gifFailed = map[string]bool{}
+	for _, player := range players {
+		go player.Close()
+	}
 }

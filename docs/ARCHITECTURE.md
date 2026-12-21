@@ -195,7 +195,11 @@ Views are written once and follow signals.
   avatars and ticks update without rebuilding the list. Each message/date/
   unread row gets an accessibility label (sender, time, preview); icon-only
   controls are focusable buttons or menu buttons with localized labels and
-  tooltips, and selection checks are checkboxes.
+  tooltips, and selection checks are checkboxes. Opening a chat never reads
+  SQLite on the UI thread: cached messages, forum topics, sticker documents and
+  custom-emoji documents load in goroutines and post back, while network
+  history starts immediately. This avoids blocking for SQLite's busy timeout
+  when the serialized cache writer holds the database.
 - Bubbles use the tdesktop palette (`s.LightDark` pairs), 12 DIP corners with
   6 DIP attached corners, 430 DIP maximum width and 11/8 DIP padding. The last
   message of a group gets a 0 DIP tail corner and a tdesktop-style pointed tail
@@ -205,7 +209,8 @@ Views are written once and follow signals.
   thumbnails, with the original emoji as the fallback. Custom emoji reactions
   use the same static thumbnail path rather than the animated sticker video
   runtime, so switching chats cannot churn GStreamer players on the main
-  thread. Reaction chips render
+  thread. GIF/APNG frames and TGS players are built off the UI thread, and
+  players evicted from the caches close asynchronously. Reaction chips render
   below the bubble (outside its background), align with the message side and
   toggle through `messages.sendReaction`; `updateMessageReactions` replaces the
   chip list. Custom-emoji documents are fetched with
@@ -403,6 +408,9 @@ with `DragWindow` carries the title and close control and keeps the window
 movable. Viewer signals are shared with the main window, so navigation, zoom,
 playback position and window close stay in sync; Settings mounts its profile,
 proxy, passcode and cloud-theme dialogs in its own window.
+
+Cloud wallpaper files decode off the UI thread and are posted as bitmaps when
+ready.
 
 Animated TGS stickers are rendered by tlottie, a Rust Lottie renderer with
 SIMD backends. Its source is vendored in `third_party/tlottie`, the package
