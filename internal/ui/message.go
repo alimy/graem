@@ -294,6 +294,10 @@ func (a *App) messageBubble(row model.ChatRow) {
 						a.menuItem(menu, i18n.T("chat.translationWindow"), iconNetwork).
 							OnClick(func() { a.openTranslation(m) })
 					}
+					if m.Translation != "" {
+						a.menuItem(menu, i18n.T("chat.copyTranslation"), iconCopy).
+							OnClick(func() { a.copyTranslation(m) })
+					}
 				}
 				a.menuItem(menu, i18n.T("chat.reply"), iconReply).OnClick(func() { a.replyToMessage(m) })
 				if m.ReplyToID > 0 {

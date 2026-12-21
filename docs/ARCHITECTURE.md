@@ -215,7 +215,8 @@ Views are written once and follow signals.
   language) and shows the result in a panel under the bubble, toggleable from
   the menu or its close button. **Open translation window** keeps the larger
   dialog with the original preview and a quick target-language menu. Settings >
-  Chat also exposes the target-language choice.
+  Chat also exposes the target-language choice. Translations are cached with
+  the message and copied from the context menu without another request.
 - A sticky date pill overlays the top of the message list when a date separator
   has scrolled out of view. A 50 ms ticker reads `ui.List.Visible`, scans back
   to the nearest date row and updates `App.stickyDate`; it hides while the date
@@ -409,7 +410,7 @@ between calls because the player copies each frame.
 ## Storage
 
 Each authorized account gets `data/accounts/<self_id>/cache.db`. The file is
-created with mode `0600`, uses WAL, and starts with `PRAGMA user_version = 5`
+created with mode `0600`, uses WAL, and starts with `PRAGMA user_version = 6`
 (the schema version in `meta`). It is a pure-Go SQLite database
 (`modernc.org/sqlite`), so Linux, macOS and Windows builds need no cgo.
 `data/account.json` (also `0600`) stores the last user id and display name so
@@ -430,7 +431,7 @@ the same entities and fields, not the same file format.
 | `drafts` | `Data::Draft` (text, entities, reply, edit target) |
 | `sticker_sets`, `sticker_docs` | `StickerSet`, `DocumentData` for installed stickers (access hashes, file references, emoji, thumb sizes, order) |
 | `custom_emoji_docs` | `DocumentData` for custom emoji used in reactions |
-| `messages.reactions_json` | reaction counts/chosen/custom document IDs for cached messages |
+| `messages.reactions_json`, `translation*` | reaction counts/chosen/custom document IDs, cached translation text/language/show state |
 | `meta` | local schema/account metadata |
 
 Write path:

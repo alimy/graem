@@ -317,7 +317,8 @@ func (s *Store) LoadMessages(ctx context.Context, peer model.PeerKey, limit int)
 	rows, err := s.db.QueryContext(ctx, `
 SELECT msg_id, from_kind, from_id, date, text, is_out, reply_to_msg_id,
        edit_date, pinned, views, forwards, fwd_from, post_author, grouped_id,
-       service, service_kind, service_text, ttl_period, state, random_id, reactions_json
+       service, service_kind, service_text, ttl_period, state, random_id, reactions_json,
+       translation, translation_lang, translation_shown
 FROM messages
 WHERE peer_kind = ? AND peer_id = ?
 ORDER BY date DESC, msg_id DESC
@@ -336,10 +337,13 @@ LIMIT ?`, kind, peer.ID(), limit)
 		var out, serviceFlag int
 		var randomID int64
 		var text, fwdFrom, postAuthor, serviceKind, serviceText, reactionsJSON string
+		var translation, translationLang string
+		var translationShown int
 		if err := rows.Scan(
 			&m.ID, &fromKind, &fromID, &date, &text, &out, &replyID,
 			&editDate, &pinned, &views, &forwards, &fwdFrom, &postAuthor, &grouped,
 			&serviceFlag, &serviceKind, &serviceText, &ttl, &state, &randomID, &reactionsJSON,
+			&translation, &translationLang, &translationShown,
 		); err != nil {
 			return nil, err
 		}
@@ -365,6 +369,9 @@ LIMIT ?`, kind, peer.ID(), limit)
 		m.State = model.MessageState(state)
 		m.RandomID = randomID
 		m.Reactions = unmarshalReactions(reactionsJSON)
+		m.Translation = translation
+		m.TranslationLang = translationLang
+		m.ShowTranslation = translationShown != 0
 		messages = append(messages, m)
 	}
 	if err := rows.Err(); err != nil {

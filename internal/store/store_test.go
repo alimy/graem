@@ -121,6 +121,9 @@ func TestMessagesMediaAndDelete(t *testing.T) {
 	photo.Text = "photo 😀"
 	photo.Entities = []model.Entity{{Kind: model.EntityBold, Offset: 0, Length: 5}}
 	photo.Reactions = []model.MessageReaction{{Emoji: "❤️", Count: 2, Chosen: true}}
+	photo.Translation = "hello"
+	photo.TranslationLang = "en"
+	photo.ShowTranslation = true
 	photo.Media = model.Media{
 		Kind: model.MediaPhoto, Width: 640, Height: 480,
 		Location: model.MediaLocation{

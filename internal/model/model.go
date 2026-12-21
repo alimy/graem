@@ -560,6 +560,7 @@ type Message struct {
 	RandomID           int64
 	Reactions          []MessageReaction
 	Translation        string
+	TranslationLang    string
 	TranslationErr     string
 	TranslationLoading bool
 	ShowTranslation    bool

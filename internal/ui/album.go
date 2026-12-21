@@ -106,6 +106,10 @@ func (a *App) albumBubble(row model.ChatRow) {
 						a.menuItem(menu, i18n.T("chat.translationWindow"), iconNetwork).
 							OnClick(func() { a.openTranslation(caption) })
 					}
+					if caption.Translation != "" {
+						a.menuItem(menu, i18n.T("chat.copyTranslation"), iconCopy).
+							OnClick(func() { a.copyTranslation(caption) })
+					}
 				}
 				a.menuItem(menu, i18n.T("chat.reply"), iconReply).OnClick(func() { a.replyToMessage(m) })
 				if caption != nil && caption.Out && caption.ID > 0 {

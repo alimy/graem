@@ -1,4 +1,4 @@
-PRAGMA user_version = 5;
+PRAGMA user_version = 6;
 
 CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
@@ -182,6 +182,9 @@ CREATE TABLE IF NOT EXISTS messages (
     state          INTEGER NOT NULL DEFAULT 0,
     random_id      INTEGER NOT NULL DEFAULT 0,
     reactions_json TEXT    NOT NULL DEFAULT '[]',
+    translation    TEXT    NOT NULL DEFAULT '',
+    translation_lang TEXT  NOT NULL DEFAULT '',
+    translation_shown INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (peer_kind, peer_id, msg_id),
     FOREIGN KEY (peer_kind, peer_id) REFERENCES peers(peer_kind, peer_id) ON DELETE CASCADE
 );

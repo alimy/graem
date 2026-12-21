@@ -483,8 +483,8 @@ INSERT INTO messages(
     peer_kind, peer_id, msg_id, from_kind, from_id, date, text, is_out,
     reply_to_msg_id, edit_date, pinned, views, forwards, fwd_from, post_author,
     grouped_id, service, service_kind, service_text, ttl_period, state, random_id,
-    reactions_json
-) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    reactions_json, translation, translation_lang, translation_shown
+) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(peer_kind, peer_id, msg_id) DO UPDATE SET
     from_kind = excluded.from_kind,
     from_id = excluded.from_id,
@@ -505,11 +505,14 @@ ON CONFLICT(peer_kind, peer_id, msg_id) DO UPDATE SET
     ttl_period = excluded.ttl_period,
     state = excluded.state,
     random_id = excluded.random_id,
-    reactions_json = excluded.reactions_json`,
+    reactions_json = excluded.reactions_json,
+    translation = excluded.translation,
+    translation_lang = excluded.translation_lang,
+    translation_shown = excluded.translation_shown`,
 		kind, m.Peer.ID(), m.ID, fromKind, m.From.ID(), unixOrZero(m.Date), m.Text, boolInt(m.Out),
 		m.ReplyToID, unixOrZero(m.EditDate), boolInt(m.Pinned), m.Views, m.Forwards, m.FwdFrom, m.PostAuthor,
 		m.GroupedID, boolInt(m.Service), m.ServiceKind, m.ServiceText, m.TTLPeriod, int(m.State), m.RandomID,
-		marshalReactions(m.Reactions),
+		marshalReactions(m.Reactions), m.Translation, m.TranslationLang, boolInt(m.ShowTranslation),
 	)
 	if err != nil {
 		return err

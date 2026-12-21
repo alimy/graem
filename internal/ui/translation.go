@@ -22,13 +22,19 @@ func (a *App) translateInline(m *model.Message) {
 	if m == nil || m.ID <= 0 || m.Text == "" {
 		return
 	}
-	if m.Translation != "" {
+	if m.Translation != "" && (m.TranslationLang == "" || m.TranslationLang == a.translationLanguage()) {
 		m.ShowTranslation = !m.ShowTranslation
 		m.Touch()
 		if h := a.reg.Histories[m.Peer]; h != nil {
 			h.Rebuild()
 		}
+		a.saveTranslation(m)
 		return
+	}
+	if m.Translation != "" && m.TranslationLang != "" && m.TranslationLang != a.translationLanguage() {
+		m.Translation = ""
+		m.ShowTranslation = false
+		m.Touch()
 	}
 	if m.TranslationLoading {
 		return
@@ -64,17 +70,22 @@ func (a *App) translateInline(m *model.Message) {
 				return
 			}
 			m.Translation = text
+			m.TranslationLang = a.translationLanguage()
 			m.ShowTranslation = true
 			m.Touch()
 			if h := a.reg.Histories[m.Peer]; h != nil {
 				h.Rebuild()
 			}
+			a.saveTranslation(m)
 		})
 	}()
 }
 
 func (a *App) translationBlock(m *model.Message, out bool) {
 	if m == nil || (!m.ShowTranslation && !m.TranslationLoading) {
+		return
+	}
+	if m.TranslationLang != "" && m.TranslationLang != a.translationLanguage() {
 		return
 	}
 	align := s.Start
@@ -100,6 +111,7 @@ func (a *App) translationBlock(m *model.Message, out bool) {
 					if h := a.reg.Histories[m.Peer]; h != nil {
 						h.Rebuild()
 					}
+					a.saveTranslation(m)
 				})
 			})
 			if m.TranslationLoading {
@@ -127,9 +139,14 @@ func (a *App) openTranslation(m *model.Message) {
 	a.translationMsg = m
 	a.translationText.Set("")
 	a.translationErr.Set("")
-	a.translationLoading.Set(true)
-	a.translationOpen.Set(true)
 	lang := a.translationLanguage()
+	a.translationOpen.Set(true)
+	if m.Translation != "" && m.TranslationLang == lang {
+		a.translationLoading.Set(false)
+		a.translationText.Set(m.Translation)
+		return
+	}
+	a.translationLoading.Set(true)
 	go func() {
 		text, err := a.service.TranslateMessage(peer, m.ID, lang)
 		post := func(fn func()) {
@@ -149,8 +166,30 @@ func (a *App) openTranslation(m *model.Message) {
 				return
 			}
 			a.translationText.Set(text)
+			m.Translation = text
+			m.TranslationLang = a.translationLanguage()
+			m.Touch()
+			if h := a.reg.Histories[m.Peer]; h != nil {
+				h.Rebuild()
+			}
+			a.saveTranslation(m)
 		})
 	}()
+}
+
+func (a *App) saveTranslation(m *model.Message) {
+	if m == nil || a.hooks.Store == nil || !a.cacheableMessage(m) {
+		return
+	}
+	a.hooks.Store.PersistMessages(m.Peer, []*model.Message{m})
+}
+
+func (a *App) copyTranslation(m *model.Message) {
+	if m == nil || m.Translation == "" {
+		return
+	}
+	a.ctx.WriteClipboard(m.Translation)
+	a.toast(i18n.T("chat.copied"))
 }
 
 func (a *App) closeTranslation() {
@@ -267,9 +306,11 @@ func (a *App) setTranslateLanguage(code string) {
 		for _, m := range h.Messages {
 			if m != nil && m.Translation != "" {
 				m.Translation = ""
+				m.TranslationLang = ""
 				m.TranslationErr = ""
 				m.ShowTranslation = false
 				m.Touch()
+				a.saveTranslation(m)
 				changed = true
 			}
 		}

@@ -29,7 +29,7 @@ close the gap with tdesktop in layers, without changing the architecture:
 - Settings cover the core account/notification/chat/advanced pages, not every
   tdesktop section.
 - The session and cache are encrypted; without a passcode the cache key file sits beside the database. Account switching is disabled while a session passcode is set. Manual proxy credentials are stored in the 0600 config file.
-- The cache covers peers, contacts, dialogs, opened-chat messages, media references, drafts, sticker sets/documents, message reactions and custom-emoji documents, and can show the last account before the network connects. It does not yet mirror tdesktop's trusted-peer store, which is payment-only.
+- The cache covers peers, contacts, dialogs, opened-chat messages, media references, drafts, sticker sets/documents, message reactions, translations and custom-emoji documents, and can show the last account before the network connects. It does not yet mirror tdesktop's trusted-peer store, which is payment-only.
 - Multi-select supports forward/copy/delete, including forwarding to Saved
   Messages from the picker. Scheduled messages can be rescheduled, repeated,
   and have their media replaced or added.
