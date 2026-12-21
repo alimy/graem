@@ -124,7 +124,7 @@ func (a *App) settingsNavItem(id, label string) {
 			}
 			return s.Palette.TextMuted
 		}))
-	}).OnClick(func() {
+	}).Label(label).Tooltip(label).Focusable().Role(ui.RoleButton).OnClick(func() {
 		a.settingsPage.Set(id)
 	})
 }
@@ -387,7 +387,7 @@ func (a *App) settingsActionRow(icon *ui.SVG, title string, value func() string,
 			ui.Text(value).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 		})
 		ui.Icon(iconDown).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.TextMuted))
-	}).OnClick(onClick)
+	}).Label(title).Tooltip(title).Focusable().Role(ui.RoleButton).OnClick(onClick)
 }
 
 func (a *App) settingsValueRow(label, value string) {

@@ -194,7 +194,8 @@ Views are written once and follow signals.
   `FollowEnd`. Only visible rows are built; rows read peer/message signals so
   avatars and ticks update without rebuilding the list. Each message/date/
   unread row gets an accessibility label (sender, time, preview); icon-only
-  controls are focusable buttons or menu buttons with localized labels.
+  controls are focusable buttons or menu buttons with localized labels and
+  tooltips, and selection checks are checkboxes.
 - Bubbles use the tdesktop palette (`s.LightDark` pairs), 12 DIP corners with
   6 DIP attached corners, 430 DIP maximum width and 11/8 DIP padding. The last
   message of a group gets a 0 DIP tail corner and a tdesktop-style pointed tail

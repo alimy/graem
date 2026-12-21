@@ -171,7 +171,8 @@ func (a *App) chatHeaderView(key model.PeerKey, peer *model.Peer, dialog *model.
 			a.iconButtonElement(iconBack, 36, a.closeChat).Label(i18n.T("chat.back"))
 		})
 		ui.Box().Style(s.Width(theme.AvatarHeader), s.Height(theme.AvatarHeader)).
-			Label(i18n.T("chat.info")).
+			Label(i18n.T("chat.info")).Tooltip(i18n.T("chat.info")).
+			Focusable().Role(ui.RoleButton).
 			Children(func() {
 				a.avatarView(peer, theme.AvatarHeader)
 			}).OnClick(a.openChatInfoDialog)
@@ -476,9 +477,11 @@ func (a *App) messageListView(key model.PeerKey) {
 				s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 				s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
 				s.Hover(s.Background(s.Palette.SurfaceHover)),
-			).Children(func() {
-				ui.Icon(iconDown).Style(s.Width(20), s.Height(20), s.TextColor(s.Palette.TextMuted))
-			}).OnClick(func() {
+			).Label(i18n.T("common.scrollDown")).Tooltip(i18n.T("common.scrollDown")).
+				Focusable().Role(ui.RoleButton).
+				Children(func() {
+					ui.Icon(iconDown).Style(s.Width(20), s.Height(20), s.TextColor(s.Palette.TextMuted))
+				}).OnClick(func() {
 				list.ScrollToEnd()
 			})
 		})
@@ -776,7 +779,11 @@ func (a *App) menuIconButton(icon *ui.SVG, size float32, build func(*ui.Menu)) u
 		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
 		s.Background(s.Transparent), s.Hover(s.Background(s.Palette.SurfaceHover)),
 		ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 90 * time.Millisecond}, Colors: true}),
-	).Children(func() {
+	).Focusable().Role(ui.RoleMenuButton)
+	if label := iconButtonLabel(icon); label != "" {
+		el.Label(label).Tooltip(label)
+	}
+	el.Children(func() {
 		ui.Icon(icon).Style(s.Width(19), s.Height(19), s.TextColor(s.Palette.TextMuted))
 	})
 	el.Menu(build)
@@ -791,7 +798,7 @@ func (a *App) iconButtonElement(icon *ui.SVG, size float32, onClick func()) ui.E
 		ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 90 * time.Millisecond}, Colors: true}),
 	).Focusable().Role(ui.RoleButton)
 	if label := iconButtonLabel(icon); label != "" {
-		el.Label(label)
+		el.Label(label).Tooltip(label)
 	}
 	return el.Children(func() {
 		ui.Icon(icon).Style(s.Width(20), s.Height(20), s.TextColor(s.Palette.TextMuted))

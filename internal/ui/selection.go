@@ -164,11 +164,12 @@ func (a *App) selectionCheck(row model.ChatRow) {
 		if row.Selected {
 			ui.Icon(iconCheck).Style(s.Width(14), s.Height(14), s.TextColor(theme.ServiceFG))
 		}
-	}).Label(label).OnClick(func() {
-		if row.Msg != nil {
-			a.toggleSelection(row.Msg.Peer, row.Msg.ID)
-		}
-	})
+	}).Label(label).Tooltip(label).Focusable().Role(ui.RoleCheckBox).Checked(row.Selected).
+		OnClick(func() {
+			if row.Msg != nil {
+				a.toggleSelection(row.Msg.Peer, row.Msg.ID)
+			}
+		})
 }
 
 func (a *App) pruneSelection(peer model.PeerKey, ids []int) {

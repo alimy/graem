@@ -48,7 +48,7 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   open the target chat at the linked message.
 - Real-time updates: new/edit/delete, read receipts, typing and online status,
   dialog pinning. Message rows and icon buttons expose accessibility labels,
-  and icon-only controls are focusable buttons with roles.
+  and icon-only controls are focusable buttons with roles and tooltips.
 - Global and in-chat message search through `messages.searchGlobal` and
   `messages.search`, with a scope switch, All/Photos/Videos/Files/Links filters,
   date presets in both scopes, a sender picker in chat search and a folder
