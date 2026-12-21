@@ -214,6 +214,8 @@ type fakeService struct {
 	sentGif               model.Sticker
 	removedGif            model.Sticker
 	removeGifErr          error
+	uninstalledSet        model.StickerSet
+	uninstallSetErr       error
 	replacedMedia         *scheduledMediaReplacement
 	translatedPeer        *model.Peer
 	translatedMsgID       int
@@ -616,6 +618,11 @@ func (f *fakeService) SendGif(peer *model.Peer, gif model.Sticker, replyTo, topi
 func (f *fakeService) RemoveSavedGif(gif model.Sticker) error {
 	f.removedGif = gif
 	return f.removeGifErr
+}
+
+func (f *fakeService) UninstallStickerSet(set model.StickerSet) error {
+	f.uninstalledSet = set
+	return f.uninstallSetErr
 }
 
 func (f *fakeService) AvatarLocation(*model.Peer) (model.MediaLocation, bool) {
@@ -4664,6 +4671,39 @@ func TestRemoveSavedGif(t *testing.T) {
 	}
 	if len(a.savedGifs.Peek()) != 1 || a.savedGifs.Peek()[0].DocumentID != 701 {
 		t.Fatalf("gif not restored after error: %+v", a.savedGifs.Peek())
+	}
+}
+
+func TestUninstallStickerSet(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	first := model.StickerSet{ID: 1, AccessHash: 11, Title: "Cats", Count: 2}
+	second := model.StickerSet{ID: 2, AccessHash: 22, Title: "Dogs", Count: 1}
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	tt := ui.NewTester(a.View, 800, 600)
+	a.stickerSetsFetched = true
+	a.stickerSets.Set([]model.StickerSet{first, second})
+	a.stickerSetIndex.Set(0)
+	a.stickerCache[first.ID] = []model.Sticker{{DocumentID: 101}}
+	a.uninstallStickerSet(first, 0)
+	for i := 0; i < 40 && svc.uninstalledSet.ID == 0; i++ {
+		tt.Advance(50 * time.Millisecond)
+		tt.Frame()
+	}
+	if svc.uninstalledSet.ID != 1 || len(a.stickerSets.Peek()) != 1 || a.stickerSets.Peek()[0].ID != 2 {
+		t.Fatalf("uninstalled set = %+v, remaining = %+v", svc.uninstalledSet, a.stickerSets.Peek())
+	}
+	svc.uninstallSetErr = errors.New("network")
+	a.stickerSets.Set([]model.StickerSet{second})
+	a.uninstallStickerSet(second, 0)
+	for i := 0; i < 40 && len(a.stickerSets.Peek()) == 0; i++ {
+		tt.Advance(50 * time.Millisecond)
+		tt.Frame()
+	}
+	if len(a.stickerSets.Peek()) != 1 || a.stickerSets.Peek()[0].ID != 2 {
+		t.Fatalf("sticker set not restored after error: %+v", a.stickerSets.Peek())
 	}
 }
 

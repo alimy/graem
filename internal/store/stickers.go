@@ -31,6 +31,10 @@ VALUES(?, ?, ?, ?, ?, ?, ?)`,
 				return err
 			}
 		}
+		if _, err := tx.ExecContext(ctx, `
+DELETE FROM sticker_docs WHERE set_id NOT IN (SELECT set_id FROM sticker_sets)`); err != nil {
+			return err
+		}
 		return tx.Commit()
 	})
 }

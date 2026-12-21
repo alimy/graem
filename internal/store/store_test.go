@@ -296,6 +296,13 @@ func TestStickerSetsRoundTrip(t *testing.T) {
 	if !ok || len(got) != 2 || got[0].DocumentID != 101 || got[0].Emoji != "😺" || got[0].Thumb.ThumbSize != "m" || string(got[0].FileReference) != string([]byte{1, 2}) {
 		t.Fatalf("stickers = %+v ok=%v", got, ok)
 	}
+	s.SaveStickerSets([]model.StickerSet{second})
+	if err := s.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := s.LoadStickerSet(1); ok {
+		t.Fatal("documents of a removed sticker set were not deleted")
+	}
 }
 
 func TestCustomEmojiRoundTrip(t *testing.T) {

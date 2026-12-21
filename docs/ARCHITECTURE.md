@@ -361,8 +361,10 @@ through the media cache and are sent with `messages.sendMedia` and
 `inputMediaDocument`. The set list and each set's documents are cached in
 SQLite; the panel renders the cached copy immediately and refreshes it from
 the network in the background, so it stays usable offline and picks up new
-file references when online. The sticker search field debounces input and
-calls `messages.searchStickers`, rendering document results in the same grid.
+file references when online. Each set tab has a context menu that uninstalls
+the set through `messages.uninstallStickerSet` and drops its cached documents.
+The sticker search field debounces input and calls `messages.searchStickers`,
+rendering document results in the same grid.
 The GIFs tab loads `messages.getSavedGifs` and sends a clicked document with
 `messages.sendMedia` using an `InputMediaDocument` reference; its context menu
 can unsave a GIF through `messages.saveGif` and restores the tile if that fails.

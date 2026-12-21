@@ -119,6 +119,7 @@ type Service interface {
 	SendSticker(peer *model.Peer, sticker model.Sticker, replyTo, topicID int) int64
 	SendGif(peer *model.Peer, gif model.Sticker, replyTo, topicID int) int64
 	RemoveSavedGif(gif model.Sticker) error
+	UninstallStickerSet(set model.StickerSet) error
 	AvatarLocation(peer *model.Peer) (model.MediaLocation, bool)
 	Accounts() []model.Account
 	SwitchAccount(id int64) error

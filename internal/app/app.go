@@ -966,6 +966,13 @@ func (a *App) RemoveSavedGif(gif model.Sticker) error {
 	return errors.New("telegram client is not ready")
 }
 
+func (a *App) UninstallStickerSet(set model.StickerSet) error {
+	if c := a.tgClient(); c != nil {
+		return c.UninstallStickerSet(set)
+	}
+	return errors.New("telegram client is not ready")
+}
+
 func (a *App) resizeMainWindow(delta int) {
 	if a.win == nil || delta == 0 {
 		return

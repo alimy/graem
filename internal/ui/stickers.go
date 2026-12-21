@@ -186,6 +186,82 @@ func (a *App) selectStickerSet(index int) {
 	a.loadStickers(sets[index])
 }
 
+func (a *App) uninstallStickerSet(set model.StickerSet, index int) {
+	sets := a.stickerSets.Peek()
+	if index < 0 || index >= len(sets) || sets[index].ID != set.ID {
+		index = -1
+		for i, item := range sets {
+			if item.ID == set.ID {
+				index = i
+				break
+			}
+		}
+		if index < 0 {
+			return
+		}
+	}
+	remaining := make([]model.StickerSet, 0, len(sets)-1)
+	remaining = append(remaining, sets[:index]...)
+	remaining = append(remaining, sets[index+1:]...)
+	selected := a.stickerSetIndex.Peek()
+	a.stickerSets.Set(remaining)
+	if a.hooks.Store != nil {
+		a.hooks.Store.PersistStickerSets(remaining)
+	}
+	delete(a.stickerCache, set.ID)
+	next := selected
+	if index < selected {
+		next--
+	}
+	if next >= len(remaining) {
+		next = len(remaining) - 1
+	}
+	if next < 0 {
+		next = 0
+	}
+	a.stickerSetIndex.Set(next)
+	if len(remaining) == 0 {
+		a.stickers.Set(nil)
+		a.stickersLoading.Set(false)
+		a.stickerErr.Set("")
+	} else {
+		a.loadStickers(remaining[next])
+	}
+	go func() {
+		if err := a.service.UninstallStickerSet(set); err != nil {
+			post := func(fn func()) {
+				if a.ctx != nil {
+					a.ctx.Post(fn)
+					return
+				}
+				fn()
+			}
+			post(func() {
+				current := a.stickerSets.Peek()
+				for _, item := range current {
+					if item.ID == set.ID {
+						return
+					}
+				}
+				at := min(index, len(current))
+				restored := make([]model.StickerSet, 0, len(current)+1)
+				restored = append(restored, current[:at]...)
+				restored = append(restored, set)
+				restored = append(restored, current[at:]...)
+				a.stickerSets.Set(restored)
+				if a.hooks.Store != nil {
+					a.hooks.Store.PersistStickerSets(restored)
+				}
+				if len(a.stickers.Peek()) == 0 {
+					a.stickerSetIndex.Set(at)
+					a.loadStickers(set)
+				}
+				a.toast(i18n.T("stickers.uninstallFailed"))
+			})
+		}
+	}()
+}
+
 func (a *App) sendSticker(sticker model.Sticker) {
 	peer := a.selectedPeer()
 	if peer == nil || sticker.DocumentID == 0 {
@@ -332,7 +408,7 @@ func (a *App) stickerSetBar(sets []model.StickerSet) {
 					label = set.ShortName
 				}
 				label = model.FirstLine(label, 18)
-				ui.Box().Style(
+				el := ui.Box().Style(
 					s.Height(28), s.PaddingX(8), s.Radius(6),
 					s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
 					s.Background(func() s.Color {
@@ -342,9 +418,16 @@ func (a *App) stickerSetBar(sets []model.StickerSet) {
 						return s.Transparent
 					}),
 					s.Hover(s.Background(s.Palette.SurfaceHover)),
-				).Children(func() {
+				).Label(label).Tooltip(label).Focusable().Role(ui.RoleButton)
+				el.Children(func() {
 					ui.Text(label).Style(s.FontSize(11), s.TextColor(s.Palette.Text))
 				}).OnClick(func() { a.selectStickerSet(index) })
+				el.ContextMenu(func(m *ui.Menu) {
+					styleMenu(m)
+					a.menuItem(m, i18n.T("stickers.uninstall"), iconDelete).OnClick(func() {
+						a.uninstallStickerSet(set, index)
+					})
+				})
 			}
 		})
 	})

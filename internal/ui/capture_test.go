@@ -452,6 +452,17 @@ func TestCaptureScreens(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	save("stickers-search.png", mainTester)
+	mainApp.stickerSearch.Set("")
+	mainApp.stickerSearchChanged("")
+	mainApp.openStickerTab()
+	mainTester.Frame()
+	if err := mainTester.RightClick("Cats"); err != nil {
+		t.Fatal(err)
+	}
+	mainTester.Advance(200 * time.Millisecond)
+	save("stickers-menu.png", mainTester)
+	mainTester.Key(0, ui.KeyEscape)
+	mainTester.Frame()
 	svc.savedGifs = []model.Sticker{{DocumentID: 700, AccessHash: 702, MimeType: "video/mp4"}, {DocumentID: 701, AccessHash: 702, MimeType: "video/mp4"}}
 	mainApp.openGifTab()
 	deadlineGifs := time.Now().Add(2 * time.Second)

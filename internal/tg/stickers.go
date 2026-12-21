@@ -260,6 +260,16 @@ func (c *Client) SendGif(peer *model.Peer, gif model.Sticker, replyTo, topicID i
 	return c.sendDocumentMedia(peer, gif, replyTo, topicID, "send gif")
 }
 
+func (c *Client) UninstallStickerSet(set model.StickerSet) error {
+	if !c.ready.Load() || set.ID == 0 {
+		return errString("telegram client is not ready")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	_, err := c.api.MessagesUninstallStickerSet(ctx, &tg.InputStickerSetID{ID: set.ID, AccessHash: set.AccessHash})
+	return err
+}
+
 func (c *Client) RemoveSavedGif(gif model.Sticker) error {
 	if !c.ready.Load() || gif.DocumentID == 0 {
 		return errString("telegram client is not ready")
