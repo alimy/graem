@@ -362,6 +362,8 @@ SQLite; the panel renders the cached copy immediately and refreshes it from
 the network in the background, so it stays usable offline and picks up new
 file references when online. The sticker search field debounces input and
 calls `messages.searchStickers`, rendering document results in the same grid.
+The GIFs tab loads `messages.getSavedGifs` and sends a clicked document with
+`messages.sendMedia` using an `InputMediaDocument` reference.
 
 Inline mode: a draft that starts with `@username query` triggers
 `messages.getInlineBotResults` after a 300ms debounce; results appear in a

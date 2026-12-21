@@ -115,7 +115,9 @@ type Service interface {
 	LoadStickerSets() ([]model.StickerSet, error)
 	LoadStickerSet(set model.StickerSet) ([]model.Sticker, error)
 	SearchStickers(query string) ([]model.Sticker, error)
+	LoadSavedGifs() ([]model.Sticker, error)
 	SendSticker(peer *model.Peer, sticker model.Sticker, replyTo, topicID int) int64
+	SendGif(peer *model.Peer, gif model.Sticker, replyTo, topicID int) int64
 	AvatarLocation(peer *model.Peer) (model.MediaLocation, bool)
 	Accounts() []model.Account
 	SwitchAccount(id int64) error
@@ -275,6 +277,10 @@ type App struct {
 	translationMsg     *model.Message
 	stickersLoading    *ui.Signal[bool]
 	stickerErr         *ui.Signal[string]
+	savedGifs          *ui.Signal[[]model.Sticker]
+	savedGifsLoading   *ui.Signal[bool]
+	savedGifsErr       *ui.Signal[string]
+	savedGifsFetched   bool
 	stickerSearch      *ui.Signal[string]
 	stickerSearching   *ui.Signal[bool]
 	stickerSearchErr   *ui.Signal[string]
@@ -652,6 +658,9 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		translationErr:     ui.NewSignal(""),
 		stickersLoading:    ui.NewSignal(false),
 		stickerErr:         ui.NewSignal(""),
+		savedGifs:          ui.NewSignalFunc[[]model.Sticker](nil, nil),
+		savedGifsLoading:   ui.NewSignal(false),
+		savedGifsErr:       ui.NewSignal(""),
 		stickerSearch:      ui.NewSignal(""),
 		stickerSearching:   ui.NewSignal(false),
 		stickerSearchErr:   ui.NewSignal(""),

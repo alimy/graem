@@ -945,6 +945,20 @@ func (a *App) SendSticker(peer *model.Peer, sticker model.Sticker, replyTo, topi
 	return 0
 }
 
+func (a *App) LoadSavedGifs() ([]model.Sticker, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadSavedGifs()
+	}
+	return nil, errors.New("telegram client is not ready")
+}
+
+func (a *App) SendGif(peer *model.Peer, gif model.Sticker, replyTo, topicID int) int64 {
+	if c := a.tgClient(); c != nil {
+		return c.SendGif(peer, gif, replyTo, topicID)
+	}
+	return 0
+}
+
 func (a *App) resizeMainWindow(delta int) {
 	if a.win == nil || delta == 0 {
 		return

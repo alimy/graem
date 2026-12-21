@@ -452,6 +452,17 @@ func TestCaptureScreens(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	save("stickers-search.png", mainTester)
+	svc.savedGifs = []model.Sticker{{DocumentID: 700, AccessHash: 702, MimeType: "video/mp4"}, {DocumentID: 701, AccessHash: 702, MimeType: "video/mp4"}}
+	mainApp.openGifTab()
+	deadlineGifs := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadlineGifs) {
+		mainTester.Frame()
+		if !mainApp.savedGifsLoading.Peek() && len(mainApp.savedGifs.Peek()) > 0 {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	save("gifs.png", mainTester)
 	mainApp.CloseComposerPopovers()
 }
 

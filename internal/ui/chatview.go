@@ -948,10 +948,15 @@ func (a *App) emojiPanel(panel ui.Element) {
 	ui.Row().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
 		a.emojiTabButton("emoji", i18n.T("emoji.tab"))
 		a.emojiTabButton("stickers", i18n.T("stickers.tab"))
+		a.emojiTabButton("gifs", i18n.T("gifs.tab"))
 	})
 	ui.DynamicOn(func() string { return a.emojiTab.Get() }, func(tab string) {
 		if tab == "stickers" {
 			a.stickerPanel()
+			return
+		}
+		if tab == "gifs" {
+			a.gifPanel()
 			return
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
@@ -1012,6 +1017,9 @@ func (a *App) emojiTabButton(tab, label string) {
 		a.emojiTab.Set(tab)
 		if tab == "stickers" {
 			a.openStickerTab()
+		}
+		if tab == "gifs" {
+			a.openGifTab()
 		}
 	})
 }

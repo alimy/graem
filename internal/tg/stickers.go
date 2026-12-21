@@ -227,9 +227,42 @@ func (c *Client) LoadReactionList(peer *model.Peer, msgID int) ([]model.Reaction
 	return out, nil
 }
 
+func (c *Client) LoadSavedGifs() ([]model.Sticker, error) {
+	if !c.ready.Load() {
+		return nil, errString("telegram client is not ready")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	raw, err := c.api.MessagesGetSavedGifs(ctx, 0)
+	if err != nil {
+		return nil, err
+	}
+	list, ok := raw.(*tg.MessagesSavedGifs)
+	if !ok {
+		return nil, errString("no saved gifs")
+	}
+	out := make([]model.Sticker, 0, len(list.Gifs))
+	for _, rawDoc := range list.Gifs {
+		if doc, ok := rawDoc.(*tg.Document); ok {
+			if gif, ok := stickerFromDocument(doc); ok {
+				out = append(out, gif)
+			}
+		}
+	}
+	return out, nil
+}
+
 func (c *Client) SendSticker(peer *model.Peer, sticker model.Sticker, replyTo, topicID int) int64 {
+	return c.sendDocumentMedia(peer, sticker, replyTo, topicID, "send sticker")
+}
+
+func (c *Client) SendGif(peer *model.Peer, gif model.Sticker, replyTo, topicID int) int64 {
+	return c.sendDocumentMedia(peer, gif, replyTo, topicID, "send gif")
+}
+
+func (c *Client) sendDocumentMedia(peer *model.Peer, doc model.Sticker, replyTo, topicID int, label string) int64 {
 	id := randomID()
-	if peer == nil || sticker.DocumentID == 0 || !c.ready.Load() {
+	if peer == nil || doc.DocumentID == 0 || !c.ready.Load() {
 		return id
 	}
 	go func() {
@@ -243,9 +276,9 @@ func (c *Client) SendSticker(peer *model.Peer, sticker model.Sticker, replyTo, t
 		req := &tg.MessagesSendMediaRequest{
 			Peer: input,
 			Media: &tg.InputMediaDocument{ID: &tg.InputDocument{
-				ID:            sticker.DocumentID,
-				AccessHash:    sticker.AccessHash,
-				FileReference: sticker.FileReference,
+				ID:            doc.DocumentID,
+				AccessHash:    doc.AccessHash,
+				FileReference: doc.FileReference,
 			}},
 			RandomID: id,
 		}
@@ -254,7 +287,7 @@ func (c *Client) SendSticker(peer *model.Peer, sticker model.Sticker, replyTo, t
 		}
 		res, err := c.api.MessagesSendMedia(ctx, req)
 		if err != nil {
-			c.log.Zap.Warn("send sticker", zapString("peer", string(peer.Key)), zapErr(err))
+			c.log.Zap.Warn(label, zapString("peer", string(peer.Key)), zapErr(err))
 			c.handler.OnSendFailed(id, err)
 			c.handler.OnError(err)
 			return

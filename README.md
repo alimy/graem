@@ -32,8 +32,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
 - Sending text (Enter sends, Shift+Enter adds a line), optimistic pending
   messages, replies, forwarding, scheduled messages with date/caption editing,
   media replacement and repeat periods, editing, deleting, copying and pinning messages, and an
-  emoji/sticker panel with categories, installed sticker sets and keyword/emoji
-  sticker search, both opened by hover or click and closed when the pointer
+  emoji/sticker/GIF panel with categories, installed sticker sets, keyword/emoji
+  sticker search and saved GIFs, opened by hover or click and closed when the pointer
   leaves or the window loses
   focus; the attach menu sends files, locations/venues
   with a manual coordinate picker and OpenStreetMap previews, contacts from

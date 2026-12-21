@@ -209,6 +209,9 @@ type fakeService struct {
 	stickerSearchResults  []model.Sticker
 	stickerSearchErr      error
 	sentSticker           model.Sticker
+	savedGifs             []model.Sticker
+	savedGifsErr          error
+	sentGif               model.Sticker
 	replacedMedia         *scheduledMediaReplacement
 	translatedPeer        *model.Peer
 	translatedMsgID       int
@@ -596,6 +599,15 @@ func (f *fakeService) SearchStickers(query string) ([]model.Sticker, error) {
 
 func (f *fakeService) SendSticker(peer *model.Peer, sticker model.Sticker, replyTo, topicID int) int64 {
 	f.sentSticker = sticker
+	return 1
+}
+
+func (f *fakeService) LoadSavedGifs() ([]model.Sticker, error) {
+	return f.savedGifs, f.savedGifsErr
+}
+
+func (f *fakeService) SendGif(peer *model.Peer, gif model.Sticker, replyTo, topicID int) int64 {
+	f.sentGif = gif
 	return 1
 }
 
@@ -4596,6 +4608,26 @@ func TestStickerSearchShowsResults(t *testing.T) {
 	if a.stickerSearching.Peek() || len(a.stickerSearchDocs.Peek()) != 1 || a.stickerSearchDocs.Peek()[0].DocumentID != 501 {
 		t.Fatalf("sticker search state = searching=%v docs=%+v", a.stickerSearching.Peek(), a.stickerSearchDocs.Peek())
 	}
+}
+
+func TestSavedGifsPanel(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	gifs := []model.Sticker{{DocumentID: 601, AccessHash: 602, MimeType: "video/mp4"}}
+	svc := &fakeService{ready: true, savedGifs: gifs}
+	a := newTestApp(&cfg, svc, Hooks{})
+	tt := ui.NewTester(a.View, 800, 600)
+	a.emojiOpen.Set(true)
+	a.openGifTab()
+	for i := 0; i < 40 && (a.savedGifsLoading.Peek() || len(a.savedGifs.Peek()) == 0); i++ {
+		tt.Advance(50 * time.Millisecond)
+		tt.Frame()
+	}
+	if a.emojiTab.Peek() != "gifs" || a.savedGifsLoading.Peek() || len(a.savedGifs.Peek()) != 1 || a.savedGifs.Peek()[0].DocumentID != 601 {
+		t.Fatalf("gif panel state = tab=%q loading=%v gifs=%+v", a.emojiTab.Peek(), a.savedGifsLoading.Peek(), a.savedGifs.Peek())
+	}
+	tt.Frame()
 }
 
 func TestMessageTranslationDialog(t *testing.T) {
