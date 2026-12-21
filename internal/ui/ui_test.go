@@ -210,6 +210,11 @@ type fakeService struct {
 	stickerSearchErr      error
 	sentSticker           model.Sticker
 	replacedMedia         *scheduledMediaReplacement
+	translatedPeer        *model.Peer
+	translatedMsgID       int
+	translatedLang        string
+	translation           string
+	translationErr        error
 }
 
 type scheduledMediaReplacement struct {
@@ -577,6 +582,11 @@ func (f *fakeService) LoadStickerSets() ([]model.StickerSet, error) {
 
 func (f *fakeService) LoadStickerSet(set model.StickerSet) ([]model.Sticker, error) {
 	return f.stickerSetDocs[set.ID], f.stickerErr
+}
+
+func (f *fakeService) TranslateMessage(peer *model.Peer, msgID int, toLang string) (string, error) {
+	f.translatedPeer, f.translatedMsgID, f.translatedLang = peer, msgID, toLang
+	return f.translation, f.translationErr
 }
 
 func (f *fakeService) SearchStickers(query string) ([]model.Sticker, error) {
@@ -4576,7 +4586,7 @@ func TestStickerSearchShowsResults(t *testing.T) {
 	a.openStickerTab()
 	a.stickerSearch.Set("cat")
 	a.stickerSearchChanged("cat")
-	for i := 0; i < 20 && svc.stickerSearchQuery == ""; i++ {
+	for i := 0; i < 40 && (svc.stickerSearchQuery == "" || a.stickerSearching.Peek()); i++ {
 		tt.Advance(50 * time.Millisecond)
 		tt.Frame()
 	}
@@ -4586,4 +4596,38 @@ func TestStickerSearchShowsResults(t *testing.T) {
 	if a.stickerSearching.Peek() || len(a.stickerSearchDocs.Peek()) != 1 || a.stickerSearchDocs.Peek()[0].DocumentID != 501 {
 		t.Fatalf("sticker search state = searching=%v docs=%+v", a.stickerSearching.Peek(), a.stickerSearchDocs.Peek())
 	}
+}
+
+func TestMessageTranslationDialog(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	cfg.Language = "en"
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	svc := &fakeService{ready: true, translation: "Hello, how are you?"}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(alice)
+	a.reg.Histories[alice.Key] = model.NewHistory(alice)
+	a.selected.Set(string(alice.Key))
+	msg := model.NewMessage()
+	msg.ID = 7
+	msg.Peer = alice.Key
+	msg.From = alice.Key
+	msg.Text = "Привет, как дела?"
+	a.reg.Histories[alice.Key].Messages = []*model.Message{msg}
+	tt := ui.NewTester(a.View, 800, 600)
+	a.openTranslation(msg)
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) && a.translationLoading.Peek() {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	tt.Frame()
+	if svc.translatedPeer != alice || svc.translatedMsgID != 7 || svc.translatedLang != "en" {
+		t.Fatalf("translation request = %v %d %q", svc.translatedPeer, svc.translatedMsgID, svc.translatedLang)
+	}
+	if !a.translationOpen.Peek() || !tt.HasText("Hello, how are you?") {
+		t.Fatalf("translation dialog = open=%v texts=%v", a.translationOpen.Peek(), tt.Texts())
+	}
+	a.closeTranslation()
 }

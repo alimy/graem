@@ -63,6 +63,7 @@ type Service interface {
 	SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo, topicID, repeat int) int64
 	ReplaceScheduledMedia(peer *model.Peer, id int, path, caption string, when time.Time, repeat int)
 	EditScheduled(peer *model.Peer, id int, text string, when time.Time, repeat int)
+	TranslateMessage(peer *model.Peer, msgID int, toLang string) (string, error)
 	LoadScheduled(peer *model.Peer)
 	DeleteScheduled(peer *model.Peer, ids []int)
 	SendScheduledNow(peer *model.Peer, ids []int)
@@ -267,6 +268,11 @@ type App struct {
 	reactionErr        *ui.Signal[string]
 	reactionPeer       *model.Peer
 	reactionMsg        *model.Message
+	translationOpen    *ui.Signal[bool]
+	translationLoading *ui.Signal[bool]
+	translationText    *ui.Signal[string]
+	translationErr     *ui.Signal[string]
+	translationMsg     *model.Message
 	stickersLoading    *ui.Signal[bool]
 	stickerErr         *ui.Signal[string]
 	stickerSearch      *ui.Signal[string]
@@ -639,6 +645,10 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		reactionUsers:      ui.NewSignalFunc[[]model.ReactionUser](nil, nil),
 		reactionLoading:    ui.NewSignal(false),
 		reactionErr:        ui.NewSignal(""),
+		translationOpen:    ui.NewSignal(false),
+		translationLoading: ui.NewSignal(false),
+		translationText:    ui.NewSignal(""),
+		translationErr:     ui.NewSignal(""),
 		stickersLoading:    ui.NewSignal(false),
 		stickerErr:         ui.NewSignal(""),
 		stickerSearch:      ui.NewSignal(""),
@@ -943,6 +953,7 @@ func (a *App) View() {
 	a.contactDialog()
 	a.chatInfoDialog()
 	a.reactionUsersDialog()
+	a.translationDialog()
 	if a.hooks.OpenWindow == nil {
 		a.passcodeDialog()
 		a.cloudThemesDialog()
@@ -2315,6 +2326,7 @@ func (a *App) OnLoggedOut() {
 	a.fileArchive.Set(nil)
 	a.closeAudio()
 	a.closeReactionList()
+	a.closeTranslation()
 	a.searchOpen.Set(false)
 	a.searchScope.Set("global")
 	a.searchFilter.Set(model.SearchFilterAll)

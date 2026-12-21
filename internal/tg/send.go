@@ -121,6 +121,29 @@ func (c *Client) SendTextScheduled(peer *model.Peer, text string, when time.Time
 	return id
 }
 
+func (c *Client) TranslateMessage(peer *model.Peer, msgID int, toLang string) (string, error) {
+	if peer == nil || msgID <= 0 || !c.ready.Load() {
+		return "", errString("telegram client is not ready")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	input, err := inputPeer(peer)
+	if err != nil {
+		return "", err
+	}
+	req := &tg.MessagesTranslateTextRequest{ToLang: toLang}
+	req.SetPeer(input)
+	req.SetID([]int{msgID})
+	res, err := c.api.MessagesTranslateText(ctx, req)
+	if err != nil {
+		return "", err
+	}
+	if res == nil || len(res.Result) == 0 {
+		return "", errString("empty translation")
+	}
+	return res.Result[0].Text, nil
+}
+
 func (c *Client) EditScheduled(peer *model.Peer, id int, text string, when time.Time, repeat int) {
 	if peer == nil || id <= 0 || !c.ready.Load() {
 		return

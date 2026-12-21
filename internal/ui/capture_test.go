@@ -147,6 +147,12 @@ func TestCaptureScreens(t *testing.T) {
 	save("reactions.png", mainTester)
 	mainApp.closeReactionList()
 	mainTester.Frame()
+	svc.translation = "Hello, how are you?"
+	mainApp.openTranslation(m1)
+	mainTester.Advance(200 * time.Millisecond)
+	save("translation.png", mainTester)
+	mainApp.closeTranslation()
+	mainTester.Frame()
 	if err := mainTester.Click("Main menu"); err != nil {
 		t.Fatal(err)
 	}

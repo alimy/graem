@@ -210,6 +210,9 @@ Views are written once and follow signals.
   chip list. Custom-emoji documents are fetched with
   `messages.getCustomEmojiDocuments` and rendered from their cached thumbnails. A reaction-details dialog calls
   `messages.getMessageReactionsList` and lists the reacting peers.
+- Message and album menus offer **Translate**; the dialog calls
+  `messages.translateText` for the app UI language (`en`/`zh`) and shows the
+  returned text over a preview of the original.
 - A sticky date pill overlays the top of the message list when a date separator
   has scrolled out of view. A 50 ms ticker reads `ui.List.Visible`, scans back
   to the nearest date row and updates `App.stickyDate`; it hides while the date

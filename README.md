@@ -24,7 +24,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   names in groups, a pinned current-sender avatar above the composer in group
   chats, reply headers, service messages, inline custom emoji, emoji reaction
   chips with toggling, custom emoji reactions, a reaction-details
-  dialog and “Save to Saved Messages” in message and album menus,
+  dialog, message translation and “Save to Saved Messages” in message and
+  album menus,
   polls with voting and results, location/venue/contact cards, timestamps and
   read ticks. Forum supergroups show topic tabs with unread
   counters, General, topic creation and topic-scoped history and sending.

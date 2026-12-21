@@ -616,6 +616,13 @@ func (a *App) ReplaceScheduledMedia(peer *model.Peer, id int, path, caption stri
 	}
 }
 
+func (a *App) TranslateMessage(peer *model.Peer, msgID int, toLang string) (string, error) {
+	if c := a.tgClient(); c != nil {
+		return c.TranslateMessage(peer, msgID, toLang)
+	}
+	return "", errors.New("telegram client is not ready")
+}
+
 func (a *App) EditScheduled(peer *model.Peer, id int, text string, when time.Time, repeat int) {
 	if c := a.tgClient(); c != nil {
 		c.EditScheduled(peer, id, text, when, repeat)
