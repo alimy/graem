@@ -32,6 +32,7 @@ type Config struct {
 	CloudVariants        []CloudVariant `json:"cloud_variants"`
 	CloudWallpaperFile   string         `json:"cloud_wallpaper_file"`
 	Language             string         `json:"language"`
+	TranslateLanguage    string         `json:"translate_language"`
 	Notifications        bool           `json:"notifications"`
 	NotificationSound    bool           `json:"notification_sound"`
 	SendOnEnter          bool           `json:"send_on_enter"`
@@ -201,6 +202,19 @@ func (c *Config) normalize() {
 	case "en", "zh", "":
 	default:
 		c.Language = ""
+	}
+	c.TranslateLanguage = strings.ToLower(strings.TrimSpace(c.TranslateLanguage))
+	if c.TranslateLanguage != "" {
+		valid := true
+		for _, r := range c.TranslateLanguage {
+			if (r < 'a' || r > 'z') && r != '-' {
+				valid = false
+				break
+			}
+		}
+		if !valid || len(c.TranslateLanguage) > 8 {
+			c.TranslateLanguage = ""
+		}
 	}
 	if c.AutoDownloadMaxMB < 0 {
 		c.AutoDownloadMaxMB = 10

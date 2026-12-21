@@ -4603,6 +4603,7 @@ func TestMessageTranslationDialog(t *testing.T) {
 	cfg.APIID = 1
 	cfg.APIHash = "x"
 	cfg.Language = "en"
+	cfg.TranslateLanguage = "ru"
 	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
 	svc := &fakeService{ready: true, translation: "Hello, how are you?"}
 	a := newTestApp(&cfg, svc, Hooks{})
@@ -4623,7 +4624,7 @@ func TestMessageTranslationDialog(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	tt.Frame()
-	if svc.translatedPeer != alice || svc.translatedMsgID != 7 || svc.translatedLang != "en" {
+	if svc.translatedPeer != alice || svc.translatedMsgID != 7 || svc.translatedLang != "ru" {
 		t.Fatalf("translation request = %v %d %q", svc.translatedPeer, svc.translatedMsgID, svc.translatedLang)
 	}
 	if !a.translationOpen.Peek() || !tt.HasText("Hello, how are you?") {

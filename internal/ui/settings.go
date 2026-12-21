@@ -247,6 +247,13 @@ func (a *App) settingsChat() {
 	ui.Text(i18n.T("settings.language")).Style(settingsSectionTitle)
 	a.languageRow("en", "English")
 	a.languageRow("zh", "中文")
+	ui.Text(i18n.T("settings.translation")).Style(settingsSectionTitle)
+	ui.Row().Style(settingsRowStyle).Children(func() {
+		ui.Text(i18n.T("settings.translateTo")).Style(settingsLabel)
+		ui.Dynamic(func() {
+			ui.MenuButton(a.translateLanguageLabel(), a.translateLanguageMenu)
+		})
+	})
 	ui.Watch(func() bool { return a.sendOnEnter.Get() }, func(v, prev bool) {
 		if v != prev {
 			a.setSendOnEnter(v)

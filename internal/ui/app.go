@@ -476,6 +476,7 @@ type App struct {
 	cloudThemeLoading *ui.Signal[bool]
 	chatWallpaper     *ui.Signal[*ui.Bitmap]
 	language          *ui.Signal[string]
+	translateLang     *ui.Signal[string]
 	notifications     *ui.Signal[bool]
 	notificationSound *ui.Signal[bool]
 	notifyOpen        *ui.Signal[bool]
@@ -838,6 +839,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		cloudThemeLoading:  ui.NewSignal(false),
 		chatWallpaper:      ui.NewSignalFunc[*ui.Bitmap](nil, nil),
 		language:           ui.NewSignal(string(i18n.Resolve(cfg.Language))),
+		translateLang:      ui.NewSignal(cfg.TranslateLanguage),
 		notifications:      ui.NewSignal(cfg.Notifications),
 		notificationSound:  ui.NewSignal(cfg.NotificationSound),
 		notifyOpen:         ui.NewSignal(false),

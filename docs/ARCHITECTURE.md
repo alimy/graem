@@ -211,8 +211,9 @@ Views are written once and follow signals.
   `messages.getCustomEmojiDocuments` and rendered from their cached thumbnails. A reaction-details dialog calls
   `messages.getMessageReactionsList` and lists the reacting peers.
 - Message and album menus offer **Translate**; the dialog calls
-  `messages.translateText` for the app UI language (`en`/`zh`) and shows the
-  returned text over a preview of the original.
+  `messages.translateText` for `translate_language` (default: the app UI
+  language), shows the returned text over a preview of the original, and has a
+  quick target-language menu. Settings > Chat also exposes the same choice.
 - A sticky date pill overlays the top of the message list when a date separator
   has scrolled out of view. A 50 ms ticker reads `ui.List.Visible`, scans back
   to the nearest date row and updates `App.stickyDate`; it hides while the date

@@ -149,3 +149,16 @@ func TestMTProxyNormalize(t *testing.T) {
 		t.Fatalf("MTProxy config = %+v", cfg)
 	}
 }
+
+func TestTranslateLanguageNormalize(t *testing.T) {
+	cfg := Config{TranslateLanguage: " RU "}
+	cfg.normalize()
+	if cfg.TranslateLanguage != "ru" {
+		t.Fatalf("translate language = %q", cfg.TranslateLanguage)
+	}
+	cfg.TranslateLanguage = "bad!"
+	cfg.normalize()
+	if cfg.TranslateLanguage != "" {
+		t.Fatalf("invalid translate language = %q", cfg.TranslateLanguage)
+	}
+}

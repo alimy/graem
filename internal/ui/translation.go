@@ -1,6 +1,8 @@
 package appui
 
 import (
+	"strings"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -22,6 +24,9 @@ func (a *App) openTranslation(m *model.Message) {
 	a.translationLoading.Set(true)
 	a.translationOpen.Set(true)
 	lang := string(i18n.Resolve(a.cfg.Language))
+	if configured := a.translateLang.Peek(); configured != "" {
+		lang = configured
+	}
 	go func() {
 		text, err := a.service.TranslateMessage(peer, m.ID, lang)
 		post := func(fn func()) {
@@ -72,6 +77,12 @@ func (a *App) translationDialog() {
 			}
 			return model.FirstLine(a.translationMsg.Text, 160)
 		}).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+			ui.Text(i18n.T("settings.translateTo")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+			ui.Dynamic(func() {
+				ui.MenuButton(a.translateLanguageLabel(), a.translateLanguageMenu)
+			})
+		})
 		ui.Show(func() bool { return a.translationLoading.Get() }, func() {
 			ui.Row().Style(s.Width(s.Fill), s.Padding(12), s.Align(s.Center), s.Gap(8)).Children(func() {
 				ui.Spinner()
@@ -94,4 +105,61 @@ func (a *App) translationDialog() {
 			})
 		})
 	})
+}
+
+var translateLanguages = []struct {
+	code  string
+	label string
+}{
+	{"en", "English"},
+	{"zh", "中文"},
+	{"ru", "Русский"},
+	{"es", "Español"},
+	{"de", "Deutsch"},
+	{"fr", "Français"},
+	{"ja", "日本語"},
+	{"ko", "한국어"},
+	{"it", "Italiano"},
+	{"pt", "Português"},
+	{"tr", "Türkçe"},
+	{"uk", "Українська"},
+	{"ar", "العربية"},
+}
+
+func (a *App) translateLanguageLabel() string {
+	code := a.translateLang.Get()
+	if code == "" {
+		return i18n.T("settings.translateFollow")
+	}
+	for _, language := range translateLanguages {
+		if language.code == code {
+			return language.label
+		}
+	}
+	return code
+}
+
+func (a *App) translateLanguageMenu(menu *ui.Menu) {
+	styleMenu(menu)
+	menu.Item(i18n.T("settings.translateFollow")).
+		Radio(a.translateLang.Peek() == "").
+		OnClick(func() { a.setTranslateLanguage("") })
+	for _, language := range translateLanguages {
+		language := language
+		menu.Item(language.label).
+			Radio(a.translateLang.Peek() == language.code).
+			OnClick(func() { a.setTranslateLanguage(language.code) })
+	}
+}
+
+func (a *App) setTranslateLanguage(code string) {
+	code = strings.ToLower(strings.TrimSpace(code))
+	a.cfg.TranslateLanguage = code
+	a.translateLang.Set(code)
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+	if a.translationOpen.Peek() && a.translationMsg != nil {
+		a.openTranslation(a.translationMsg)
+	}
 }
