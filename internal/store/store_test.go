@@ -264,6 +264,18 @@ func TestEncryptedStoreAndPlainMigration(t *testing.T) {
 	_ = reopened.Close()
 }
 
+func TestCompact(t *testing.T) {
+	s := testStore(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := s.Compact(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if s.Size() <= 0 {
+		t.Fatalf("database size = %d", s.Size())
+	}
+}
+
 func TestStickerSetsRoundTrip(t *testing.T) {
 	s := testStore(t)
 	first := model.StickerSet{ID: 1, AccessHash: 11, Title: "Cats", ShortName: "cats", Count: 2}

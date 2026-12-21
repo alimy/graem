@@ -481,6 +481,12 @@ Read path:
 
 ## Settings and proxy UI
 
+Settings > Data and Storage shows the media-cache size and file count, the
+message-cache database size, a **Clear media cache** action that removes cached
+photos, stickers, voice and video files while keeping saved downloads, and a
+**Compact** action that runs SQLite `VACUUM` on the message cache. Both scans and
+the actions run in goroutines so the settings window stays responsive.
+
 Settings > Advanced also imports/exports contacts as CSV (header
 `first_name,last_name,phone,username`); import reuses `contacts.importContacts`,
 and export writes the cached contact peers with mode `0600`.

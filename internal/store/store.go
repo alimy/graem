@@ -173,6 +173,31 @@ func (s *Store) Path() string {
 	return path
 }
 
+func (s *Store) Compact(ctx context.Context) error {
+	if s == nil {
+		return nil
+	}
+	_, err := s.db.ExecContext(ctx, "VACUUM")
+	return err
+}
+
+func (s *Store) Size() int64 {
+	if s == nil {
+		return 0
+	}
+	path := s.Path()
+	if path == "" {
+		return 0
+	}
+	var total int64
+	for _, suffix := range []string{"", "-wal", "-shm"} {
+		if info, err := os.Stat(path + suffix); err == nil {
+			total += info.Size()
+		}
+	}
+	return total
+}
+
 func plainDatabase(path string) bool {
 	file, err := os.Open(path)
 	if err != nil {

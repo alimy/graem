@@ -1808,6 +1808,23 @@ func (a *App) CachedCustomEmoji(ids []int64) ([]model.Sticker, bool) {
 	return nil, false
 }
 
+func (a *App) DatabaseSize() int64 {
+	if s := a.currentStore(); s != nil {
+		return s.Size()
+	}
+	return 0
+}
+
+func (a *App) CompactDatabase() error {
+	s := a.currentStore()
+	if s == nil {
+		return errors.New("message cache is not ready")
+	}
+	ctx, cancel := context.WithTimeout(a.ctx, 30*time.Second)
+	defer cancel()
+	return s.Compact(ctx)
+}
+
 func (a *App) CachedMessages(peer model.PeerKey, limit int) ([]*model.Message, bool) {
 	s := a.currentStore()
 	if s == nil {

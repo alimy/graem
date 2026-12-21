@@ -8,6 +8,7 @@ import (
 	"image"
 	"image/png"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -974,7 +975,12 @@ type fakeStore struct {
 	loaded      []model.PeerKey
 	saved       int
 	deleted     int
+	dbSize      int64
 }
+
+func (f *fakeStore) DatabaseSize() int64 { return f.dbSize }
+
+func (f *fakeStore) CompactDatabase() error { return nil }
 
 func (f *fakeStore) PersistPeers([]*model.Peer)    {}
 func (f *fakeStore) PersistFolders([]model.Folder) {}
@@ -3327,6 +3333,44 @@ func TestCloudWallpaperSave(t *testing.T) {
 	a.clearCloudWallpaper()
 	if cfg.CloudWallpaperFile != "" || a.chatWallpaper.Peek() != nil {
 		t.Fatalf("cleared wallpaper = %q %v", cfg.CloudWallpaperFile, a.chatWallpaper.Peek())
+	}
+}
+
+func TestDataStorageCacheStatsAndClear(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true}
+	store := &fakeStore{dbSize: 12345}
+	a := newTestApp(&cfg, svc, Hooks{Store: store})
+	a.paths.MediaDir = t.TempDir()
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	if err := os.MkdirAll(a.paths.MediaDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(a.paths.MediaDir, "cached-media")
+	if err := os.WriteFile(path, []byte("mango"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a.refreshCacheStats()
+	for i := 0; i < 40 && (a.cacheScanning.Peek() || !a.cacheStatsLoaded); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if a.cacheMediaFiles.Peek() != 1 || a.cacheMediaBytes.Peek() != 5 || a.cacheDBBytes.Peek() != 12345 {
+		t.Fatalf("cache stats = %d files, %d bytes, db %d", a.cacheMediaFiles.Peek(), a.cacheMediaBytes.Peek(), a.cacheDBBytes.Peek())
+	}
+	a.clearMediaCache()
+	for i := 0; i < 40 && a.cacheScanning.Peek(); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if a.cacheMediaFiles.Peek() != 0 || a.cacheMediaBytes.Peek() != 0 {
+		t.Fatalf("cache not cleared: %d files, %d bytes", a.cacheMediaFiles.Peek(), a.cacheMediaBytes.Peek())
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("media cache file still exists: %v", err)
 	}
 }
 

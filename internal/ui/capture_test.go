@@ -314,6 +314,14 @@ func TestCaptureScreens(t *testing.T) {
 	mainApp.settingsPage.Set("advanced")
 	mainTester.Frame()
 	save("advanced.png", mainTester)
+	mainApp.settingsPage.Set("data")
+	mainApp.refreshCacheStats()
+	for i := 0; i < 100 && mainApp.cacheScanning.Peek(); i++ {
+		mainTester.Advance(10 * time.Millisecond)
+		mainTester.Frame()
+	}
+	mainTester.Frame()
+	save("settings-data.png", mainTester)
 	mainApp.openProxySettings()
 	mainTester.Frame()
 	save("proxy.png", mainTester)

@@ -7,6 +7,8 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -159,5 +161,33 @@ func TestCacheKeyIncludesFileReference(t *testing.T) {
 	b.FileReference = []byte{1, 3}
 	if cacheKey(a, 320) == cacheKey(b, 320) {
 		t.Fatal("file reference not part of the cache key")
+	}
+}
+
+func TestStatsAndClear(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "one"), []byte("hello"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "two"), []byte("world!"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store := New(dir, nil, func(func()) {})
+	files, bytes, err := store.Stats()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if files != 2 || bytes != 11 {
+		t.Fatalf("stats = %d files, %d bytes", files, bytes)
+	}
+	if err := store.Clear(); err != nil {
+		t.Fatal(err)
+	}
+	files, bytes, err = store.Stats()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if files != 0 || bytes != 0 {
+		t.Fatalf("stats after clear = %d files, %d bytes", files, bytes)
 	}
 }

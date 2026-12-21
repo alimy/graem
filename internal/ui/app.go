@@ -160,6 +160,8 @@ type Store interface {
 	CachedStickerSet(setID int64) ([]model.Sticker, bool)
 	PersistCustomEmoji(docs []model.Sticker)
 	CachedCustomEmoji(ids []int64) ([]model.Sticker, bool)
+	DatabaseSize() int64
+	CompactDatabase() error
 }
 
 type NotifyOptions struct {
@@ -499,6 +501,11 @@ type App struct {
 	autoAudio         *ui.Signal[bool]
 	autoMaxMB         *ui.Signal[int]
 	autoMetered       *ui.Signal[bool]
+	cacheMediaBytes   *ui.Signal[int64]
+	cacheMediaFiles   *ui.Signal[int]
+	cacheDBBytes      *ui.Signal[int64]
+	cacheScanning     *ui.Signal[bool]
+	cacheStatsLoaded  bool
 	metered           atomic.Bool
 	autoDownloads     map[string]bool
 	mapPreviewer      *maps.Previewer
@@ -865,6 +872,10 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		autoAudio:          ui.NewSignal(cfg.AutoDownloadAudio),
 		autoMaxMB:          ui.NewSignal(cfg.AutoDownloadMaxMB),
 		autoMetered:        ui.NewSignal(cfg.AutoDownloadMetered),
+		cacheMediaBytes:    ui.NewSignal(int64(0)),
+		cacheMediaFiles:    ui.NewSignal(0),
+		cacheDBBytes:       ui.NewSignal(int64(0)),
+		cacheScanning:      ui.NewSignal(false),
 		autoDownloads:      map[string]bool{},
 		mapPreviews:        map[string]*ui.Signal[*ui.Bitmap]{},
 		mapFailures:        map[string]bool{},
@@ -2328,6 +2339,10 @@ func (a *App) OnLoggedOut() {
 	a.closeGIFs()
 	a.closeStickers()
 	a.resetStickerSets()
+	a.cacheStatsLoaded = false
+	a.cacheMediaFiles.Set(0)
+	a.cacheMediaBytes.Set(0)
+	a.cacheDBBytes.Set(0)
 	a.customEmoji = map[int64]model.Sticker{}
 	a.customEmojiLoading = map[int64]bool{}
 	a.customEmojiFailed = map[int64]bool{}

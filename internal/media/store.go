@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha1"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -211,6 +212,55 @@ func cacheKey(loc model.MediaLocation, maxSide int) string {
 	h := sha1.Sum([]byte(fmt.Sprintf("%d|%s|%d|%d|%s|%d|%d|%x",
 		loc.Kind, loc.Peer, loc.PhotoID, loc.AccessHash, loc.ThumbSize, maxSide, len(loc.FileReference), ref)))
 	return hex.EncodeToString(h[:])
+}
+
+func (s *Store) Stats() (files int, bytes int64, err error) {
+	if s == nil {
+		return 0, 0, nil
+	}
+	err = filepath.WalkDir(s.dir, func(_ string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		info, infoErr := entry.Info()
+		if infoErr != nil {
+			return nil
+		}
+		files++
+		bytes += info.Size()
+		return nil
+	})
+	if errors.Is(err, os.ErrNotExist) {
+		return 0, 0, nil
+	}
+	return files, bytes, err
+}
+
+func (s *Store) Clear() error {
+	if s == nil {
+		return nil
+	}
+	entries, err := os.ReadDir(s.dir)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	for _, entry := range entries {
+		if err := os.RemoveAll(filepath.Join(s.dir, entry.Name())); err != nil {
+			return err
+		}
+	}
+	s.mu.Lock()
+	s.bytes = 0
+	s.sizes = map[string]int64{}
+	s.used = map[string]uint64{}
+	s.mu.Unlock()
+	return nil
 }
 
 func (s *Store) Bytes(ctx context.Context, loc model.MediaLocation) ([]byte, error) {

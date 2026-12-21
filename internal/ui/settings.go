@@ -49,6 +49,7 @@ func (a *App) settingsView() {
 			a.settingsNavItem("account", i18n.T("settings.account"))
 			a.settingsNavItem("notifications", i18n.T("settings.notifications"))
 			a.settingsNavItem("chat", i18n.T("settings.chat"))
+			a.settingsNavItem("data", i18n.T("settings.data"))
 			a.settingsNavItem("advanced", i18n.T("settings.advanced"))
 			a.settingsNavItem("about", i18n.T("settings.about"))
 		})
@@ -66,6 +67,8 @@ func (a *App) settingsPages() {
 				a.settingsNotifications()
 			case "chat":
 				a.settingsChat()
+			case "data":
+				a.settingsData()
 			case "advanced":
 				a.settingsAdvanced()
 			case "about":
@@ -90,6 +93,7 @@ func (a *App) settingsWindowView() {
 				a.settingsNavItem("account", i18n.T("settings.account"))
 				a.settingsNavItem("notifications", i18n.T("settings.notifications"))
 				a.settingsNavItem("chat", i18n.T("settings.chat"))
+				a.settingsNavItem("data", i18n.T("settings.data"))
 				a.settingsNavItem("advanced", i18n.T("settings.advanced"))
 				a.settingsNavItem("about", i18n.T("settings.about"))
 			})
@@ -126,6 +130,9 @@ func (a *App) settingsNavItem(id, label string) {
 		}))
 	}).Label(label).Tooltip(label).Focusable().Role(ui.RoleButton).OnClick(func() {
 		a.settingsPage.Set(id)
+		if id == "data" {
+			a.refreshCacheStats()
+		}
 	})
 }
 
