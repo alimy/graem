@@ -8,7 +8,113 @@ import (
 
 	"github.com/alimy/graem/internal/i18n"
 	"github.com/alimy/graem/internal/model"
+	"github.com/alimy/graem/internal/theme"
 )
+
+func (a *App) translationLanguage() string {
+	if configured := a.translateLang.Peek(); configured != "" {
+		return configured
+	}
+	return string(i18n.Resolve(a.cfg.Language))
+}
+
+func (a *App) translateInline(m *model.Message) {
+	if m == nil || m.ID <= 0 || m.Text == "" {
+		return
+	}
+	if m.Translation != "" {
+		m.ShowTranslation = !m.ShowTranslation
+		m.Touch()
+		if h := a.reg.Histories[m.Peer]; h != nil {
+			h.Rebuild()
+		}
+		return
+	}
+	if m.TranslationLoading {
+		return
+	}
+	peer := a.reg.Peer(m.Peer)
+	if peer == nil {
+		return
+	}
+	m.TranslationLoading = true
+	m.TranslationErr = ""
+	m.Touch()
+	if h := a.reg.Histories[m.Peer]; h != nil {
+		h.Rebuild()
+	}
+	go func() {
+		text, err := a.service.TranslateMessage(peer, m.ID, a.translationLanguage())
+		post := func(fn func()) {
+			if a.ctx != nil {
+				a.ctx.Post(fn)
+				return
+			}
+			fn()
+		}
+		post(func() {
+			m.TranslationLoading = false
+			if err != nil {
+				m.TranslationErr = err.Error()
+				m.Touch()
+				if h := a.reg.Histories[m.Peer]; h != nil {
+					h.Rebuild()
+				}
+				a.toast(i18n.T("chat.translationFailed"))
+				return
+			}
+			m.Translation = text
+			m.ShowTranslation = true
+			m.Touch()
+			if h := a.reg.Histories[m.Peer]; h != nil {
+				h.Rebuild()
+			}
+		})
+	}()
+}
+
+func (a *App) translationBlock(m *model.Message, out bool) {
+	if m == nil || (!m.ShowTranslation && !m.TranslationLoading) {
+		return
+	}
+	align := s.Start
+	if out {
+		align = s.End
+	}
+	ui.Column().Style(s.Width(s.Fill), s.Align(align), s.PaddingTop(3)).Children(func() {
+		ui.Column().Style(
+			s.MaxWidth(theme.BubbleMaxWidth),
+			s.Padding(7, 10), s.Radius(8), s.Gap(3),
+			s.Background(s.Palette.Surface),
+			s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(4)).Children(func() {
+				ui.Text(i18n.T("chat.translated")).Style(
+					s.FontSize(10), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted), s.Grow(1),
+				)
+				ui.Icon(iconClose).Style(
+					s.Width(12), s.Height(12), s.TextColor(s.Palette.TextMuted), s.Cursor(s.CursorPointer),
+				).OnClick(func() {
+					m.ShowTranslation = false
+					m.Touch()
+					if h := a.reg.Histories[m.Peer]; h != nil {
+						h.Rebuild()
+					}
+				})
+			})
+			if m.TranslationLoading {
+				ui.Row().Style(s.Align(s.Center), s.Gap(6)).Children(func() {
+					ui.Spinner().Style(s.Width(14), s.Height(14))
+					ui.Text(i18n.T("chat.translating")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+				})
+				return
+			}
+			ui.Text(m.Translation).Selectable().Style(
+				s.FontSize(13), s.LineHeight(1.35), s.TextColor(s.Palette.Text),
+			)
+		})
+	})
+}
 
 func (a *App) openTranslation(m *model.Message) {
 	if m == nil || m.ID <= 0 || m.Text == "" {
@@ -23,10 +129,7 @@ func (a *App) openTranslation(m *model.Message) {
 	a.translationErr.Set("")
 	a.translationLoading.Set(true)
 	a.translationOpen.Set(true)
-	lang := string(i18n.Resolve(a.cfg.Language))
-	if configured := a.translateLang.Peek(); configured != "" {
-		lang = configured
-	}
+	lang := a.translationLanguage()
 	go func() {
 		text, err := a.service.TranslateMessage(peer, m.ID, lang)
 		post := func(fn func()) {
@@ -154,8 +257,26 @@ func (a *App) translateLanguageMenu(menu *ui.Menu) {
 
 func (a *App) setTranslateLanguage(code string) {
 	code = strings.ToLower(strings.TrimSpace(code))
+	if a.translateLang.Peek() == code && a.cfg.TranslateLanguage == code {
+		return
+	}
 	a.cfg.TranslateLanguage = code
 	a.translateLang.Set(code)
+	for _, h := range a.reg.Histories {
+		changed := false
+		for _, m := range h.Messages {
+			if m != nil && m.Translation != "" {
+				m.Translation = ""
+				m.TranslationErr = ""
+				m.ShowTranslation = false
+				m.Touch()
+				changed = true
+			}
+		}
+		if changed {
+			h.Rebuild()
+		}
+	}
 	if a.hooks.SaveConfig != nil {
 		_ = a.hooks.SaveConfig()
 	}

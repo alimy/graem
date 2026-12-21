@@ -284,6 +284,17 @@ func (a *App) messageBubble(row model.ChatRow) {
 				if m.ID > 0 {
 					a.menuItem(menu, i18n.T("chat.copyLink"), iconLink).OnClick(func() { a.copyMessageLink(m) })
 				}
+				if m.Text != "" {
+					label := i18n.T("chat.translate")
+					if m.Translation != "" && m.ShowTranslation {
+						label = i18n.T("chat.hideTranslation")
+					}
+					a.menuItem(menu, label, iconNetwork).OnClick(func() { a.translateInline(m) })
+					if m.Translation != "" || m.TranslationLoading {
+						a.menuItem(menu, i18n.T("chat.translationWindow"), iconNetwork).
+							OnClick(func() { a.openTranslation(m) })
+					}
+				}
 				a.menuItem(menu, i18n.T("chat.reply"), iconReply).OnClick(func() { a.replyToMessage(m) })
 				if m.ReplyToID > 0 {
 					a.menuItem(menu, i18n.T("chat.goToReply"), iconNext).OnClick(func() { a.goToReply(m) })
@@ -314,6 +325,10 @@ func (a *App) messageBubble(row model.ChatRow) {
 				a.menuItem(menu, i18n.T("chat.delete"), iconDelete).Danger().
 					IconColor(s.Palette.Danger).
 					OnClick(func() { a.deleteMessage(m) })
+			})
+			ui.Dynamic(func() {
+				m.Rev.Get()
+				a.translationBlock(m, out)
 			})
 			ui.Dynamic(func() {
 				m.Rev.Get()

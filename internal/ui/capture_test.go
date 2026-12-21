@@ -152,7 +152,13 @@ func TestCaptureScreens(t *testing.T) {
 	mainTester.Advance(200 * time.Millisecond)
 	save("translation.png", mainTester)
 	mainApp.closeTranslation()
-	mainTester.Frame()
+	mainApp.translateInline(m1)
+	deadlineTranslation := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadlineTranslation) && !m1.ShowTranslation {
+		mainTester.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	save("translation-inline.png", mainTester)
 	if err := mainTester.Click("Main menu"); err != nil {
 		t.Fatal(err)
 	}

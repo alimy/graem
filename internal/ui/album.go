@@ -96,6 +96,17 @@ func (a *App) albumBubble(row model.ChatRow) {
 				a.menuItem(menu, i18n.T("chat.copy"), iconCopy).Disabled(caption == nil).
 					OnClick(func() { a.copyMessage(caption) })
 				a.menuItem(menu, i18n.T("chat.copyLink"), iconLink).OnClick(func() { a.copyMessageLink(m) })
+				if caption != nil && caption.Text != "" {
+					label := i18n.T("chat.translate")
+					if caption.Translation != "" && caption.ShowTranslation {
+						label = i18n.T("chat.hideTranslation")
+					}
+					a.menuItem(menu, label, iconNetwork).OnClick(func() { a.translateInline(caption) })
+					if caption.Translation != "" || caption.TranslationLoading {
+						a.menuItem(menu, i18n.T("chat.translationWindow"), iconNetwork).
+							OnClick(func() { a.openTranslation(caption) })
+					}
+				}
 				a.menuItem(menu, i18n.T("chat.reply"), iconReply).OnClick(func() { a.replyToMessage(m) })
 				if caption != nil && caption.Out && caption.ID > 0 {
 					a.menuItem(menu, i18n.T("chat.edit"), iconEdit).OnClick(func() { a.editMessage(caption) })
@@ -131,6 +142,12 @@ func (a *App) albumBubble(row model.ChatRow) {
 			if caption := albumCaption(row.Album); caption != nil {
 				reactionMsg = caption
 			}
+			ui.Dynamic(func() {
+				if reactionMsg != nil {
+					reactionMsg.Rev.Get()
+					a.translationBlock(reactionMsg, out)
+				}
+			})
 			ui.Dynamic(func() {
 				if reactionMsg != nil {
 					reactionMsg.Rev.Get()

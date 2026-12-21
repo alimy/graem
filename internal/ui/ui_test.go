@@ -4604,10 +4604,16 @@ func TestMessageTranslationDialog(t *testing.T) {
 	cfg.APIHash = "x"
 	cfg.Language = "en"
 	cfg.TranslateLanguage = "ru"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
 	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
-	svc := &fakeService{ready: true, translation: "Hello, how are you?"}
+	svc := &fakeService{ready: true, self: self, translation: "Hello, how are you?"}
 	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
 	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
 	a.reg.Histories[alice.Key] = model.NewHistory(alice)
 	a.selected.Set(string(alice.Key))
 	msg := model.NewMessage()
@@ -4631,4 +4637,44 @@ func TestMessageTranslationDialog(t *testing.T) {
 		t.Fatalf("translation dialog = open=%v texts=%v", a.translationOpen.Peek(), tt.Texts())
 	}
 	a.closeTranslation()
+}
+
+func TestInlineTranslationToggle(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self, translation: "Hello, how are you?"}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.reg.Histories[alice.Key] = model.NewHistory(alice)
+	a.selected.Set(string(alice.Key))
+	msg := model.NewMessage()
+	msg.ID = 7
+	msg.Peer = alice.Key
+	msg.From = alice.Key
+	msg.Text = "Привет, как дела?"
+	a.reg.Histories[alice.Key].Messages = []*model.Message{msg}
+	tt := ui.NewTester(a.View, 800, 600)
+	a.translateInline(msg)
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) && msg.Translation == "" {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	tt.Frame()
+	if msg.Translation != "Hello, how are you?" || !msg.ShowTranslation || !tt.HasText("Hello, how are you?") {
+		t.Fatalf("inline translation = %q show=%v texts=%v", msg.Translation, msg.ShowTranslation, tt.Texts())
+	}
+	a.translateInline(msg)
+	tt.Frame()
+	if msg.ShowTranslation {
+		t.Fatal("inline translation did not hide")
+	}
 }
