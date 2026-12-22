@@ -623,9 +623,9 @@ func (a *App) LoadPrivacy() ([]model.PrivacySetting, error) {
 	return nil, errors.New("telegram client is not ready")
 }
 
-func (a *App) SetPrivacy(key, value string) error {
+func (a *App) SetPrivacy(key, value string, allow, disallow []model.PrivacyUser) error {
 	if c := a.tgClient(); c != nil {
-		return c.SetPrivacy(key, value)
+		return c.SetPrivacy(key, value, allow, disallow)
 	}
 	return errors.New("telegram client is not ready")
 }
@@ -647,6 +647,20 @@ func (a *App) TerminateAuthorization(hash int64) error {
 func (a *App) TerminateOtherAuthorizations() error {
 	if c := a.tgClient(); c != nil {
 		return c.TerminateOtherAuthorizations()
+	}
+	return errors.New("telegram client is not ready")
+}
+
+func (a *App) LoadTwoStepState() (model.TwoStepState, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadTwoStepState()
+	}
+	return model.TwoStepState{}, errors.New("telegram client is not ready")
+}
+
+func (a *App) UpdateTwoStepPassword(current, next, hint string) error {
+	if c := a.tgClient(); c != nil {
+		return c.UpdateTwoStepPassword(current, next, hint)
 	}
 	return errors.New("telegram client is not ready")
 }

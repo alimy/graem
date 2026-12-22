@@ -219,6 +219,8 @@ type fakeService struct {
 	privacyErr            error
 	privacySetKey         string
 	privacySetValue       string
+	privacyAllow          []model.PrivacyUser
+	privacyDisallow       []model.PrivacyUser
 	privacySetErr         error
 	authorizations        []model.Authorization
 	authErr               error
@@ -226,6 +228,12 @@ type fakeService struct {
 	terminateErr          error
 	terminatedOthers      int
 	terminateOthersErr    error
+	twoStepState          model.TwoStepState
+	twoStepStateErr       error
+	twoStepCurrent        string
+	twoStepNew            string
+	twoStepHint           string
+	twoStepUpdateErr      error
 	uninstalledSet        model.StickerSet
 	uninstallSetErr       error
 	replacedMedia         *scheduledMediaReplacement
@@ -636,8 +644,9 @@ func (f *fakeService) LoadPrivacy() ([]model.PrivacySetting, error) {
 	return f.privacySettings, f.privacyErr
 }
 
-func (f *fakeService) SetPrivacy(key, value string) error {
+func (f *fakeService) SetPrivacy(key, value string, allow, disallow []model.PrivacyUser) error {
 	f.privacySetKey, f.privacySetValue = key, value
+	f.privacyAllow, f.privacyDisallow = allow, disallow
 	return f.privacySetErr
 }
 
@@ -653,6 +662,15 @@ func (f *fakeService) TerminateAuthorization(hash int64) error {
 func (f *fakeService) TerminateOtherAuthorizations() error {
 	f.terminatedOthers++
 	return f.terminateOthersErr
+}
+
+func (f *fakeService) LoadTwoStepState() (model.TwoStepState, error) {
+	return f.twoStepState, f.twoStepStateErr
+}
+
+func (f *fakeService) UpdateTwoStepPassword(current, next, hint string) error {
+	f.twoStepCurrent, f.twoStepNew, f.twoStepHint = current, next, hint
+	return f.twoStepUpdateErr
 }
 
 func (f *fakeService) UninstallStickerSet(set model.StickerSet) error {
@@ -3370,6 +3388,38 @@ func TestCloudWallpaperSave(t *testing.T) {
 	}
 }
 
+func TestTwoStepPasswordFlow(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true, twoStepState: model.TwoStepState{Enabled: true, Hint: "pet name"}}
+	a := newTestApp(&cfg, svc, Hooks{})
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	a.openTwoStepDialog()
+	for i := 0; i < 40 && (a.twoStepLoading.Peek() || !a.twoStepStateReady); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if !a.twoStepStateReady || !a.twoStepEnabled.Peek() || a.twoStepHintInput.Peek() != "pet name" {
+		t.Fatalf("two-step state ready=%v enabled=%v hint=%q", a.twoStepStateReady, a.twoStepEnabled.Peek(), a.twoStepHintInput.Peek())
+	}
+	a.twoStepCurrent.Set("old-password")
+	a.twoStepNew.Set("new-password")
+	a.twoStepHintInput.Set("new hint")
+	a.saveTwoStepPassword()
+	for i := 0; i < 40 && svc.twoStepNew == ""; i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if svc.twoStepCurrent != "old-password" || svc.twoStepNew != "new-password" || svc.twoStepHint != "new hint" {
+		t.Fatalf("two-step save = %q %q %q", svc.twoStepCurrent, svc.twoStepNew, svc.twoStepHint)
+	}
+	if a.twoStepOpen.Peek() || a.twoStepEnabled.Peek() != true || a.twoStepHint.Peek() != "new hint" {
+		t.Fatalf("two-step after save open=%v enabled=%v hint=%q", a.twoStepOpen.Peek(), a.twoStepEnabled.Peek(), a.twoStepHint.Peek())
+	}
+}
+
 func TestAuthorizationsLoadAndTerminate(t *testing.T) {
 	cfg := config.Default()
 	cfg.APIID = 1
@@ -3411,6 +3461,44 @@ func TestAuthorizationsLoadAndTerminate(t *testing.T) {
 	}
 	if len(a.authorizations.Peek()) != 2 {
 		t.Fatalf("authorizations changed after failed terminate: %+v", a.authorizations.Peek())
+	}
+}
+
+func TestPrivacyExceptions(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	contact := &model.Peer{
+		Key: model.UserKey(9), Kind: model.PeerUser, ID: 9, AccessHash: 99,
+		Title: "Carol", IsContact: true, Sig: ui.NewSignal(0),
+	}
+	svc := &fakeService{ready: true, privacySettings: []model.PrivacySetting{
+		{Key: "last_seen", Value: "contacts"},
+	}}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(contact)
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	a.loadPrivacy()
+	for i := 0; i < 40 && (a.privacyLoading.Peek() || !a.privacyLoaded); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	a.openPrivacyExceptions("last_seen")
+	if len(a.privacyExceptions.users) != 1 || !a.privacyExceptions.open.Peek() {
+		t.Fatalf("privacy exception users = %+v open=%v", a.privacyExceptions.users, a.privacyExceptions.open.Peek())
+	}
+	a.privacyExceptions.allow[9].Set(true)
+	a.savePrivacyExceptions()
+	for i := 0; i < 40 && len(svc.privacyAllow) == 0; i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if len(svc.privacyAllow) != 1 || svc.privacyAllow[0].ID != 9 || svc.privacySetValue != "contacts" {
+		t.Fatalf("privacy exceptions sent = %+v value=%q", svc.privacyAllow, svc.privacySetValue)
+	}
+	if a.privacyExceptions.open.Peek() {
+		t.Fatal("privacy exceptions dialog did not close")
 	}
 }
 

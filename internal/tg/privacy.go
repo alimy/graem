@@ -36,15 +36,32 @@ func (c *Client) LoadPrivacy() ([]model.PrivacySetting, error) {
 		if err != nil {
 			return nil, err
 		}
+		users := make(map[int64]model.PrivacyUser, len(raw.Users))
+		for _, rawUser := range raw.Users {
+			if user, ok := rawUser.(*tg.User); ok {
+				title := ""
+				if peer := peerFromUser(user); peer != nil {
+					title = peer.DisplayName()
+				}
+				users[user.ID] = model.PrivacyUser{
+					ID:         user.ID,
+					AccessHash: user.AccessHash,
+					Title:      title,
+				}
+			}
+		}
+		allow, disallow := privacyExceptions(raw.Rules, users)
 		out = append(out, model.PrivacySetting{
-			Key:   key.key,
-			Value: privacyValue(raw.Rules),
+			Key:      key.key,
+			Value:    privacyValue(raw.Rules),
+			Allow:    allow,
+			Disallow: disallow,
 		})
 	}
 	return out, nil
 }
 
-func (c *Client) SetPrivacy(key, value string) error {
+func (c *Client) SetPrivacy(key, value string, allow, disallow []model.PrivacyUser) error {
 	if !c.ready.Load() {
 		return errString("telegram client is not ready")
 	}
@@ -56,11 +73,18 @@ func (c *Client) SetPrivacy(key, value string) error {
 	if rule == nil {
 		return errString("unknown privacy value")
 	}
+	rules := []tg.InputPrivacyRuleClass{rule}
+	if len(allow) > 0 {
+		rules = append(rules, &tg.InputPrivacyValueAllowUsers{Users: privacyInputUsers(allow)})
+	}
+	if len(disallow) > 0 {
+		rules = append(rules, &tg.InputPrivacyValueDisallowUsers{Users: privacyInputUsers(disallow)})
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	_, err := c.api.AccountSetPrivacy(ctx, &tg.AccountSetPrivacyRequest{
 		Key:   input,
-		Rules: []tg.InputPrivacyRuleClass{rule},
+		Rules: rules,
 	})
 	return err
 }
@@ -86,6 +110,41 @@ func privacyValue(rules []tg.PrivacyRuleClass) string {
 		}
 	}
 	return "custom"
+}
+
+func privacyExceptions(rules []tg.PrivacyRuleClass, users map[int64]model.PrivacyUser) (allow, disallow []model.PrivacyUser) {
+	for _, raw := range rules {
+		switch rule := raw.(type) {
+		case *tg.PrivacyValueAllowUsers:
+			for _, id := range rule.Users {
+				if user, ok := users[id]; ok {
+					allow = append(allow, user)
+				} else {
+					allow = append(allow, model.PrivacyUser{ID: id})
+				}
+			}
+		case *tg.PrivacyValueDisallowUsers:
+			for _, id := range rule.Users {
+				if user, ok := users[id]; ok {
+					disallow = append(disallow, user)
+				} else {
+					disallow = append(disallow, model.PrivacyUser{ID: id})
+				}
+			}
+		}
+	}
+	return allow, disallow
+}
+
+func privacyInputUsers(users []model.PrivacyUser) []tg.InputUserClass {
+	out := make([]tg.InputUserClass, 0, len(users))
+	for _, user := range users {
+		if user.ID == 0 || user.AccessHash == 0 {
+			continue
+		}
+		out = append(out, &tg.InputUser{UserID: user.ID, AccessHash: user.AccessHash})
+	}
+	return out
 }
 
 func privacyRuleInput(value string) tg.InputPrivacyRuleClass {

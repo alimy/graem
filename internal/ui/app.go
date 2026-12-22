@@ -65,10 +65,12 @@ type Service interface {
 	EditScheduled(peer *model.Peer, id int, text string, when time.Time, repeat int)
 	TranslateMessage(peer *model.Peer, msgID int, toLang string) (string, error)
 	LoadPrivacy() ([]model.PrivacySetting, error)
-	SetPrivacy(key, value string) error
+	SetPrivacy(key, value string, allow, disallow []model.PrivacyUser) error
 	LoadAuthorizations() ([]model.Authorization, error)
 	TerminateAuthorization(hash int64) error
 	TerminateOtherAuthorizations() error
+	LoadTwoStepState() (model.TwoStepState, error)
+	UpdateTwoStepPassword(current, next, hint string) error
 	LoadScheduled(peer *model.Peer)
 	DeleteScheduled(peer *model.Peer, ids []int)
 	SendScheduledNow(peer *model.Peer, ids []int)
@@ -512,7 +514,10 @@ type App struct {
 	cacheScanning     *ui.Signal[bool]
 	cacheStatsLoaded  bool
 	privacyValues     map[string]string
+	privacyAllow      map[string][]model.PrivacyUser
+	privacyDisallow   map[string][]model.PrivacyUser
 	privacyLoaded     bool
+	privacyExceptions privacyExceptionsState
 	privacyLoading    *ui.Signal[bool]
 	privacyErr        *ui.Signal[string]
 	privacyRev        *ui.Signal[int]
@@ -520,6 +525,15 @@ type App struct {
 	authsLoading      *ui.Signal[bool]
 	authsErr          *ui.Signal[string]
 	authsLoaded       bool
+	twoStepOpen       *ui.Signal[bool]
+	twoStepEnabled    *ui.Signal[bool]
+	twoStepHint       *ui.Signal[string]
+	twoStepCurrent    *ui.Signal[string]
+	twoStepNew        *ui.Signal[string]
+	twoStepHintInput  *ui.Signal[string]
+	twoStepLoading    *ui.Signal[bool]
+	twoStepErr        *ui.Signal[string]
+	twoStepStateReady bool
 	metered           atomic.Bool
 	autoDownloads     map[string]bool
 	mapPreviewer      *maps.Previewer
@@ -891,12 +905,23 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		cacheDBBytes:       ui.NewSignal(int64(0)),
 		cacheScanning:      ui.NewSignal(false),
 		privacyValues:      map[string]string{},
+		privacyAllow:       map[string][]model.PrivacyUser{},
+		privacyDisallow:    map[string][]model.PrivacyUser{},
 		privacyLoading:     ui.NewSignal(false),
 		privacyErr:         ui.NewSignal(""),
 		privacyRev:         ui.NewSignal(0),
+		privacyExceptions:  newPrivacyExceptionsState(),
 		authorizations:     ui.NewSignalFunc[[]model.Authorization](nil, nil),
 		authsLoading:       ui.NewSignal(false),
 		authsErr:           ui.NewSignal(""),
+		twoStepOpen:        ui.NewSignal(false),
+		twoStepEnabled:     ui.NewSignal(false),
+		twoStepHint:        ui.NewSignal(""),
+		twoStepCurrent:     ui.NewSignal(""),
+		twoStepNew:         ui.NewSignal(""),
+		twoStepHintInput:   ui.NewSignal(""),
+		twoStepLoading:     ui.NewSignal(false),
+		twoStepErr:         ui.NewSignal(""),
 		autoDownloads:      map[string]bool{},
 		mapPreviews:        map[string]*ui.Signal[*ui.Bitmap]{},
 		mapFailures:        map[string]bool{},
@@ -1001,6 +1026,8 @@ func (a *App) View() {
 	a.translationDialog()
 	if a.hooks.OpenWindow == nil {
 		a.passcodeDialog()
+		a.twoStepDialog()
+		a.privacyExceptionsDialog()
 		a.cloudThemesDialog()
 	}
 }
@@ -2362,11 +2389,22 @@ func (a *App) OnLoggedOut() {
 	a.resetStickerSets()
 	a.cacheStatsLoaded = false
 	a.privacyValues = map[string]string{}
+	a.privacyAllow = map[string][]model.PrivacyUser{}
+	a.privacyDisallow = map[string][]model.PrivacyUser{}
 	a.privacyLoaded = false
 	a.privacyErr.Set("")
+	a.privacyExceptions.open.Set(false)
 	a.authorizations.Set(nil)
 	a.authsLoaded = false
 	a.authsErr.Set("")
+	a.twoStepOpen.Set(false)
+	a.twoStepEnabled.Set(false)
+	a.twoStepHint.Set("")
+	a.twoStepHintInput.Set("")
+	a.twoStepCurrent.Set("")
+	a.twoStepNew.Set("")
+	a.twoStepErr.Set("")
+	a.twoStepStateReady = false
 	a.cacheMediaFiles.Set(0)
 	a.cacheMediaBytes.Set(0)
 	a.cacheDBBytes.Set(0)

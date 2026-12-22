@@ -484,8 +484,16 @@ Read path:
 Settings > Privacy and Security loads `account.getPrivacy` for last seen,
 profile photo, calls, phone number, group invites, voice messages and forwards;
 each row writes one of everybody/contacts/nobody back through
-`account.setPrivacy`. The reads and writes run in goroutines and show an error
+`account.setPrivacy`. The row menu's **Manage exceptions** dialog edits the
+`allowUsers`/`disallowUsers` rules with contact checkboxes; sending a base rule
+also sends both exception lists, and conflicting allow/never selections drop
+the allow entry. The reads and writes run in goroutines and show an error
 with retry rather than blocking the settings window.
+
+Settings > Privacy and Security also reads `account.getPassword` for the
+Telegram two-step verification state and updates the cloud password through
+gotd's SRP `auth.UpdatePassword` helper, with the current password checked
+before a change.
 
 Settings > Devices lists active sessions from `account.getAuthorizations`, marks
 the current one and signs out another device through

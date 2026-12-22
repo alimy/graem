@@ -351,6 +351,25 @@ func TestCaptureScreens(t *testing.T) {
 	}
 	mainTester.Frame()
 	save("settings-devices.png", mainTester)
+	svc.twoStepState = model.TwoStepState{Enabled: true, Hint: "pet name"}
+	mainApp.openTwoStepDialog()
+	for i := 0; i < 100 && (mainApp.twoStepLoading.Peek() || !mainApp.twoStepStateReady); i++ {
+		mainTester.Advance(10 * time.Millisecond)
+		mainTester.Frame()
+	}
+	mainTester.Frame()
+	save("settings-two-step.png", mainTester)
+	mainApp.closeTwoStepDialog()
+	contact := &model.Peer{
+		Key: model.UserKey(9), Kind: model.PeerUser, ID: 9, AccessHash: 99,
+		Title: "Carol", Username: "carol", IsContact: true, Sig: ui.NewSignal(0),
+	}
+	mainApp.reg.UpsertPeer(contact)
+	mainApp.privacyValues["last_seen"] = "contacts"
+	mainApp.openPrivacyExceptions("last_seen")
+	mainTester.Frame()
+	save("settings-privacy-exceptions.png", mainTester)
+	mainApp.closePrivacyExceptions()
 	mainApp.openProxySettings()
 	mainTester.Frame()
 	save("proxy.png", mainTester)

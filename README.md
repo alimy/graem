@@ -96,7 +96,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   settings in its own window
   (account with name/username/bio/photo editing, notifications and sound,
   privacy and security with last-seen/photo/call/phone/group/voice/forward
-  visibility, active session/device management, theme, interface scale,
+  visibility, always/never exceptions, two-step verification, active session/device management, theme,
+  interface scale,
   language, message text size/density, session passcode, data paths, data and
   storage cache stats with media-cache clearing and database compaction,
   about, logout), desktop notifications and unread badge, and per-chat notification

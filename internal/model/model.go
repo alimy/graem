@@ -568,9 +568,22 @@ type Message struct {
 	Rev                *ui.Signal[int]
 }
 
+type PrivacyUser struct {
+	ID         int64
+	AccessHash int64
+	Title      string
+}
+
 type PrivacySetting struct {
-	Key   string
-	Value string
+	Key      string
+	Value    string
+	Allow    []PrivacyUser
+	Disallow []PrivacyUser
+}
+
+type TwoStepState struct {
+	Enabled bool
+	Hint    string
 }
 
 type Authorization struct {

@@ -114,6 +114,8 @@ func (a *App) settingsWindowView() {
 	a.proxyDialog()
 	a.proxyImportDialog()
 	a.passcodeDialog()
+	a.twoStepDialog()
+	a.privacyExceptionsDialog()
 	a.cloudThemesDialog()
 }
 
@@ -143,6 +145,7 @@ func (a *App) settingsNavItem(id, label string) {
 		}
 		if id == "privacy" {
 			a.loadPrivacy()
+			a.loadTwoStepState()
 		}
 		if id == "devices" {
 			a.loadAuthorizations()
