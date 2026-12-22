@@ -1126,7 +1126,7 @@ func TestCaptureStickyDate(t *testing.T) {
 	}
 }
 
-func TestCaptureStickySender(t *testing.T) {
+func TestCaptureScrollingAvatars(t *testing.T) {
 	dir := os.Getenv("GRAEM_SHOT_DIR")
 	if dir == "" {
 		t.Skip("set GRAEM_SHOT_DIR to capture screens")
@@ -1174,20 +1174,12 @@ func TestCaptureStickySender(t *testing.T) {
 		return 0
 	}
 	tt := ui.NewTester(a.View, 800, 600)
-	a.msgList.ScrollTo(indexOf(10), s.Center)
-	tt.Advance(400 * time.Millisecond)
-	if peer := a.stickySender.Peek(); peer == nil || peer.Key != alice.Key {
-		t.Fatalf("sticky sender = %v, want Alice", peer)
-	}
 	a.msgList.ScrollTo(indexOf(60), s.Center)
 	tt.Advance(400 * time.Millisecond)
-	if peer := a.stickySender.Peek(); peer == nil || peer.Key != bob.Key {
-		t.Fatalf("sticky sender = %v, want Bob", peer)
-	}
-	saveImage(t, dir, "sticky-sender.png", tt)
+	saveImage(t, dir, "avatars-scroll.png", tt)
 	a.msgList.ScrollToEnd()
 	tt.Advance(400 * time.Millisecond)
-	saveImage(t, dir, "sticky-sender-end.png", tt)
+	saveImage(t, dir, "avatars-scroll-end.png", tt)
 }
 
 func TestCaptureInlineCustomEmoji(t *testing.T) {

@@ -143,23 +143,6 @@ func (a *App) chatWithPeer(key model.PeerKey) {
 					ui.Text(func() string { return a.stickyDate.Get() }).Style(datePill)
 				})
 			})
-			ui.Show(func() bool { return a.stickySender.Get() != nil }, func() {
-				ui.Box().Style(
-					s.Position(s.Absolute), s.Left(16), s.Top(func() float32 { return a.stickyTop.Get() }),
-					s.Width(theme.AvatarMsg), s.Height(theme.AvatarMsg),
-				).PassThrough(true).Label(func() string {
-					if peer := a.stickySender.Get(); peer != nil {
-						return peer.DisplayName()
-					}
-					return ""
-				}).Children(func() {
-					ui.Dynamic(func() {
-						if peer := a.stickySender.Get(); peer != nil {
-							a.avatarView(peer, theme.AvatarMsg)
-						}
-					})
-				})
-			})
 		})
 		a.composerView(key, peer)
 	})
@@ -323,33 +306,13 @@ func (a *App) updateStickyOverlay() {
 	h := a.currentHistory()
 	if h == nil || a.msgList == nil || len(h.Rows) == 0 {
 		a.stickyDate.Set("")
-		a.stickySender.Set(nil)
-		a.stickyTop.Set(0)
 		return
 	}
-	first, last := a.msgList.Visible()
-	if first < 0 {
+	first, _ := a.msgList.Visible()
+	if first < 0 || first >= len(h.Rows) {
 		a.stickyDate.Set("")
-		a.stickySender.Set(nil)
-		a.stickyTop.Set(0)
 		return
 	}
-	if first >= len(h.Rows) {
-		first = len(h.Rows) - 1
-	}
-	if last > len(h.Rows) {
-		last = len(h.Rows)
-	}
-	keep := make(map[string]bool, max(last-first, 0))
-	for i := first; i < last; i++ {
-		keep[h.Rows[i].Key] = true
-	}
-	for key := range a.rowElements {
-		if !keep[key] {
-			delete(a.rowElements, key)
-		}
-	}
-
 	date := ""
 	if h.Rows[first].Kind != model.RowDate {
 		for i := first; i >= 0; i-- {
@@ -361,93 +324,6 @@ func (a *App) updateStickyOverlay() {
 		}
 	}
 	a.stickyDate.Set(date)
-
-	viewport := a.msgList.Bounds()
-	if viewport.H <= 0 {
-		a.stickySender.Set(nil)
-		a.stickyTop.Set(0)
-		return
-	}
-	var sender *model.Peer
-	stickyIndex := -1
-	if peer := a.reg.Peer(model.PeerKey(a.selected.Peek())); peer != nil && (peer.IsGroup || peer.IsChannel) {
-		end := last - 1
-		for i := end; i >= first; i-- {
-			row := h.Rows[i]
-			m := row.Msg
-			if m == nil && len(row.Album) > 0 {
-				m = row.Album[0]
-			}
-			if m == nil || m.Service || m.Out {
-				continue
-			}
-			key := m.From
-			if key == "" {
-				key = m.Peer
-			}
-			from := a.reg.Peer(key)
-			if row.ShowAvatar {
-				if from != nil {
-					if r, ok := a.rowBounds(h, i); ok && r.Y+r.H > viewport.Y+viewport.H {
-						sender = from
-						stickyIndex = i
-					}
-				}
-				break
-			}
-			sender = from
-			stickyIndex = i
-			break
-		}
-	}
-	a.stickySender.Set(sender)
-	if sender == nil || stickyIndex < 0 {
-		a.stickyTop.Set(0)
-		return
-	}
-	const bottomSkip = 6
-	size := float32(theme.AvatarMsg)
-	bottom := viewport.Y + viewport.H - bottomSkip
-	if r, ok := a.rowBounds(h, stickyIndex); ok {
-		if natural := r.Y + r.H - bottomSkip; natural < bottom {
-			bottom = natural
-		}
-	}
-	startIndex := stickyIndex
-	for startIndex > first {
-		group := h.Rows[startIndex].Group
-		if group != model.GroupMiddle && group != model.GroupLast {
-			break
-		}
-		startIndex--
-	}
-	groupTop := viewport.Y
-	if r, ok := a.rowBounds(h, startIndex); ok {
-		groupTop = r.Y
-	}
-	if bottom < groupTop+size {
-		bottom = groupTop + size
-	}
-	top := bottom - size - viewport.Y
-	if top < 0 {
-		top = 0
-	}
-	a.stickyTop.Set(top)
-}
-
-func (a *App) rowBounds(h *model.History, index int) (ui.Rect, bool) {
-	if h == nil || index < 0 || index >= len(h.Rows) {
-		return ui.Rect{}, false
-	}
-	el := a.rowElements[h.Rows[index].Key]
-	if !el.Valid() {
-		return ui.Rect{}, false
-	}
-	r := el.Bounds()
-	if r.H <= 0 {
-		return ui.Rect{}, false
-	}
-	return r, true
 }
 
 func (a *App) messageListView(key model.PeerKey) {
@@ -506,9 +382,6 @@ func (a *App) messageRow(h *model.History, row model.ChatRow, r ui.ListRow) {
 			ui.Text(i18n.T("chat.unread")).Style(unreadLine)
 		})
 	case model.RowMessage:
-		if r.Element().Valid() {
-			a.rowElements[row.Key] = r.Element()
-		}
 		a.messageBubble(row)
 	}
 }

@@ -611,12 +611,9 @@ type App struct {
 	highlightPeer  *ui.Signal[model.PeerKey]
 	highlightQuery *ui.Signal[string]
 	stickyDate     *ui.Signal[string]
-	stickySender   *ui.Signal[*model.Peer]
-	stickyTop      *ui.Signal[float32]
 	drafts         map[model.PeerKey]string
 	topicByPeer    map[model.PeerKey]int
 	msgPeer        map[int]model.PeerKey
-	rowElements    map[string]ui.Element
 	pollSelected   map[string]map[string]bool
 	authForm       *authForm
 }
@@ -774,8 +771,6 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		highlightPeer:      ui.NewSignal[model.PeerKey](""),
 		highlightQuery:     ui.NewSignal(""),
 		stickyDate:         ui.NewSignal(""),
-		stickySender:       ui.NewSignal[*model.Peer](nil),
-		stickyTop:          ui.NewSignal[float32](0),
 		searchOpen:         ui.NewSignal(false),
 		searchScope:        ui.NewSignal("global"),
 		searchFilter:       ui.NewSignal(model.SearchFilterAll),
@@ -930,7 +925,6 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		drafts:             map[model.PeerKey]string{},
 		topicByPeer:        map[model.PeerKey]int{},
 		msgPeer:            map[int]model.PeerKey{},
-		rowElements:        map[string]ui.Element{},
 		pollSelected:       map[string]map[string]bool{},
 		authForm:           newAuthForm(),
 	}
@@ -1246,10 +1240,7 @@ func (a *App) isNarrow() bool {
 }
 
 func (a *App) openChat(key model.PeerKey) {
-	a.rowElements = map[string]ui.Element{}
 	a.stickyDate.Set("")
-	a.stickySender.Set(nil)
-	a.stickyTop.Set(0)
 	if a.highlightPeer.Peek() != key && a.jumpContext.Peek() != key {
 		a.highlightPeer.Set("")
 		a.highlightQuery.Set("")
@@ -2381,8 +2372,6 @@ func (a *App) OnLoggedOut() {
 	a.highlightPeer.Set("")
 	a.highlightQuery.Set("")
 	a.stickyDate.Set("")
-	a.stickySender.Set(nil)
-	a.stickyTop.Set(0)
 	a.stopInlineAudio()
 	a.closeGIFs()
 	a.closeStickers()

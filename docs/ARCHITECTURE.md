@@ -226,13 +226,8 @@ Views are written once and follow signals.
 - A sticky date pill overlays the top of the message list when a date separator
   has scrolled out of view. A 50 ms ticker reads `ui.List.Visible`, scans back
   to the nearest date row and updates `App.stickyDate`; it hides while the date
-  row itself is visible. In groups and channels the same pass scans the visible
-  rows from the bottom for the latest incoming sender and updates
-  `App.stickySender`, shown as a 33 DIP avatar above the composer. The position
-  follows tdesktop's `enumerateUserpics` rule: the avatar bottom is clamped to
-  the visible bottom minus the row margin, and never rises above the current
-  attached pack's top plus the avatar height. The group-end avatar in the row
-  is suppressed while the floating one shows, so exactly one avatar is visible.
+  row itself is visible. Sender avatars are not sticky: they are drawn only at
+  the start of each incoming message group and scroll with their rows.
 - The composer is a `ui.TextArea` (1–8 lines), Enter/Shift+Enter handling via
   `OnTextKey`, an emoji popover, a file/location/contact attachment menu and a
   circular send button. Locations and venues go through

@@ -204,7 +204,7 @@ func (a *App) messageBubble(row model.ChatRow) {
 					if from = a.reg.Peer(m.From); from == nil {
 						from = a.reg.Peer(m.Peer)
 					}
-					if from != nil && (a.stickySender.Get() == nil || a.stickySender.Get().Key != from.Key) {
+					if from != nil {
 						a.avatarView(from, theme.AvatarMsg)
 					} else {
 						ui.Box().Style(s.Width(theme.AvatarMsg), s.Height(theme.AvatarMsg))
