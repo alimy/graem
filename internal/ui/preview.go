@@ -1,8 +1,12 @@
 package appui
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
 
 	"github.com/alimy/graem/internal/i18n"
 	"github.com/alimy/graem/internal/model"
@@ -75,6 +79,9 @@ func (a *App) serviceText(m *model.Message) string {
 	if m == nil {
 		return ""
 	}
+	if text := a.serviceActionText(m); text != "" {
+		return text
+	}
 	switch m.ServiceKind {
 	case "*tg.MessageActionPinMessage":
 		return i18n.T("chat.service.pin")
@@ -135,4 +142,166 @@ func serviceSeconds(text string) int {
 	}
 	seconds, _ := strconv.Atoi(fields[0])
 	return seconds
+}
+
+type servicePart struct {
+	Text string
+	Peer model.PeerKey
+}
+
+func (a *App) serviceActionText(m *model.Message) string {
+	parts := a.serviceActionParts(m)
+	if len(parts) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	for _, part := range parts {
+		b.WriteString(part.Text)
+	}
+	return b.String()
+}
+
+func (a *App) serviceRuns(m *model.Message) {
+	parts := a.serviceActionParts(m)
+	if len(parts) == 0 {
+		ui.Text(a.serviceText(m))
+		return
+	}
+	for _, part := range parts {
+		if part.Peer == "" {
+			ui.Text(part.Text)
+			continue
+		}
+		key := part.Peer
+		el := ui.Link(part.Text, "graem://peer/"+string(key)).Style(s.TextColor(s.Palette.Accent))
+		el.OnClick(func() { a.openServicePeer(key) })
+	}
+}
+
+func (a *App) serviceActionParts(m *model.Message) []servicePart {
+	action := m.ServiceAction
+	if action.Kind == model.ServiceActionUnknown {
+		return nil
+	}
+	name := func(key model.PeerKey) servicePart {
+		if peer := a.reg.Peer(key); peer != nil {
+			return servicePart{Text: peer.DisplayName(), Peer: key}
+		}
+		if key != "" {
+			return servicePart{Text: fmt.Sprintf("#%d", key.ID()), Peer: key}
+		}
+		return servicePart{Text: i18n.T("chat.service.aUser")}
+	}
+	actor := name(m.From)
+	joinGroup := i18n.T("service.joinedGroup")
+	leftGroup := i18n.T("service.leftGroup")
+	if peer := a.reg.Peer(m.Peer); peer != nil && peer.IsChannel && !peer.IsGroup {
+		joinGroup = i18n.T("service.joinedChannel")
+		leftGroup = i18n.T("service.leftChannel")
+	}
+	template := func(key string, values map[string]servicePart) []servicePart {
+		return renderServiceTemplate(i18n.T(key), values)
+	}
+	switch action.Kind {
+	case model.ServiceActionChatCreate:
+		return template("service.createdGroup", map[string]servicePart{
+			"actor": actor,
+			"title": {Text: action.Title},
+		})
+	case model.ServiceActionChannelCreate:
+		return template("service.createdChannel", map[string]servicePart{
+			"actor": actor,
+			"title": {Text: action.Title},
+		})
+	case model.ServiceActionChatEditTitle:
+		return template("service.renamedGroup", map[string]servicePart{
+			"actor": actor,
+			"title": {Text: action.Title},
+		})
+	case model.ServiceActionChatAddUser:
+		if len(action.Users) == 1 && action.Users[0] == m.From {
+			return renderServiceTemplate(joinGroup, map[string]servicePart{"actor": actor})
+		}
+		if len(action.Users) == 1 {
+			return template("service.added", map[string]servicePart{
+				"actor":  actor,
+				"target": name(action.Users[0]),
+			})
+		}
+		return template("service.addedMembers", map[string]servicePart{"actor": actor})
+	case model.ServiceActionChatDeleteUser:
+		if len(action.Users) == 1 && action.Users[0] == m.From {
+			return renderServiceTemplate(leftGroup, map[string]servicePart{"actor": actor})
+		}
+		if len(action.Users) == 1 {
+			return template("service.removed", map[string]servicePart{
+				"actor":  actor,
+				"target": name(action.Users[0]),
+			})
+		}
+		return template("service.removed", map[string]servicePart{
+			"actor":  actor,
+			"target": {Text: i18n.T("chat.service.aUser")},
+		})
+	case model.ServiceActionChatJoinedByLink:
+		return template("service.joinedByLink", map[string]servicePart{"actor": actor})
+	case model.ServiceActionChatJoinedByRequest:
+		return template("service.joinedRequest", map[string]servicePart{"actor": actor})
+	case model.ServiceActionChatJoinedViaCommunity:
+		return template("service.viaCommunity", map[string]servicePart{
+			"actor":  actor,
+			"target": name(action.Target),
+		})
+	case model.ServiceActionChatMigrateTo:
+		return template("service.migratedTo", map[string]servicePart{
+			"target": name(action.Target),
+		})
+	case model.ServiceActionChannelMigrateFrom:
+		return template("service.migratedFrom", map[string]servicePart{
+			"target": name(action.Target),
+		})
+	case model.ServiceActionChatEditPhoto, model.ServiceActionChatDeletePhoto:
+		return template("service.photo", map[string]servicePart{"actor": actor})
+	case model.ServiceActionPinMessage:
+		return template("service.pin", map[string]servicePart{"actor": actor})
+	case model.ServiceActionHistoryClear:
+		return template("service.historyClear", map[string]servicePart{"actor": actor})
+	case model.ServiceActionSetTTL:
+		return template("service.ttl", map[string]servicePart{
+			"actor":  actor,
+			"period": {Text: fmt.Sprint(action.Period)},
+		})
+	case model.ServiceActionPhoneCall:
+		return template("service.call", map[string]servicePart{"actor": actor})
+	case model.ServiceActionGroupCall:
+		return template("service.groupCall", map[string]servicePart{"actor": actor})
+	case model.ServiceActionGroupCallScheduled:
+		return template("service.scheduledCall", map[string]servicePart{"actor": actor})
+	}
+	return nil
+}
+
+func renderServiceTemplate(template string, values map[string]servicePart) []servicePart {
+	var out []servicePart
+	for template != "" {
+		start := strings.IndexByte(template, '{')
+		if start < 0 {
+			out = append(out, servicePart{Text: template})
+			break
+		}
+		end := strings.IndexByte(template[start:], '}')
+		if end < 0 {
+			out = append(out, servicePart{Text: template})
+			break
+		}
+		end += start
+		if start > 0 {
+			out = append(out, servicePart{Text: template[:start]})
+		}
+		if value, ok := values[template[start+1:end]]; ok {
+			out = append(out, value)
+		}
+		template = template[end+1:]
+	}
+	return out
 }

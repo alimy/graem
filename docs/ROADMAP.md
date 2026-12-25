@@ -9,6 +9,137 @@ close the gap with tdesktop in layers, without changing the architecture:
 - Passkey login.
 - Full offline cache parity with tdesktop: sticker/trusted-peer sets and file locations (the cache already supports startup with the last account, dialogs, folder tabs, notes, forum topics and recent searches).
 
+## M2.5 — tdesktop message rendering parity
+
+Reference behaviour is taken from tdesktop:
+
+- Service messages: `history/view/history_view_service_message.cpp`,
+  `history/history_item.cpp` (`setServiceMessageByAction`),
+  `history/history_item_components.h` (`HistoryServiceData::textLinks`).
+- Peer links: `data/data_peer.cpp` (`PeerClickHandler`),
+  `window/window_session_controller.cpp` (`showPeer`, `showPeerByLink`).
+- Message/media layout: `history/view/history_view_message.cpp`,
+  `history/view/media/history_view_media_common.cpp`,
+  `history/view/media/history_view_photo.cpp`,
+  `ui/grouped_layout.cpp`.
+
+Current gaps found in the audit:
+
+- Service messages are stored as `ServiceKind` plus an English `ServiceText`;
+  joined/added and left/kicked are not distinguished and links are lost.
+- `photoView` uses a fixed 430×430 box with `Cover`, a 220×160 tiny-image
+  fallback and no caption-driven widening or blurred backdrop; albums use a
+  fixed 2/3-cell grid.
+- Peer links from service text are not rendered as clickable targets.
+
+### Phase 0 — baseline fixtures and tdesktop audit
+
+- Capture representative tdesktop screenshots for service messages and every
+  media subtype; record sizes, padding, corner ownership and link hit areas.
+- Build equivalent Graem fixtures (joins, leaves, kicks, invites, community
+  joins, migrations, photos, albums) and turn them into golden tests.
+- Keep this phase read-only: no renderer rewrite until the inventory is
+  complete, so later diffs can be checked against the baseline.
+
+### Phase 1 — structured service actions
+
+- Replace the current string-only `ServiceKind`/`ServiceText` with a typed
+  service action model carrying the actor, affected users, target peer,
+  invite/community peer and link ranges.
+- Parse all join/leave-related actions separately instead of inferring text:
+  `ChatAddUser` (single user equal to sender → joined; otherwise added),
+  `ChatDeleteUser` (removed user equal to sender → left; otherwise kicked),
+  `ChatJoinedByLink`, `ChatJoinedByRequest`, `ChatJoinedViaCommunity`,
+  `ChatCreate`, `ChannelCreate`, `ChatMigrateTo` / `ChannelMigrateFrom`.
+- Keep a human-readable fallback and persist the structured action in the
+  SQLite message cache so cached service messages render identically after a
+  restart.
+
+Status: typed model, action parsing and SQLite round-trip are implemented;
+joined/left versus added/kicked text is now localized. Peer-link rendering and
+navigation land in Phase 2.
+
+### Phase 2 — service bubble rendering and peer links
+
+- Rebuild the service message renderer after `ServicePreMessage`: centered
+  pill/bubble, tdesktop paddings and corner rounding, optional action icon or
+  media, one/two-line text and link runs.
+- Support clickable user, group, channel, community and invite links in
+  service text; hover cursor, tooltip and accessibility labels.
+- Clicking a user link opens the existing user info/profile. Clicking a
+  group/channel/community link opens the chat preview page; if the peer is
+  inaccessible or not joined, show its public preview instead of a dead end.
+- Reuse the same link resolver for `t.me` links, mentions and service text so
+  routing stays consistent.
+
+Status: Phase 2 currently renders the service bubble with clickable actor,
+user, community and migration links; group/channel links open the existing chat
+or info surface. The dedicated preview and join flow is Phase 3.
+
+### Phase 3 — chat preview and join flow
+
+- Add a chat preview view for groups/channels/communities showing avatar,
+  title, username, member count, description, latest public messages and a
+  **Join** action when appropriate.
+- Match `SessionController::showPeer`: already-joined public chats open the
+  chat, user/community links open profile/info, private inaccessible channels
+  show the preview/toast instead of navigating to an empty history.
+- After joining, transition to the chat and refresh dialogs and history.
+- Cover service-link navigation, back navigation, cached peers and offline
+  fallbacks with tests.
+
+Status: preview and join are implemented for channels with a known access
+hash, including recent public messages and a temporary dialog while updates
+land. Private/invite-hash previews and richer community handling remain.
+
+### Phase 4 — image and album parity
+
+- Port tdesktop's `Photo` sizing rules to `photoView` instead of the current
+  fixed 430/220 fallback:
+  - desired size capped at 430×430;
+  - bubble photo min width 200 DIP, min height 100 DIP;
+  - preserve aspect, cap width and height to the available width, and use
+    tdesktop's less-crop height adjustment when a caption widens the bubble;
+  - captions may widen the media up to `msgMaxWidth` (430 DIP).
+- Match image painting: rounded mask per bubble corner, optional blurred
+  backdrop when the image aspect does not fill the cell, consistent
+  thumbnail/progressive loading, download/progress state, spoiler/TTL badge
+  hooks, and selection overlay.
+- Replace the fixed 2/3-cell album grid with tdesktop's `Ui::GroupedLayout`
+  (`layoutTwo`, `layoutThree`, `layoutFour`, complex fallback), including
+  aspect-ratio thresholds, spacing, corner ownership and 1–10 item layouts.
+- Verify square, portrait, landscape, tiny and very large images, with and
+  without captions, plus 1–10 item albums against tdesktop screenshots.
+
+Status: photo sizing, caption-driven minimum width, blurred backdrop and the
+two/three/four-cell album layouts are implemented; exact tdesktop corner
+ownership and the full complex layout for large albums remain.
+
+### Phase 5 — bubble/media mechanism audit
+
+- Inventory every tdesktop `HistoryMessage`/`HistoryView::Media` subtype against
+  the current renderer and record gaps:
+  - text, entities, mentions/hashtags, replies, forwards, via-bot, edited,
+    views, pinned, TTL, reactions, translations;
+  - photo, video, GIF/APNG, voice/audio, file, sticker, poll, todo, location,
+    venue, contact, web page/link preview;
+  - dice, game, invoice/payment, call, giveaway, story mention, premium/gift,
+    unsupported and service-box items.
+- Prioritize gaps that affect ordinary chats first; premium/payment/call/story
+  items can land with the corresponding M3 milestone.
+- Align max width, avatar skip, caption placement, media-above/below-text,
+  grouped bubble rounding, timestamps, hover/selection overlays and context
+  menus with tdesktop's `HistoryMessage` layout rules.
+- Add golden screenshots and regression tests for each supported subtype.
+
+### Phase 6 — rollout and guardrails
+
+- Keep all network/DB work off the UI thread; service parsing and preview
+  resolution run in goroutines and post results.
+- Add performance tests for long chats with mixed service/media messages and
+  image/album scrolling.
+- Update README, ARCHITECTURE and this roadmap as each phase lands.
+
 ## M3 — communication and platform
 
 - One-to-one voice/video calls, group calls and screen sharing.

@@ -178,6 +178,7 @@ CREATE TABLE IF NOT EXISTS messages (
     service        INTEGER NOT NULL DEFAULT 0,
     service_kind   TEXT    NOT NULL DEFAULT '',
     service_text   TEXT    NOT NULL DEFAULT '',
+    service_action_json TEXT NOT NULL DEFAULT '',
     ttl_period     INTEGER NOT NULL DEFAULT 0,
     state          INTEGER NOT NULL DEFAULT 0,
     random_id      INTEGER NOT NULL DEFAULT 0,

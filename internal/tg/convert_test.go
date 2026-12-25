@@ -162,6 +162,33 @@ func TestParseDocumentAndService(t *testing.T) {
 	if gotService == nil || !gotService.Service || gotService.ServiceText == "" {
 		t.Fatalf("service = %+v", gotService)
 	}
+	if gotService.ServiceAction.Kind != model.ServiceActionChatEditTitle || gotService.ServiceAction.Title != "Renamed" {
+		t.Fatalf("service action = %+v", gotService.ServiceAction)
+	}
+
+	joined := c.parseServiceMessage(&tg.MessageService{
+		ID:     8,
+		PeerID: &tg.PeerChat{ChatID: 20},
+		FromID: &tg.PeerUser{UserID: 7},
+		Date:   1700000000,
+		Action: &tg.MessageActionChatAddUser{Users: []int64{7}},
+	}, es)
+	if joined == nil || joined.ServiceAction.Kind != model.ServiceActionChatAddUser ||
+		len(joined.ServiceAction.Users) != 1 || joined.ServiceAction.Users[0] != model.UserKey(7) {
+		t.Fatalf("joined action = %+v", joined)
+	}
+
+	left := c.parseServiceMessage(&tg.MessageService{
+		ID:     9,
+		PeerID: &tg.PeerChat{ChatID: 20},
+		FromID: &tg.PeerUser{UserID: 7},
+		Date:   1700000000,
+		Action: &tg.MessageActionChatDeleteUser{UserID: 7},
+	}, es)
+	if left == nil || left.ServiceAction.Kind != model.ServiceActionChatDeleteUser ||
+		len(left.ServiceAction.Users) != 1 || left.ServiceAction.Users[0] != model.UserKey(7) {
+		t.Fatalf("left action = %+v", left)
+	}
 }
 
 func TestKeyFromPeer(t *testing.T) {

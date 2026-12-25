@@ -534,6 +534,38 @@ func (m Media) Label() string {
 	}
 }
 
+type ServiceActionKind uint8
+
+const (
+	ServiceActionUnknown ServiceActionKind = iota
+	ServiceActionChatCreate
+	ServiceActionChannelCreate
+	ServiceActionChatEditTitle
+	ServiceActionChatAddUser
+	ServiceActionChatDeleteUser
+	ServiceActionChatJoinedByLink
+	ServiceActionChatJoinedByRequest
+	ServiceActionChatJoinedViaCommunity
+	ServiceActionChatMigrateTo
+	ServiceActionChannelMigrateFrom
+	ServiceActionChatEditPhoto
+	ServiceActionChatDeletePhoto
+	ServiceActionPinMessage
+	ServiceActionHistoryClear
+	ServiceActionSetTTL
+	ServiceActionPhoneCall
+	ServiceActionGroupCall
+	ServiceActionGroupCallScheduled
+)
+
+type ServiceAction struct {
+	Kind   ServiceActionKind
+	Title  string
+	Users  []PeerKey
+	Target PeerKey
+	Period int
+}
+
 type Message struct {
 	ID                 int
 	Peer               PeerKey
@@ -556,6 +588,7 @@ type Message struct {
 	Service            bool
 	ServiceKind        string
 	ServiceText        string
+	ServiceAction      ServiceAction
 	TTLPeriod          int
 	State              MessageState
 	RandomID           int64
@@ -579,6 +612,13 @@ type PrivacySetting struct {
 	Value    string
 	Allow    []PrivacyUser
 	Disallow []PrivacyUser
+}
+
+type PeerPreview struct {
+	Peer     *Peer
+	About    string
+	Members  int
+	Messages []*Message
 }
 
 type TwoStepState struct {

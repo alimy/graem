@@ -482,9 +482,9 @@ func upsertMessageTx(ctx context.Context, tx *sql.Tx, m *model.Message) error {
 INSERT INTO messages(
     peer_kind, peer_id, msg_id, from_kind, from_id, date, text, is_out,
     reply_to_msg_id, edit_date, pinned, views, forwards, fwd_from, post_author,
-    grouped_id, service, service_kind, service_text, ttl_period, state, random_id,
+    grouped_id, service, service_kind, service_text, service_action_json, ttl_period, state, random_id,
     reactions_json, translation, translation_lang, translation_shown
-) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(peer_kind, peer_id, msg_id) DO UPDATE SET
     from_kind = excluded.from_kind,
     from_id = excluded.from_id,
@@ -502,6 +502,7 @@ ON CONFLICT(peer_kind, peer_id, msg_id) DO UPDATE SET
     service = excluded.service,
     service_kind = excluded.service_kind,
     service_text = excluded.service_text,
+    service_action_json = excluded.service_action_json,
     ttl_period = excluded.ttl_period,
     state = excluded.state,
     random_id = excluded.random_id,
@@ -511,7 +512,7 @@ ON CONFLICT(peer_kind, peer_id, msg_id) DO UPDATE SET
     translation_shown = excluded.translation_shown`,
 		kind, m.Peer.ID(), m.ID, fromKind, m.From.ID(), unixOrZero(m.Date), m.Text, boolInt(m.Out),
 		m.ReplyToID, unixOrZero(m.EditDate), boolInt(m.Pinned), m.Views, m.Forwards, m.FwdFrom, m.PostAuthor,
-		m.GroupedID, boolInt(m.Service), m.ServiceKind, m.ServiceText, m.TTLPeriod, int(m.State), m.RandomID,
+		m.GroupedID, boolInt(m.Service), m.ServiceKind, m.ServiceText, marshalServiceAction(m.ServiceAction), m.TTLPeriod, int(m.State), m.RandomID,
 		marshalReactions(m.Reactions), m.Translation, m.TranslationLang, boolInt(m.ShowTranslation),
 	)
 	if err != nil {
@@ -638,6 +639,17 @@ ON CONFLICT(peer_kind, peer_id, msg_id) DO UPDATE SET
 		media.Title, media.Description, media.SiteName,
 	)
 	return err
+}
+
+func marshalServiceAction(action model.ServiceAction) string {
+	if action.Kind == model.ServiceActionUnknown && action.Title == "" && len(action.Users) == 0 && action.Target == "" && action.Period == 0 {
+		return ""
+	}
+	data, err := json.Marshal(action)
+	if err != nil {
+		return ""
+	}
+	return string(data)
 }
 
 func boolInt(v bool) int {

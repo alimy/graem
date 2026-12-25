@@ -71,6 +71,8 @@ type Service interface {
 	TerminateOtherAuthorizations() error
 	LoadTwoStepState() (model.TwoStepState, error)
 	UpdateTwoStepPassword(current, next, hint string) error
+	LoadPeerPreview(peer *model.Peer) (*model.PeerPreview, error)
+	JoinPeer(peer *model.Peer) error
 	LoadScheduled(peer *model.Peer)
 	DeleteScheduled(peer *model.Peer, ids []int)
 	SendScheduledNow(peer *model.Peer, ids []int)
@@ -534,6 +536,12 @@ type App struct {
 	twoStepLoading    *ui.Signal[bool]
 	twoStepErr        *ui.Signal[string]
 	twoStepStateReady bool
+	previewOpen       *ui.Signal[bool]
+	previewLoading    *ui.Signal[bool]
+	previewErr        *ui.Signal[string]
+	preview           *ui.Signal[*model.PeerPreview]
+	previewJoining    *ui.Signal[bool]
+	previewTarget     *model.Peer
 	metered           atomic.Bool
 	autoDownloads     map[string]bool
 	mapPreviewer      *maps.Previewer
@@ -917,6 +925,11 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		twoStepHintInput:   ui.NewSignal(""),
 		twoStepLoading:     ui.NewSignal(false),
 		twoStepErr:         ui.NewSignal(""),
+		previewOpen:        ui.NewSignal(false),
+		previewLoading:     ui.NewSignal(false),
+		previewErr:         ui.NewSignal(""),
+		preview:            ui.NewSignalFunc[*model.PeerPreview](nil, nil),
+		previewJoining:     ui.NewSignal(false),
 		autoDownloads:      map[string]bool{},
 		mapPreviews:        map[string]*ui.Signal[*ui.Bitmap]{},
 		mapFailures:        map[string]bool{},
@@ -1016,6 +1029,7 @@ func (a *App) View() {
 	a.topicCreateDialog()
 	a.contactDialog()
 	a.chatInfoDialog()
+	a.chatPreviewDialog()
 	a.reactionUsersDialog()
 	a.translationDialog()
 	if a.hooks.OpenWindow == nil {
@@ -2394,6 +2408,9 @@ func (a *App) OnLoggedOut() {
 	a.twoStepNew.Set("")
 	a.twoStepErr.Set("")
 	a.twoStepStateReady = false
+	a.previewOpen.Set(false)
+	a.previewTarget = nil
+	a.preview.Set(nil)
 	a.cacheMediaFiles.Set(0)
 	a.cacheMediaBytes.Set(0)
 	a.cacheDBBytes.Set(0)

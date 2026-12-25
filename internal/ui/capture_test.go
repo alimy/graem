@@ -1126,6 +1126,88 @@ func TestCaptureStickyDate(t *testing.T) {
 	}
 }
 
+func TestCaptureChatPreview(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	community := &model.Peer{
+		Key: model.ChannelKey(200), Kind: model.PeerChannel, ID: 200, AccessHash: 201,
+		Title: "Design Hub", Username: "designhub", IsChannel: true, Sig: ui.NewSignal(0),
+	}
+	svc := &fakeService{ready: true, peerPreview: &model.PeerPreview{
+		Peer:    community,
+		About:   "A place for design notes, critiques and weekly challenges.",
+		Members: 1200,
+		Messages: []*model.Message{
+			{ID: 1, Text: "Welcome to the community!", Date: time.Now().Add(-time.Hour)},
+			{ID: 2, Text: "This week's challenge is typography.", Date: time.Now().Add(-20 * time.Minute)},
+		},
+	}}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(community)
+	a.OnReady(&model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true})
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	a.openChatPreview(community)
+	for i := 0; i < 100 && (a.previewLoading.Peek() || a.preview.Peek() == nil); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	tt.Frame()
+	saveImage(t, dir, "chat-preview.png", tt)
+}
+
+func TestCaptureServiceMessages(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true, Sig: ui.NewSignal(0)}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice", Sig: ui.NewSignal(0)}
+	bob := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Bob", Sig: ui.NewSignal(0)}
+	group := &model.Peer{Key: model.ChatKey(100), Kind: model.PeerChat, ID: 100, Title: "Design", IsGroup: true, Sig: ui.NewSignal(0)}
+	community := &model.Peer{Key: model.ChannelKey(200), Kind: model.PeerChannel, ID: 200, Title: "Design Hub", IsChannel: true, Sig: ui.NewSignal(0)}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	for _, peer := range []*model.Peer{self, alice, bob, group, community} {
+		a.reg.UpsertPeer(peer)
+	}
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(group)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(group.Key))
+	now := time.Now()
+	service := func(id int, from *model.Peer, action model.ServiceAction) *model.Message {
+		m := model.NewMessage()
+		m.ID = id
+		m.Peer = group.Key
+		m.From = from.Key
+		m.Date = now.Add(time.Duration(id) * time.Minute)
+		m.Service = true
+		m.ServiceAction = action
+		return m
+	}
+	messages := []*model.Message{
+		service(1, alice, model.ServiceAction{Kind: model.ServiceActionChatCreate, Title: "Design"}),
+		service(2, alice, model.ServiceAction{Kind: model.ServiceActionChatAddUser, Users: []model.PeerKey{alice.Key}}),
+		service(3, alice, model.ServiceAction{Kind: model.ServiceActionChatAddUser, Users: []model.PeerKey{bob.Key}}),
+		service(4, bob, model.ServiceAction{Kind: model.ServiceActionChatDeleteUser, Users: []model.PeerKey{bob.Key}}),
+		service(5, alice, model.ServiceAction{Kind: model.ServiceActionChatJoinedViaCommunity, Target: community.Key}),
+	}
+	a.OnHistory(group.Key, 0, messages, true, false)
+	tt := ui.NewTester(a.View, 800, 600)
+	tt.Frame()
+	saveImage(t, dir, "service-messages.png", tt)
+}
+
 func TestCaptureScrollingAvatars(t *testing.T) {
 	dir := os.Getenv("GRAEM_SHOT_DIR")
 	if dir == "" {

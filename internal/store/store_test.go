@@ -139,6 +139,10 @@ func TestMessagesMediaAndDelete(t *testing.T) {
 	doc.Out = true
 	doc.State = model.StateRead
 	doc.ReplyToID = 10
+	doc.ServiceAction = model.ServiceAction{
+		Kind:  model.ServiceActionChatAddUser,
+		Users: []model.PeerKey{model.UserKey(3)},
+	}
 	doc.Media = model.Media{
 		Kind: model.MediaFile, FileName: "report.pdf", MimeType: "application/pdf",
 		Size: 4096, Width: 0, Height: 0, Duration: 12, Waveform: []uint8{0, 31, 16, 4},
@@ -178,6 +182,8 @@ func TestMessagesMediaAndDelete(t *testing.T) {
 	if msgs[1].ID != 11 || msgs[1].Media.Kind != model.MediaFile ||
 		msgs[1].Media.FileName != "report.pdf" || msgs[1].Media.Thumb.ThumbSize != "m" ||
 		len(msgs[1].Media.Waveform) != 4 || msgs[1].Media.Waveform[1] != 31 ||
+		msgs[1].ServiceAction.Kind != model.ServiceActionChatAddUser ||
+		len(msgs[1].ServiceAction.Users) != 1 || msgs[1].ServiceAction.Users[0] != model.UserKey(3) ||
 		msgs[1].State != model.StateRead {
 		t.Fatalf("doc = %+v", msgs[1])
 	}

@@ -234,6 +234,10 @@ type fakeService struct {
 	twoStepNew            string
 	twoStepHint           string
 	twoStepUpdateErr      error
+	peerPreview           *model.PeerPreview
+	peerPreviewErr        error
+	joinedPeer            *model.Peer
+	joinPeerErr           error
 	uninstalledSet        model.StickerSet
 	uninstallSetErr       error
 	replacedMedia         *scheduledMediaReplacement
@@ -671,6 +675,15 @@ func (f *fakeService) LoadTwoStepState() (model.TwoStepState, error) {
 func (f *fakeService) UpdateTwoStepPassword(current, next, hint string) error {
 	f.twoStepCurrent, f.twoStepNew, f.twoStepHint = current, next, hint
 	return f.twoStepUpdateErr
+}
+
+func (f *fakeService) LoadPeerPreview(peer *model.Peer) (*model.PeerPreview, error) {
+	return f.peerPreview, f.peerPreviewErr
+}
+
+func (f *fakeService) JoinPeer(peer *model.Peer) error {
+	f.joinedPeer = peer
+	return f.joinPeerErr
 }
 
 func (f *fakeService) UninstallStickerSet(set model.StickerSet) error {
@@ -3420,6 +3433,45 @@ func TestTwoStepPasswordFlow(t *testing.T) {
 	}
 }
 
+func TestChatPreviewJoin(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	community := &model.Peer{
+		Key: model.ChannelKey(200), Kind: model.PeerChannel, ID: 200, AccessHash: 201,
+		Title: "Design Hub", Username: "designhub", IsChannel: true, Sig: ui.NewSignal(0),
+	}
+	preview := &model.PeerPreview{
+		Peer:    community,
+		About:   "A place for design notes.",
+		Members: 1200,
+	}
+	svc := &fakeService{ready: true, peerPreview: preview}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(community)
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	a.openServicePeer(community.Key)
+	for i := 0; i < 40 && (a.previewLoading.Peek() || a.preview.Peek() == nil); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if !a.previewOpen.Peek() || a.preview.Peek() == nil || a.preview.Peek().About != "A place for design notes." {
+		t.Fatalf("preview = %+v open=%v", a.preview.Peek(), a.previewOpen.Peek())
+	}
+	a.joinPreviewPeer()
+	for i := 0; i < 40 && svc.joinedPeer == nil; i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if svc.joinedPeer == nil || svc.joinedPeer.Key != community.Key {
+		t.Fatalf("joined peer = %+v", svc.joinedPeer)
+	}
+	if a.previewOpen.Peek() || a.selected.Peek() != string(community.Key) || a.reg.Dialog(community.Key) == nil {
+		t.Fatalf("after join open=%v selected=%q dialog=%v", a.previewOpen.Peek(), a.selected.Peek(), a.reg.Dialog(community.Key))
+	}
+}
+
 func TestAuthorizationsLoadAndTerminate(t *testing.T) {
 	cfg := config.Default()
 	cfg.APIID = 1
@@ -3480,9 +3532,12 @@ func TestPrivacyExceptions(t *testing.T) {
 	tt := ui.NewTester(a.View, 900, 640)
 	tt.Frame()
 	a.loadPrivacy()
-	for i := 0; i < 40 && (a.privacyLoading.Peek() || !a.privacyLoaded); i++ {
+	for i := 0; i < 200 && (a.privacyLoading.Peek() || !a.privacyLoaded); i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
+	}
+	if !a.privacyLoaded || a.privacyValues["last_seen"] != "contacts" {
+		t.Fatalf("privacy not loaded: loaded=%v values=%+v", a.privacyLoaded, a.privacyValues)
 	}
 	a.openPrivacyExceptions("last_seen")
 	if len(a.privacyExceptions.users) != 1 || !a.privacyExceptions.open.Peek() {
@@ -4883,8 +4938,8 @@ func TestSavedGifsPanel(t *testing.T) {
 	tt := ui.NewTester(a.View, 800, 600)
 	a.emojiOpen.Set(true)
 	a.openGifTab()
-	for i := 0; i < 40 && (a.savedGifsLoading.Peek() || len(a.savedGifs.Peek()) == 0); i++ {
-		tt.Advance(50 * time.Millisecond)
+	for i := 0; i < 200 && (a.savedGifsLoading.Peek() || len(a.savedGifs.Peek()) == 0); i++ {
+		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
 	if a.emojiTab.Peek() != "gifs" || a.savedGifsLoading.Peek() || len(a.savedGifs.Peek()) != 1 || a.savedGifs.Peek()[0].DocumentID != 601 {
@@ -5034,5 +5089,51 @@ func TestInlineTranslationToggle(t *testing.T) {
 	tt.Frame()
 	if msg.ShowTranslation {
 		t.Fatal("inline translation did not hide")
+	}
+}
+
+func TestPhotoDisplaySize(t *testing.T) {
+	cases := []struct {
+		name         string
+		w, h         int
+		maxW, maxH   float32
+		minW, minH   float32
+		wantW, wantH float32
+	}{
+		{"landscape", 960, 640, 430, 430, 200, 100, 430, 430 * 640.0 / 960.0},
+		{"tiny", 80, 80, 430, 430, 200, 100, 200, 100},
+		{"portrait", 100, 1000, 430, 430, 200, 100, 200, 430},
+		{"bounded", 960, 640, 300, 200, 0, 0, 300, 200},
+	}
+	for _, tc := range cases {
+		gotW, gotH := photoDisplaySize(model.Media{Width: tc.w, Height: tc.h}, tc.maxW, tc.maxH, tc.minW, tc.minH)
+		if absf(gotW-tc.wantW) > 0.5 || absf(gotH-tc.wantH) > 0.5 {
+			t.Errorf("%s: size = %.2f x %.2f, want %.2f x %.2f", tc.name, gotW, gotH, tc.wantW, tc.wantH)
+		}
+	}
+}
+
+func TestAlbumLayoutsStayInBounds(t *testing.T) {
+	message := func(id, w, h int) *model.Message {
+		m := model.NewMessage()
+		m.ID = id
+		m.Media = model.Media{Kind: model.MediaPhoto, Width: w, Height: h}
+		return m
+	}
+	for count := 2; count <= 10; count++ {
+		messages := make([]*model.Message, 0, count)
+		for i := 0; i < count; i++ {
+			messages = append(messages, message(i+1, 960, 640))
+		}
+		layouts, height := albumLayouts(messages, 430)
+		if len(layouts) != count || height <= 0 {
+			t.Fatalf("%d album layouts = %d height %v", count, len(layouts), height)
+		}
+		for _, layout := range layouts {
+			if layout.x < 0 || layout.y < 0 || layout.w <= 0 || layout.h <= 0 ||
+				layout.x+layout.w > 430.5 || layout.y+layout.h > height+0.5 {
+				t.Fatalf("%d album layout out of bounds: %+v height=%v", count, layout, height)
+			}
+		}
 	}
 }

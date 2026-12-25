@@ -174,38 +174,170 @@ func (a *App) albumSender(m *model.Message) string {
 	return name
 }
 
-func (a *App) albumGrid(messages []*model.Message) {
-	cols := 2
-	cellW, cellH := float32(200), float32(170)
-	switch {
-	case len(messages) == 2:
-		cols = 2
-	case len(messages) == 3:
-		cols = 3
-		cellW, cellH = 134, 150
-	default:
-		cols = 2
-		cellW, cellH = 200, 146
-	}
-	shown := messages
-	if len(shown) > 4 {
-		shown = shown[:4]
-	}
-	for i := 0; i < len(shown); i += cols {
-		end := min(i+cols, len(shown))
-		ui.Row().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
-			for j, m := range shown[i:end] {
-				extra := 0
-				if len(messages) > len(shown) && i+j == len(shown)-1 {
-					extra = len(messages) - len(shown)
-				}
-				a.albumCell(m, cellW, cellH, extra)
-			}
-		})
-	}
+type albumCellLayout struct {
+	x, y, w, h float32
 }
 
-func (a *App) albumCell(m *model.Message, width, height float32, extra int) {
+func (a *App) albumGrid(messages []*model.Message) {
+	if len(messages) == 0 {
+		return
+	}
+	layouts, height := albumLayouts(messages, 430)
+	if len(layouts) == 0 {
+		return
+	}
+	shown := layouts
+	extra := 0
+	if len(messages) > len(shown) {
+		extra = len(messages) - len(shown)
+	}
+	ui.Box().Style(s.Width(430), s.Height(height)).Children(func() {
+		for i, layout := range shown {
+			count := 0
+			if i == len(shown)-1 {
+				count = extra
+			}
+			a.albumCellAt(messages[i], layout, count)
+		}
+	})
+}
+
+func albumLayouts(messages []*model.Message, maxW float32) ([]albumCellLayout, float32) {
+	const (
+		spacing = float32(2)
+		maxH    = float32(430)
+		minW    = float32(100)
+	)
+	count := len(messages)
+	if count == 1 {
+		w, h := photoDisplaySize(messages[0].Media, maxW, maxH, 0, 0)
+		return []albumCellLayout{{0, 0, w, h}}, h
+	}
+	ratios := make([]float32, count)
+	for i, message := range messages {
+		w, h := message.Media.Width, message.Media.Height
+		if w <= 0 || h <= 0 {
+			w, h = 4, 3
+		}
+		ratios[i] = float32(w) / float32(h)
+	}
+	wide := func(ratio float32) bool { return ratio > 1.2 }
+	narrow := func(ratio float32) bool { return ratio < 0.8 }
+	average := float32(0)
+	for _, ratio := range ratios {
+		average += ratio
+	}
+	average /= float32(count)
+	if count == 2 {
+		if wide(ratios[0]) && wide(ratios[1]) && average > 1.4 && absf(ratios[1]-ratios[0]) < 0.2 {
+			h := minf(minf(maxW/ratios[0], maxW/ratios[1]), (maxH-spacing)/2)
+			return []albumCellLayout{{0, 0, maxW, h}, {0, h + spacing, maxW, h}}, h*2 + spacing
+		}
+		if (wide(ratios[0]) && wide(ratios[1])) || (!wide(ratios[0]) && !narrow(ratios[0]) && !wide(ratios[1]) && !narrow(ratios[1])) {
+			w := (maxW - spacing) / 2
+			h := minf(maxH, minf(w/ratios[0], w/ratios[1]))
+			return []albumCellLayout{{0, 0, w, h}, {w + spacing, 0, w, h}}, h
+		}
+		second := minf(maxf(0.4*(maxW-spacing), (maxW-spacing)/ratios[0]/(1/ratios[0]+1/ratios[1])), maxW-spacing-minW*1.5)
+		first := maxW - second - spacing
+		h := minf(maxH, minf(first/ratios[0], second/ratios[1]))
+		return []albumCellLayout{{0, 0, first, h}, {first + spacing, 0, second, h}}, h
+	}
+	if count == 3 {
+		if narrow(ratios[0]) {
+			firstHeight := maxH
+			thirdHeight := minf((maxH-spacing)/2, ratios[1]*(maxW-spacing)/(ratios[2]+ratios[1]))
+			secondHeight := firstHeight - thirdHeight - spacing
+			rightWidth := maxf(minW, minf((maxW-spacing)/2, minf(thirdHeight*ratios[2], secondHeight*ratios[1])))
+			leftWidth := minf(firstHeight*ratios[0], maxW-spacing-rightWidth)
+			return []albumCellLayout{
+				{0, 0, leftWidth, firstHeight},
+				{leftWidth + spacing, 0, rightWidth, secondHeight},
+				{leftWidth + spacing, secondHeight + spacing, rightWidth, thirdHeight},
+			}, maxH
+		}
+		firstWidth := maxW
+		firstHeight := minf(firstWidth/ratios[0], (maxH-spacing)*0.66)
+		secondWidth := (maxW - spacing) / 2
+		secondHeight := minf(maxH-firstHeight-spacing, minf(secondWidth/ratios[1], secondWidth/ratios[2]))
+		thirdWidth := firstWidth - secondWidth - spacing
+		return []albumCellLayout{
+			{0, 0, firstWidth, firstHeight},
+			{0, firstHeight + spacing, secondWidth, secondHeight},
+			{secondWidth + spacing, firstHeight + spacing, thirdWidth, secondHeight},
+		}, firstHeight + spacing + secondHeight
+	}
+	if count == 4 {
+		if wide(ratios[0]) {
+			h0 := minf(maxW/ratios[0], (maxH-spacing)*0.66)
+			h := (maxW - 2*spacing) / (ratios[1] + ratios[2] + ratios[3])
+			w0 := maxf(minW, minf((maxW-2*spacing)*0.4, h*ratios[1]))
+			w2 := maxf(maxf(minW, (maxW-2*spacing)*0.33), h*ratios[3])
+			w1 := maxW - w0 - w2 - 2*spacing
+			h1 := minf(maxH-h0-spacing, h)
+			return []albumCellLayout{
+				{0, 0, maxW, h0},
+				{0, h0 + spacing, w0, h1},
+				{w0 + spacing, h0 + spacing, w1, h1},
+				{w0 + w1 + 2*spacing, h0 + spacing, w2, h1},
+			}, h0 + spacing + h1
+		}
+		h := maxH
+		w0 := minf(h*ratios[0], (maxW-spacing)*0.6)
+		w := (maxH - 2*spacing) / (1/ratios[1] + 1/ratios[2] + 1/ratios[3])
+		h0 := w / ratios[1]
+		h1 := w / ratios[2]
+		h2 := h - h0 - h1 - 2*spacing
+		w1 := maxf(minW, minf(maxW-w0-spacing, w))
+		return []albumCellLayout{
+			{0, 0, w0, h},
+			{w0 + spacing, 0, w1, h0},
+			{w0 + spacing, h0 + spacing, w1, h1},
+			{w0 + spacing, h0 + h1 + 2*spacing, w1, h2},
+		}, maxH
+	}
+	cols := 3
+	rows := (count + cols - 1) / cols
+	cellW := (maxW - spacing*float32(cols-1)) / float32(cols)
+	cellH := minf(cellW*0.75, (maxH-spacing*float32(rows-1))/float32(rows))
+	layouts := make([]albumCellLayout, 0, count)
+	for i := 0; i < count; i++ {
+		col, row := i%cols, i/cols
+		layouts = append(layouts, albumCellLayout{
+			x: float32(col) * (cellW + spacing),
+			y: float32(row) * (cellH + spacing),
+			w: cellW,
+			h: cellH,
+		})
+	}
+	return layouts, float32(rows)*cellH + spacing*float32(rows-1)
+}
+
+func absf(v float32) float32 {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
+
+func minf(a, b float32) float32 {
+	if a < b {
+		return a
+	}
+	return b
+}
+
+func maxf(a, b float32) float32 {
+	if a > b {
+		return a
+	}
+	return b
+}
+
+func (a *App) albumCellAt(m *model.Message, layout albumCellLayout, extra int) {
+	if m == nil {
+		return
+	}
 	display := m.Media
 	video := m.Media.Kind == model.MediaVideo
 	if video && m.Media.Thumb.Kind != model.LocationNone {
@@ -218,16 +350,17 @@ func (a *App) albumCell(m *model.Message, width, height float32, extra int) {
 		label = i18n.T("chat.video")
 		a.maybeAutoDownload(m)
 	}
-	cell := ui.Box().Style(
-		s.Width(width), s.Height(height), s.Radius(10), s.Overflow(s.Clip),
-		s.Cursor(s.CursorPointer),
-	).Label(label).OnClick(open)
 	auto := true
 	if !video {
 		auto = a.autoDownloadAllowed(a.reg.Peer(m.Peer), m.Media)
 	}
+	cell := ui.Box().Style(
+		s.Position(s.Absolute), s.Left(layout.x), s.Top(layout.y),
+		s.Width(layout.w), s.Height(layout.h), s.Radius(10), s.Overflow(s.Clip),
+		s.Cursor(s.CursorPointer),
+	).Label(label).OnClick(open)
 	cell.Children(func() {
-		a.photoView(display, width, height, auto, nil)
+		a.photoImageView(display, layout.w, layout.h, auto, nil)
 		if video {
 			ui.Box().Style(
 				s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),

@@ -22,7 +22,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
 - Chat view with date separators and a sticky date pill, unread divider, message
   grouping, incoming and outgoing bubbles with tdesktop-style tails, sender
   names in groups, a pinned current-sender avatar above the composer in group
-  chats, reply headers, service messages, inline custom emoji, emoji reaction
+  chats, reply headers, clickable service messages with chat previews, inline
+  custom emoji, emoji reaction
   chips with toggling, custom emoji reactions, a reaction-details
   dialog, inline message translation with a configurable target language, and
   “Save to Saved Messages” in message and album menus,
@@ -77,7 +78,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   a persistent file archive grouped by chat; a photo viewer
   with zoom, scrolling, previous/next navigation, album-aware swiping and
   saving, a video viewer with play/pause, seeking and timestamps, and inline
-  voice/audio playback with play/pause, Telegram voice waveforms or progress seeking, timestamps
+  tdesktop-style photo sizing and grouped albums, voice/audio playback with
+  play/pause, Telegram voice waveforms or progress seeking, timestamps
   and an optional larger player dialog; the photo and video viewers open
   in their own native dialog windows over the chat, with a transparent title
   area that doubles as the window drag handle. Ogg Opus is transcoded

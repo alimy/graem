@@ -170,7 +170,7 @@ func (a *App) messageBubble(row model.ChatRow) {
 	}
 	if m.Service {
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Padding(8, 16)).Children(func() {
-			ui.Text(a.serviceText(m)).Style(datePill)
+			ui.RichText(func() { a.serviceRuns(m) }).Style(datePill)
 		})
 		return
 	}
@@ -475,7 +475,7 @@ func (a *App) messageMedia(m *model.Message) {
 	media := m.Media
 	switch media.Kind {
 	case model.MediaPhoto:
-		a.photoView(media, 430, 430, a.autoDownloadAllowed(a.reg.Peer(m.Peer), media), func() { a.openPhoto(m) })
+		a.photoViewWithCaption(media, m.Text, a.autoDownloadAllowed(a.reg.Peer(m.Peer), media), func() { a.openPhoto(m) })
 	case model.MediaSticker:
 		a.stickerView(m)
 	case model.MediaGif:
@@ -494,27 +494,65 @@ func (a *App) messageMedia(m *model.Message) {
 }
 
 func (a *App) photoView(media model.Media, maxW, maxH float32, auto bool, onClick func()) {
-	if media.Location.Kind == model.LocationNone {
-		ui.Text(i18n.T("chat.photo")).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
-		return
-	}
+	w, h := photoDisplaySize(media, maxW, maxH, 0, 0)
+	a.photoImageView(media, w, h, auto, onClick)
+}
+
+func (a *App) photoViewWithCaption(media model.Media, caption string, auto bool, onClick func()) {
+	minW := photoCaptionMinWidth(caption)
+	w, h := photoDisplaySize(media, 430, 430, max(minW, 200), 100)
+	a.photoImageView(media, w, h, auto, onClick)
+}
+
+func photoDisplaySize(media model.Media, maxW, maxH, minW, minH float32) (float32, float32) {
 	w, h := media.Width, media.Height
 	if w <= 0 || h <= 0 {
 		w, h = 320, 220
 	}
 	fw, fh := float32(w), float32(h)
-	if fw > maxW {
+	if maxW > 0 && fw > maxW {
 		fh = fh * maxW / fw
 		fw = maxW
 	}
-	if fh > maxH {
+	if maxH > 0 && fh > maxH {
 		fw = fw * maxH / fh
 		fh = maxH
 	}
-	if fw < 120 {
-		fw, fh = 220, 160
+	if minW > 0 && fw < minW {
+		fw = minW
 	}
-	box := ui.Box().Style(s.Width(fw), s.Height(fh), s.Radius(12), s.Overflow(s.Clip), s.Background(s.Palette.Surface))
+	if minH > 0 && fh < minH {
+		fh = minH
+	}
+	if maxW > 0 && fw > maxW {
+		fw = maxW
+	}
+	if maxH > 0 && fh > maxH {
+		fh = maxH
+	}
+	return fw, fh
+}
+
+func photoCaptionMinWidth(text string) float32 {
+	maxLine := 0
+	for _, line := range strings.Split(strings.TrimSpace(text), "\n") {
+		if count := len([]rune(line)); count > maxLine {
+			maxLine = count
+		}
+	}
+	if maxLine == 0 {
+		return 0
+	}
+	width := float32(maxLine)*7.5 + 24
+	return max(200, min(width, 430))
+}
+
+func (a *App) photoImageView(media model.Media, w, h float32, auto bool, onClick func()) {
+	if media.Location.Kind == model.LocationNone {
+		ui.Text(i18n.T("chat.photo")).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
+		return
+	}
+	box := ui.Box().Style(s.Width(w), s.Height(h), s.Radius(12), s.Overflow(s.Clip), s.Background(s.Palette.Surface))
 	if onClick != nil {
 		box.Label(i18n.T("viewer.photo"))
 		box.Style(s.Cursor(s.CursorPointer))
@@ -532,7 +570,7 @@ func (a *App) photoView(media model.Media, maxW, maxH float32, auto bool, onClic
 				sig = a.media.GetLazy(media.Location, 900)
 			}
 			if bitmap := sig.Get(); bitmap != nil {
-				ui.Image(bitmap).Fit(ui.Cover).Style(s.Width(s.Fill), s.Height(s.Fill))
+				a.photoBitmapView(bitmap, w, h)
 			} else if auto {
 				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 					ui.Spinner()
@@ -552,6 +590,24 @@ func (a *App) photoView(media model.Media, maxW, maxH float32, auto bool, onClic
 			}
 		})
 	})
+}
+
+func (a *App) photoBitmapView(bitmap *ui.Bitmap, w, h float32) {
+	iw, ih := bitmap.Size()
+	if iw <= 0 || ih <= 0 || w <= 0 || h <= 0 {
+		ui.Image(bitmap).Fit(ui.Cover).Style(s.Width(s.Fill), s.Height(s.Fill))
+		return
+	}
+	imageRatio := float32(iw) / float32(ih)
+	boxRatio := w / h
+	if imageRatio > boxRatio*1.03 || imageRatio < boxRatio*0.97 {
+		ui.ZStack().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			ui.Image(bitmap).Fit(ui.Cover).Blur(12).Style(s.Width(s.Fill), s.Height(s.Fill))
+			ui.Image(bitmap).Fit(ui.Contain).Style(s.Width(s.Fill), s.Height(s.Fill))
+		})
+		return
+	}
+	ui.Image(bitmap).Fit(ui.Cover).Style(s.Width(s.Fill), s.Height(s.Fill))
 }
 
 func (a *App) staticStickerView(media model.Media) {

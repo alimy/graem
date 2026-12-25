@@ -651,6 +651,20 @@ func (a *App) TerminateOtherAuthorizations() error {
 	return errors.New("telegram client is not ready")
 }
 
+func (a *App) LoadPeerPreview(peer *model.Peer) (*model.PeerPreview, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadPeerPreview(peer)
+	}
+	return nil, errors.New("telegram client is not ready")
+}
+
+func (a *App) JoinPeer(peer *model.Peer) error {
+	if c := a.tgClient(); c != nil {
+		return c.JoinPeer(peer)
+	}
+	return errors.New("telegram client is not ready")
+}
+
 func (a *App) LoadTwoStepState() (model.TwoStepState, error) {
 	if c := a.tgClient(); c != nil {
 		return c.LoadTwoStepState()

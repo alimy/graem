@@ -114,6 +114,26 @@ func (a *App) OnLinkResolved(peer *model.Peer, messageID int) {
 	a.openLinkedPeer(peer, messageID)
 }
 
+func (a *App) openServicePeer(key model.PeerKey) {
+	if key == "" {
+		return
+	}
+	peer := a.reg.Peer(key)
+	if peer == nil {
+		a.toast(i18n.T("chat.linkUnsupported"))
+		return
+	}
+	if key == model.PeerKey(a.selected.Peek()) && (peer.IsGroup || peer.IsChannel) {
+		a.setInfoOpen(true)
+		return
+	}
+	if (peer.IsGroup || peer.IsChannel) && a.reg.Dialog(key) == nil {
+		a.openChatPreview(peer)
+		return
+	}
+	a.openChat(key)
+}
+
 func (a *App) openLinkedPeer(peer *model.Peer, messageID int) {
 	if peer == nil {
 		return

@@ -520,6 +520,8 @@ func (c *Client) parseServiceMessage(m *tg.MessageService, es entitySet) *model.
 	msg.State = model.StateSent
 	msg.ServiceKind = fmt.Sprintf("%T", m.Action)
 	msg.ServiceText = serviceText(m.Action, c, es)
+	msg.ServiceAction = serviceAction(m.Action)
+	c.rememberServiceActionPeers(msg, es)
 	msg.TTLPeriod = m.TTLPeriod
 	if header, ok := m.ReplyTo.(*tg.MessageReplyHeader); ok {
 		msg.TopicID = replyTopicID(header)
@@ -538,6 +540,81 @@ func replyTopicID(header *tg.MessageReplyHeader) int {
 		return header.ReplyToMsgID
 	}
 	return 0
+}
+
+func (c *Client) rememberServiceActionPeers(msg *model.Message, es entitySet) {
+	if msg.From != "" {
+		c.peerRef(msg.From, es)
+	}
+	for _, key := range msg.ServiceAction.Users {
+		c.peerRef(key, es)
+	}
+	if msg.ServiceAction.Target != "" {
+		c.peerRef(msg.ServiceAction.Target, es)
+	}
+}
+
+func serviceAction(action tg.MessageActionClass) model.ServiceAction {
+	result := model.ServiceAction{Kind: model.ServiceActionUnknown}
+	userKeys := func(ids []int64) []model.PeerKey {
+		out := make([]model.PeerKey, 0, len(ids))
+		for _, id := range ids {
+			if id != 0 {
+				out = append(out, model.UserKey(id))
+			}
+		}
+		return out
+	}
+	switch v := action.(type) {
+	case *tg.MessageActionChatCreate:
+		result.Kind = model.ServiceActionChatCreate
+		result.Title = v.Title
+		result.Users = userKeys(v.Users)
+	case *tg.MessageActionChannelCreate:
+		result.Kind = model.ServiceActionChannelCreate
+		result.Title = v.Title
+	case *tg.MessageActionChatEditTitle:
+		result.Kind = model.ServiceActionChatEditTitle
+		result.Title = v.Title
+	case *tg.MessageActionChatAddUser:
+		result.Kind = model.ServiceActionChatAddUser
+		result.Users = userKeys(v.Users)
+	case *tg.MessageActionChatDeleteUser:
+		result.Kind = model.ServiceActionChatDeleteUser
+		result.Users = userKeys([]int64{v.UserID})
+	case *tg.MessageActionChatJoinedByLink:
+		result.Kind = model.ServiceActionChatJoinedByLink
+	case *tg.MessageActionChatJoinedByRequest:
+		result.Kind = model.ServiceActionChatJoinedByRequest
+	case *tg.MessageActionChatJoinedViaCommunity:
+		result.Kind = model.ServiceActionChatJoinedViaCommunity
+		result.Target = model.ChannelKey(v.CommunityID)
+	case *tg.MessageActionChatMigrateTo:
+		result.Kind = model.ServiceActionChatMigrateTo
+		result.Target = model.ChannelKey(v.ChannelID)
+	case *tg.MessageActionChannelMigrateFrom:
+		result.Kind = model.ServiceActionChannelMigrateFrom
+		result.Title = v.Title
+		result.Target = model.ChatKey(v.ChatID)
+	case *tg.MessageActionChatEditPhoto:
+		result.Kind = model.ServiceActionChatEditPhoto
+	case *tg.MessageActionChatDeletePhoto:
+		result.Kind = model.ServiceActionChatDeletePhoto
+	case *tg.MessageActionPinMessage:
+		result.Kind = model.ServiceActionPinMessage
+	case *tg.MessageActionHistoryClear:
+		result.Kind = model.ServiceActionHistoryClear
+	case *tg.MessageActionSetMessagesTTL:
+		result.Kind = model.ServiceActionSetTTL
+		result.Period = v.Period
+	case *tg.MessageActionPhoneCall:
+		result.Kind = model.ServiceActionPhoneCall
+	case *tg.MessageActionGroupCall:
+		result.Kind = model.ServiceActionGroupCall
+	case *tg.MessageActionGroupCallScheduled:
+		result.Kind = model.ServiceActionGroupCallScheduled
+	}
+	return result
 }
 
 func serviceText(action tg.MessageActionClass, c *Client, es entitySet) string {

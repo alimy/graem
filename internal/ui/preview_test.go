@@ -7,6 +7,56 @@ import (
 	"github.com/alimy/graem/internal/model"
 )
 
+func TestServiceActionJoinedAndLeft(t *testing.T) {
+	defer i18n.SetLang(i18n.EN)
+	i18n.SetLang(i18n.ZH)
+	reg := model.NewRegistry()
+	group := &model.Peer{Key: model.ChatKey(10), Kind: model.PeerChat, ID: 10, Title: "Team", IsGroup: true}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	bob := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Bob"}
+	reg.UpsertPeer(group)
+	reg.UpsertPeer(alice)
+	reg.UpsertPeer(bob)
+	a := &App{reg: reg}
+	message := func(kind model.ServiceActionKind, users ...model.PeerKey) *model.Message {
+		m := model.NewMessage()
+		m.Service = true
+		m.Peer = group.Key
+		m.From = alice.Key
+		m.ServiceAction = model.ServiceAction{Kind: kind, Users: users}
+		return m
+	}
+	joined := message(model.ServiceActionChatAddUser, alice.Key)
+	if got := a.serviceText(joined); got != "Alice 加入了群组" {
+		t.Fatalf("joined text = %q", got)
+	}
+	parts := a.serviceActionParts(joined)
+	if len(parts) == 0 || parts[0].Peer != alice.Key {
+		t.Fatalf("joined parts = %+v", parts)
+	}
+	community := message(model.ServiceActionChatJoinedViaCommunity)
+	community.ServiceAction.Target = bob.Key
+	parts = a.serviceActionParts(community)
+	foundTarget := false
+	for _, part := range parts {
+		if part.Peer == bob.Key {
+			foundTarget = true
+		}
+	}
+	if !foundTarget {
+		t.Fatalf("community parts = %+v", parts)
+	}
+	if got := a.serviceText(message(model.ServiceActionChatDeleteUser, alice.Key)); got != "Alice 离开了群组" {
+		t.Fatalf("left text = %q", got)
+	}
+	if got := a.serviceText(message(model.ServiceActionChatAddUser, bob.Key)); got != "Alice 添加了 Bob" {
+		t.Fatalf("added text = %q", got)
+	}
+	if got := a.serviceText(message(model.ServiceActionChatDeleteUser, bob.Key)); got != "Alice 移除了 Bob" {
+		t.Fatalf("removed text = %q", got)
+	}
+}
+
 func TestLocalizedMessagePreviews(t *testing.T) {
 	defer i18n.SetLang(i18n.EN)
 	i18n.SetLang(i18n.ZH)

@@ -195,11 +195,22 @@ Views are written once and follow signals.
   avatars and ticks update without rebuilding the list. Each message/date/
   unread row gets an accessibility label (sender, time, preview); icon-only
   controls are focusable buttons or menu buttons with localized labels and
-  tooltips, and selection checks are checkboxes. Opening a chat never reads
+  tooltips, and selection checks are checkboxes. Service messages use
+  `model.ServiceAction` plus localized templates; actor, target and community
+  names become `ui.Link` runs, and peer targets route through the same chat
+  opener as Telegram links. A not-joined group/channel link opens a chat
+  preview built from `channels.getFullChannel`/`messages.getFullChat` plus the
+  last five public messages; **Join** calls `channels.joinChannel`, adds the
+  dialog and opens the chat. Opening a chat never reads
   SQLite on the UI thread: cached messages, forum topics, sticker documents and
   custom-emoji documents load in goroutines and post back, while network
   history starts immediately. This avoids blocking for SQLite's busy timeout
   when the serialized cache writer holds the database.
+- Photo messages follow tdesktop's 430 DIP media cap, 200×100 DIP bubble
+  minimums, caption-driven minimum width and aspect-preserving cell sizing;
+  images that do not fill the cell get a blurred cover backdrop. Albums use
+  tdesktop's two/three/four-cell layouts (with a grid fallback for larger
+  groups) instead of a fixed two-column grid.
 - Bubbles use the tdesktop palette (`s.LightDark` pairs), 12 DIP corners with
   6 DIP attached corners, 430 DIP maximum width and 11/8 DIP padding. The last
   message of a group gets a 0 DIP tail corner and a tdesktop-style pointed tail
@@ -436,7 +447,7 @@ the same entities and fields, not the same file format.
 | `peers`, `peer_usernames` | `PeerData`, `UserData`, `ChatData`, `ChannelData` (id, access hash, names, phone, photo, last seen, flags, usernames) |
 | `contacts` | `UserData::isContact` / `mutualContact` and the contact list |
 | `dialogs` | `Dialogs::Entry` / `History` (unread/read inbox, top message, pin, mute, TTL, folder, notification settings) |
-| `messages`, `message_entities` | `HistoryItem` and `TextWithEntities` (text, date, edit date, reply, forward, state, TTL, service flag, formatted ranges) |
+| `messages`, `message_entities` | `HistoryItem` and `TextWithEntities` (text, date, edit date, reply, forward, state, TTL, service flag, structured service action, formatted ranges) |
 | `photos`, `documents`, `message_media` | `PhotoData`, `DocumentData`, `Media` (file references, dimensions, mime, size, spoiler, thumb, voice waveform) |
 | `drafts` | `Data::Draft` (text, entities, reply, edit target) |
 | `sticker_sets`, `sticker_docs` | `StickerSet`, `DocumentData` for installed stickers (access hashes, file references, emoji, thumb sizes, order) |
