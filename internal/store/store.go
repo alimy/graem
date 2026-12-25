@@ -20,7 +20,7 @@ import (
 //go:embed schema.sql
 var schemaSQL string
 
-const SchemaVersion = 8
+const SchemaVersion = 13
 
 type Store struct {
 	db      *sql.DB
@@ -132,6 +132,43 @@ func open(path string, key []byte, onError func(error)) (*Store, error) {
 			_ = closer.Close()
 		}
 		return nil, err
+	}
+	for _, column := range []struct {
+		name string
+		sql  string
+	}{
+		{"url", "TEXT NOT NULL DEFAULT ''"},
+		{"webpage_type", "TEXT NOT NULL DEFAULT ''"},
+		{"author", "TEXT NOT NULL DEFAULT ''"},
+		{"dice_value", "INTEGER NOT NULL DEFAULT 0"},
+		{"dice_emoticon", "TEXT NOT NULL DEFAULT ''"},
+		{"game_id", "INTEGER NOT NULL DEFAULT 0"},
+		{"game_access_hash", "INTEGER NOT NULL DEFAULT 0"},
+		{"game_short_name", "TEXT NOT NULL DEFAULT ''"},
+		{"invoice_currency", "TEXT NOT NULL DEFAULT ''"},
+		{"invoice_total", "INTEGER NOT NULL DEFAULT 0"},
+		{"invoice_receipt_id", "INTEGER NOT NULL DEFAULT 0"},
+		{"invoice_test", "INTEGER NOT NULL DEFAULT 0"},
+		{"invoice_shipping", "INTEGER NOT NULL DEFAULT 0"},
+		{"giveaway_quantity", "INTEGER NOT NULL DEFAULT 0"},
+		{"giveaway_months", "INTEGER NOT NULL DEFAULT 0"},
+		{"giveaway_stars", "INTEGER NOT NULL DEFAULT 0"},
+		{"giveaway_until", "INTEGER NOT NULL DEFAULT 0"},
+		{"giveaway_winners", "INTEGER NOT NULL DEFAULT 0"},
+		{"giveaway_unclaimed", "INTEGER NOT NULL DEFAULT 0"},
+		{"giveaway_refunded", "INTEGER NOT NULL DEFAULT 0"},
+		{"giveaway_only_new", "INTEGER NOT NULL DEFAULT 0"},
+		{"story_peer", "TEXT NOT NULL DEFAULT ''"},
+		{"story_id", "INTEGER NOT NULL DEFAULT 0"},
+		{"story_mention", "INTEGER NOT NULL DEFAULT 0"},
+	} {
+		if err := ensureColumn(ctx, db, "message_media", column.name, column.sql); err != nil {
+			_ = db.Close()
+			if closer != nil {
+				_ = closer.Close()
+			}
+			return nil, err
+		}
 	}
 	for _, column := range []struct {
 		name string

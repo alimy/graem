@@ -206,6 +206,21 @@ Views are written once and follow signals.
   custom-emoji documents load in goroutines and post back, while network
   history starts immediately. This avoids blocking for SQLite's busy timeout
   when the serialized cache writer holds the database.
+- Story-mention media renders an avatar/name card and opens the story author's
+  chat; the story viewer itself remains part of the stories milestone.
+- Giveaway media renders quantity/months or Stars, prize description, end
+  date and new-subscriber restriction; giveaway-result messages show winners,
+  unclaimed prizes and refund state.
+- Invoice media renders a card with title, description, localized currency
+  amount, test-invoice label and receipt state; payment execution itself is
+  still handled outside this view.
+- Dice messages render the large dice emoji with the rolled value; game
+  messages render a card with title, description, optional photo and bot-game
+  label. Both are cached in `message_media`.
+- Web page media renders a tdesktop-style card: uppercase site name, title,
+  description and an optional thumbnail, with the whole card opening the URL
+  through the platform shell or the Telegram link router. URL/site/type/author
+  fields are cached with the message media.
 - Photo messages follow tdesktop's 430 DIP media cap, 200×100 DIP bubble
   minimums, caption-driven minimum width and aspect-preserving cell sizing;
   images that do not fill the cell get a blurred cover backdrop. Albums use

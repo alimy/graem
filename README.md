@@ -78,7 +78,9 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   a persistent file archive grouped by chat; a photo viewer
   with zoom, scrolling, previous/next navigation, album-aware swiping and
   saving, a video viewer with play/pause, seeking and timestamps, and inline
-  tdesktop-style photo sizing and grouped albums, voice/audio playback with
+  tdesktop-style photo sizing and grouped albums, web page/link preview cards,
+  dice, bot-game, invoice, giveaway and story-mention cards,
+  voice/audio playback with
   play/pause, Telegram voice waveforms or progress seeking, timestamps
   and an optional larger player dialog; the photo and video viewers open
   in their own native dialog windows over the chat, with a transparent title

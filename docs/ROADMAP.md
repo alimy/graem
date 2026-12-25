@@ -132,6 +132,12 @@ ownership and the full complex layout for large albums remain.
   menus with tdesktop's `HistoryMessage` layout rules.
 - Add golden screenshots and regression tests for each supported subtype.
 
+Status: web page/link preview cards now cover URL, site name, title,
+description, optional photo/document thumbnail and external/Telegram URL
+routing. Dice, bot-game, invoice and giveaway cards are implemented and
+cached; story-mention cards are implemented, while invoice payment execution,
+story viewing and call-specific media remain.
+
 ### Phase 6 — rollout and guardrails
 
 - Keep all network/DB work off the UI thread; service parsing and preview

@@ -58,6 +58,27 @@ func (a *App) messagePreview(m *model.Message) string {
 			return m.Media.Todo.Title
 		}
 		return i18n.T("chat.todo")
+	case model.MediaDice:
+		if m.Media.DiceEmoticon != "" {
+			return m.Media.DiceEmoticon
+		}
+		return i18n.T("chat.dice")
+	case model.MediaGame:
+		if m.Media.Title != "" {
+			return m.Media.Title
+		}
+		return i18n.T("chat.game")
+	case model.MediaInvoice:
+		if m.Media.Title != "" {
+			return m.Media.Title
+		}
+		return i18n.T("chat.invoice")
+	case model.MediaGiveaway:
+		return i18n.T("chat.giveaway")
+	case model.MediaGiveawayResults:
+		return i18n.T("chat.giveawayResults")
+	case model.MediaStory:
+		return i18n.T("chat.story")
 	case model.MediaGeo:
 		return i18n.T("chat.location")
 	case model.MediaVenue:

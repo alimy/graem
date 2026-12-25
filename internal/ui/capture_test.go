@@ -1161,6 +1161,209 @@ func TestCaptureChatPreview(t *testing.T) {
 	saveImage(t, dir, "chat-preview.png", tt)
 }
 
+func TestCaptureStoryMention(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true, Sig: ui.NewSignal(0)}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice", Sig: ui.NewSignal(0)}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	message := model.NewMessage()
+	message.ID = 1
+	message.Peer = alice.Key
+	message.From = alice.Key
+	message.Date = time.Now()
+	message.Media = model.Media{
+		Kind:         model.MediaStory,
+		StoryPeer:    alice.Key,
+		StoryID:      42,
+		StoryMention: true,
+	}
+	a.OnHistory(alice.Key, 0, []*model.Message{message}, true, false)
+	tt := ui.NewTester(a.View, 800, 600)
+	tt.Frame()
+	saveImage(t, dir, "story-mention.png", tt)
+}
+
+func TestCaptureGiveaway(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true, Sig: ui.NewSignal(0)}
+	channel := &model.Peer{Key: model.ChannelKey(9), Kind: model.PeerChannel, ID: 9, Title: "Graem News", IsChannel: true, Sig: ui.NewSignal(0)}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(channel)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(channel)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(channel.Key))
+	giveaway := model.NewMessage()
+	giveaway.ID = 1
+	giveaway.Peer = channel.Key
+	giveaway.From = channel.Key
+	giveaway.Date = time.Now()
+	giveaway.Media = model.Media{
+		Kind:             model.MediaGiveaway,
+		Description:      "Extra stickers for the winners.",
+		GiveawayQuantity: 5,
+		GiveawayMonths:   12,
+		GiveawayUntil:    time.Now().Add(7 * 24 * time.Hour),
+		GiveawayOnlyNew:  true,
+	}
+	results := model.NewMessage()
+	results.ID = 2
+	results.Peer = channel.Key
+	results.From = channel.Key
+	results.Date = time.Now()
+	results.Media = model.Media{
+		Kind:              model.MediaGiveawayResults,
+		GiveawayWinners:   5,
+		GiveawayUnclaimed: 2,
+		GiveawayMonths:    12,
+	}
+	a.OnHistory(channel.Key, 0, []*model.Message{giveaway, results}, true, false)
+	tt := ui.NewTester(a.View, 800, 600)
+	tt.Frame()
+	saveImage(t, dir, "giveaway.png", tt)
+}
+
+func TestCaptureInvoice(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true, Sig: ui.NewSignal(0)}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice", Sig: ui.NewSignal(0)}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	message := model.NewMessage()
+	message.ID = 1
+	message.Peer = alice.Key
+	message.From = alice.Key
+	message.Date = time.Now()
+	message.Media = model.Media{
+		Kind:        model.MediaInvoice,
+		Title:       "Premium subscription",
+		Description: "One month of Premium with custom emoji and more.",
+		Currency:    "USD",
+		TotalAmount: 599,
+	}
+	a.OnHistory(alice.Key, 0, []*model.Message{message}, true, false)
+	tt := ui.NewTester(a.View, 800, 600)
+	tt.Frame()
+	saveImage(t, dir, "invoice.png", tt)
+}
+
+func TestCaptureDiceAndGame(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true, Sig: ui.NewSignal(0)}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice", Sig: ui.NewSignal(0)}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	dice := model.NewMessage()
+	dice.ID = 1
+	dice.Peer = alice.Key
+	dice.From = alice.Key
+	dice.Date = time.Now()
+	dice.Media = model.Media{Kind: model.MediaDice, DiceEmoticon: "🎲", DiceValue: 4}
+	game := model.NewMessage()
+	game.ID = 2
+	game.Peer = alice.Key
+	game.From = alice.Key
+	game.Date = time.Now()
+	game.Media = model.Media{
+		Kind:          model.MediaGame,
+		Title:         "2048",
+		Description:   "Join the numbers and get to the 2048 tile!",
+		GameShortName: "2048",
+	}
+	a.OnHistory(alice.Key, 0, []*model.Message{dice, game}, true, false)
+	tt := ui.NewTester(a.View, 800, 600)
+	tt.Frame()
+	saveImage(t, dir, "dice-game.png", tt)
+}
+
+func TestCaptureWebPagePreview(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true, Sig: ui.NewSignal(0)}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice", Sig: ui.NewSignal(0)}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	message := model.NewMessage()
+	message.ID = 1
+	message.Peer = alice.Key
+	message.From = alice.Key
+	message.Date = time.Now()
+	message.Text = "https://example.com/article"
+	message.Media = model.Media{
+		Kind:        model.MediaWebPage,
+		URL:         "https://example.com/article",
+		WebPageType: "article",
+		SiteName:    "Example",
+		Title:       "How tdesktop lays out link previews",
+		Description: "A short summary of the article and why the card is rendered this way.",
+	}
+	a.OnHistory(alice.Key, 0, []*model.Message{message}, true, false)
+	tt := ui.NewTester(a.View, 800, 600)
+	tt.Frame()
+	saveImage(t, dir, "webpage-preview.png", tt)
+}
+
 func TestCaptureServiceMessages(t *testing.T) {
 	dir := os.Getenv("GRAEM_SHOT_DIR")
 	if dir == "" {

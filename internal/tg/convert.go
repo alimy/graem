@@ -735,12 +735,48 @@ func (c *Client) parseMedia(media tg.MessageMediaClass, es entitySet) model.Medi
 		if !ok {
 			return model.Media{Kind: model.MediaWebPage}
 		}
-		return model.Media{
+		webPage := model.Media{
 			Kind:        model.MediaWebPage,
 			Title:       page.Title,
 			Description: page.Description,
 			SiteName:    page.SiteName,
+			URL:         page.URL,
+			WebPageType: page.Type,
+			Author:      page.Author,
 		}
+		if page.Photo != nil {
+			if photo, ok := page.Photo.AsNotEmpty(); ok {
+				w, h, thumb := photoSize(photo.Sizes)
+				webPage.Width, webPage.Height = w, h
+				webPage.Location = model.MediaLocation{
+					Kind:          model.LocationPhoto,
+					PhotoID:       photo.ID,
+					AccessHash:    photo.AccessHash,
+					FileReference: append([]byte(nil), photo.FileReference...),
+					ThumbSize:     thumb,
+					DCID:          photo.DCID,
+				}
+				webPage.Thumb = webPage.Location
+				webPage.Thumb.ThumbSize = thumb
+			}
+		} else if page.Document != nil {
+			if doc, ok := page.Document.AsNotEmpty(); ok {
+				webPage.MimeType = doc.MimeType
+				webPage.Duration = int(page.Duration)
+				if w, h, thumb := documentThumb(doc.Thumbs); thumb != "" {
+					webPage.Width, webPage.Height = w, h
+					webPage.Thumb = model.MediaLocation{
+						Kind:          model.LocationDocument,
+						PhotoID:       doc.ID,
+						AccessHash:    doc.AccessHash,
+						FileReference: append([]byte(nil), doc.FileReference...),
+						ThumbSize:     thumb,
+						DCID:          doc.DCID,
+					}
+				}
+			}
+		}
+		return webPage
 	case *tg.MessageMediaEmpty:
 		return model.Media{}
 	case *tg.MessageMediaUnsupported:
@@ -777,6 +813,84 @@ func (c *Client) parseMedia(media tg.MessageMediaClass, es entitySet) model.Medi
 			})
 		}
 		return model.Media{Kind: model.MediaTodo, Todo: todo}
+	case *tg.MessageMediaDice:
+		return model.Media{
+			Kind:         model.MediaDice,
+			DiceValue:    v.Value,
+			DiceEmoticon: v.Emoticon,
+		}
+	case *tg.MessageMediaStory:
+		peerKey := keyFromPeer(v.Peer)
+		if peerKey != "" {
+			c.peerRef(peerKey, es)
+		}
+		return model.Media{
+			Kind:         model.MediaStory,
+			StoryPeer:    peerKey,
+			StoryID:      v.ID,
+			StoryMention: v.ViaMention,
+		}
+	case *tg.MessageMediaGiveaway:
+		until := time.Time{}
+		if v.UntilDate > 0 {
+			until = time.Unix(int64(v.UntilDate), 0)
+		}
+		return model.Media{
+			Kind:             model.MediaGiveaway,
+			Description:      v.PrizeDescription,
+			GiveawayQuantity: v.Quantity,
+			GiveawayMonths:   v.Months,
+			GiveawayStars:    v.Stars,
+			GiveawayUntil:    until,
+			GiveawayOnlyNew:  v.OnlyNewSubscribers,
+		}
+	case *tg.MessageMediaGiveawayResults:
+		return model.Media{
+			Kind:              model.MediaGiveawayResults,
+			GiveawayWinners:   v.WinnersCount,
+			GiveawayUnclaimed: v.UnclaimedCount,
+			GiveawayRefunded:  v.Refunded,
+			GiveawayMonths:    v.Months,
+			GiveawayStars:     v.Stars,
+		}
+	case *tg.MessageMediaInvoice:
+		return model.Media{
+			Kind:              model.MediaInvoice,
+			Title:             v.Title,
+			Description:       v.Description,
+			Currency:          v.Currency,
+			TotalAmount:       v.TotalAmount,
+			ReceiptMsgID:      v.ReceiptMsgID,
+			InvoiceTest:       v.Test,
+			ShippingRequested: v.ShippingAddressRequested,
+		}
+	case *tg.MessageMediaGame:
+		game := v.Game
+		media := model.Media{
+			Kind:           model.MediaGame,
+			Title:          game.Title,
+			Description:    game.Description,
+			GameID:         game.ID,
+			GameAccessHash: game.AccessHash,
+			GameShortName:  game.ShortName,
+		}
+		if game.Photo != nil {
+			if photo, ok := game.Photo.AsNotEmpty(); ok {
+				w, h, thumb := photoSize(photo.Sizes)
+				media.Width, media.Height = w, h
+				media.Location = model.MediaLocation{
+					Kind:          model.LocationPhoto,
+					PhotoID:       photo.ID,
+					AccessHash:    photo.AccessHash,
+					FileReference: append([]byte(nil), photo.FileReference...),
+					ThumbSize:     thumb,
+					DCID:          photo.DCID,
+				}
+				media.Thumb = media.Location
+				media.Thumb.ThumbSize = thumb
+			}
+		}
+		return media
 	default:
 		return model.Media{Kind: model.MediaUnsupported}
 	}

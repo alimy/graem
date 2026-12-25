@@ -146,6 +146,12 @@ func TestMessagesMediaAndDelete(t *testing.T) {
 	doc.Media = model.Media{
 		Kind: model.MediaFile, FileName: "report.pdf", MimeType: "application/pdf",
 		Size: 4096, Width: 0, Height: 0, Duration: 12, Waveform: []uint8{0, 31, 16, 4},
+		URL: "https://example.com/report", WebPageType: "article", Author: "Example",
+		DiceValue: 4, DiceEmoticon: "🎲", GameID: 7, GameAccessHash: 8, GameShortName: "2048",
+		Currency: "USD", TotalAmount: 1450, ReceiptMsgID: 12, InvoiceTest: true, ShippingRequested: true,
+		GiveawayQuantity: 5, GiveawayMonths: 12, GiveawayStars: 100, GiveawayUntil: time.Now(),
+		GiveawayWinners: 5, GiveawayUnclaimed: 2, GiveawayRefunded: true, GiveawayOnlyNew: true,
+		StoryPeer: model.UserKey(9), StoryID: 4, StoryMention: true,
 		Location: model.MediaLocation{
 			Kind: model.LocationDocument, PhotoID: 55, AccessHash: 66,
 			FileReference: []byte{4, 5}, DCID: 2,
@@ -184,6 +190,16 @@ func TestMessagesMediaAndDelete(t *testing.T) {
 		len(msgs[1].Media.Waveform) != 4 || msgs[1].Media.Waveform[1] != 31 ||
 		msgs[1].ServiceAction.Kind != model.ServiceActionChatAddUser ||
 		len(msgs[1].ServiceAction.Users) != 1 || msgs[1].ServiceAction.Users[0] != model.UserKey(3) ||
+		msgs[1].Media.URL != "https://example.com/report" || msgs[1].Media.WebPageType != "article" ||
+		msgs[1].Media.Author != "Example" || msgs[1].Media.DiceValue != 4 ||
+		msgs[1].Media.DiceEmoticon != "🎲" || msgs[1].Media.GameID != 7 ||
+		msgs[1].Media.GameShortName != "2048" || msgs[1].Media.Currency != "USD" ||
+		msgs[1].Media.TotalAmount != 1450 || msgs[1].Media.ReceiptMsgID != 12 ||
+		!msgs[1].Media.InvoiceTest || !msgs[1].Media.ShippingRequested ||
+		msgs[1].Media.GiveawayQuantity != 5 || msgs[1].Media.GiveawayMonths != 12 ||
+		msgs[1].Media.GiveawayStars != 100 || !msgs[1].Media.GiveawayRefunded ||
+		!msgs[1].Media.GiveawayOnlyNew || msgs[1].Media.StoryPeer != model.UserKey(9) ||
+		msgs[1].Media.StoryID != 4 || !msgs[1].Media.StoryMention ||
 		msgs[1].State != model.StateRead {
 		t.Fatalf("doc = %+v", msgs[1])
 	}

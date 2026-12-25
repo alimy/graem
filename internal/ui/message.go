@@ -5,7 +5,9 @@ import (
 	"math"
 	"sort"
 	"strings"
+	"time"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -484,6 +486,16 @@ func (a *App) messageMedia(m *model.Message) {
 		a.pollView(m)
 	case model.MediaTodo:
 		a.todoView(m)
+	case model.MediaDice:
+		a.diceView(m)
+	case model.MediaGame:
+		a.gameView(m)
+	case model.MediaInvoice:
+		a.invoiceView(m)
+	case model.MediaGiveaway, model.MediaGiveawayResults:
+		a.giveawayView(m)
+	case model.MediaStory:
+		a.storyView(m)
 	case model.MediaGeo, model.MediaVenue, model.MediaContact:
 		a.placeView(m)
 	case model.MediaVideo, model.MediaVoice, model.MediaAudio, model.MediaFile:
@@ -491,6 +503,171 @@ func (a *App) messageMedia(m *model.Message) {
 	case model.MediaUnsupported:
 		ui.Text(i18n.T("chat.unsupported")).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 	}
+}
+
+func (a *App) diceView(m *model.Message) {
+	media := m.Media
+	emoji := media.DiceEmoticon
+	if emoji == "" {
+		emoji = "🎲"
+	}
+	ui.Column().Style(s.Align(s.Center), s.Justify(s.Center), s.Width(96), s.Height(96), s.Gap(2)).Children(func() {
+		ui.Text(emoji).Style(s.FontSize(62), s.TextAlign(s.Center))
+		if media.DiceValue > 0 {
+			ui.Text(fmt.Sprint(media.DiceValue)).Style(
+				s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center),
+			)
+		}
+	})
+}
+
+func (a *App) gameView(m *model.Message) {
+	media := m.Media
+	_, ink, link, date, _ := a.bubbleColors(m.Out)
+	ui.Box().Style(
+		s.Width(s.Fill), s.Padding(8), s.Radius(8), s.Background(ink.Alpha(0.06)),
+	).Label(i18n.T("chat.game")).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(9), s.Align(s.Start)).Children(func() {
+			thumb := media
+			if media.Thumb.Kind != model.LocationNone {
+				thumb.Location = media.Thumb
+				ui.Box().Style(s.Width(72), s.Height(72), s.Radius(6), s.Overflow(s.Clip)).Children(func() {
+					a.photoImageView(thumb, 72, 72, true, nil)
+				})
+			}
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				ui.Text(media.Title).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(ink), s.MaxLines(2))
+				if media.Description != "" {
+					ui.Text(media.Description).Style(s.FontSize(12), s.TextColor(date), s.MaxLines(3))
+				}
+				ui.Text(i18n.T("chat.gameHint")).Style(s.FontSize(11), s.TextColor(link))
+			})
+		})
+	})
+}
+
+func (a *App) storyView(m *model.Message) {
+	media := m.Media
+	_, ink, link, date, _ := a.bubbleColors(m.Out)
+	title := i18n.T("chat.story")
+	if media.StoryMention {
+		title = i18n.T("chat.storyMention")
+	}
+	peer := a.reg.Peer(media.StoryPeer)
+	name := ""
+	if peer != nil {
+		peer.Sig.Get()
+		name = peer.DisplayName()
+	}
+	card := ui.Box().Style(
+		s.Width(s.Fill), s.Padding(9), s.Radius(8), s.Background(ink.Alpha(0.06)),
+		s.Cursor(s.CursorPointer), s.Hover(s.Background(ink.Alpha(0.1))),
+	).Label(title)
+	if peer != nil {
+		card.OnClick(func() { a.openServicePeer(peer.Key) })
+	}
+	card.Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(9)).Children(func() {
+			if peer != nil {
+				ui.Box().Style(s.Width(42), s.Height(42), s.Radius(21), s.Overflow(s.Clip)).Children(func() {
+					a.avatarView(peer, 42)
+				})
+			} else {
+				ui.Icon(iconInfo).Style(s.Width(28), s.Height(28), s.TextColor(date))
+			}
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				ui.Text(title).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(ink), s.SingleLine(true))
+				if name != "" {
+					ui.Text(name).Style(s.FontSize(12), s.TextColor(link), s.SingleLine(true))
+				}
+				if media.StoryID > 0 {
+					ui.Text(fmt.Sprintf("#%d", media.StoryID)).Style(s.FontSize(11), s.TextColor(date), s.SingleLine(true))
+				}
+			})
+		})
+	})
+}
+
+func (a *App) giveawayView(m *model.Message) {
+	media := m.Media
+	_, ink, link, date, _ := a.bubbleColors(m.Out)
+	label := i18n.T("chat.giveaway")
+	if media.Kind == model.MediaGiveawayResults {
+		label = i18n.T("chat.giveawayResults")
+	}
+	ui.Box().Style(
+		s.Width(s.Fill), s.Padding(10), s.Radius(8), s.Background(ink.Alpha(0.06)),
+	).Children(func() {
+		ui.Text(label).Style(s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(link), s.SingleLine(true))
+		if media.Kind == model.MediaGiveawayResults {
+			ui.Text(i18n.Tf("giveaway.winners", media.GiveawayWinners)).Style(
+				s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(ink), s.SingleLine(true),
+			)
+			if media.GiveawayUnclaimed > 0 {
+				ui.Text(i18n.Tf("giveaway.unclaimed", media.GiveawayUnclaimed)).Style(s.FontSize(12), s.TextColor(date))
+			}
+			if media.GiveawayRefunded {
+				ui.Text(i18n.T("giveaway.refunded")).Style(s.FontSize(12), s.TextColor(date))
+			}
+			return
+		}
+		if media.GiveawayStars > 0 {
+			ui.Text(i18n.Tf("giveaway.stars", media.GiveawayStars)).Style(
+				s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(ink), s.SingleLine(true),
+			)
+		} else {
+			ui.Text(i18n.Tf("giveaway.premium", media.GiveawayQuantity, media.GiveawayMonths)).Style(
+				s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(ink), s.SingleLine(true),
+			)
+		}
+		if media.Description != "" {
+			ui.Text(media.Description).Style(s.FontSize(12), s.TextColor(date), s.MaxLines(3))
+		}
+		if !media.GiveawayUntil.IsZero() {
+			ui.Text(i18n.Tf("giveaway.ends", i18n.DateLabel(media.GiveawayUntil, time.Now()))).Style(
+				s.FontSize(11), s.TextColor(date),
+			)
+		}
+		if media.GiveawayOnlyNew {
+			ui.Text(i18n.T("giveaway.onlyNew")).Style(s.FontSize(11), s.TextColor(date))
+		}
+	})
+}
+
+func (a *App) invoiceView(m *model.Message) {
+	media := m.Media
+	_, ink, link, date, _ := a.bubbleColors(m.Out)
+	label := i18n.T("chat.invoice")
+	if media.ReceiptMsgID > 0 {
+		label = i18n.T("chat.receipt")
+	}
+	ui.Box().Style(
+		s.Width(s.Fill), s.Padding(10), s.Radius(8), s.Background(ink.Alpha(0.06)),
+	).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+			ui.Text(label).Style(s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(link), s.SingleLine(true), s.Grow(1))
+			ui.Text(invoiceAmount(media.Currency, media.TotalAmount)).Style(
+				s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(ink), s.SingleLine(true),
+			)
+		})
+		ui.Text(media.Title).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(ink), s.MaxLines(2))
+		if media.Description != "" {
+			ui.Text(media.Description).Style(s.FontSize(12), s.TextColor(date), s.MaxLines(3))
+		}
+		if media.InvoiceTest {
+			ui.Text(i18n.T("chat.invoiceTest")).Style(s.FontSize(11), s.TextColor(date))
+		}
+	})
+}
+
+func invoiceAmount(currency string, amount int64) string {
+	if currency == "" {
+		return fmt.Sprint(amount)
+	}
+	if strings.EqualFold(currency, "XTR") {
+		return "⭐ " + fmt.Sprint(amount)
+	}
+	return fmt.Sprintf("%.2f %s", float64(amount)/100, currency)
 }
 
 func (a *App) photoView(media model.Media, maxW, maxH float32, auto bool, onClick func()) {
@@ -703,17 +880,68 @@ func (a *App) documentView(m *model.Message) {
 
 func (a *App) webPageCard(m *model.Message, ink, link, date s.Color) {
 	media := m.Media
-	ui.Box().Style(s.Width(s.Fill), s.Padding(8), s.Gap(3), s.Radius(8), s.Background(ink.Alpha(0.06))).Children(func() {
-		if media.SiteName != "" {
-			ui.Text(media.SiteName).Style(s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(link), s.SingleLine(true))
-		}
-		if media.Title != "" {
-			ui.Text(media.Title).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(ink), s.MaxLines(2))
-		}
-		if media.Description != "" {
-			ui.Text(media.Description).Style(s.FontSize(12), s.TextColor(date), s.MaxLines(3))
-		}
+	card := ui.Box().Style(
+		s.Width(s.Fill), s.Padding(8), s.Radius(8), s.Background(ink.Alpha(0.06)),
+		s.Cursor(s.CursorPointer), s.Hover(s.Background(ink.Alpha(0.1))),
+	).Label(i18n.T("chat.webpage"))
+	if media.URL != "" {
+		card.OnClick(func() { a.openWebPage(media.URL) })
+	}
+	card.Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(9), s.Align(s.Start)).Children(func() {
+			thumb := media
+			if media.Thumb.Kind != model.LocationNone {
+				thumb.Location = media.Thumb
+				thumb.Height, thumb.Width = int(64), int(64)
+				ui.Box().Style(s.Width(64), s.Height(64), s.Radius(6), s.Overflow(s.Clip)).Children(func() {
+					a.photoImageView(thumb, 64, 64, true, nil)
+				})
+			}
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				site := media.SiteName
+				if site == "" {
+					site = displayWebHost(media.URL)
+				}
+				if site != "" {
+					ui.Text(strings.ToUpper(site)).Style(
+						s.FontSize(10), s.FontWeight(s.Semibold), s.TextColor(link), s.SingleLine(true),
+					)
+				}
+				if media.Title != "" {
+					ui.Text(media.Title).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(ink), s.MaxLines(2))
+				}
+				if media.Description != "" {
+					ui.Text(media.Description).Style(s.FontSize(12), s.TextColor(date), s.MaxLines(3))
+				}
+				if media.WebPageType != "" && media.Title == "" && media.Description == "" {
+					ui.Text(media.URL).Style(s.FontSize(11), s.TextColor(link), s.SingleLine(true))
+				}
+			})
+		})
 	})
+}
+
+func displayWebHost(raw string) string {
+	host := raw
+	if i := strings.Index(host, "://"); i >= 0 {
+		host = host[i+3:]
+	}
+	if i := strings.IndexByte(host, '/'); i >= 0 {
+		host = host[:i]
+	}
+	return host
+}
+
+func (a *App) openWebPage(raw string) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return
+	}
+	if _, _, _, ok := parseTelegramLink(raw); ok {
+		a.openTelegramLink(raw)
+		return
+	}
+	_ = mygo.Shell.OpenExternal(raw)
 }
 
 func (a *App) bubbleColors(out bool) (bg, ink, link, date, tick s.Color) {

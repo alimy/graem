@@ -613,8 +613,13 @@ ON CONFLICT(document_id) DO UPDATE SET
 INSERT INTO message_media(
     peer_kind, peer_id, msg_id, media_kind, photo_id, document_id,
     location_thumb_size, thumb_size, thumb_width, thumb_height,
-    width, height, duration, waveform, file_name, mime_type, size, title, description, site_name
-) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    width, height, duration, waveform, file_name, mime_type, size, title, description, site_name,
+    url, webpage_type, author, dice_value, dice_emoticon, game_id, game_access_hash, game_short_name,
+    invoice_currency, invoice_total, invoice_receipt_id, invoice_test, invoice_shipping,
+    giveaway_quantity, giveaway_months, giveaway_stars, giveaway_until, giveaway_winners,
+    giveaway_unclaimed, giveaway_refunded, giveaway_only_new,
+    story_peer, story_id, story_mention
+) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(peer_kind, peer_id, msg_id) DO UPDATE SET
     media_kind = excluded.media_kind,
     photo_id = excluded.photo_id,
@@ -632,11 +637,40 @@ ON CONFLICT(peer_kind, peer_id, msg_id) DO UPDATE SET
     size = excluded.size,
     title = excluded.title,
     description = excluded.description,
-    site_name = excluded.site_name`,
+    site_name = excluded.site_name,
+    url = excluded.url,
+    webpage_type = excluded.webpage_type,
+    author = excluded.author,
+    dice_value = excluded.dice_value,
+    dice_emoticon = excluded.dice_emoticon,
+    game_id = excluded.game_id,
+    game_access_hash = excluded.game_access_hash,
+    game_short_name = excluded.game_short_name,
+    invoice_currency = excluded.invoice_currency,
+    invoice_total = excluded.invoice_total,
+    invoice_receipt_id = excluded.invoice_receipt_id,
+    invoice_test = excluded.invoice_test,
+    invoice_shipping = excluded.invoice_shipping,
+    giveaway_quantity = excluded.giveaway_quantity,
+    giveaway_months = excluded.giveaway_months,
+    giveaway_stars = excluded.giveaway_stars,
+    giveaway_until = excluded.giveaway_until,
+    giveaway_winners = excluded.giveaway_winners,
+    giveaway_unclaimed = excluded.giveaway_unclaimed,
+    giveaway_refunded = excluded.giveaway_refunded,
+    giveaway_only_new = excluded.giveaway_only_new,
+    story_peer = excluded.story_peer,
+    story_id = excluded.story_id,
+    story_mention = excluded.story_mention`,
 		kind, m.Peer.ID(), m.ID, int(media.Kind), photoID, documentID,
 		media.Location.ThumbSize, media.Thumb.ThumbSize, 0, 0,
 		media.Width, media.Height, media.Duration, media.Waveform, media.FileName, media.MimeType, media.Size,
-		media.Title, media.Description, media.SiteName,
+		media.Title, media.Description, media.SiteName, media.URL, media.WebPageType, media.Author,
+		media.DiceValue, media.DiceEmoticon, media.GameID, media.GameAccessHash, media.GameShortName,
+		media.Currency, media.TotalAmount, media.ReceiptMsgID, boolInt(media.InvoiceTest), boolInt(media.ShippingRequested),
+		media.GiveawayQuantity, media.GiveawayMonths, media.GiveawayStars, unixOrZero(media.GiveawayUntil),
+		media.GiveawayWinners, media.GiveawayUnclaimed, boolInt(media.GiveawayRefunded), boolInt(media.GiveawayOnlyNew),
+		string(media.StoryPeer), media.StoryID, boolInt(media.StoryMention),
 	)
 	return err
 }

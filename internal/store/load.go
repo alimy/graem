@@ -455,6 +455,12 @@ func loadMessageMedia(ctx context.Context, db *sql.DB, peer model.PeerKey, minID
 SELECT mm.msg_id, mm.media_kind, mm.photo_id, mm.document_id,
        mm.location_thumb_size, mm.thumb_size, mm.width, mm.height, mm.duration,
        mm.waveform, mm.file_name, mm.mime_type, mm.size, mm.title, mm.description, mm.site_name,
+       mm.url, mm.webpage_type, mm.author,
+       mm.dice_value, mm.dice_emoticon, mm.game_id, mm.game_access_hash, mm.game_short_name,
+       mm.invoice_currency, mm.invoice_total, mm.invoice_receipt_id, mm.invoice_test, mm.invoice_shipping,
+       mm.giveaway_quantity, mm.giveaway_months, mm.giveaway_stars, mm.giveaway_until,
+       mm.giveaway_winners, mm.giveaway_unclaimed, mm.giveaway_refunded, mm.giveaway_only_new,
+       mm.story_peer, mm.story_id, mm.story_mention,
        p.access_hash, p.file_reference, p.dc_id, p.width, p.height,
        d.access_hash, d.file_reference, d.dc_id, d.width, d.height
 FROM message_media mm
@@ -474,6 +480,19 @@ WHERE mm.peer_kind = ? AND mm.peer_id = ? AND mm.msg_id >= ? AND mm.msg_id <= ?`
 			locationThumb, thumb                  string
 			width, height, duration, size         int
 			fileName, mimeType, title, desc, site string
+			webURL, webType, author               string
+			diceEmoticon, gameShortName           string
+			diceValue                             int
+			gameID, gameAccessHash                int64
+			invoiceCurrency                       string
+			invoiceTotal, invoiceReceipt          int64
+			invoiceTest, invoiceShipping          int
+			giveawayQuantity, giveawayMonths      int
+			giveawayStars, giveawayUntil          int64
+			giveawayWinners, giveawayUnclaimed    int
+			giveawayRefunded, giveawayOnlyNew     int
+			storyPeer                             string
+			storyID, storyMention                 int
 			waveform                              []byte
 			photoAccess, photoDC, pW, pH          sql.NullInt64
 			photoRef                              []byte
@@ -484,6 +503,12 @@ WHERE mm.peer_kind = ? AND mm.peer_id = ? AND mm.msg_id >= ? AND mm.msg_id <= ?`
 			&id, &kind, &photoID, &documentID,
 			&locationThumb, &thumb, &width, &height, &duration, &waveform,
 			&fileName, &mimeType, &size, &title, &desc, &site,
+			&webURL, &webType, &author,
+			&diceValue, &diceEmoticon, &gameID, &gameAccessHash, &gameShortName,
+			&invoiceCurrency, &invoiceTotal, &invoiceReceipt, &invoiceTest, &invoiceShipping,
+			&giveawayQuantity, &giveawayMonths, &giveawayStars, &giveawayUntil,
+			&giveawayWinners, &giveawayUnclaimed, &giveawayRefunded, &giveawayOnlyNew,
+			&storyPeer, &storyID, &storyMention,
 			&photoAccess, &photoRef, &photoDC, &pW, &pH,
 			&docAccess, &docRef, &docDC, &dW, &dH,
 		); err != nil {
@@ -494,17 +519,41 @@ WHERE mm.peer_kind = ? AND mm.peer_id = ? AND mm.msg_id >= ? AND mm.msg_id <= ?`
 			continue
 		}
 		media := model.Media{
-			Kind:        model.MediaKind(kind),
-			FileName:    fileName,
-			MimeType:    mimeType,
-			Size:        int64(size),
-			Width:       width,
-			Height:      height,
-			Duration:    duration,
-			Waveform:    waveform,
-			Title:       title,
-			Description: desc,
-			SiteName:    site,
+			Kind:              model.MediaKind(kind),
+			FileName:          fileName,
+			MimeType:          mimeType,
+			Size:              int64(size),
+			Width:             width,
+			Height:            height,
+			Duration:          duration,
+			Waveform:          waveform,
+			Title:             title,
+			Description:       desc,
+			SiteName:          site,
+			URL:               webURL,
+			WebPageType:       webType,
+			Author:            author,
+			DiceValue:         diceValue,
+			DiceEmoticon:      diceEmoticon,
+			GameID:            gameID,
+			GameAccessHash:    gameAccessHash,
+			GameShortName:     gameShortName,
+			Currency:          invoiceCurrency,
+			TotalAmount:       invoiceTotal,
+			ReceiptMsgID:      int(invoiceReceipt),
+			InvoiceTest:       invoiceTest != 0,
+			ShippingRequested: invoiceShipping != 0,
+			GiveawayQuantity:  giveawayQuantity,
+			GiveawayMonths:    giveawayMonths,
+			GiveawayStars:     giveawayStars,
+			GiveawayUntil:     timeFromUnix(giveawayUntil),
+			GiveawayWinners:   giveawayWinners,
+			GiveawayUnclaimed: giveawayUnclaimed,
+			GiveawayRefunded:  giveawayRefunded != 0,
+			GiveawayOnlyNew:   giveawayOnlyNew != 0,
+			StoryPeer:         model.PeerKey(storyPeer),
+			StoryID:           storyID,
+			StoryMention:      storyMention != 0,
 		}
 		if photoID != 0 {
 			media.Location = model.MediaLocation{
@@ -537,6 +586,13 @@ WHERE mm.peer_kind = ? AND mm.peer_id = ? AND mm.msg_id >= ? AND mm.msg_id <= ?`
 		m.Media = media
 	}
 	return rows.Err()
+}
+
+func timeFromUnix(value int64) time.Time {
+	if value <= 0 {
+		return time.Time{}
+	}
+	return time.Unix(value, 0)
 }
 
 func (s *Store) LoadTopics(peer model.PeerKey) ([]model.Topic, bool) {

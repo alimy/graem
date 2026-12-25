@@ -191,6 +191,95 @@ func TestParseDocumentAndService(t *testing.T) {
 	}
 }
 
+func TestParseWebPagePreview(t *testing.T) {
+	es := newEntitySet(0)
+	c := testClient()
+	media := c.parseMedia(&tg.MessageMediaWebPage{Webpage: &tg.WebPage{
+		URL:         "https://example.com/article",
+		DisplayURL:  "example.com/article",
+		Type:        "article",
+		SiteName:    "Example",
+		Title:       "A useful article",
+		Description: "A short summary.",
+	}}, es)
+	if media.Kind != model.MediaWebPage || media.URL != "https://example.com/article" ||
+		media.SiteName != "Example" || media.Title != "A useful article" ||
+		media.Description != "A short summary." || media.WebPageType != "article" {
+		t.Fatalf("web page = %+v", media)
+	}
+}
+
+func TestParseDiceAndGame(t *testing.T) {
+	es := newEntitySet(0)
+	c := testClient()
+	dice := c.parseMedia(&tg.MessageMediaDice{Value: 4, Emoticon: "🎲"}, es)
+	if dice.Kind != model.MediaDice || dice.DiceValue != 4 || dice.DiceEmoticon != "🎲" {
+		t.Fatalf("dice = %+v", dice)
+	}
+	game := c.parseMedia(&tg.MessageMediaGame{Game: tg.Game{
+		ID: 7, AccessHash: 8, ShortName: "2048", Title: "2048", Description: "Join the tiles",
+	}}, es)
+	if game.Kind != model.MediaGame || game.GameID != 7 || game.GameAccessHash != 8 ||
+		game.GameShortName != "2048" || game.Title != "2048" {
+		t.Fatalf("game = %+v", game)
+	}
+}
+
+func TestParseStoryMention(t *testing.T) {
+	es := newEntitySet(0)
+	c := testClient()
+	media := c.parseMedia(&tg.MessageMediaStory{
+		Peer:       &tg.PeerUser{UserID: 9},
+		ID:         42,
+		ViaMention: true,
+	}, es)
+	if media.Kind != model.MediaStory || media.StoryPeer != model.UserKey(9) ||
+		media.StoryID != 42 || !media.StoryMention {
+		t.Fatalf("story = %+v", media)
+	}
+}
+
+func TestParseGiveaway(t *testing.T) {
+	es := newEntitySet(0)
+	c := testClient()
+	media := c.parseMedia(&tg.MessageMediaGiveaway{
+		Quantity:           5,
+		Months:             12,
+		Stars:              100,
+		UntilDate:          1700000000,
+		PrizeDescription:   "Extra stickers",
+		OnlyNewSubscribers: true,
+	}, es)
+	if media.Kind != model.MediaGiveaway || media.GiveawayQuantity != 5 ||
+		media.GiveawayMonths != 12 || media.GiveawayStars != 100 ||
+		media.GiveawayUntil.IsZero() || media.Description != "Extra stickers" || !media.GiveawayOnlyNew {
+		t.Fatalf("giveaway = %+v", media)
+	}
+	results := c.parseMedia(&tg.MessageMediaGiveawayResults{
+		WinnersCount: 5, UnclaimedCount: 2, Refunded: true, Months: 12,
+	}, es)
+	if results.Kind != model.MediaGiveawayResults || results.GiveawayWinners != 5 ||
+		results.GiveawayUnclaimed != 2 || !results.GiveawayRefunded {
+		t.Fatalf("giveaway results = %+v", results)
+	}
+}
+
+func TestParseInvoice(t *testing.T) {
+	es := newEntitySet(0)
+	c := testClient()
+	media := c.parseMedia(&tg.MessageMediaInvoice{
+		Title:       "Premium subscription",
+		Description: "One month of Premium.",
+		Currency:    "USD",
+		TotalAmount: 599,
+		Test:        true,
+	}, es)
+	if media.Kind != model.MediaInvoice || media.Title != "Premium subscription" ||
+		media.Currency != "USD" || media.TotalAmount != 599 || !media.InvoiceTest {
+		t.Fatalf("invoice = %+v", media)
+	}
+}
+
 func TestKeyFromPeer(t *testing.T) {
 	if keyFromPeer(&tg.PeerUser{UserID: 3}) != model.UserKey(3) {
 		t.Fatal("user key")

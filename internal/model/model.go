@@ -372,6 +372,12 @@ const (
 	MediaVenue
 	MediaContact
 	MediaTodo
+	MediaDice
+	MediaGame
+	MediaInvoice
+	MediaGiveaway
+	MediaGiveawayResults
+	MediaStory
 )
 
 type MediaLocationKind uint8
@@ -478,27 +484,51 @@ type TodoDraft struct {
 }
 
 type Media struct {
-	Kind         MediaKind
-	Poll         *Poll
-	Todo         *TodoList
-	GeoLat       float64
-	GeoLong      float64
-	VenueTitle   string
-	VenueAddress string
-	ContactName  string
-	ContactPhone string
-	Location     MediaLocation
-	Thumb        MediaLocation
-	FileName     string
-	MimeType     string
-	Size         int64
-	Width        int
-	Height       int
-	Duration     int
-	Waveform     []uint8
-	Title        string
-	Description  string
-	SiteName     string
+	Kind              MediaKind
+	Poll              *Poll
+	Todo              *TodoList
+	GeoLat            float64
+	GeoLong           float64
+	VenueTitle        string
+	VenueAddress      string
+	ContactName       string
+	ContactPhone      string
+	Location          MediaLocation
+	Thumb             MediaLocation
+	FileName          string
+	MimeType          string
+	Size              int64
+	Width             int
+	Height            int
+	Duration          int
+	Waveform          []uint8
+	Title             string
+	Description       string
+	SiteName          string
+	URL               string
+	WebPageType       string
+	Author            string
+	DiceValue         int
+	DiceEmoticon      string
+	GameID            int64
+	GameAccessHash    int64
+	GameShortName     string
+	Currency          string
+	TotalAmount       int64
+	ReceiptMsgID      int
+	InvoiceTest       bool
+	ShippingRequested bool
+	GiveawayQuantity  int
+	GiveawayMonths    int
+	GiveawayStars     int64
+	GiveawayUntil     time.Time
+	GiveawayWinners   int
+	GiveawayUnclaimed int
+	GiveawayRefunded  bool
+	GiveawayOnlyNew   bool
+	StoryPeer         PeerKey
+	StoryID           int
+	StoryMention      bool
 }
 
 func (m Media) Label() string {
@@ -529,6 +559,18 @@ func (m Media) Label() string {
 		return "File"
 	case MediaWebPage:
 		return "Web page"
+	case MediaDice:
+		return "Dice"
+	case MediaGame:
+		return "Game"
+	case MediaInvoice:
+		return "Invoice"
+	case MediaGiveaway:
+		return "Giveaway"
+	case MediaGiveawayResults:
+		return "Giveaway results"
+	case MediaStory:
+		return "Story"
 	default:
 		return "Message"
 	}
