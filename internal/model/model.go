@@ -604,6 +604,9 @@ const (
 	ServiceActionPhoneCall
 	ServiceActionGroupCall
 	ServiceActionGroupCallScheduled
+	ServiceActionGiftPremium
+	ServiceActionGiftStars
+	ServiceActionGiftTon
 )
 
 type ServiceAction struct {
@@ -617,6 +620,10 @@ type ServiceAction struct {
 	CallMissed   bool
 	CallBusy     bool
 	ScheduleDate time.Time
+	GiftDays     int
+	GiftStars    int64
+	GiftAmount   int64
+	GiftCurrency string
 }
 
 type Message struct {

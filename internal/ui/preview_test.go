@@ -55,6 +55,11 @@ func TestServiceActionJoinedAndLeft(t *testing.T) {
 	if got := a.serviceText(message(model.ServiceActionChatDeleteUser, bob.Key)); got != "Alice 移除了 Bob" {
 		t.Fatalf("removed text = %q", got)
 	}
+	gift := message(model.ServiceActionGiftPremium)
+	gift.ServiceAction.GiftDays = 90
+	if got := a.serviceText(gift); got != "Alice 赠送了 90 天 Premium" {
+		t.Fatalf("gift text = %q", got)
+	}
 	call := message(model.ServiceActionPhoneCall)
 	call.ServiceAction.CallMissed = true
 	call.ServiceAction.CallDuration = 65

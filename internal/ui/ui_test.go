@@ -3559,7 +3559,7 @@ func TestAuthorizationsLoadAndTerminate(t *testing.T) {
 		t.Fatalf("authorizations = %+v loaded=%v", a.authorizations.Peek(), a.authsLoaded)
 	}
 	a.terminateAuthorization(other)
-	for i := 0; i < 40 && svc.terminatedHash == 0; i++ {
+	for i := 0; i < 200 && (svc.terminatedHash == 0 || len(a.authorizations.Peek()) != 1); i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}

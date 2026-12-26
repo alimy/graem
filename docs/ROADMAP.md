@@ -159,7 +159,9 @@ account/platform completeness.
    `GroupedLayout` complex path for 5–10 items, less-crop caption tests and
    spoiler/selection overlays.
 2. Complete service-message rendering: optional action icons/media, request-
-   to-join status, community resolution and offline fallbacks.
+   to-join status, community resolution and offline fallbacks. Status: action
+   icons, call/gift text and invite request states are implemented; community
+   fallbacks remain.
 3. Finish ordinary-chat media cards: premium-gift service cards, paid-media
    purchase state, invoice payment entry points and story viewer entry.
 4. Expand the context menu/keyboard map and accessibility labels for every

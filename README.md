@@ -81,7 +81,7 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   saving, a video viewer with play/pause, seeking and timestamps, and inline
   tdesktop-style photo sizing and grouped albums, web page/link preview cards,
   dice, bot-game, invoice, giveaway, story-mention and paid-media cards,
-  call service details,
+  call service details and Premium/Stars/TON gift service text,
   voice/audio playback with
   play/pause, Telegram voice waveforms or progress seeking, timestamps
   and an optional larger player dialog; the photo and video viewers open

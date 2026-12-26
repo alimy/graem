@@ -171,9 +171,7 @@ func (a *App) messageBubble(row model.ChatRow) {
 		return
 	}
 	if m.Service {
-		ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Padding(8, 16)).Children(func() {
-			ui.RichText(func() { a.serviceRuns(m) }).Style(datePill)
-		})
+		a.serviceBubble(m)
 		return
 	}
 	if len(row.Album) > 1 {
@@ -342,6 +340,47 @@ func (a *App) messageBubble(row model.ChatRow) {
 			})
 		})
 	})
+}
+
+func (a *App) serviceBubble(m *model.Message) {
+	ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Padding(8, 16)).Children(func() {
+		ui.Row().Style(
+			s.Padding(theme.DatePillPadY, theme.DatePillPadX), s.Radius(6),
+			s.Background(theme.ServiceBG), s.Align(s.Center), s.Gap(4),
+		).Children(func() {
+			if icon := serviceActionIcon(m); icon != nil {
+				ui.Icon(icon).Style(s.Width(13), s.Height(13), s.TextColor(theme.ServiceFG))
+			}
+			ui.RichText(func() { a.serviceRuns(m) }).Style(
+				s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(theme.ServiceFG),
+			)
+		})
+	})
+}
+
+func serviceActionIcon(m *model.Message) *ui.SVG {
+	switch m.ServiceAction.Kind {
+	case model.ServiceActionPinMessage:
+		return iconPin
+	case model.ServiceActionChatEditPhoto, model.ServiceActionChatDeletePhoto:
+		return iconPhoto
+	case model.ServiceActionPhoneCall, model.ServiceActionGroupCall, model.ServiceActionGroupCallScheduled:
+		return iconPhone
+	case model.ServiceActionHistoryClear:
+		return iconDelete
+	case model.ServiceActionChatAddUser, model.ServiceActionChatJoinedByLink,
+		model.ServiceActionChatJoinedByRequest, model.ServiceActionChatJoinedViaCommunity:
+		return iconUser
+	case model.ServiceActionGiftPremium, model.ServiceActionGiftStars, model.ServiceActionGiftTon:
+		return iconHeart
+	case model.ServiceActionChatDeleteUser:
+		return iconLogout
+	case model.ServiceActionChatCreate, model.ServiceActionChannelCreate,
+		model.ServiceActionChatMigrateTo, model.ServiceActionChannelMigrateFrom:
+		return iconInfo
+	default:
+		return nil
+	}
 }
 
 func (a *App) messageBody(m *model.Message, row model.ChatRow, ink, link, date, tick s.Color) {

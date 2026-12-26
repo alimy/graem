@@ -327,6 +327,21 @@ func (a *App) serviceActionParts(m *model.Message) []servicePart {
 			"actor": actor,
 			"date":  {Text: i18n.DateLabel(action.ScheduleDate, time.Now())},
 		})
+	case model.ServiceActionGiftPremium:
+		return template("service.giftPremium", map[string]servicePart{
+			"actor": actor,
+			"days":  {Text: fmt.Sprint(action.GiftDays)},
+		})
+	case model.ServiceActionGiftStars:
+		return template("service.giftStars", map[string]servicePart{
+			"actor": actor,
+			"stars": {Text: fmt.Sprint(action.GiftStars)},
+		})
+	case model.ServiceActionGiftTon:
+		return template("service.giftTon", map[string]servicePart{
+			"actor":  actor,
+			"amount": {Text: fmt.Sprintf("%.4f", float64(action.GiftAmount)/1e9)},
+		})
 	}
 	return nil
 }

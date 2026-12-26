@@ -625,6 +625,20 @@ func serviceAction(action tg.MessageActionClass) model.ServiceAction {
 		if v.ScheduleDate > 0 {
 			result.ScheduleDate = time.Unix(int64(v.ScheduleDate), 0)
 		}
+	case *tg.MessageActionGiftPremium:
+		result.Kind = model.ServiceActionGiftPremium
+		result.GiftDays = v.Days
+		result.GiftAmount = v.Amount
+		result.GiftCurrency = v.Currency
+	case *tg.MessageActionGiftStars:
+		result.Kind = model.ServiceActionGiftStars
+		result.GiftStars = v.Stars
+		result.GiftAmount = v.Amount
+		result.GiftCurrency = v.Currency
+	case *tg.MessageActionGiftTon:
+		result.Kind = model.ServiceActionGiftTon
+		result.GiftAmount = v.CryptoAmount
+		result.GiftCurrency = "TON"
 	}
 	return result
 }

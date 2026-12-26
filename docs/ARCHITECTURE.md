@@ -209,6 +209,8 @@ Views are written once and follow signals.
   custom-emoji documents load in goroutines and post back, while network
   history starts immediately. This avoids blocking for SQLite's busy timeout
   when the serialized cache writer holds the database.
+- Gift service messages cover Premium days, Stars and TON amounts with
+  localized actor text and a heart icon.
 - Call service messages include missed/busy/outgoing/incoming, video calls,
   call duration, group-call ended state and scheduled group-call dates.
 - Paid media shows a locked card with the Stars price and item count, or an

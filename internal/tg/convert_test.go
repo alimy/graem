@@ -225,6 +225,33 @@ func TestParseDiceAndGame(t *testing.T) {
 	}
 }
 
+func TestParseGiftActions(t *testing.T) {
+	es := newEntitySet(0)
+	c := testClient()
+	premium := c.parseServiceMessage(&tg.MessageService{
+		ID:     1,
+		PeerID: &tg.PeerUser{UserID: 2},
+		FromID: &tg.PeerUser{UserID: 2},
+		Date:   1700000000,
+		Action: &tg.MessageActionGiftPremium{Days: 90, Amount: 300, Currency: "USD"},
+	}, es)
+	if premium == nil || premium.ServiceAction.Kind != model.ServiceActionGiftPremium ||
+		premium.ServiceAction.GiftDays != 90 || premium.ServiceAction.GiftCurrency != "USD" {
+		t.Fatalf("premium gift = %+v", premium)
+	}
+	stars := c.parseServiceMessage(&tg.MessageService{
+		ID:     2,
+		PeerID: &tg.PeerUser{UserID: 2},
+		FromID: &tg.PeerUser{UserID: 2},
+		Date:   1700000000,
+		Action: &tg.MessageActionGiftStars{Stars: 100},
+	}, es)
+	if stars == nil || stars.ServiceAction.Kind != model.ServiceActionGiftStars ||
+		stars.ServiceAction.GiftStars != 100 {
+		t.Fatalf("stars gift = %+v", stars)
+	}
+}
+
 func TestParseCallAction(t *testing.T) {
 	es := newEntitySet(0)
 	c := testClient()
