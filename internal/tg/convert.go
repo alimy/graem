@@ -609,10 +609,22 @@ func serviceAction(action tg.MessageActionClass) model.ServiceAction {
 		result.Period = v.Period
 	case *tg.MessageActionPhoneCall:
 		result.Kind = model.ServiceActionPhoneCall
+		result.CallVideo = v.Video
+		result.CallDuration = v.Duration
+		switch v.Reason.(type) {
+		case *tg.PhoneCallDiscardReasonMissed:
+			result.CallMissed = true
+		case *tg.PhoneCallDiscardReasonBusy:
+			result.CallBusy = true
+		}
 	case *tg.MessageActionGroupCall:
 		result.Kind = model.ServiceActionGroupCall
+		result.CallDuration = v.Duration
 	case *tg.MessageActionGroupCallScheduled:
 		result.Kind = model.ServiceActionGroupCallScheduled
+		if v.ScheduleDate > 0 {
+			result.ScheduleDate = time.Unix(int64(v.ScheduleDate), 0)
+		}
 	}
 	return result
 }
@@ -819,6 +831,19 @@ func (c *Client) parseMedia(media tg.MessageMediaClass, es entitySet) model.Medi
 			DiceValue:    v.Value,
 			DiceEmoticon: v.Emoticon,
 		}
+	case *tg.MessageMediaPaidMedia:
+		paid := model.Media{
+			Kind:      model.MediaPaidMedia,
+			PaidStars: v.StarsAmount,
+			PaidCount: len(v.ExtendedMedia),
+		}
+		for _, item := range v.ExtendedMedia {
+			if _, ok := item.(*tg.MessageExtendedMedia); ok {
+				paid.PaidUnlocked = true
+				break
+			}
+		}
+		return paid
 	case *tg.MessageMediaStory:
 		peerKey := keyFromPeer(v.Peer)
 		if peerKey != "" {

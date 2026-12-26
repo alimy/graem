@@ -225,6 +225,42 @@ func TestParseDiceAndGame(t *testing.T) {
 	}
 }
 
+func TestParseCallAction(t *testing.T) {
+	es := newEntitySet(0)
+	c := testClient()
+	message := c.parseServiceMessage(&tg.MessageService{
+		ID:     1,
+		PeerID: &tg.PeerUser{UserID: 2},
+		FromID: &tg.PeerUser{UserID: 2},
+		Date:   1700000000,
+		Action: &tg.MessageActionPhoneCall{
+			Video:    true,
+			Duration: 65,
+			Reason:   &tg.PhoneCallDiscardReasonMissed{},
+		},
+	}, es)
+	if message == nil || message.ServiceAction.Kind != model.ServiceActionPhoneCall ||
+		!message.ServiceAction.CallVideo || message.ServiceAction.CallDuration != 65 ||
+		!message.ServiceAction.CallMissed {
+		t.Fatalf("call action = %+v", message)
+	}
+}
+
+func TestParsePaidMedia(t *testing.T) {
+	es := newEntitySet(0)
+	c := testClient()
+	media := c.parseMedia(&tg.MessageMediaPaidMedia{
+		StarsAmount: 25,
+		ExtendedMedia: []tg.MessageExtendedMediaClass{
+			&tg.MessageExtendedMediaPreview{W: 100, H: 100},
+			&tg.MessageExtendedMediaPreview{W: 100, H: 100},
+		},
+	}, es)
+	if media.Kind != model.MediaPaidMedia || media.PaidStars != 25 || media.PaidCount != 2 || media.PaidUnlocked {
+		t.Fatalf("paid media = %+v", media)
+	}
+}
+
 func TestParseStoryMention(t *testing.T) {
 	es := newEntitySet(0)
 	c := testClient()

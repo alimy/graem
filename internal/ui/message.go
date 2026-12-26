@@ -496,6 +496,8 @@ func (a *App) messageMedia(m *model.Message) {
 		a.giveawayView(m)
 	case model.MediaStory:
 		a.storyView(m)
+	case model.MediaPaidMedia:
+		a.paidMediaView(m)
 	case model.MediaGeo, model.MediaVenue, model.MediaContact:
 		a.placeView(m)
 	case model.MediaVideo, model.MediaVoice, model.MediaAudio, model.MediaFile:
@@ -541,6 +543,29 @@ func (a *App) gameView(m *model.Message) {
 					ui.Text(media.Description).Style(s.FontSize(12), s.TextColor(date), s.MaxLines(3))
 				}
 				ui.Text(i18n.T("chat.gameHint")).Style(s.FontSize(11), s.TextColor(link))
+			})
+		})
+	})
+}
+
+func (a *App) paidMediaView(m *model.Message) {
+	media := m.Media
+	_, ink, link, date, _ := a.bubbleColors(m.Out)
+	status := i18n.Tf("paid.unlock", media.PaidStars)
+	if media.PaidUnlocked {
+		status = i18n.T("paid.unlocked")
+	}
+	ui.Box().Style(
+		s.Width(s.Fill), s.Padding(10), s.Radius(8), s.Background(ink.Alpha(0.06)),
+	).Label(i18n.T("chat.paidMedia")).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(9)).Children(func() {
+			ui.Icon(iconLock).Style(s.Width(24), s.Height(24), s.TextColor(link))
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				ui.Text(i18n.T("chat.paidMedia")).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(ink), s.SingleLine(true))
+				ui.Text(status).Style(s.FontSize(12), s.TextColor(link), s.SingleLine(true))
+				if media.PaidCount > 1 {
+					ui.Text(i18n.Tf("paid.items", media.PaidCount)).Style(s.FontSize(11), s.TextColor(date))
+				}
 			})
 		})
 	})

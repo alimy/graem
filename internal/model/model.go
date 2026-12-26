@@ -378,6 +378,7 @@ const (
 	MediaGiveaway
 	MediaGiveawayResults
 	MediaStory
+	MediaPaidMedia
 )
 
 type MediaLocationKind uint8
@@ -529,6 +530,9 @@ type Media struct {
 	StoryPeer         PeerKey
 	StoryID           int
 	StoryMention      bool
+	PaidStars         int64
+	PaidCount         int
+	PaidUnlocked      bool
 }
 
 func (m Media) Label() string {
@@ -571,6 +575,8 @@ func (m Media) Label() string {
 		return "Giveaway results"
 	case MediaStory:
 		return "Story"
+	case MediaPaidMedia:
+		return "Paid media"
 	default:
 		return "Message"
 	}
@@ -601,11 +607,16 @@ const (
 )
 
 type ServiceAction struct {
-	Kind   ServiceActionKind
-	Title  string
-	Users  []PeerKey
-	Target PeerKey
-	Period int
+	Kind         ServiceActionKind
+	Title        string
+	Users        []PeerKey
+	Target       PeerKey
+	Period       int
+	CallVideo    bool
+	CallDuration int
+	CallMissed   bool
+	CallBusy     bool
+	ScheduleDate time.Time
 }
 
 type Message struct {
@@ -657,10 +668,14 @@ type PrivacySetting struct {
 }
 
 type PeerPreview struct {
-	Peer     *Peer
-	About    string
-	Members  int
-	Messages []*Message
+	Peer          *Peer
+	Title         string
+	About         string
+	Members       int
+	Photo         Media
+	InviteHash    string
+	RequestNeeded bool
+	Messages      []*Message
 }
 
 type TwoStepState struct {

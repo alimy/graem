@@ -90,6 +90,10 @@ func (a *App) openTelegramLink(raw string) {
 	if !a.ready.Get() {
 		return
 	}
+	if hash, ok := parseInviteLink(raw); ok {
+		a.openInvitePreview(hash)
+		return
+	}
 	username, channelID, messageID, ok := parseTelegramLink(raw)
 	if !ok {
 		a.toast(i18n.T("chat.linkUnsupported"))
@@ -112,6 +116,47 @@ func (a *App) OnLinkResolved(peer *model.Peer, messageID int) {
 		return
 	}
 	a.openLinkedPeer(peer, messageID)
+}
+
+func parseInviteLink(raw string) (string, bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", false
+	}
+	lower := strings.ToLower(raw)
+	if strings.HasPrefix(lower, "tg://join") {
+		u, err := url.Parse(raw)
+		if err != nil || strings.ToLower(u.Host) != "join" {
+			return "", false
+		}
+		hash := strings.TrimSpace(u.Query().Get("invite"))
+		return hash, hash != ""
+	}
+	if !strings.Contains(lower, "://") {
+		raw = "https://" + raw
+		lower = "https://" + lower
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "", false
+	}
+	host := strings.TrimPrefix(strings.ToLower(u.Host), "www.")
+	if host != "t.me" && host != "telegram.me" {
+		return "", false
+	}
+	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+	if len(parts) == 0 {
+		return "", false
+	}
+	if strings.HasPrefix(parts[0], "+") {
+		hash := strings.TrimPrefix(parts[0], "+")
+		return hash, hash != ""
+	}
+	if parts[0] == "joinchat" && len(parts) > 1 {
+		hash := parts[1]
+		return hash, hash != ""
+	}
+	return "", false
 }
 
 func (a *App) openServicePeer(key model.PeerKey) {

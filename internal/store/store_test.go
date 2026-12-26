@@ -152,6 +152,7 @@ func TestMessagesMediaAndDelete(t *testing.T) {
 		GiveawayQuantity: 5, GiveawayMonths: 12, GiveawayStars: 100, GiveawayUntil: time.Now(),
 		GiveawayWinners: 5, GiveawayUnclaimed: 2, GiveawayRefunded: true, GiveawayOnlyNew: true,
 		StoryPeer: model.UserKey(9), StoryID: 4, StoryMention: true,
+		PaidStars: 25, PaidCount: 2, PaidUnlocked: true,
 		Location: model.MediaLocation{
 			Kind: model.LocationDocument, PhotoID: 55, AccessHash: 66,
 			FileReference: []byte{4, 5}, DCID: 2,
@@ -200,6 +201,8 @@ func TestMessagesMediaAndDelete(t *testing.T) {
 		msgs[1].Media.GiveawayStars != 100 || !msgs[1].Media.GiveawayRefunded ||
 		!msgs[1].Media.GiveawayOnlyNew || msgs[1].Media.StoryPeer != model.UserKey(9) ||
 		msgs[1].Media.StoryID != 4 || !msgs[1].Media.StoryMention ||
+		msgs[1].Media.PaidStars != 25 || msgs[1].Media.PaidCount != 2 ||
+		!msgs[1].Media.PaidUnlocked ||
 		msgs[1].State != model.StateRead {
 		t.Fatalf("doc = %+v", msgs[1])
 	}

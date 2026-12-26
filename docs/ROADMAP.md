@@ -88,9 +88,10 @@ or info surface. The dedicated preview and join flow is Phase 3.
 - Cover service-link navigation, back navigation, cached peers and offline
   fallbacks with tests.
 
-Status: preview and join are implemented for channels with a known access
-hash, including recent public messages and a temporary dialog while updates
-land. Private/invite-hash previews and richer community handling remain.
+Status: public preview/join and invite-hash previews are implemented,
+including recent public messages and a temporary dialog while updates land.
+Request-required invites are handled; remaining work is limited to community
+edge cases and richer join-request status.
 
 ### Phase 4 — image and album parity
 
@@ -135,8 +136,9 @@ ownership and the full complex layout for large albums remain.
 Status: web page/link preview cards now cover URL, site name, title,
 description, optional photo/document thumbnail and external/Telegram URL
 routing. Dice, bot-game, invoice and giveaway cards are implemented and
-cached; story-mention cards are implemented, while invoice payment execution,
-story viewing and call-specific media remain.
+cached; story-mention and paid-media cards are implemented, while invoice
+payment execution, story viewing, paid-media purchase and actual call
+controls remain; call service status text is implemented.
 
 ### Phase 6 — rollout and guardrails
 

@@ -55,6 +55,12 @@ func TestServiceActionJoinedAndLeft(t *testing.T) {
 	if got := a.serviceText(message(model.ServiceActionChatDeleteUser, bob.Key)); got != "Alice 移除了 Bob" {
 		t.Fatalf("removed text = %q", got)
 	}
+	call := message(model.ServiceActionPhoneCall)
+	call.ServiceAction.CallMissed = true
+	call.ServiceAction.CallDuration = 65
+	if got := a.serviceText(call); got != "Alice 未接来电 · 1:05" {
+		t.Fatalf("call text = %q", got)
+	}
 }
 
 func TestLocalizedMessagePreviews(t *testing.T) {

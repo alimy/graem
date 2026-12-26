@@ -73,6 +73,8 @@ type Service interface {
 	UpdateTwoStepPassword(current, next, hint string) error
 	LoadPeerPreview(peer *model.Peer) (*model.PeerPreview, error)
 	JoinPeer(peer *model.Peer) error
+	CheckInvite(hash string) (*model.PeerPreview, error)
+	JoinInvite(hash string) (*model.Peer, error)
 	LoadScheduled(peer *model.Peer)
 	DeleteScheduled(peer *model.Peer, ids []int)
 	SendScheduledNow(peer *model.Peer, ids []int)
@@ -542,6 +544,7 @@ type App struct {
 	preview           *ui.Signal[*model.PeerPreview]
 	previewJoining    *ui.Signal[bool]
 	previewTarget     *model.Peer
+	previewInviteHash string
 	metered           atomic.Bool
 	autoDownloads     map[string]bool
 	mapPreviewer      *maps.Previewer

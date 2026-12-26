@@ -22,7 +22,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
 - Chat view with date separators and a sticky date pill, unread divider, message
   grouping, incoming and outgoing bubbles with tdesktop-style tails, sender
   names in groups, a pinned current-sender avatar above the composer in group
-  chats, reply headers, clickable service messages with chat previews, inline
+  chats, reply headers, clickable service messages with public/invite chat
+  previews, inline
   custom emoji, emoji reaction
   chips with toggling, custom emoji reactions, a reaction-details
   dialog, inline message translation with a configurable target language, and
@@ -79,7 +80,8 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   with zoom, scrolling, previous/next navigation, album-aware swiping and
   saving, a video viewer with play/pause, seeking and timestamps, and inline
   tdesktop-style photo sizing and grouped albums, web page/link preview cards,
-  dice, bot-game, invoice, giveaway and story-mention cards,
+  dice, bot-game, invoice, giveaway, story-mention and paid-media cards,
+  call service details,
   voice/audio playback with
   play/pause, Telegram voice waveforms or progress seeking, timestamps
   and an optional larger player dialog; the photo and video viewers open

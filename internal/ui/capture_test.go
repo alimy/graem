@@ -1126,6 +1126,32 @@ func TestCaptureStickyDate(t *testing.T) {
 	}
 }
 
+func TestCaptureInvitePreview(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true, invitePreview: &model.PeerPreview{
+		Title:      "Private Design Club",
+		About:      "Invite only. Weekly critiques and design challenges.",
+		Members:    314,
+		InviteHash: "abc123",
+	}}
+	a := newTestApp(&cfg, svc, Hooks{})
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	a.openInvitePreview("abc123")
+	for i := 0; i < 100 && (a.previewLoading.Peek() || a.preview.Peek() == nil); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	tt.Frame()
+	saveImage(t, dir, "invite-preview.png", tt)
+}
+
 func TestCaptureChatPreview(t *testing.T) {
 	dir := os.Getenv("GRAEM_SHOT_DIR")
 	if dir == "" {
@@ -1159,6 +1185,37 @@ func TestCaptureChatPreview(t *testing.T) {
 	}
 	tt.Frame()
 	saveImage(t, dir, "chat-preview.png", tt)
+}
+
+func TestCapturePaidMedia(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true, Sig: ui.NewSignal(0)}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice", Sig: ui.NewSignal(0)}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	message := model.NewMessage()
+	message.ID = 1
+	message.Peer = alice.Key
+	message.From = alice.Key
+	message.Date = time.Now()
+	message.Media = model.Media{Kind: model.MediaPaidMedia, PaidStars: 25, PaidCount: 3}
+	a.OnHistory(alice.Key, 0, []*model.Message{message}, true, false)
+	tt := ui.NewTester(a.View, 800, 600)
+	tt.Frame()
+	saveImage(t, dir, "paid-media.png", tt)
 }
 
 func TestCaptureStoryMention(t *testing.T) {

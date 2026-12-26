@@ -201,11 +201,19 @@ Views are written once and follow signals.
   opener as Telegram links. A not-joined group/channel link opens a chat
   preview built from `channels.getFullChannel`/`messages.getFullChat` plus the
   last five public messages; **Join** calls `channels.joinChannel`, adds the
-  dialog and opens the chat. Opening a chat never reads
+  dialog and opens the chat. `t.me/+hash`, `t.me/joinchat/hash` and
+  `tg://join?invite=` links use `messages.checkChatInvite` for a title/about/
+  members/photo preview and `messages.importChatInvite` to join; request-required invites show a
+**Request to join** action and confirm the pending request. Opening a chat never reads
   SQLite on the UI thread: cached messages, forum topics, sticker documents and
   custom-emoji documents load in goroutines and post back, while network
   history starts immediately. This avoids blocking for SQLite's busy timeout
   when the serialized cache writer holds the database.
+- Call service messages include missed/busy/outgoing/incoming, video calls,
+  call duration, group-call ended state and scheduled group-call dates.
+- Paid media shows a locked card with the Stars price and item count, or an
+  unlocked state when extended media is present; purchasing remains outside
+  the renderer.
 - Story-mention media renders an avatar/name card and opens the story author's
   chat; the story viewer itself remains part of the stories milestone.
 - Giveaway media renders quantity/months or Stars, prize description, end

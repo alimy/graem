@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -79,6 +80,8 @@ func (a *App) messagePreview(m *model.Message) string {
 		return i18n.T("chat.giveawayResults")
 	case model.MediaStory:
 		return i18n.T("chat.story")
+	case model.MediaPaidMedia:
+		return i18n.T("chat.paidMedia")
 	case model.MediaGeo:
 		return i18n.T("chat.location")
 	case model.MediaVenue:
@@ -293,11 +296,37 @@ func (a *App) serviceActionParts(m *model.Message) []servicePart {
 			"period": {Text: fmt.Sprint(action.Period)},
 		})
 	case model.ServiceActionPhoneCall:
-		return template("service.call", map[string]servicePart{"actor": actor})
+		label := "service.callOutgoing"
+		if action.CallMissed {
+			label = "service.callMissed"
+		} else if action.CallBusy {
+			label = "service.callBusy"
+		} else if !m.Out {
+			label = "service.callIncoming"
+		}
+		if action.CallVideo {
+			label = "service.callVideo"
+		}
+		parts := template(label, map[string]servicePart{"actor": actor})
+		if action.CallDuration > 0 {
+			parts = append(parts, servicePart{Text: " · " + model.DurationLabel(action.CallDuration)})
+		}
+		return parts
 	case model.ServiceActionGroupCall:
-		return template("service.groupCall", map[string]servicePart{"actor": actor})
+		label := "service.groupCall"
+		if action.CallDuration > 0 {
+			label = "service.groupCallEnded"
+		}
+		parts := template(label, map[string]servicePart{"actor": actor})
+		if action.CallDuration > 0 {
+			parts = append(parts, servicePart{Text: " · " + model.DurationLabel(action.CallDuration)})
+		}
+		return parts
 	case model.ServiceActionGroupCallScheduled:
-		return template("service.scheduledCall", map[string]servicePart{"actor": actor})
+		return template("service.scheduledCall", map[string]servicePart{
+			"actor": actor,
+			"date":  {Text: i18n.DateLabel(action.ScheduleDate, time.Now())},
+		})
 	}
 	return nil
 }

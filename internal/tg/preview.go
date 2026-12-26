@@ -93,3 +93,117 @@ func (c *Client) JoinPeer(peer *model.Peer) error {
 	}
 	return nil
 }
+
+func (c *Client) CheckInvite(hash string) (*model.PeerPreview, error) {
+	if !c.ready.Load() || hash == "" {
+		return nil, errString("telegram client is not ready")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	raw, err := c.api.MessagesCheckChatInvite(ctx, hash)
+	if err != nil {
+		return nil, err
+	}
+	preview := &model.PeerPreview{InviteHash: hash}
+	switch invite := raw.(type) {
+	case *tg.ChatInviteAlready:
+		preview.Peer = c.peerFromInviteChat(invite.Chat)
+		if preview.Peer != nil {
+			preview.Title = preview.Peer.DisplayName()
+			preview.Members = preview.Peer.Members
+		}
+	case *tg.ChatInvitePeek:
+		preview.Peer = c.peerFromInviteChat(invite.Chat)
+		if preview.Peer != nil {
+			preview.Title = preview.Peer.DisplayName()
+			preview.Members = preview.Peer.Members
+		}
+	case *tg.ChatInvite:
+		preview.Title = invite.Title
+		preview.About = invite.About
+		preview.Members = invite.ParticipantsCount
+		preview.RequestNeeded = invite.RequestNeeded
+		preview.Photo = c.previewPhoto(invite.Photo)
+	default:
+		return nil, errString("unknown invite")
+	}
+	return preview, nil
+}
+
+func (c *Client) JoinInvite(hash string) (*model.Peer, error) {
+	if !c.ready.Load() || hash == "" {
+		return nil, errString("telegram client is not ready")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	result, err := c.api.MessagesImportChatInvite(ctx, hash)
+	if err != nil {
+		return nil, err
+	}
+	ok, isOK := result.(*tg.MessagesChatInviteJoinResultOk)
+	if !isOK {
+		return nil, errString("invite could not be joined")
+	}
+	peer := peerFromJoinUpdates(ok.Updates)
+	c.consumeUpdates(ok.Updates)
+	return peer, nil
+}
+
+func (c *Client) peerFromInviteChat(raw tg.ChatClass) *model.Peer {
+	switch chat := raw.(type) {
+	case *tg.Channel:
+		peer := peerFromChannel(chat)
+		c.rememberPeer(peer)
+		return peer
+	case *tg.Chat:
+		peer := peerFromChat(chat)
+		c.rememberPeer(peer)
+		return peer
+	}
+	return nil
+}
+
+func (c *Client) previewPhoto(raw tg.PhotoClass) model.Media {
+	if raw == nil {
+		return model.Media{}
+	}
+	photo, ok := raw.AsNotEmpty()
+	if !ok {
+		return model.Media{}
+	}
+	w, h, thumb := photoSize(photo.Sizes)
+	location := model.MediaLocation{
+		Kind:          model.LocationPhoto,
+		PhotoID:       photo.ID,
+		AccessHash:    photo.AccessHash,
+		FileReference: append([]byte(nil), photo.FileReference...),
+		ThumbSize:     thumb,
+		DCID:          photo.DCID,
+	}
+	return model.Media{
+		Kind:     model.MediaPhoto,
+		Width:    w,
+		Height:   h,
+		Location: location,
+		Thumb:    location,
+	}
+}
+
+func peerFromJoinUpdates(raw tg.UpdatesClass) *model.Peer {
+	var chats []tg.ChatClass
+	switch updates := raw.(type) {
+	case *tg.Updates:
+		chats = updates.Chats
+	case *tg.UpdatesCombined:
+		chats = updates.Chats
+	}
+	for _, chat := range chats {
+		switch value := chat.(type) {
+		case *tg.Channel:
+			return peerFromChannel(value)
+		case *tg.Chat:
+			return peerFromChat(value)
+		}
+	}
+	return nil
+}

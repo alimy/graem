@@ -461,6 +461,7 @@ SELECT mm.msg_id, mm.media_kind, mm.photo_id, mm.document_id,
        mm.giveaway_quantity, mm.giveaway_months, mm.giveaway_stars, mm.giveaway_until,
        mm.giveaway_winners, mm.giveaway_unclaimed, mm.giveaway_refunded, mm.giveaway_only_new,
        mm.story_peer, mm.story_id, mm.story_mention,
+       mm.paid_stars, mm.paid_count, mm.paid_unlocked,
        p.access_hash, p.file_reference, p.dc_id, p.width, p.height,
        d.access_hash, d.file_reference, d.dc_id, d.width, d.height
 FROM message_media mm
@@ -493,6 +494,8 @@ WHERE mm.peer_kind = ? AND mm.peer_id = ? AND mm.msg_id >= ? AND mm.msg_id <= ?`
 			giveawayRefunded, giveawayOnlyNew     int
 			storyPeer                             string
 			storyID, storyMention                 int
+			paidStars                             int64
+			paidCount, paidUnlocked               int
 			waveform                              []byte
 			photoAccess, photoDC, pW, pH          sql.NullInt64
 			photoRef                              []byte
@@ -509,6 +512,7 @@ WHERE mm.peer_kind = ? AND mm.peer_id = ? AND mm.msg_id >= ? AND mm.msg_id <= ?`
 			&giveawayQuantity, &giveawayMonths, &giveawayStars, &giveawayUntil,
 			&giveawayWinners, &giveawayUnclaimed, &giveawayRefunded, &giveawayOnlyNew,
 			&storyPeer, &storyID, &storyMention,
+			&paidStars, &paidCount, &paidUnlocked,
 			&photoAccess, &photoRef, &photoDC, &pW, &pH,
 			&docAccess, &docRef, &docDC, &dW, &dH,
 		); err != nil {
@@ -554,6 +558,9 @@ WHERE mm.peer_kind = ? AND mm.peer_id = ? AND mm.msg_id >= ? AND mm.msg_id <= ?`
 			StoryPeer:         model.PeerKey(storyPeer),
 			StoryID:           storyID,
 			StoryMention:      storyMention != 0,
+			PaidStars:         paidStars,
+			PaidCount:         paidCount,
+			PaidUnlocked:      paidUnlocked != 0,
 		}
 		if photoID != 0 {
 			media.Location = model.MediaLocation{

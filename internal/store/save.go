@@ -618,8 +618,8 @@ INSERT INTO message_media(
     invoice_currency, invoice_total, invoice_receipt_id, invoice_test, invoice_shipping,
     giveaway_quantity, giveaway_months, giveaway_stars, giveaway_until, giveaway_winners,
     giveaway_unclaimed, giveaway_refunded, giveaway_only_new,
-    story_peer, story_id, story_mention
-) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    story_peer, story_id, story_mention, paid_stars, paid_count, paid_unlocked
+) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(peer_kind, peer_id, msg_id) DO UPDATE SET
     media_kind = excluded.media_kind,
     photo_id = excluded.photo_id,
@@ -661,7 +661,10 @@ ON CONFLICT(peer_kind, peer_id, msg_id) DO UPDATE SET
     giveaway_only_new = excluded.giveaway_only_new,
     story_peer = excluded.story_peer,
     story_id = excluded.story_id,
-    story_mention = excluded.story_mention`,
+    story_mention = excluded.story_mention,
+    paid_stars = excluded.paid_stars,
+    paid_count = excluded.paid_count,
+    paid_unlocked = excluded.paid_unlocked`,
 		kind, m.Peer.ID(), m.ID, int(media.Kind), photoID, documentID,
 		media.Location.ThumbSize, media.Thumb.ThumbSize, 0, 0,
 		media.Width, media.Height, media.Duration, media.Waveform, media.FileName, media.MimeType, media.Size,
@@ -671,6 +674,7 @@ ON CONFLICT(peer_kind, peer_id, msg_id) DO UPDATE SET
 		media.GiveawayQuantity, media.GiveawayMonths, media.GiveawayStars, unixOrZero(media.GiveawayUntil),
 		media.GiveawayWinners, media.GiveawayUnclaimed, boolInt(media.GiveawayRefunded), boolInt(media.GiveawayOnlyNew),
 		string(media.StoryPeer), media.StoryID, boolInt(media.StoryMention),
+		media.PaidStars, media.PaidCount, boolInt(media.PaidUnlocked),
 	)
 	return err
 }

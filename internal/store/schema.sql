@@ -250,6 +250,9 @@ CREATE TABLE IF NOT EXISTS message_media (
     story_peer         TEXT    NOT NULL DEFAULT '',
     story_id           INTEGER NOT NULL DEFAULT 0,
     story_mention      INTEGER NOT NULL DEFAULT 0,
+    paid_stars         INTEGER NOT NULL DEFAULT 0,
+    paid_count         INTEGER NOT NULL DEFAULT 0,
+    paid_unlocked      INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (peer_kind, peer_id, msg_id),
     FOREIGN KEY (peer_kind, peer_id, msg_id) REFERENCES messages(peer_kind, peer_id, msg_id) ON DELETE CASCADE
 );

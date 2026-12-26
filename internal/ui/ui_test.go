@@ -238,6 +238,11 @@ type fakeService struct {
 	peerPreviewErr        error
 	joinedPeer            *model.Peer
 	joinPeerErr           error
+	invitePreview         *model.PeerPreview
+	invitePreviewErr      error
+	inviteHash            string
+	invitedPeer           *model.Peer
+	joinInviteErr         error
 	uninstalledSet        model.StickerSet
 	uninstallSetErr       error
 	replacedMedia         *scheduledMediaReplacement
@@ -684,6 +689,16 @@ func (f *fakeService) LoadPeerPreview(peer *model.Peer) (*model.PeerPreview, err
 func (f *fakeService) JoinPeer(peer *model.Peer) error {
 	f.joinedPeer = peer
 	return f.joinPeerErr
+}
+
+func (f *fakeService) CheckInvite(hash string) (*model.PeerPreview, error) {
+	f.inviteHash = hash
+	return f.invitePreview, f.invitePreviewErr
+}
+
+func (f *fakeService) JoinInvite(hash string) (*model.Peer, error) {
+	f.inviteHash = hash
+	return f.invitedPeer, f.joinInviteErr
 }
 
 func (f *fakeService) UninstallStickerSet(set model.StickerSet) error {
@@ -3433,6 +3448,53 @@ func TestTwoStepPasswordFlow(t *testing.T) {
 	}
 }
 
+func TestInvitePreviewAndJoin(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	joined := &model.Peer{
+		Key: model.ChannelKey(300), Kind: model.PeerChannel, ID: 300, AccessHash: 301,
+		Title: "Private Club", IsChannel: true, Sig: ui.NewSignal(0),
+	}
+	svc := &fakeService{ready: true, invitePreview: &model.PeerPreview{
+		Title: "Private Club", About: "Invite only.", Members: 42, InviteHash: "abc",
+	}, invitedPeer: joined}
+	a := newTestApp(&cfg, svc, Hooks{})
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	a.openInvitePreview("abc")
+	for i := 0; i < 40 && (a.previewLoading.Peek() || a.preview.Peek() == nil); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if a.preview.Peek() == nil || a.preview.Peek().Title != "Private Club" || a.preview.Peek().InviteHash != "abc" {
+		t.Fatalf("invite preview = %+v", a.preview.Peek())
+	}
+	a.joinPreviewPeer()
+	for i := 0; i < 40 && a.selected.Peek() == ""; i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if a.selected.Peek() != string(joined.Key) || a.previewOpen.Peek() {
+		t.Fatalf("after invite join selected=%q open=%v", a.selected.Peek(), a.previewOpen.Peek())
+	}
+}
+
+func TestParseInviteLink(t *testing.T) {
+	for _, raw := range []string{
+		"https://t.me/+abc123",
+		"t.me/joinchat/abc123",
+		"tg://join?invite=abc123",
+	} {
+		if hash, ok := parseInviteLink(raw); !ok || hash != "abc123" {
+			t.Fatalf("invite link %q = %q %v", raw, hash, ok)
+		}
+	}
+	if _, ok := parseInviteLink("https://t.me/designhub"); ok {
+		t.Fatal("public link parsed as invite")
+	}
+}
+
 func TestChatPreviewJoin(t *testing.T) {
 	cfg := config.Default()
 	cfg.APIID = 1
@@ -4299,12 +4361,18 @@ func TestStickyDateFollowsScroll(t *testing.T) {
 		}
 	}
 	a.msgList.ScrollTo(target, s.Center)
-	tt.Advance(400 * time.Millisecond)
+	for i := 0; i < 20 && a.stickyDate.Peek() == ""; i++ {
+		tt.Advance(50 * time.Millisecond)
+		tt.Frame()
+	}
 	if a.stickyDate.Peek() == "" {
 		t.Fatal("sticky date is empty after scrolling")
 	}
 	a.msgList.ScrollTo(0, s.Start)
-	tt.Advance(400 * time.Millisecond)
+	for i := 0; i < 20 && a.stickyDate.Peek() != ""; i++ {
+		tt.Advance(50 * time.Millisecond)
+		tt.Frame()
+	}
 	if a.stickyDate.Peek() != "" {
 		t.Fatalf("sticky date = %q with date row visible", a.stickyDate.Peek())
 	}
