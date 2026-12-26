@@ -750,11 +750,18 @@ func photoCaptionMinWidth(text string) float32 {
 }
 
 func (a *App) photoImageView(media model.Media, w, h float32, auto bool, onClick func()) {
+	a.photoImageViewCorners(media, w, h, auto, onClick, [4]float32{12, 12, 12, 12})
+}
+
+func (a *App) photoImageViewCorners(media model.Media, w, h float32, auto bool, onClick func(), corners [4]float32) {
 	if media.Location.Kind == model.LocationNone {
 		ui.Text(i18n.T("chat.photo")).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 		return
 	}
-	box := ui.Box().Style(s.Width(w), s.Height(h), s.Radius(12), s.Overflow(s.Clip), s.Background(s.Palette.Surface))
+	box := ui.Box().Style(
+		s.Width(w), s.Height(h), s.Radius(corners[0], corners[1], corners[2], corners[3]),
+		s.Overflow(s.Clip), s.Background(s.Palette.Surface),
+	)
 	if onClick != nil {
 		box.Label(i18n.T("viewer.photo"))
 		box.Style(s.Cursor(s.CursorPointer))

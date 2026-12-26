@@ -901,6 +901,54 @@ func TestCaptureAlbum(t *testing.T) {
 	saveImage(t, dir, "album.png", tt)
 }
 
+func TestCaptureAlbumSix(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true, Sig: ui.NewSignal(0)}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice", Sig: ui.NewSignal(0)}
+	svc := &fakeService{ready: true, self: self, download: gradientPNG(t, 960, 640)}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	a.narrowChat.Set(true)
+	messages := make([]*model.Message, 0, 6)
+	for i := 1; i <= 6; i++ {
+		m := model.NewMessage()
+		m.ID = i
+		m.Peer = alice.Key
+		m.From = alice.Key
+		m.Date = time.Now().Add(time.Duration(i) * time.Second)
+		m.GroupedID = 88
+		w, h := 960, 640
+		if i%2 == 0 {
+			w, h = 640, 960
+		}
+		m.Media = model.Media{Kind: model.MediaPhoto, Width: w, Height: h, Location: model.MediaLocation{Kind: model.LocationPhoto, PhotoID: int64(i), AccessHash: 1}}
+		messages = append(messages, m)
+	}
+	a.OnHistory(alice.Key, 0, messages, true, false)
+	tt := ui.NewTester(a.View, 1000, 700)
+	for i := 0; i < 50; i++ {
+		tt.Frame()
+		if a.media.Get(messages[0].Media.Location, 900).Peek() != nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	tt.Frame()
+	saveImage(t, dir, "album-six.png", tt)
+}
+
 func TestCaptureScheduleDialog(t *testing.T) {
 	dir := os.Getenv("GRAEM_SHOT_DIR")
 	if dir == "" {

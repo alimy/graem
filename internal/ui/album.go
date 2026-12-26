@@ -197,7 +197,7 @@ func (a *App) albumGrid(messages []*model.Message) {
 			if i == len(shown)-1 {
 				count = extra
 			}
-			a.albumCellAt(messages[i], layout, count)
+			a.albumCellAt(messages[i], layout, count, 430, height)
 		}
 	})
 }
@@ -296,21 +296,131 @@ func albumLayouts(messages []*model.Message, maxW float32) ([]albumCellLayout, f
 			{w0 + spacing, h0 + h1 + 2*spacing, w1, h2},
 		}, maxH
 	}
-	cols := 3
-	rows := (count + cols - 1) / cols
-	cellW := (maxW - spacing*float32(cols-1)) / float32(cols)
-	cellH := minf(cellW*0.75, (maxH-spacing*float32(rows-1))/float32(rows))
-	layouts := make([]albumCellLayout, 0, count)
-	for i := 0; i < count; i++ {
-		col, row := i%cols, i/cols
-		layouts = append(layouts, albumCellLayout{
-			x: float32(col) * (cellW + spacing),
-			y: float32(row) * (cellH + spacing),
-			w: cellW,
-			h: cellH,
-		})
+	return complexAlbumLayouts(ratios, maxW, minW, spacing)
+}
+
+func complexAlbumLayouts(ratios []float32, maxW, minW, spacing float32) ([]albumCellLayout, float32) {
+	if len(ratios) == 0 {
+		return nil, 0
 	}
-	return layouts, float32(rows)*cellH + spacing*float32(rows-1)
+	maxH := maxW * 4 / 3
+	average := float32(0)
+	for _, ratio := range ratios {
+		average += ratio
+	}
+	average /= float32(len(ratios))
+	cropped := make([]float32, len(ratios))
+	for i, ratio := range ratios {
+		if average > 1.1 {
+			cropped[i] = minf(maxf(ratio, 1), 2.75)
+		} else {
+			cropped[i] = minf(maxf(ratio, 0.6667), 1)
+		}
+	}
+	type attempt struct {
+		counts  []int
+		heights []float32
+	}
+	multiHeight := func(offset, count int) float32 {
+		sum := float32(0)
+		for _, ratio := range cropped[offset : offset+count] {
+			sum += ratio
+		}
+		if sum <= 0 {
+			return 0
+		}
+		return (maxW - float32(count-1)*spacing) / sum
+	}
+	attempts := make([]attempt, 0)
+	push := func(counts []int) {
+		heights := make([]float32, 0, len(counts))
+		offset := 0
+		for _, count := range counts {
+			heights = append(heights, multiHeight(offset, count))
+			offset += count
+		}
+		attempts = append(attempts, attempt{counts, heights})
+	}
+	n := len(ratios)
+	for first := 1; first < n; first++ {
+		second := n - first
+		if first > 3 || second > 3 {
+			continue
+		}
+		push([]int{first, second})
+	}
+	for first := 1; first < n-1; first++ {
+		for second := 1; second < n-first; second++ {
+			third := n - first - second
+			limit := 3
+			if average < 0.85 {
+				limit = 4
+			}
+			if first > 3 || second > limit || third > 3 {
+				continue
+			}
+			push([]int{first, second, third})
+		}
+	}
+	for first := 1; first < n-1; first++ {
+		for second := 1; second < n-first; second++ {
+			for third := 1; third < n-first-second; third++ {
+				fourth := n - first - second - third
+				if first > 3 || second > 3 || third > 3 || fourth > 3 {
+					continue
+				}
+				push([]int{first, second, third, fourth})
+			}
+		}
+	}
+	if len(attempts) == 0 {
+		return nil, 0
+	}
+	best := 0
+	bestDiff := float32(0)
+	for i, attempt := range attempts {
+		total := spacing * float32(len(attempt.heights)-1)
+		minHeight := attempt.heights[0]
+		for _, height := range attempt.heights {
+			total += height
+			minHeight = minf(minHeight, height)
+		}
+		bad := float32(1)
+		if minHeight < minW {
+			bad *= 1.5
+		}
+		for line := 1; line < len(attempt.counts); line++ {
+			if attempt.counts[line-1] > attempt.counts[line] {
+				bad *= 1.5
+				break
+			}
+		}
+		diff := absf(total-maxH) * bad
+		if i == 0 || diff < bestDiff {
+			best = i
+			bestDiff = diff
+		}
+	}
+	counts := attempts[best].counts
+	heights := attempts[best].heights
+	layouts := make([]albumCellLayout, 0, n)
+	index := 0
+	y := float32(0)
+	for row, count := range counts {
+		lineHeight := heights[row]
+		x := float32(0)
+		for col := 0; col < count; col++ {
+			width := cropped[index] * lineHeight
+			if col == count-1 {
+				width = maxW - x
+			}
+			layouts = append(layouts, albumCellLayout{x: x, y: y, w: width, h: lineHeight})
+			x += width + spacing
+			index++
+		}
+		y += lineHeight + spacing
+	}
+	return layouts, y - spacing
 }
 
 func absf(v float32) float32 {
@@ -334,9 +444,23 @@ func maxf(a, b float32) float32 {
 	return b
 }
 
-func (a *App) albumCellAt(m *model.Message, layout albumCellLayout, extra int) {
+func (a *App) albumCellAt(m *model.Message, layout albumCellLayout, extra int, containerW, containerH float32) {
 	if m == nil {
 		return
+	}
+	const corner = float32(10)
+	tl, tr, br, bl := float32(0), float32(0), float32(0), float32(0)
+	if layout.x <= 0.5 && layout.y <= 0.5 {
+		tl = corner
+	}
+	if layout.x+layout.w >= containerW-0.5 && layout.y <= 0.5 {
+		tr = corner
+	}
+	if layout.x+layout.w >= containerW-0.5 && layout.y+layout.h >= containerH-0.5 {
+		br = corner
+	}
+	if layout.x <= 0.5 && layout.y+layout.h >= containerH-0.5 {
+		bl = corner
 	}
 	display := m.Media
 	video := m.Media.Kind == model.MediaVideo
@@ -356,11 +480,11 @@ func (a *App) albumCellAt(m *model.Message, layout albumCellLayout, extra int) {
 	}
 	cell := ui.Box().Style(
 		s.Position(s.Absolute), s.Left(layout.x), s.Top(layout.y),
-		s.Width(layout.w), s.Height(layout.h), s.Radius(10), s.Overflow(s.Clip),
+		s.Width(layout.w), s.Height(layout.h), s.Radius(tl, tr, br, bl), s.Overflow(s.Clip),
 		s.Cursor(s.CursorPointer),
 	).Label(label).OnClick(open)
 	cell.Children(func() {
-		a.photoImageView(display, layout.w, layout.h, auto, nil)
+		a.photoImageViewCorners(display, layout.w, layout.h, auto, nil, [4]float32{tl, tr, br, bl})
 		if video {
 			ui.Box().Style(
 				s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),

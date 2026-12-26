@@ -5181,6 +5181,19 @@ func TestPhotoDisplaySize(t *testing.T) {
 	}
 }
 
+func TestPhotoCaptionMinWidth(t *testing.T) {
+	if got := photoCaptionMinWidth(""); got != 0 {
+		t.Fatalf("empty caption width = %v", got)
+	}
+	if got := photoCaptionMinWidth("short"); got != 200 {
+		t.Fatalf("short caption width = %v", got)
+	}
+	long := strings.Repeat("wide caption ", 20)
+	if got := photoCaptionMinWidth(long); got != 430 {
+		t.Fatalf("long caption width = %v", got)
+	}
+}
+
 func TestAlbumLayoutsStayInBounds(t *testing.T) {
 	message := func(id, w, h int) *model.Message {
 		m := model.NewMessage()

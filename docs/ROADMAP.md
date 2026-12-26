@@ -112,9 +112,9 @@ edge cases and richer join-request status.
 - Verify square, portrait, landscape, tiny and very large images, with and
   without captions, plus 1–10 item albums against tdesktop screenshots.
 
-Status: photo sizing, caption-driven minimum width, blurred backdrop and the
-two/three/four-cell album layouts are implemented; exact tdesktop corner
-ownership and the full complex layout for large albums remain.
+Status: photo sizing, caption-driven minimum width, blurred backdrop, grouped
+corner ownership and the full complex layout for 5–10 items are implemented;
+spoiler/selection overlays remain.
 
 ### Phase 5 — bubble/media mechanism audit
 
@@ -147,6 +147,43 @@ controls remain; call service status text is implemented.
 - Add performance tests for long chats with mixed service/media messages and
   image/album scrolling.
 - Update README, ARCHITECTURE and this roadmap as each phase lands.
+
+## Next development queue (tdesktop parity)
+
+Priorities are ordered by user-visible impact on ordinary chats, then by
+account/platform completeness.
+
+### P0 — finish the current message stack
+
+1. Complete `Phase 4`: exact grouped-photo corner ownership, the full
+   `GroupedLayout` complex path for 5–10 items, less-crop caption tests and
+   spoiler/selection overlays.
+2. Complete service-message rendering: optional action icons/media, request-
+   to-join status, community resolution and offline fallbacks.
+3. Finish ordinary-chat media cards: premium-gift service cards, paid-media
+   purchase state, invoice payment entry points and story viewer entry.
+4. Expand the context menu/keyboard map and accessibility labels for every
+   supported message subtype.
+
+### P1 — chat and group functionality
+
+5. Group/channel administration: invite-link management, join-request list,
+   administrator permissions, members and discussion/comments links.
+6. Profile completeness: photo crop/editor, shared media tabs, username/bio
+   validation and contact actions matching tdesktop.
+7. Media playback parity: video streaming instead of full download, audio
+   queue and playback speed, waveform/seek/volume persistence.
+8. Active call UI and call service controls (the service status text is
+   already present).
+
+### P2 — account, platform and M3 features
+
+9. Passkey login, recovery email and trusted-peer/offline-cache parity.
+10. Stories viewer/posting/reactions, mini apps/web views, payments/Stars,
+    Premium, gifts, TON and Business pages.
+11. Packaging for Linux/macOS/Windows, signing, auto-update and a full
+    tdesktop-style accessibility/keyboard audit.
+
 
 ## M3 — communication and platform
 
