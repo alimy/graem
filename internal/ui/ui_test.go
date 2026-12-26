@@ -243,6 +243,8 @@ type fakeService struct {
 	inviteHash            string
 	invitedPeer           *model.Peer
 	joinInviteErr         error
+	exportedInvite        string
+	exportInviteErr       error
 	uninstalledSet        model.StickerSet
 	uninstallSetErr       error
 	replacedMedia         *scheduledMediaReplacement
@@ -699,6 +701,10 @@ func (f *fakeService) CheckInvite(hash string) (*model.PeerPreview, error) {
 func (f *fakeService) JoinInvite(hash string) (*model.Peer, error) {
 	f.inviteHash = hash
 	return f.invitedPeer, f.joinInviteErr
+}
+
+func (f *fakeService) ExportInviteLink(peer *model.Peer) (string, error) {
+	return f.exportedInvite, f.exportInviteErr
 }
 
 func (f *fakeService) UninstallStickerSet(set model.StickerSet) error {
@@ -3448,6 +3454,33 @@ func TestTwoStepPasswordFlow(t *testing.T) {
 	}
 }
 
+func TestInviteLinkDialog(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	channel := &model.Peer{
+		Key: model.ChannelKey(320), Kind: model.PeerChannel, ID: 320, AccessHash: 321,
+		Title: "Design", IsChannel: true, Sig: ui.NewSignal(0),
+	}
+	svc := &fakeService{ready: true, exportedInvite: "https://t.me/+design"}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(channel)
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	a.openInviteLinkDialog(channel)
+	for i := 0; i < 40 && (a.inviteLinkLoading.Peek() || a.inviteLinkValue.Peek() == ""); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if a.inviteLinkValue.Peek() != "https://t.me/+design" || !a.inviteLinkOpen.Peek() {
+		t.Fatalf("invite link = %q open=%v", a.inviteLinkValue.Peek(), a.inviteLinkOpen.Peek())
+	}
+	a.closeInviteLinkDialog()
+	if a.inviteLinkOpen.Peek() {
+		t.Fatal("invite link dialog did not close")
+	}
+}
+
 func TestInvitePreviewAndJoin(t *testing.T) {
 	cfg := config.Default()
 	cfg.APIID = 1
@@ -3492,6 +3525,30 @@ func TestParseInviteLink(t *testing.T) {
 	}
 	if _, ok := parseInviteLink("https://t.me/designhub"); ok {
 		t.Fatal("public link parsed as invite")
+	}
+}
+
+func TestChatPreviewOfflineFallback(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	channel := &model.Peer{
+		Key: model.ChannelKey(210), Kind: model.PeerChannel, ID: 210,
+		Title: "Cached Channel", IsChannel: true, Sig: ui.NewSignal(0),
+	}
+	svc := &fakeService{ready: true, peerPreviewErr: errors.New("offline")}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(channel)
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	a.openChatPreview(channel)
+	for i := 0; i < 40 && (a.previewLoading.Peek() || a.preview.Peek() == nil); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	data := a.preview.Peek()
+	if data == nil || !data.Unavailable || data.Peer == nil || data.Peer.Key != channel.Key {
+		t.Fatalf("offline preview = %+v", data)
 	}
 }
 

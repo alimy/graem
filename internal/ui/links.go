@@ -165,7 +165,7 @@ func (a *App) openServicePeer(key model.PeerKey) {
 	}
 	peer := a.reg.Peer(key)
 	if peer == nil {
-		a.toast(i18n.T("chat.linkUnsupported"))
+		a.toast(i18n.T("chat.peerUnavailable"))
 		return
 	}
 	if key == model.PeerKey(a.selected.Peek()) && (peer.IsGroup || peer.IsChannel) {

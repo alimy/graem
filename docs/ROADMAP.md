@@ -170,7 +170,9 @@ account/platform completeness.
 ### P1 — chat and group functionality
 
 5. Group/channel administration: invite-link management, join-request list,
-   administrator permissions, members and discussion/comments links.
+   administrator permissions, members and discussion/comments links. Status:
+   current-link export/copy and join-request handling are implemented; full
+   multi-link editing and permission screens remain.
 6. Profile completeness: photo crop/editor, shared media tabs, username/bio
    validation and contact actions matching tdesktop.
 7. Media playback parity: video streaming instead of full download, audio

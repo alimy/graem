@@ -99,7 +99,7 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
 - Info panel with group/channel name, description/photo editing, searchable
   member list, join requests, member removal and admin promotion/demotion with
   rank and common rights (where the account is an admin), contact notes,
-  settings in its own window
+  group/channel invite-link export, settings in its own window
   (account with name/username/bio/photo editing, notifications and sound,
   privacy and security with last-seen/photo/call/phone/group/voice/forward
   visibility, always/never exceptions, two-step verification, active session/device management, theme,

@@ -682,6 +682,7 @@ type PeerPreview struct {
 	Photo         Media
 	InviteHash    string
 	RequestNeeded bool
+	Unavailable   bool
 	Messages      []*Message
 }
 

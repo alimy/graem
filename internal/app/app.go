@@ -679,6 +679,13 @@ func (a *App) JoinInvite(hash string) (*model.Peer, error) {
 	return nil, errors.New("telegram client is not ready")
 }
 
+func (a *App) ExportInviteLink(peer *model.Peer) (string, error) {
+	if c := a.tgClient(); c != nil {
+		return c.ExportInviteLink(peer)
+	}
+	return "", errors.New("telegram client is not ready")
+}
+
 func (a *App) LoadTwoStepState() (model.TwoStepState, error) {
 	if c := a.tgClient(); c != nil {
 		return c.LoadTwoStepState()

@@ -75,6 +75,7 @@ type Service interface {
 	JoinPeer(peer *model.Peer) error
 	CheckInvite(hash string) (*model.PeerPreview, error)
 	JoinInvite(hash string) (*model.Peer, error)
+	ExportInviteLink(peer *model.Peer) (string, error)
 	LoadScheduled(peer *model.Peer)
 	DeleteScheduled(peer *model.Peer, ids []int)
 	SendScheduledNow(peer *model.Peer, ids []int)
@@ -545,6 +546,11 @@ type App struct {
 	previewJoining    *ui.Signal[bool]
 	previewTarget     *model.Peer
 	previewInviteHash string
+	inviteLinkOpen    *ui.Signal[bool]
+	inviteLinkLoading *ui.Signal[bool]
+	inviteLinkErr     *ui.Signal[string]
+	inviteLinkValue   *ui.Signal[string]
+	inviteLinkPeer    *model.Peer
 	metered           atomic.Bool
 	autoDownloads     map[string]bool
 	mapPreviewer      *maps.Previewer
@@ -933,6 +939,10 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		previewErr:         ui.NewSignal(""),
 		preview:            ui.NewSignalFunc[*model.PeerPreview](nil, nil),
 		previewJoining:     ui.NewSignal(false),
+		inviteLinkOpen:     ui.NewSignal(false),
+		inviteLinkLoading:  ui.NewSignal(false),
+		inviteLinkErr:      ui.NewSignal(""),
+		inviteLinkValue:    ui.NewSignal(""),
 		autoDownloads:      map[string]bool{},
 		mapPreviews:        map[string]*ui.Signal[*ui.Bitmap]{},
 		mapFailures:        map[string]bool{},
@@ -1033,6 +1043,7 @@ func (a *App) View() {
 	a.contactDialog()
 	a.chatInfoDialog()
 	a.chatPreviewDialog()
+	a.inviteLinkDialog()
 	a.reactionUsersDialog()
 	a.translationDialog()
 	if a.hooks.OpenWindow == nil {
@@ -2414,6 +2425,8 @@ func (a *App) OnLoggedOut() {
 	a.previewOpen.Set(false)
 	a.previewTarget = nil
 	a.preview.Set(nil)
+	a.inviteLinkOpen.Set(false)
+	a.inviteLinkPeer = nil
 	a.cacheMediaFiles.Set(0)
 	a.cacheMediaBytes.Set(0)
 	a.cacheDBBytes.Set(0)

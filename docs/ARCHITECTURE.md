@@ -526,6 +526,9 @@ Telegram two-step verification state and updates the cloud password through
 gotd's SRP `auth.UpdatePassword` helper, with the current password checked
 before a change.
 
+Group/channel info exposes **Invite link**, exported through
+`messages.exportChatInvite` and copied from a dialog.
+
 Settings > Devices lists active sessions from `account.getAuthorizations`, marks
 the current one and signs out another device through
 `account.resetAuthorization`, or all others at once. The list loads and the

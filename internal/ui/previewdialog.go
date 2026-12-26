@@ -27,6 +27,14 @@ func (a *App) openChatPreview(peer *model.Peer) {
 		a.postUI(func() {
 			a.previewLoading.Set(false)
 			if err != nil {
+				if peer != nil {
+					a.preview.Set(&model.PeerPreview{
+						Peer:        a.reg.UpsertPeer(peer),
+						Title:       peer.DisplayName(),
+						Unavailable: true,
+					})
+					return
+				}
 				a.previewErr.Set(err.Error())
 				return
 			}
@@ -162,6 +170,9 @@ func (a *App) chatPreviewDialog() {
 					if data.RequestNeeded {
 						ui.Text(i18n.T("preview.requestNeeded")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 					}
+					if data.Unavailable {
+						ui.Text(i18n.T("preview.unavailable")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+					}
 					if len(data.Messages) > 0 {
 						ui.Text(i18n.T("preview.recent")).Style(settingsSectionTitle)
 						for _, message := range data.Messages {
@@ -184,7 +195,7 @@ func (a *App) chatPreviewDialog() {
 						a.closeChatPreview()
 						a.openChat(peer.Key)
 					})
-				} else if data.InviteHash != "" || (peer != nil && peer.Kind == model.PeerChannel) {
+				} else if !data.Unavailable && (data.InviteHash != "" || (peer != nil && peer.Kind == model.PeerChannel)) {
 					ui.PrimaryButton(func() string {
 						if a.previewJoining.Get() {
 							return i18n.T("preview.joining")
