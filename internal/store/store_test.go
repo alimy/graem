@@ -34,7 +34,7 @@ func TestPeersDialogsDraftsAndContacts(t *testing.T) {
 		Key: model.UserKey(2), Kind: model.PeerUser, ID: 2, AccessHash: 22,
 		Title: "Alice", FirstName: "Alice", LastName: "A", Username: "alice",
 		Phone: "123", PhotoID: 99, PhotoDCID: 2, IsContact: true, MutualContact: true,
-		LastSeen: now, Usernames: []string{"alice", "alice2"}, Sig: ui.NewSignal(0),
+		Blocked: true, LastSeen: now, Usernames: []string{"alice", "alice2"}, Sig: ui.NewSignal(0),
 	}
 	dialog := model.NewDialog(alice)
 	dialog.Pinned = true
@@ -91,7 +91,7 @@ func TestPeersDialogsDraftsAndContacts(t *testing.T) {
 			got = p
 		}
 	}
-	if got == nil || !got.IsContact || !got.MutualContact || got.Phone != "123" || got.Note != "met at the conference" {
+	if got == nil || !got.IsContact || !got.MutualContact || !got.Blocked || got.Phone != "123" || got.Note != "met at the conference" {
 		t.Fatalf("contact peer = %+v", got)
 	}
 	if len(got.Usernames) != 2 {

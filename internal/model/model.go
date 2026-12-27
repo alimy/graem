@@ -16,8 +16,11 @@ const (
 	SearchFilterAll    SearchFilter = "all"
 	SearchFilterPhotos SearchFilter = "photos"
 	SearchFilterVideos SearchFilter = "videos"
+	SearchFilterMedia  SearchFilter = "media"
 	SearchFilterFiles  SearchFilter = "files"
 	SearchFilterLinks  SearchFilter = "links"
+	SearchFilterVoice  SearchFilter = "voice"
+	SearchFilterAudio  SearchFilter = "audio"
 )
 
 type SearchOptions struct {
@@ -188,6 +191,7 @@ type Peer struct {
 	PhotoDCID     int
 	PhotoStripped []byte
 	Online        bool
+	Blocked       bool
 	LastSeen      time.Time
 	Members       int
 	IsBot         bool
@@ -1006,6 +1010,9 @@ func mergePeer(dst, src *Peer) {
 	}
 	if src.Online {
 		dst.Online = true
+	}
+	if src.Blocked {
+		dst.Blocked = true
 	}
 	if src.IsBot {
 		dst.IsBot = true

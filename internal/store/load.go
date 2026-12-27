@@ -58,7 +58,7 @@ func loadPeers(ctx context.Context, db *sql.DB) ([]*model.Peer, error) {
 	rows, err := db.QueryContext(ctx, `
 SELECT peer_kind, peer_id, access_hash, title, first_name, last_name, username,
        phone, about, note, lang_code, invite_link, date, version, members, last_seen,
-       photo_id, photo_dc_id, photo_stripped, photo_has_video, online,
+       photo_id, photo_dc_id, photo_stripped, photo_has_video, online, blocked,
        is_self, is_contact, mutual_contact, is_bot, is_verified, is_deleted,
        is_group, is_channel, is_forum, is_support, is_premium, is_scam, is_fake
 FROM peers`)
@@ -76,14 +76,14 @@ FROM peers`)
 			title, first, last, username, phone, about        string
 			note, langCode, inviteLink                        string
 			photoStripped                                     []byte
-			photoHasVideo, online, isSelf, isContact          int
+			photoHasVideo, online, blocked, isSelf, isContact int
 			mutual, isBot, verified, deleted, group, channel  int
 			forum, support, premium, scam, fake               int
 		)
 		if err := rows.Scan(
 			&kind, &id, &accessHash, &title, &first, &last, &username,
 			&phone, &about, &note, &langCode, &inviteLink, &date, &version, &members, &lastSeen,
-			&photoID, &photoDCID, &photoStripped, &photoHasVideo, &online,
+			&photoID, &photoDCID, &photoStripped, &photoHasVideo, &online, &blocked,
 			&isSelf, &isContact, &mutual, &isBot, &verified, &deleted,
 			&group, &channel, &forum, &support, &premium, &scam, &fake,
 		); err != nil {
@@ -115,6 +115,7 @@ FROM peers`)
 			PhotoStripped: photoStripped,
 			PhotoHasVideo: photoHasVideo != 0,
 			Online:        online != 0,
+			Blocked:       blocked != 0,
 			IsSelf:        isSelf != 0,
 			IsContact:     isContact != 0,
 			MutualContact: mutual != 0,

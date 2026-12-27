@@ -43,6 +43,7 @@ func (a *App) changeGroupPhoto() {
 	if peer == nil || !a.service.IsReady() {
 		return
 	}
+	peerKey := a.groupPeer
 	ctx := a.ctx
 	go func() {
 		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
@@ -56,12 +57,16 @@ func (a *App) changeGroupPhoto() {
 		if err != nil || len(paths) == 0 {
 			return
 		}
-		ctx.Post(func() { a.uploadGroupPhoto(paths[0]) })
+		ctx.Post(func() { a.openCropEditor(paths[0], peerKey, false) })
 	}()
 }
 
 func (a *App) uploadGroupPhoto(path string) {
-	peer := a.reg.Peer(a.groupPeer)
+	a.uploadGroupPhotoFor(a.groupPeer, path)
+}
+
+func (a *App) uploadGroupPhotoFor(peerKey model.PeerKey, path string) {
+	peer := a.reg.Peer(peerKey)
 	if peer == nil || path == "" {
 		return
 	}

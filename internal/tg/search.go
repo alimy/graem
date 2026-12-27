@@ -225,7 +225,9 @@ func normalizeSearchOptions(opts model.SearchOptions) model.SearchOptions {
 
 func normalizeSearchFilter(filter model.SearchFilter) model.SearchFilter {
 	switch filter {
-	case model.SearchFilterPhotos, model.SearchFilterVideos, model.SearchFilterFiles, model.SearchFilterLinks:
+	case model.SearchFilterPhotos, model.SearchFilterVideos, model.SearchFilterMedia,
+		model.SearchFilterFiles, model.SearchFilterLinks, model.SearchFilterVoice,
+		model.SearchFilterAudio:
 		return filter
 	default:
 		return model.SearchFilterAll
@@ -238,10 +240,16 @@ func messageFilter(filter model.SearchFilter) tg.MessagesFilterClass {
 		return &tg.InputMessagesFilterPhotos{}
 	case model.SearchFilterVideos:
 		return &tg.InputMessagesFilterVideo{}
+	case model.SearchFilterMedia:
+		return &tg.InputMessagesFilterPhotoVideo{}
 	case model.SearchFilterFiles:
 		return &tg.InputMessagesFilterDocument{}
 	case model.SearchFilterLinks:
 		return &tg.InputMessagesFilterURL{}
+	case model.SearchFilterVoice:
+		return &tg.InputMessagesFilterVoice{}
+	case model.SearchFilterAudio:
+		return &tg.InputMessagesFilterMusic{}
 	default:
 		return &tg.InputMessagesFilterEmpty{}
 	}
@@ -375,4 +383,34 @@ func (c *Client) loadHistoryAt(ctx context.Context, peer *model.Peer, topicID, t
 		return model.LessMessage(msgs[i], msgs[j])
 	})
 	c.handler.OnHistoryAt(peer.Key, topicID, msgs, targetID)
+}
+
+const sharedMediaLimit = 40
+
+func (c *Client) LoadSharedMedia(peer *model.Peer, filter model.SearchFilter, offsetID int) ([]*model.Message, bool, error) {
+	if !c.ready.Load() || peer == nil {
+		return nil, true, errString("telegram client is not ready")
+	}
+	filter = normalizeSearchFilter(filter)
+	input, err := inputPeer(peer)
+	if err != nil {
+		return nil, true, err
+	}
+	req := &tg.MessagesSearchRequest{
+		Peer:   input,
+		Filter: messageFilter(filter),
+		Limit:  sharedMediaLimit,
+	}
+	if offsetID > 0 {
+		req.OffsetID = offsetID
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	res, err := c.api.MessagesSearch(ctx, req)
+	if err != nil {
+		return nil, true, err
+	}
+	msgs, next, count := c.parseSearchMessages(res, peer)
+	done := count < sharedMediaLimit || !next.valid
+	return msgs, done, nil
 }

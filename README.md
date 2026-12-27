@@ -101,8 +101,11 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
 - Info panel with group/channel name, description/photo editing, searchable
   member list, join requests, member removal and admin promotion/demotion with
   rank and common rights (where the account is an admin), contact notes,
-  group/channel invite-link export, settings in its own window
-  (account with name/username/bio/photo editing, notifications and sound,
+  user block/unblock with blocked-list sync,
+  group/channel invite-link management, settings in its own window
+  (account with name/username/bio/photo editing, username availability
+  checks, plus a drag/zoom square crop
+  editor, notifications and sound,
   privacy and security with last-seen/photo/call/phone/group/voice/forward
   visibility, always/never exceptions, two-step verification, active session/device management, theme,
   interface scale,
@@ -282,7 +285,9 @@ a chat never waits on a busy cache. See
 - M1 targets a core chat experience with a basic account switcher. Switching and
   adding accounts is disabled while a session passcode is set. Custom folders are created,
   renamed, colored and reordered through `messages.updateDialogFilter`; their
-  peer filters are built from selected chats. Groups and channels expose
+  peer filters are built from selected chats. Each chat exposes shared media
+  tabs for photos/videos, files, links, voice and audio with paging and
+  download/play/open actions. Groups and channels expose
   invite-link management with names, usage limits, expiry, copy, edit, revoke
   and delete actions. Voice/video calls, stories,
   bots, mini apps, payments and many menus are not implemented yet.

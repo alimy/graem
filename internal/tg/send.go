@@ -575,6 +575,16 @@ func (c *Client) UploadProfilePhoto(path string) {
 	}()
 }
 
+func (c *Client) CheckUsername(username string) (bool, error) {
+	if !c.ready.Load() {
+		return false, errString("telegram client is not ready")
+	}
+	username = strings.TrimPrefix(strings.TrimSpace(username), "@")
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	return c.api.AccountCheckUsername(ctx, username)
+}
+
 func (c *Client) UpdateUsername(username string) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)

@@ -715,6 +715,25 @@ func (a *App) DeleteInviteLink(peer *model.Peer, link string) error {
 	return errors.New("telegram client is not ready")
 }
 
+func (a *App) BlockPeer(peer *model.Peer, blocked bool) {
+	if c := a.tgClient(); c != nil {
+		c.BlockPeer(peer, blocked)
+	}
+}
+
+func (a *App) LoadBlockedPeers() {
+	if c := a.tgClient(); c != nil {
+		c.LoadBlockedPeers()
+	}
+}
+
+func (a *App) CheckUsername(username string) (bool, error) {
+	if c := a.tgClient(); c != nil {
+		return c.CheckUsername(username)
+	}
+	return false, errors.New("telegram client is not ready")
+}
+
 func (a *App) LoadTwoStepState() (model.TwoStepState, error) {
 	if c := a.tgClient(); c != nil {
 		return c.LoadTwoStepState()
@@ -994,6 +1013,13 @@ func (a *App) ClearHistory(peer *model.Peer) {
 	if c := a.tgClient(); c != nil {
 		c.ClearHistory(peer)
 	}
+}
+
+func (a *App) LoadSharedMedia(peer *model.Peer, filter model.SearchFilter, offsetID int) ([]*model.Message, bool, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadSharedMedia(peer, filter, offsetID)
+	}
+	return nil, true, errors.New("telegram client is not ready")
 }
 
 func (a *App) GetFullPeer(peer *model.Peer) {
@@ -1521,6 +1547,12 @@ func (a *App) OnContactFailed(err error) {
 func (a *App) OnContactNote(peer model.PeerKey, note string) {
 	a.post(func() {
 		a.ui.OnContactNote(peer, note)
+	})
+}
+
+func (a *App) OnPeerBlocked(peer model.PeerKey, blocked bool) {
+	a.post(func() {
+		a.ui.OnPeerBlocked(peer, blocked)
 	})
 }
 

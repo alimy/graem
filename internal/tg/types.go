@@ -48,6 +48,7 @@ type Handler interface {
 	OnContact(peer model.PeerKey, contact bool)
 	OnContactFailed(err error)
 	OnContactNote(peer model.PeerKey, note string)
+	OnPeerBlocked(peer model.PeerKey, blocked bool)
 	OnUsername(username string)
 	OnPeerInfo(peer model.PeerKey, title, about string)
 	OnLinkResolved(peer *model.Peer, messageID int)

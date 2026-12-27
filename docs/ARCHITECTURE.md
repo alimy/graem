@@ -285,6 +285,9 @@ Views are written once and follow signals.
   through `channels.editBanned`, promotes or edits admins through
   `channels.editAdmin` (change info, delete messages, ban/invite users, pin,
   video chats, rank) and demotes them with empty `chatAdminRights`.
+- The info panel's **Shared media** entry opens a paged dialog backed by
+  `messages.search` filters for photos/videos, documents, URLs, voice and
+  music, with media tiles plus file/link/audio rows and load-more paging.
 - The info panel offers group/channel editing through `channels.editTitle` or
   `messages.editChatTitle`, `messages.editChatAbout` and
   `channels.editPhoto`/`messages.editChatPhoto`; `OnPeerInfo` applies the new
@@ -294,9 +297,16 @@ Views are written once and follow signals.
   users. Editing a contact also sends the private note as a conditional
   `note` field, shown in the info panel and loaded with `users.getFullUser`.
   Contact changes come back through `OnPeers`/`OnContact`/`OnContactNote`,
-  update the peer name/flags/note and persist them.
+  update the peer name/flags/note and persist them. Block/unblock uses
+  `contacts.block`/`contacts.unblock`, refreshes the blocked list with
+  `contacts.getBlocked` on ready, and stores the flag in the peers table.
+- Profile and group photo changes decode the chosen image, open a square crop
+  editor (cover scaling, drag bounds, 1–3× zoom), render a 512×512 JPEG with
+  Catmull-Rom scaling, then upload it through `photos.uploadProfilePhoto` or
+  `channels.editPhoto`/`messages.editChatPhoto`.
 - Settings > Account opens a profile dialog (`account.updateProfile` for first
-  name, last name and bio, `account.updateUsername` for the handle,
+  name, last name and bio, `account.checkUsername` + `account.updateUsername`
+  for the handle,
   `photos.uploadProfilePhoto` for the avatar); returned users and `OnUsername`
   update the sidebar, settings and cached self peer.
 - Search is a `ui.Dialog` with a debounced `TextInput`; results bind to a

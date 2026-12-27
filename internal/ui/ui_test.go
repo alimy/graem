@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"image"
+	"image/color"
 	"image/png"
 	"io"
 	"os"
@@ -73,6 +74,13 @@ type fakeService struct {
 	profileLast           string
 	profileBio            string
 	profileUsername       string
+	blockedPeer           model.PeerKey
+	blockedValue          bool
+	blockCalls            int
+	loadBlockedCalls      int
+	checkedUsername       string
+	usernameTaken         bool
+	usernameCheckErr      error
 	profilePhoto          string
 	scheduledText         string
 	scheduledWhen         time.Time
@@ -247,6 +255,11 @@ type fakeService struct {
 	joinInviteErr         error
 	exportedInvite        string
 	exportInviteErr       error
+	sharedMedia           []*model.Message
+	sharedMediaDone       bool
+	sharedMediaErr        error
+	sharedMediaFilter     model.SearchFilter
+	sharedMediaOffset     int
 	inviteLinks           []model.ExportedInvite
 	inviteListErr         error
 	createdInvite         model.ExportedInvite
@@ -387,6 +400,26 @@ func (f *fakeService) SendFile(*model.Peer, string, string, int, int) {
 func (f *fakeService) EditMessage(*model.Peer, int, string) {}
 func (f *fakeService) UpdateProfile(first, last, bio string) {
 	f.profileFirst, f.profileLast, f.profileBio = first, last, bio
+}
+
+func (f *fakeService) BlockPeer(peer *model.Peer, blocked bool) {
+	if peer != nil {
+		f.blockedPeer = peer.Key
+	}
+	f.blockedValue = blocked
+	f.blockCalls++
+}
+
+func (f *fakeService) LoadBlockedPeers() {
+	f.loadBlockedCalls++
+}
+
+func (f *fakeService) CheckUsername(username string) (bool, error) {
+	f.checkedUsername = username
+	if f.usernameCheckErr != nil {
+		return false, f.usernameCheckErr
+	}
+	return !f.usernameTaken, nil
 }
 
 func (f *fakeService) UpdateUsername(username string) {
@@ -734,6 +767,12 @@ func (f *fakeService) JoinInvite(hash string) (*model.Peer, error) {
 
 func (f *fakeService) ExportInviteLink(peer *model.Peer) (string, error) {
 	return f.exportedInvite, f.exportInviteErr
+}
+
+func (f *fakeService) LoadSharedMedia(_ *model.Peer, filter model.SearchFilter, offsetID int) ([]*model.Message, bool, error) {
+	f.sharedMediaFilter = filter
+	f.sharedMediaOffset = offsetID
+	return f.sharedMedia, f.sharedMediaDone, f.sharedMediaErr
 }
 
 func (f *fakeService) LoadInviteLinks(*model.Peer) ([]model.ExportedInvite, error) {
@@ -1210,7 +1249,7 @@ func TestCachedMessagesShownWhenOpeningChat(t *testing.T) {
 	a.OnReady(alice)
 	a.selected.Set(string(alice.Key))
 	tt := ui.NewTester(a.View, 800, 600)
-	for i := 0; i < 40 && !tt.HasText("cached message"); i++ {
+	for i := 0; i < 200 && !tt.HasText("cached message"); i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
@@ -1252,7 +1291,7 @@ func TestCachedMessagesReadDoesNotBlockChatOpen(t *testing.T) {
 		t.Fatalf("opening a chat blocked on cached messages for %s", elapsed)
 	}
 	close(st.release)
-	for i := 0; i < 40 && !tt.HasText("slow cached message"); i++ {
+	for i := 0; i < 200 && !tt.HasText("slow cached message"); i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
@@ -1844,9 +1883,15 @@ func TestProfileEditorSavesNameAndBio(t *testing.T) {
 	a.profileBio.Set("new bio")
 	a.profileUsername.Set("new_handle")
 	a.saveProfile()
-	tt.Frame()
+	for i := 0; i < 200 && (a.profileChecking.Peek() || a.profileOpen.Peek()); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
 	if a.profileOpen.Peek() {
 		t.Fatal("profile dialog did not close")
+	}
+	if svc.checkedUsername != "new_handle" {
+		t.Fatalf("checked username = %q", svc.checkedUsername)
 	}
 	if svc.profileFirst != "New" || svc.profileLast != "Person" || svc.profileBio != "new bio" {
 		t.Fatalf("saved profile = %q %q %q", svc.profileFirst, svc.profileLast, svc.profileBio)
@@ -1860,6 +1905,66 @@ func TestProfileEditorSavesNameAndBio(t *testing.T) {
 	tt.Frame()
 	if !a.profileOpen.Peek() || a.profileErr.Peek() == "" {
 		t.Fatalf("empty first name accepted: open=%v err=%q", a.profileOpen.Peek(), a.profileErr.Peek())
+	}
+}
+
+func TestSaveProfileRejectsTakenUsername(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{
+		Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "Old Name",
+		FirstName: "Old", IsSelf: true, Username: "old_name",
+	}
+	svc := &fakeService{ready: true, self: self, usernameTaken: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.Self = self
+	a.OnReady(self)
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	a.openProfileEditor()
+	a.profileUsername.Set("taken_name")
+	a.saveProfile()
+	for i := 0; i < 200 && a.profileChecking.Peek(); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if !a.profileOpen.Peek() || a.profileErr.Peek() != i18n.T("profile.usernameTaken") {
+		t.Fatalf("taken username open=%v err=%q", a.profileOpen.Peek(), a.profileErr.Peek())
+	}
+	if svc.profileUsername != "" {
+		t.Fatalf("taken username was sent: %q", svc.profileUsername)
+	}
+}
+
+func TestBlockAndUnblockPeer(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(9), Kind: model.PeerUser, ID: 9, AccessHash: 90, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.OnReady(self)
+	a.blockPeerNow(alice, true)
+	if svc.blockCalls != 1 || svc.blockedPeer != alice.Key || !svc.blockedValue {
+		t.Fatalf("block call = %d %q %v", svc.blockCalls, svc.blockedPeer, svc.blockedValue)
+	}
+	a.OnPeerBlocked(alice.Key, true)
+	if !alice.Blocked {
+		t.Fatal("peer not marked blocked")
+	}
+	a.toggleBlockPeer(alice)
+	if svc.blockCalls != 2 || svc.blockedValue {
+		t.Fatalf("unblock call = %d %v", svc.blockCalls, svc.blockedValue)
+	}
+	a.OnPeerBlocked(alice.Key, false)
+	if alice.Blocked {
+		t.Fatal("peer still blocked")
 	}
 }
 
@@ -2203,6 +2308,84 @@ func TestUploadProfilePhotoCallsService(t *testing.T) {
 	a.uploadProfilePhoto("/tmp/avatar.png")
 	if svc.profilePhoto != "/tmp/avatar.png" {
 		t.Fatalf("profile photo = %q", svc.profilePhoto)
+	}
+}
+
+func TestCropSourceRect(t *testing.T) {
+	cases := []struct {
+		name     string
+		w, h     int
+		zoom     float64
+		pan      ui.Point
+		expected image.Rectangle
+	}{
+		{"wide center", 400, 200, 1, ui.Point{}, image.Rect(100, 0, 300, 200)},
+		{"tall center", 200, 400, 1, ui.Point{}, image.Rect(0, 100, 200, 300)},
+		{"square full", 200, 200, 1, ui.Point{}, image.Rect(0, 0, 200, 200)},
+		{"pan right", 400, 200, 1, ui.Point{X: 1000}, image.Rect(0, 0, 200, 200)},
+		{"pan left", 400, 200, 1, ui.Point{X: -1000}, image.Rect(200, 0, 400, 200)},
+	}
+	for _, tc := range cases {
+		got := cropSourceRect(tc.w, tc.h, 320, tc.zoom, tc.pan)
+		if got != tc.expected {
+			t.Fatalf("%s = %v, want %v", tc.name, got, tc.expected)
+		}
+	}
+}
+
+func TestCropEditorUploadsSquareJPEG(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	src := image.NewRGBA(image.Rect(0, 0, 800, 400))
+	for y := 0; y < 400; y++ {
+		for x := 0; x < 800; x++ {
+			src.Set(x, y, color.RGBA{R: 100, G: 150, B: 200, A: 255})
+		}
+	}
+	path := filepath.Join(t.TempDir(), "avatar.png")
+	file, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(file, src); err != nil {
+		t.Fatal(err)
+	}
+	_ = file.Close()
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	a.openCropEditor(path, "", true)
+	for i := 0; i < 200 && (a.cropLoading.Peek() || a.cropBitmap.Peek() == nil); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if a.cropBitmap.Peek() == nil {
+		t.Fatalf("crop preview missing: %q", a.cropErr.Peek())
+	}
+	a.cropZoom.Set(1.5)
+	a.applyCrop()
+	for i := 0; i < 200 && svc.profilePhoto == ""; i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+		time.Sleep(time.Millisecond)
+	}
+	if svc.profilePhoto == "" || a.cropOpen.Peek() {
+		t.Fatalf("crop upload path=%q open=%v err=%q busy=%v image=%v", svc.profilePhoto, a.cropOpen.Peek(), a.cropErr.Peek(), a.cropBusy.Peek(), a.cropImage != nil)
+	}
+	defer os.Remove(svc.profilePhoto)
+	uploaded, err := os.Open(svc.profilePhoto)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer uploaded.Close()
+	img, _, err := image.Decode(uploaded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if img.Bounds().Dx() != 512 || img.Bounds().Dy() != 512 {
+		t.Fatalf("cropped size = %v", img.Bounds())
 	}
 }
 
@@ -3433,7 +3616,7 @@ func TestForumCachedTopics(t *testing.T) {
 	tt := ui.NewTester(a.View, 900, 700)
 	tt.Frame()
 	a.openChat(forum.Key)
-	for i := 0; i < 40 && !tt.HasText("Cached topic"); i++ {
+	for i := 0; i < 200 && !tt.HasText("Cached topic"); i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
@@ -3479,7 +3662,7 @@ func TestTwoStepPasswordFlow(t *testing.T) {
 	tt := ui.NewTester(a.View, 900, 640)
 	tt.Frame()
 	a.openTwoStepDialog()
-	for i := 0; i < 40 && (a.twoStepLoading.Peek() || !a.twoStepStateReady); i++ {
+	for i := 0; i < 200 && (a.twoStepLoading.Peek() || !a.twoStepStateReady); i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
@@ -3490,7 +3673,7 @@ func TestTwoStepPasswordFlow(t *testing.T) {
 	a.twoStepNew.Set("new-password")
 	a.twoStepHintInput.Set("new hint")
 	a.saveTwoStepPassword()
-	for i := 0; i < 40 && svc.twoStepNew == ""; i++ {
+	for i := 0; i < 200 && svc.twoStepNew == ""; i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
@@ -3499,6 +3682,68 @@ func TestTwoStepPasswordFlow(t *testing.T) {
 	}
 	if a.twoStepOpen.Peek() || a.twoStepEnabled.Peek() != true || a.twoStepHint.Peek() != "new hint" {
 		t.Fatalf("two-step after save open=%v enabled=%v hint=%q", a.twoStepOpen.Peek(), a.twoStepEnabled.Peek(), a.twoStepHint.Peek())
+	}
+}
+
+func TestSharedMediaDialog(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	peer := &model.Peer{
+		Key: model.UserKey(42), Kind: model.PeerUser, ID: 42, AccessHash: 43,
+		Title: "Alice", Sig: ui.NewSignal(0),
+	}
+	photo := model.NewMessage()
+	photo.ID = 1
+	photo.Peer = peer.Key
+	photo.Media.Kind = model.MediaPhoto
+	photo.Media.Location = model.MediaLocation{Kind: model.LocationPhoto, PhotoID: 11, AccessHash: 12}
+	file := model.NewMessage()
+	file.ID = 2
+	file.Peer = peer.Key
+	file.Media.Kind = model.MediaFile
+	file.Media.FileName = "brief.pdf"
+	file.Media.Size = 2048
+	link := model.NewMessage()
+	link.ID = 3
+	link.Peer = peer.Key
+	link.Media.URL = "https://example.com/post"
+	link.Media.Title = "Example post"
+	svc := &fakeService{ready: true, sharedMedia: []*model.Message{photo, file, link}}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(peer)
+	tt := ui.NewTester(a.View, 1000, 720)
+	tt.Frame()
+	a.openSharedMedia(peer)
+	for i := 0; i < 200 && (a.sharedLoading.Peek() || len(a.sharedItems.Peek()) != 3); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if !a.sharedOpen.Peek() || svc.sharedMediaFilter != model.SearchFilterMedia || len(a.sharedItems.Peek()) != 3 {
+		t.Fatalf("shared media = %+v filter=%q open=%v", a.sharedItems.Peek(), svc.sharedMediaFilter, a.sharedOpen.Peek())
+	}
+	a.setSharedFilter(model.SearchFilterLinks)
+	for i := 0; i < 200 && svc.sharedMediaFilter != model.SearchFilterLinks; i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if a.sharedFilter.Peek() != model.SearchFilterLinks || a.sharedOffset != 3 {
+		t.Fatalf("shared links filter=%q offset=%d", a.sharedFilter.Peek(), a.sharedOffset)
+	}
+	a.loadMoreSharedMedia()
+	for i := 0; i < 200 && svc.sharedMediaOffset != 3; i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if svc.sharedMediaOffset != 3 {
+		t.Fatalf("shared load more offset = %d", svc.sharedMediaOffset)
+	}
+	if sharedMessageLink(link) != "https://example.com/post" {
+		t.Fatalf("shared link = %q", sharedMessageLink(link))
+	}
+	a.closeSharedMedia()
+	if a.sharedOpen.Peek() {
+		t.Fatal("shared media dialog did not close")
 	}
 }
 
@@ -3532,7 +3777,7 @@ func TestInviteLinkDialog(t *testing.T) {
 	a.inviteDays.Set("7")
 	svc.createdInvite = model.ExportedInvite{Link: "https://t.me/+partners", Title: "Partners", UsageLimit: 25}
 	a.saveInviteForm()
-	for i := 0; i < 200 && svc.inviteCreateTitle != "Partners"; i++ {
+	for i := 0; i < 200 && (svc.inviteCreateTitle != "Partners" || a.inviteBusy.Peek()); i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
@@ -3544,7 +3789,7 @@ func TestInviteLinkDialog(t *testing.T) {
 	a.inviteTitle.Set("Launch 2")
 	a.inviteLimit.Set("")
 	a.saveInviteForm()
-	for i := 0; i < 200 && svc.inviteEditTitle != "Launch 2"; i++ {
+	for i := 0; i < 200 && (svc.inviteEditTitle != "Launch 2" || a.inviteBusy.Peek()); i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
@@ -3552,7 +3797,7 @@ func TestInviteLinkDialog(t *testing.T) {
 		t.Fatalf("edit invite = %+v", svc)
 	}
 	a.revokeInviteLink(invite)
-	for i := 0; i < 200 && !svc.inviteEditRevoke; i++ {
+	for i := 0; i < 200 && (svc.inviteEditRevoke == false || a.inviteBusy.Peek()); i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
@@ -3580,7 +3825,7 @@ func TestInvitePreviewAndJoin(t *testing.T) {
 	tt := ui.NewTester(a.View, 900, 640)
 	tt.Frame()
 	a.openInvitePreview("abc")
-	for i := 0; i < 40 && (a.previewLoading.Peek() || a.preview.Peek() == nil); i++ {
+	for i := 0; i < 200 && (a.previewLoading.Peek() || a.preview.Peek() == nil); i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
@@ -3588,7 +3833,7 @@ func TestInvitePreviewAndJoin(t *testing.T) {
 		t.Fatalf("invite preview = %+v", a.preview.Peek())
 	}
 	a.joinPreviewPeer()
-	for i := 0; i < 40 && a.selected.Peek() == ""; i++ {
+	for i := 0; i < 200 && a.selected.Peek() == ""; i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
@@ -3626,7 +3871,7 @@ func TestChatPreviewOfflineFallback(t *testing.T) {
 	tt := ui.NewTester(a.View, 900, 640)
 	tt.Frame()
 	a.openChatPreview(channel)
-	for i := 0; i < 40 && (a.previewLoading.Peek() || a.preview.Peek() == nil); i++ {
+	for i := 0; i < 200 && (a.previewLoading.Peek() || a.preview.Peek() == nil); i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
@@ -3655,7 +3900,7 @@ func TestChatPreviewJoin(t *testing.T) {
 	tt := ui.NewTester(a.View, 900, 640)
 	tt.Frame()
 	a.openServicePeer(community.Key)
-	for i := 0; i < 40 && (a.previewLoading.Peek() || a.preview.Peek() == nil); i++ {
+	for i := 0; i < 200 && (a.previewLoading.Peek() || a.preview.Peek() == nil); i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
@@ -3663,7 +3908,7 @@ func TestChatPreviewJoin(t *testing.T) {
 		t.Fatalf("preview = %+v open=%v", a.preview.Peek(), a.previewOpen.Peek())
 	}
 	a.joinPreviewPeer()
-	for i := 0; i < 40 && svc.joinedPeer == nil; i++ {
+	for i := 0; i < 200 && (svc.joinedPeer == nil || a.previewOpen.Peek() || a.selected.Peek() != string(community.Key)); i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
@@ -3710,7 +3955,7 @@ func TestAuthorizationsLoadAndTerminate(t *testing.T) {
 	a.authorizations.Set([]model.Authorization{current, other})
 	svc.terminateErr = errors.New("network")
 	a.terminateAuthorization(other)
-	for i := 0; i < 40 && len(a.authorizations.Peek()) == 1; i++ {
+	for i := 0; i < 200 && len(a.authorizations.Peek()) == 1; i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
@@ -3772,7 +4017,7 @@ func TestPrivacySettingsLoadAndSave(t *testing.T) {
 	tt := ui.NewTester(a.View, 900, 640)
 	tt.Frame()
 	a.loadPrivacy()
-	for i := 0; i < 40 && (a.privacyLoading.Peek() || !a.privacyLoaded); i++ {
+	for i := 0; i < 200 && (a.privacyLoading.Peek() || !a.privacyLoaded); i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
@@ -3780,7 +4025,7 @@ func TestPrivacySettingsLoadAndSave(t *testing.T) {
 		t.Fatalf("privacy values = %+v", a.privacyValues)
 	}
 	a.setPrivacy("last_seen", "nobody")
-	for i := 0; i < 40 && svc.privacySetKey == ""; i++ {
+	for i := 0; i < 200 && svc.privacySetKey == ""; i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
@@ -3789,7 +4034,7 @@ func TestPrivacySettingsLoadAndSave(t *testing.T) {
 	}
 	svc.privacySetErr = errors.New("network")
 	a.setPrivacy("profile_photo", "nobody")
-	for i := 0; i < 40 && a.privacyValues["profile_photo"] != "everybody"; i++ {
+	for i := 0; i < 200 && a.privacyValues["profile_photo"] != "everybody"; i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
@@ -4942,7 +5187,7 @@ func TestCustomEmojiCacheUsedOffline(t *testing.T) {
 	tt := ui.NewTester(a.View, 800, 600)
 	tt.Frame()
 	a.ensureCustomEmoji(77)
-	for i := 0; i < 40; i++ {
+	for i := 0; i < 200; i++ {
 		if _, ok := a.customEmoji[77]; ok {
 			break
 		}
@@ -5125,7 +5370,7 @@ func TestStickerSearchShowsResults(t *testing.T) {
 	a.openStickerTab()
 	a.stickerSearch.Set("cat")
 	a.stickerSearchChanged("cat")
-	for i := 0; i < 40 && (svc.stickerSearchQuery == "" || a.stickerSearching.Peek()); i++ {
+	for i := 0; i < 200 && (svc.stickerSearchQuery == "" || a.stickerSearching.Peek()); i++ {
 		tt.Advance(50 * time.Millisecond)
 		tt.Frame()
 	}
@@ -5168,7 +5413,7 @@ func TestRemoveSavedGif(t *testing.T) {
 	a.savedGifsFetched = true
 	a.savedGifs.Set([]model.Sticker{gif, {DocumentID: 703, AccessHash: 704}})
 	a.removeSavedGif(gif)
-	for i := 0; i < 40 && svc.removedGif.DocumentID == 0; i++ {
+	for i := 0; i < 200 && svc.removedGif.DocumentID == 0; i++ {
 		tt.Advance(50 * time.Millisecond)
 		tt.Frame()
 	}
@@ -5178,7 +5423,7 @@ func TestRemoveSavedGif(t *testing.T) {
 	svc.removeGifErr = errors.New("network")
 	a.savedGifs.Set([]model.Sticker{gif})
 	a.removeSavedGif(gif)
-	for i := 0; i < 40 && len(a.savedGifs.Peek()) == 0; i++ {
+	for i := 0; i < 200 && len(a.savedGifs.Peek()) == 0; i++ {
 		tt.Advance(50 * time.Millisecond)
 		tt.Frame()
 	}

@@ -173,3 +173,83 @@ func (c *Client) DeleteContact(peer *model.Peer) {
 		c.handler.OnContact(peer.Key, false)
 	}()
 }
+
+func (c *Client) BlockPeer(peer *model.Peer, blocked bool) {
+	if !c.ready.Load() || peer == nil || peer.IsSelf {
+		return
+	}
+	input, err := inputPeer(peer)
+	if err != nil {
+		c.handler.OnError(err)
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		if blocked {
+			_, err = c.api.ContactsBlock(ctx, &tg.ContactsBlockRequest{ID: input})
+		} else {
+			_, err = c.api.ContactsUnblock(ctx, &tg.ContactsUnblockRequest{ID: input})
+		}
+		if err != nil {
+			c.log.Zap.Warn("block peer", zapBool("blocked", blocked), zapString("peer", string(peer.Key)), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		c.handler.OnPeerBlocked(peer.Key, blocked)
+	}()
+}
+
+func (c *Client) LoadBlockedPeers() {
+	if !c.ready.Load() {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		res, err := c.api.ContactsGetBlocked(ctx, &tg.ContactsGetBlockedRequest{Limit: 100})
+		if err != nil {
+			c.log.Zap.Debug("get blocked peers", zapErr(err))
+			return
+		}
+		var blocked []tg.PeerBlocked
+		var chats []tg.ChatClass
+		var users []tg.UserClass
+		switch v := res.(type) {
+		case *tg.ContactsBlocked:
+			blocked, chats, users = v.Blocked, v.Chats, v.Users
+		case *tg.ContactsBlockedSlice:
+			blocked, chats, users = v.Blocked, v.Chats, v.Users
+		default:
+			return
+		}
+		entities := newEntitySet(0).absorb(users, chats)
+		peers := make([]*model.Peer, 0, len(blocked))
+		for _, item := range blocked {
+			var peer *model.Peer
+			switch id := item.PeerID.(type) {
+			case *tg.PeerUser:
+				if user := entities.users[id.UserID]; user != nil {
+					peer = peerFromUser(user)
+				}
+			case *tg.PeerChat:
+				if chat := entities.chats[id.ChatID]; chat != nil {
+					peer = peerFromChat(chat)
+				}
+			case *tg.PeerChannel:
+				if channel := entities.channels[id.ChannelID]; channel != nil {
+					peer = peerFromChannel(channel)
+				}
+			}
+			if peer == nil {
+				continue
+			}
+			peer.Blocked = true
+			c.rememberPeer(peer)
+			peers = append(peers, peer)
+		}
+		if len(peers) > 0 {
+			c.handler.OnPeers(peers)
+		}
+	}()
+}

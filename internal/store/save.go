@@ -321,11 +321,11 @@ func upsertPeerTx(ctx context.Context, tx *sql.Tx, p *model.Peer) error {
 INSERT INTO peers(
     peer_kind, peer_id, access_hash, title, first_name, last_name, username,
     phone, about, note, lang_code, invite_link, date, version, members, last_seen,
-    photo_id, photo_dc_id, photo_stripped, photo_has_video, online,
+    photo_id, photo_dc_id, photo_stripped, photo_has_video, online, blocked,
     is_self, is_contact, mutual_contact, is_bot, is_verified, is_deleted,
     is_group, is_channel, is_forum, is_support, is_premium, is_scam, is_fake,
     updated_at
-) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(peer_kind, peer_id) DO UPDATE SET
     access_hash = CASE WHEN excluded.access_hash != 0 THEN excluded.access_hash ELSE peers.access_hash END,
     title = CASE WHEN excluded.title != '' THEN excluded.title ELSE peers.title END,
@@ -346,6 +346,7 @@ ON CONFLICT(peer_kind, peer_id) DO UPDATE SET
     photo_stripped = CASE WHEN excluded.photo_stripped IS NOT NULL THEN excluded.photo_stripped ELSE peers.photo_stripped END,
     photo_has_video = excluded.photo_has_video,
     online = excluded.online,
+    blocked = excluded.blocked,
     is_self = peers.is_self OR excluded.is_self,
     is_contact = peers.is_contact OR excluded.is_contact,
     mutual_contact = peers.mutual_contact OR excluded.mutual_contact,
@@ -363,7 +364,7 @@ ON CONFLICT(peer_kind, peer_id) DO UPDATE SET
 		kind, p.ID, p.AccessHash, p.Title, p.FirstName, p.LastName, p.Username,
 		p.Phone, p.Bio, p.Note, p.LangCode, p.InviteLink, p.Date, p.Version, p.Members, unixOrZero(p.LastSeen),
 		p.PhotoID, p.PhotoDCID, p.PhotoStripped, boolInt(p.PhotoHasVideo), boolInt(p.Online),
-		boolInt(p.IsSelf), boolInt(p.IsContact), boolInt(p.MutualContact), boolInt(p.IsBot),
+		boolInt(p.Blocked), boolInt(p.IsSelf), boolInt(p.IsContact), boolInt(p.MutualContact), boolInt(p.IsBot),
 		boolInt(p.IsVerified), boolInt(p.IsDeleted), boolInt(p.IsGroup), boolInt(p.IsChannel),
 		boolInt(p.IsForum), boolInt(p.IsSupport), boolInt(p.IsPremium), boolInt(p.IsScam),
 		boolInt(p.IsFake), time.Now().Unix(),

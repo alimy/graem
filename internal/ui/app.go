@@ -58,6 +58,7 @@ type Service interface {
 	CreateTopic(peer *model.Peer, title string)
 	SearchMessages(query string, opts model.SearchOptions)
 	SearchMessagesMore(query string, opts model.SearchOptions)
+	LoadSharedMedia(peer *model.Peer, filter model.SearchFilter, offsetID int) ([]*model.Message, bool, error)
 	SearchChat(peer *model.Peer, query string, opts model.SearchOptions)
 	SearchChatMore(peer *model.Peer, query string, opts model.SearchOptions)
 	SendText(peer *model.Peer, text string, replyTo, topicID int) int64
@@ -91,7 +92,10 @@ type Service interface {
 	CreateTodo(peer *model.Peer, draft model.TodoDraft, replyTo, topicID int)
 	ToggleTodo(peer *model.Peer, msgID int, ids []int, done bool)
 	EditMessage(peer *model.Peer, id int, text string)
+	BlockPeer(peer *model.Peer, blocked bool)
+	LoadBlockedPeers()
 	UpdateProfile(first, last, bio string)
+	CheckUsername(username string) (bool, error)
 	UpdateUsername(username string)
 	UploadProfilePhoto(path string)
 	EditPeerInfo(peer *model.Peer, title, about string)
@@ -450,6 +454,8 @@ type App struct {
 	profileBio         *ui.Signal[string]
 	profileUsername    *ui.Signal[string]
 	profileErr         *ui.Signal[string]
+	profileChecking    *ui.Signal[bool]
+	profileGen         int
 	groupEditOpen      *ui.Signal[bool]
 	groupTitle         *ui.Signal[string]
 	groupAbout         *ui.Signal[string]
@@ -565,6 +571,27 @@ type App struct {
 	inviteDays        *ui.Signal[string]
 	inviteBusy        *ui.Signal[bool]
 	inviteLinkPeer    *model.Peer
+	sharedOpen        *ui.Signal[bool]
+	sharedFilter      *ui.Signal[model.SearchFilter]
+	sharedItems       *ui.Signal[[]*model.Message]
+	sharedLoading     *ui.Signal[bool]
+	sharedDone        *ui.Signal[bool]
+	sharedErr         *ui.Signal[string]
+	sharedPeer        *model.Peer
+	sharedOffset      int
+	sharedGen         int
+	cropOpen          *ui.Signal[bool]
+	cropLoading       *ui.Signal[bool]
+	cropBusy          *ui.Signal[bool]
+	cropErr           *ui.Signal[string]
+	cropBitmap        *ui.Signal[*ui.Bitmap]
+	cropZoom          *ui.Signal[float64]
+	cropPan           *ui.Signal[ui.Point]
+	cropInSettings    *ui.Signal[bool]
+	cropImage         image.Image
+	cropGen           int
+	cropPeer          model.PeerKey
+	cropProfile       bool
 	metered           atomic.Bool
 	autoDownloads     map[string]bool
 	mapPreviewer      *maps.Previewer
@@ -861,6 +888,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		profileBio:         ui.NewSignal(""),
 		profileUsername:    ui.NewSignal(""),
 		profileErr:         ui.NewSignal(""),
+		profileChecking:    ui.NewSignal(false),
 		groupEditOpen:      ui.NewSignal(false),
 		groupTitle:         ui.NewSignal(""),
 		groupAbout:         ui.NewSignal(""),
@@ -968,6 +996,20 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		inviteLimit:        ui.NewSignal(""),
 		inviteDays:         ui.NewSignal(""),
 		inviteBusy:         ui.NewSignal(false),
+		sharedOpen:         ui.NewSignal(false),
+		sharedFilter:       ui.NewSignal(model.SearchFilterMedia),
+		sharedItems:        ui.NewSignalFunc[[]*model.Message](nil, nil),
+		sharedLoading:      ui.NewSignal(false),
+		sharedDone:         ui.NewSignal(false),
+		sharedErr:          ui.NewSignal(""),
+		cropOpen:           ui.NewSignal(false),
+		cropLoading:        ui.NewSignal(false),
+		cropBusy:           ui.NewSignal(false),
+		cropErr:            ui.NewSignal(""),
+		cropBitmap:         ui.NewSignalFunc[*ui.Bitmap](nil, nil),
+		cropZoom:           ui.NewSignal(1.0),
+		cropPan:            ui.NewSignal(ui.Point{}),
+		cropInSettings:     ui.NewSignal(false),
 		autoDownloads:      map[string]bool{},
 		mapPreviews:        map[string]*ui.Signal[*ui.Bitmap]{},
 		mapFailures:        map[string]bool{},
@@ -1057,6 +1099,7 @@ func (a *App) View() {
 	if a.hooks.OpenWindow == nil {
 		a.profileDialog()
 	}
+	ui.Show(func() bool { return !a.cropInSettings.Get() }, func() { a.cropDialog() })
 	a.groupEditDialog()
 	a.membersDialog()
 	a.promoteDialog()
@@ -1069,6 +1112,7 @@ func (a *App) View() {
 	a.chatInfoDialog()
 	a.chatPreviewDialog()
 	a.inviteLinkDialog()
+	a.sharedMediaDialog()
 	a.reactionUsersDialog()
 	a.translationDialog()
 	if a.hooks.OpenWindow == nil {
@@ -2389,6 +2433,7 @@ func (a *App) OnReady(self *model.Peer) {
 	}
 	a.ready.Set(true)
 	a.connected.Set(true)
+	a.service.LoadBlockedPeers()
 	a.connectSlow.Set(false)
 	a.configured.Set(true)
 	if a.cfg.CloudThemeID != 0 && len(a.cfg.CloudVariants) == 0 {
@@ -2456,6 +2501,14 @@ func (a *App) OnLoggedOut() {
 	a.inviteFormOpen.Set(false)
 	a.inviteEditing.Set("")
 	a.inviteBusy.Set(false)
+	a.sharedOpen.Set(false)
+	a.sharedPeer = nil
+	a.sharedItems.Set(nil)
+	a.sharedGen++
+	a.cropOpen.Set(false)
+	a.cropImage = nil
+	a.cropBitmap.Set(nil)
+	a.cropInSettings.Set(false)
 	a.cacheMediaFiles.Set(0)
 	a.cacheMediaBytes.Set(0)
 	a.cacheDBBytes.Set(0)
@@ -2533,6 +2586,7 @@ func (a *App) OnLoggedOut() {
 	a.savedDialog = nil
 	a.profileOpen.Set(false)
 	a.profileFirst.Set("")
+	a.profileChecking.Set(false)
 	a.profileLast.Set("")
 	a.profileBio.Set("")
 	a.profileUsername.Set("")
@@ -2585,22 +2639,25 @@ func (a *App) OnPeers(peers []*model.Peer) {
 }
 
 func (a *App) applyPeers(peers []*model.Peer, persist bool) {
+	saved := make([]*model.Peer, 0, len(peers))
 	for _, p := range peers {
 		if p == nil {
 			continue
 		}
 		merged := a.reg.UpsertPeer(p)
-		if merged != nil && merged.IsSelf {
+		if merged == nil {
+			continue
+		}
+		saved = append(saved, merged)
+		if merged.IsSelf {
 			a.reg.Self = merged
 		}
-		if merged != nil {
-			if d := a.reg.Dialog(merged.Key); d != nil {
-				d.Touch()
-			}
+		if d := a.reg.Dialog(merged.Key); d != nil {
+			d.Touch()
 		}
 	}
 	if persist {
-		a.savePeers(peers)
+		a.savePeers(saved)
 	}
 }
 

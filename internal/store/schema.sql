@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS peers (
     photo_stripped    BLOB,
     photo_has_video   INTEGER NOT NULL DEFAULT 0,
     online            INTEGER NOT NULL DEFAULT 0,
+    blocked           INTEGER NOT NULL DEFAULT 0,
     is_self           INTEGER NOT NULL DEFAULT 0,
     is_contact        INTEGER NOT NULL DEFAULT 0,
     mutual_contact    INTEGER NOT NULL DEFAULT 0,

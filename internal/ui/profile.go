@@ -35,6 +35,8 @@ func (a *App) openProfileEditor() {
 	a.profileBio.Set(self.Bio)
 	a.profileUsername.Set(self.Username)
 	a.profileErr.Set("")
+	a.profileChecking.Set(false)
+	a.profileGen++
 	a.profileOpen.Set(true)
 	if a.ctx != nil {
 		a.ctx.After(50*time.Millisecond, func() {
@@ -47,6 +49,21 @@ func (a *App) openProfileEditor() {
 
 func (a *App) closeProfileEditor() {
 	a.profileOpen.Set(false)
+	a.profileChecking.Set(false)
+	a.profileGen++
+}
+
+func (a *App) commitProfile(first, username string) {
+	a.service.UpdateProfile(first, a.profileLast.Peek(), a.profileBio.Peek())
+	current := ""
+	if self := a.reg.Self; self != nil {
+		current = self.Username
+	}
+	if username != current {
+		a.service.UpdateUsername(username)
+	}
+	a.profileOpen.Set(false)
+	a.profileGen++
 }
 
 func (a *App) changeProfilePhoto() {
@@ -67,7 +84,7 @@ func (a *App) changeProfilePhoto() {
 		if err != nil || len(paths) == 0 {
 			return
 		}
-		ctx.Post(func() { a.uploadProfilePhoto(paths[0]) })
+		ctx.Post(func() { a.openCropEditor(paths[0], "", true) })
 	}()
 }
 
@@ -94,15 +111,36 @@ func (a *App) saveProfile() {
 		a.toast(i18n.T("auth.connecting"))
 		return
 	}
-	a.service.UpdateProfile(first, a.profileLast.Peek(), a.profileBio.Peek())
 	current := ""
 	if self := a.reg.Self; self != nil {
 		current = self.Username
 	}
-	if username != current {
-		a.service.UpdateUsername(username)
+	if username == "" || username == current {
+		a.commitProfile(first, username)
+		return
 	}
-	a.profileOpen.Set(false)
+	a.profileChecking.Set(true)
+	a.profileErr.Set("")
+	a.profileGen++
+	gen := a.profileGen
+	go func() {
+		available, err := a.service.CheckUsername(username)
+		a.postUI(func() {
+			if gen != a.profileGen || !a.profileOpen.Peek() {
+				return
+			}
+			a.profileChecking.Set(false)
+			if err != nil {
+				a.profileErr.Set(i18n.T("profile.usernameFailed"))
+				return
+			}
+			if !available {
+				a.profileErr.Set(i18n.T("profile.usernameTaken"))
+				return
+			}
+			a.commitProfile(first, username)
+		})
+	}()
 }
 
 func validUsername(username string) bool {
@@ -181,6 +219,12 @@ func (a *App) profileDialog() {
 				Style(profileField).
 				Label(i18n.T("profile.username"))
 		})
+		ui.Show(func() bool { return a.profileChecking.Get() }, func() {
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(6)).Children(func() {
+				ui.Spinner()
+				ui.Text(i18n.T("profile.usernameChecking")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+			})
+		})
 		ui.Column().Style(s.Width(s.Fill), s.Gap(3)).Children(func() {
 			ui.Text(i18n.T("profile.bio")).Style(profileLabel)
 			ui.TextInput(a.profileBio).
@@ -195,7 +239,9 @@ func (a *App) profileDialog() {
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8), s.PaddingTop(4)).Children(func() {
 			ui.Button(i18n.T("common.cancel")).OnClick(a.closeProfileEditor)
 			ui.PrimaryButton(i18n.T("common.save")).
-				Disabled(func() bool { return strings.TrimSpace(a.profileFirst.Get()) == "" }).
+				Disabled(func() bool {
+					return strings.TrimSpace(a.profileFirst.Get()) == "" || a.profileChecking.Get()
+				}).
 				OnClick(a.saveProfile)
 		})
 	})

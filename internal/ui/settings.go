@@ -111,6 +111,7 @@ func (a *App) settingsWindowView() {
 		})
 	})
 	a.profileDialog()
+	ui.Show(func() bool { return a.cropInSettings.Get() }, func() { a.cropDialog() })
 	a.proxyDialog()
 	a.proxyImportDialog()
 	a.passcodeDialog()
@@ -487,6 +488,7 @@ func (a *App) infoContent(peer *model.Peer, dialog *model.Dialog, compact bool) 
 		}).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center))
 		ui.Dynamic(func() {
 			peer.Sig.Get()
+			ui.Button(i18n.T("chat.sharedMedia")).OnClick(func() { a.openSharedMedia(peer) })
 			if peer.IsGroup || peer.IsChannel {
 				ui.Button(i18n.T("common.edit")).OnClick(func() { a.openGroupEditor(peer) })
 				ui.Button(i18n.T("chat.inviteLinks")).OnClick(func() { a.openInviteLinkDialog(peer) })
@@ -498,6 +500,11 @@ func (a *App) infoContent(peer *model.Peer, dialog *model.Dialog, compact bool) 
 			}
 			if peer.Kind != model.PeerUser || peer.IsSelf {
 				return
+			}
+			if peer.Blocked {
+				ui.Button(i18n.T("contacts.unblock")).OnClick(func() { a.toggleBlockPeer(peer) })
+			} else {
+				ui.Button(i18n.T("contacts.block")).OnClick(func() { a.toggleBlockPeer(peer) })
 			}
 			if peer.IsContact {
 				ui.Button(i18n.T("contacts.edit")).OnClick(func() { a.openContactEditor(peer) })

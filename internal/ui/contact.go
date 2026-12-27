@@ -34,6 +34,46 @@ func (a *App) deleteContactNow(peer *model.Peer) {
 	a.service.DeleteContact(peer)
 }
 
+func (a *App) toggleBlockPeer(peer *model.Peer) {
+	if peer == nil || peer.Kind != model.PeerUser || peer.IsSelf {
+		return
+	}
+	if peer.Blocked {
+		a.blockPeerNow(peer, false)
+		return
+	}
+	a.confirmAction(
+		i18n.T("contacts.block"),
+		i18n.Tf("contacts.blockDetail", peer.DisplayName()),
+		i18n.T("contacts.blockAction"),
+		func() { a.blockPeerNow(peer, true) },
+	)
+}
+
+func (a *App) blockPeerNow(peer *model.Peer, blocked bool) {
+	if peer == nil || peer.IsSelf {
+		return
+	}
+	a.service.BlockPeer(peer, blocked)
+}
+
+func (a *App) OnPeerBlocked(peer model.PeerKey, blocked bool) {
+	p := a.reg.Peer(peer)
+	if p == nil {
+		return
+	}
+	p.Blocked = blocked
+	p.Touch()
+	if a.hooks.Store != nil {
+		a.hooks.Store.PersistPeers([]*model.Peer{p})
+	}
+	if blocked {
+		a.toast(i18n.T("contacts.blocked"))
+	} else {
+		a.toast(i18n.T("contacts.unblocked"))
+	}
+}
+
 func (a *App) openContactEditor(peer *model.Peer) {
 	if peer == nil || peer.Kind != model.PeerUser || peer.IsSelf {
 		return

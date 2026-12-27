@@ -1200,6 +1200,91 @@ func TestCaptureInvitePreview(t *testing.T) {
 	saveImage(t, dir, "invite-preview.png", tt)
 }
 
+func TestCaptureCropEditor(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	src := image.NewRGBA(image.Rect(0, 0, 800, 500))
+	for y := 0; y < 500; y++ {
+		for x := 0; x < 800; x++ {
+			src.Set(x, y, color.RGBA{R: uint8(x * 255 / 800), G: uint8(y * 255 / 500), B: 180, A: 255})
+		}
+	}
+	path := filepath.Join(t.TempDir(), "crop.png")
+	file, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(file, src); err != nil {
+		t.Fatal(err)
+	}
+	_ = file.Close()
+	a := newTestApp(&cfg, &fakeService{ready: true}, Hooks{})
+	tt := ui.NewTester(a.View, 900, 700)
+	tt.Frame()
+	a.openCropEditor(path, "", true)
+	for i := 0; i < 200 && (a.cropLoading.Peek() || a.cropBitmap.Peek() == nil); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	a.cropZoom.Set(1.4)
+	tt.Frame()
+	saveImage(t, dir, "crop-editor.png", tt)
+}
+
+func TestCaptureSharedMedia(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	peer := &model.Peer{
+		Key: model.UserKey(42), Kind: model.PeerUser, ID: 42, AccessHash: 43,
+		Title: "Alice", Sig: ui.NewSignal(0),
+	}
+	photo := model.NewMessage()
+	photo.ID = 1
+	photo.Peer = peer.Key
+	photo.Media.Kind = model.MediaPhoto
+	video := model.NewMessage()
+	video.ID = 2
+	video.Peer = peer.Key
+	video.Media.Kind = model.MediaVideo
+	video.Media.Duration = 75
+	file := model.NewMessage()
+	file.ID = 3
+	file.Peer = peer.Key
+	file.Media.Kind = model.MediaFile
+	file.Media.FileName = "design-brief.pdf"
+	file.Media.Size = 2_400_000
+	svc := &fakeService{ready: true, sharedMedia: []*model.Message{photo, video}}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(peer)
+	tt := ui.NewTester(a.View, 1000, 720)
+	tt.Frame()
+	a.openSharedMedia(peer)
+	for i := 0; i < 200 && (a.sharedLoading.Peek() || len(a.sharedItems.Peek()) == 0); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	tt.Frame()
+	saveImage(t, dir, "shared-media.png", tt)
+	svc.sharedMedia = []*model.Message{file}
+	a.setSharedFilter(model.SearchFilterFiles)
+	for i := 0; i < 200 && (a.sharedLoading.Peek() || a.sharedFilter.Peek() != model.SearchFilterFiles); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	tt.Frame()
+	saveImage(t, dir, "shared-media-files.png", tt)
+}
+
 func TestCaptureInviteLinks(t *testing.T) {
 	dir := os.Getenv("GRAEM_SHOT_DIR")
 	if dir == "" {
