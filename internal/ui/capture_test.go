@@ -1200,6 +1200,45 @@ func TestCaptureInvitePreview(t *testing.T) {
 	saveImage(t, dir, "invite-preview.png", tt)
 }
 
+func TestCaptureInviteLinks(t *testing.T) {
+	dir := os.Getenv("GRAEM_SHOT_DIR")
+	if dir == "" {
+		t.Skip("set GRAEM_SHOT_DIR to capture screens")
+	}
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	channel := &model.Peer{
+		Key: model.ChannelKey(320), Kind: model.PeerChannel, ID: 320, AccessHash: 321,
+		Title: "Design", IsChannel: true, Sig: ui.NewSignal(0),
+	}
+	svc := &fakeService{ready: true, inviteLinks: []model.ExportedInvite{
+		{Link: "https://t.me/+design", Permanent: true, Usage: 42},
+		{
+			Link: "https://t.me/+launch", Title: "Launch", Usage: 7, UsageLimit: 25,
+			ExpireDate: time.Now().Add(6 * 24 * time.Hour),
+		},
+		{Link: "https://t.me/+approval", Title: "Approval", RequestNeeded: true},
+	}}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(channel)
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	a.openInviteLinkDialog(channel)
+	for i := 0; i < 200 && (a.inviteLinkLoading.Peek() || len(a.inviteLinks.Peek()) == 0); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	tt.Frame()
+	saveImage(t, dir, "invite-links.png", tt)
+	a.showInviteForm(nil)
+	a.inviteTitle.Set("Partners")
+	a.inviteLimit.Set("25")
+	a.inviteDays.Set("7")
+	tt.Frame()
+	saveImage(t, dir, "invite-links-form.png", tt)
+}
+
 func TestCaptureChatPreview(t *testing.T) {
 	dir := os.Getenv("GRAEM_SHOT_DIR")
 	if dir == "" {

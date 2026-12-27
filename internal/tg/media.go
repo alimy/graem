@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"time"
 
 	"github.com/gotd/td/telegram/downloader"
@@ -17,6 +18,49 @@ func (c *Client) Download(ctx context.Context, loc model.MediaLocation) ([]byte,
 }
 
 func (c *Client) DownloadWithProgress(ctx context.Context, loc model.MediaLocation, progress downloader.ProgressFunc) ([]byte, error) {
+	location, err := c.fileLocation(loc)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	var buf bytes.Buffer
+	var builder *downloader.Builder
+	if c.telegram != nil {
+		builder = c.telegram.Download(location)
+	} else {
+		builder = downloader.NewDownloader().Download(c.api, location)
+	}
+	builder = builder.WithThreads(2)
+	if progress != nil {
+		builder = builder.WithProgress(progress)
+	}
+	_, err = builder.Stream(ctx, &buf)
+	if err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+func (c *Client) StreamMedia(ctx context.Context, loc model.MediaLocation, offset int64, w io.Writer) error {
+	location, err := c.fileLocation(loc)
+	if err != nil {
+		return err
+	}
+	var builder *downloader.Builder
+	if c.telegram != nil {
+		builder = c.telegram.Download(location)
+	} else {
+		builder = downloader.NewDownloader().Download(c.api, location)
+	}
+	if offset > 0 {
+		builder = builder.WithOffset(offset).WithVerify(true)
+	}
+	_, err = builder.WithThreads(2).Stream(ctx, w)
+	return err
+}
+
+func (c *Client) fileLocation(loc model.MediaLocation) (tg.InputFileLocationClass, error) {
 	var location tg.InputFileLocationClass
 	switch loc.Kind {
 	case model.LocationPhoto:
@@ -56,25 +100,7 @@ func (c *Client) DownloadWithProgress(ctx context.Context, loc model.MediaLocati
 	default:
 		return nil, fmt.Errorf("unknown media location")
 	}
-
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
-	defer cancel()
-	var buf bytes.Buffer
-	var builder *downloader.Builder
-	if c.telegram != nil {
-		builder = c.telegram.Download(location)
-	} else {
-		builder = downloader.NewDownloader().Download(c.api, location)
-	}
-	builder = builder.WithThreads(2)
-	if progress != nil {
-		builder = builder.WithProgress(progress)
-	}
-	_, err := builder.Stream(ctx, &buf)
-	if err != nil {
-		return nil, err
-	}
-	return buf.Bytes(), nil
+	return location, nil
 }
 
 func (c *Client) AvatarLocation(p *model.Peer) (model.MediaLocation, bool) {

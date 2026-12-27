@@ -54,6 +54,11 @@ func (a *App) inlineAudioView(m *model.Message) {
 				ui.Text(title).Style(
 					s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(ink), s.SingleLine(true), s.Grow(1),
 				)
+				ui.Dynamic(func() {
+					ui.MenuButton(audioSpeedLabel(a.audioSpeed.Get()), a.audioSpeedMenu).
+						Label(i18n.T("audio.speed")).
+						Style(s.Height(20), s.PaddingX(3), s.FontSize(10))
+				})
 				ui.Text(func() string {
 					duration := float64(m.Media.Duration)
 					if a.inlineAudioKey.Get() == key {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"image"
+	"io"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -76,6 +77,10 @@ type Service interface {
 	CheckInvite(hash string) (*model.PeerPreview, error)
 	JoinInvite(hash string) (*model.Peer, error)
 	ExportInviteLink(peer *model.Peer) (string, error)
+	LoadInviteLinks(peer *model.Peer) ([]model.ExportedInvite, error)
+	CreateInviteLink(peer *model.Peer, title string, usageLimit int, expireDate time.Time) (model.ExportedInvite, error)
+	EditInviteLink(peer *model.Peer, link, title string, usageLimit int, revoke bool) (model.ExportedInvite, error)
+	DeleteInviteLink(peer *model.Peer, link string) error
 	LoadScheduled(peer *model.Peer)
 	DeleteScheduled(peer *model.Peer, ids []int)
 	SendScheduledNow(peer *model.Peer, ids []int)
@@ -120,6 +125,7 @@ type Service interface {
 	GetFullPeer(peer *model.Peer)
 
 	Download(ctx context.Context, loc model.MediaLocation) ([]byte, error)
+	StreamMedia(ctx context.Context, loc model.MediaLocation, offset int64, w io.Writer) error
 	DownloadWithProgress(ctx context.Context, loc model.MediaLocation, progress func(done, total int64)) ([]byte, error)
 	ExportHistory(peer *model.Peer, since time.Time) ([]*model.Message, []*model.Peer, error)
 	InlineQuery(peer *model.Peer, username, query string) (*model.InlineResults, error)
@@ -493,6 +499,8 @@ type App struct {
 	uiScale           *ui.Signal[float64]
 	messageFontScale  *ui.Signal[float64]
 	messageDensity    *ui.Signal[string]
+	audioSpeed        *ui.Signal[float64]
+	volume            *ui.Signal[float64]
 	cloudThemesOpen   *ui.Signal[bool]
 	cloudThemes       *ui.Signal[[]model.CloudTheme]
 	cloudThemeLoading *ui.Signal[bool]
@@ -549,7 +557,13 @@ type App struct {
 	inviteLinkOpen    *ui.Signal[bool]
 	inviteLinkLoading *ui.Signal[bool]
 	inviteLinkErr     *ui.Signal[string]
-	inviteLinkValue   *ui.Signal[string]
+	inviteLinks       *ui.Signal[[]model.ExportedInvite]
+	inviteFormOpen    *ui.Signal[bool]
+	inviteEditing     *ui.Signal[string]
+	inviteTitle       *ui.Signal[string]
+	inviteLimit       *ui.Signal[string]
+	inviteDays        *ui.Signal[string]
+	inviteBusy        *ui.Signal[bool]
 	inviteLinkPeer    *model.Peer
 	metered           atomic.Bool
 	autoDownloads     map[string]bool
@@ -607,10 +621,13 @@ type App struct {
 	exportPeer            model.PeerKey
 	savedDialog           *model.Dialog
 	videoPlayer           *ui.VideoPlayer
+	videoStream           *videoStreamServer
 	videoData             []byte
 	videoSync             bool
 	audioPlayer           *audio.Player
 	audioData             []byte
+	audioQueue            []*model.Message
+	audioQueueIndex       int
 	audioSync             bool
 	inlineAudioPlayer     *audio.Player
 	inlineAudioData       []byte
@@ -892,6 +909,8 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		uiScale:            ui.NewSignal(cfg.UIScale),
 		messageFontScale:   ui.NewSignal(cfg.MessageFontScale),
 		messageDensity:     ui.NewSignal(cfg.MessageDensity),
+		audioSpeed:         ui.NewSignal(cfg.AudioSpeed),
+		volume:             ui.NewSignal(cfg.Volume),
 		cloudThemesOpen:    ui.NewSignal(false),
 		cloudThemes:        ui.NewSignalFunc[[]model.CloudTheme](nil, nil),
 		cloudThemeLoading:  ui.NewSignal(false),
@@ -942,7 +961,13 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		inviteLinkOpen:     ui.NewSignal(false),
 		inviteLinkLoading:  ui.NewSignal(false),
 		inviteLinkErr:      ui.NewSignal(""),
-		inviteLinkValue:    ui.NewSignal(""),
+		inviteLinks:        ui.NewSignalFunc[[]model.ExportedInvite](nil, nil),
+		inviteFormOpen:     ui.NewSignal(false),
+		inviteEditing:      ui.NewSignal(""),
+		inviteTitle:        ui.NewSignal(""),
+		inviteLimit:        ui.NewSignal(""),
+		inviteDays:         ui.NewSignal(""),
+		inviteBusy:         ui.NewSignal(false),
 		autoDownloads:      map[string]bool{},
 		mapPreviews:        map[string]*ui.Signal[*ui.Bitmap]{},
 		mapFailures:        map[string]bool{},
@@ -2427,6 +2452,10 @@ func (a *App) OnLoggedOut() {
 	a.preview.Set(nil)
 	a.inviteLinkOpen.Set(false)
 	a.inviteLinkPeer = nil
+	a.inviteLinks.Set(nil)
+	a.inviteFormOpen.Set(false)
+	a.inviteEditing.Set("")
+	a.inviteBusy.Set(false)
 	a.cacheMediaFiles.Set(0)
 	a.cacheMediaBytes.Set(0)
 	a.cacheDBBytes.Set(0)

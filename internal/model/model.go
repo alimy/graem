@@ -34,6 +34,19 @@ type JoinRequest struct {
 	Date  time.Time
 }
 
+type ExportedInvite struct {
+	Link          string
+	Title         string
+	Revoked       bool
+	Permanent     bool
+	RequestNeeded bool
+	Usage         int
+	UsageLimit    int
+	Requested     int
+	Date          time.Time
+	ExpireDate    time.Time
+}
+
 type Folder struct {
 	ID       int
 	Title    string

@@ -28,6 +28,8 @@ func (a *App) openAudio(m *model.Message) {
 	}
 	a.stopAudio()
 	a.stopInlineAudio()
+	a.audioQueue = a.audioQueueFor(m)
+	a.audioQueueIndex = audioQueueIndex(a.audioQueue, m)
 	a.audioMsg.Set(m)
 	a.audioOpen.Set(true)
 	a.audioLoading.Set(true)
@@ -62,20 +64,80 @@ func (a *App) openAudio(m *model.Message) {
 				a.audioErr.Set(i18n.T("audio.failed"))
 				return
 			}
+			player.SetSpeed(a.audioSpeed.Peek())
+			player.SetPreservesPitch(true)
+			player.SetVolume(a.volume.Peek())
 			a.audioPlayer = player
 			a.audioData = data
 			a.audioDuration.Set(player.Duration().Seconds())
 			a.audioLoading.Set(false)
+			player.OnEnd(func() {
+				a.postUI(func() {
+					if a.audioMsg.Peek() != m || a.audioPlayer != player {
+						return
+					}
+					a.advanceAudio(1)
+				})
+			})
 			player.Play()
 			a.tickAudio()
 		})
 	}()
 }
 
+func (a *App) audioQueueFor(m *model.Message) []*model.Message {
+	if m == nil {
+		return nil
+	}
+	h := a.reg.Histories[m.Peer]
+	if h == nil {
+		return []*model.Message{m}
+	}
+	queue := make([]*model.Message, 0, 8)
+	for _, item := range h.Messages {
+		if item != nil && item.Media.Kind == model.MediaAudio && item.Media.Location.Kind != model.LocationNone {
+			queue = append(queue, item)
+		}
+	}
+	if audioQueueIndex(queue, m) < 0 {
+		return []*model.Message{m}
+	}
+	return queue
+}
+
+func audioQueueIndex(queue []*model.Message, m *model.Message) int {
+	for i, item := range queue {
+		if item == m || (item != nil && m != nil && item.Peer == m.Peer && item.ID == m.ID) {
+			return i
+		}
+	}
+	return -1
+}
+
+func (a *App) advanceAudio(delta int) {
+	if len(a.audioQueue) == 0 {
+		return
+	}
+	next := a.audioQueueIndex + delta
+	if next < 0 || next >= len(a.audioQueue) {
+		return
+	}
+	a.openAudio(a.audioQueue[next])
+}
+
+func (a *App) previousAudio() {
+	a.advanceAudio(-1)
+}
+
+func (a *App) nextAudio() {
+	a.advanceAudio(1)
+}
+
 func (a *App) stopAudio() {
-	if a.audioPlayer != nil {
-		a.audioPlayer.Close()
-		a.audioPlayer = nil
+	player := a.audioPlayer
+	a.audioPlayer = nil
+	if player != nil {
+		player.Close()
 	}
 	a.audioData = nil
 	a.audioSync = false
@@ -84,6 +146,8 @@ func (a *App) stopAudio() {
 func (a *App) closeAudio() {
 	a.audioOpen.Set(false)
 	a.stopAudio()
+	a.audioQueue = nil
+	a.audioQueueIndex = 0
 }
 
 func (a *App) tickAudio() {
@@ -206,6 +270,10 @@ func (a *App) audioControls() {
 			})
 		})
 		play.OnClick(a.toggleAudio)
+		if len(a.audioQueue) > 1 {
+			a.iconButtonElement(iconBack, 24, a.previousAudio).Label(i18n.T("audio.previous"))
+			a.iconButtonElement(iconNext, 24, a.nextAudio).Label(i18n.T("audio.next"))
+		}
 		hi := 1.0
 		if m := a.audioMsg.Peek(); m != nil && m.Media.Duration > 0 {
 			hi = float64(m.Media.Duration)
@@ -218,7 +286,88 @@ func (a *App) audioControls() {
 				model.DurationLabel(int(a.audioPos.Get())),
 				model.DurationLabel(int(a.audioDuration.Get())))
 		}).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+		ui.Dynamic(func() {
+			ui.MenuButton(audioSpeedLabel(a.audioSpeed.Get()), a.audioSpeedMenu).
+				Label(i18n.T("audio.speed")).
+				Style(s.Height(24), s.PaddingX(4), s.FontSize(11))
+		})
+		ui.Dynamic(func() {
+			ui.MenuButton(volumeLabel(a.volume.Get()), a.volumeMenu).
+				Label(i18n.T("audio.volume")).
+				Style(s.Height(24), s.PaddingX(4), s.FontSize(11))
+		})
 	})
+}
+
+func (a *App) setAudioSpeed(speed float64) {
+	switch speed {
+	case 0.5, 1, 1.5, 2:
+	default:
+		speed = 1
+	}
+	a.audioSpeed.Set(speed)
+	if a.inlineAudioPlayer != nil {
+		a.inlineAudioPlayer.SetSpeed(speed)
+	}
+	if a.audioPlayer != nil {
+		a.audioPlayer.SetSpeed(speed)
+	}
+	a.cfg.AudioSpeed = speed
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+}
+
+func (a *App) setVolume(volume float64) {
+	if volume < 0 {
+		volume = 0
+	}
+	if volume > 1 {
+		volume = 1
+	}
+	a.volume.Set(volume)
+	if a.inlineAudioPlayer != nil {
+		a.inlineAudioPlayer.SetVolume(volume)
+	}
+	if a.audioPlayer != nil {
+		a.audioPlayer.SetVolume(volume)
+	}
+	if a.videoPlayer != nil {
+		a.videoPlayer.SetVolume(volume)
+	}
+	a.cfg.Volume = volume
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+}
+
+func volumeLabel(volume float64) string {
+	return fmt.Sprintf("%d%%", int(volume*100+0.5))
+}
+
+func (a *App) volumeMenu(m *ui.Menu) {
+	styleMenu(m)
+	for _, volume := range []float64{0, 0.25, 0.5, 0.75, 1} {
+		value := volume
+		m.Item(volumeLabel(value)).Radio(a.volume.Peek() == value).
+			OnClick(func() { a.setVolume(value) })
+	}
+}
+
+func audioSpeedLabel(speed float64) string {
+	if speed == 1 {
+		return "1x"
+	}
+	return fmt.Sprintf("%.1fx", speed)
+}
+
+func (a *App) audioSpeedMenu(m *ui.Menu) {
+	styleMenu(m)
+	for _, speed := range []float64{0.5, 1, 1.5, 2} {
+		value := speed
+		m.Item(audioSpeedLabel(value)).Radio(a.audioSpeed.Peek() == value).
+			OnClick(func() { a.setAudioSpeed(value) })
+	}
 }
 
 func audioMessageKey(m *model.Message) string {
@@ -294,6 +443,9 @@ func (a *App) startInlineAudio(m *model.Message, start float64) {
 				a.inlineAudioErr.Set(i18n.T("audio.failed"))
 				return
 			}
+			player.SetSpeed(a.audioSpeed.Peek())
+			player.SetPreservesPitch(true)
+			player.SetVolume(a.volume.Peek())
 			a.inlineAudioPlayer = player
 			a.inlineAudioData = data
 			dur := player.Duration().Seconds()

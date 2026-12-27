@@ -489,6 +489,7 @@ func (a *App) infoContent(peer *model.Peer, dialog *model.Dialog, compact bool) 
 			peer.Sig.Get()
 			if peer.IsGroup || peer.IsChannel {
 				ui.Button(i18n.T("common.edit")).OnClick(func() { a.openGroupEditor(peer) })
+				ui.Button(i18n.T("chat.inviteLinks")).OnClick(func() { a.openInviteLinkDialog(peer) })
 				if peer.IsChannel {
 					ui.Button(i18n.T("chat.membersList")).OnClick(func() { a.openMembers(peer) })
 					ui.Button(i18n.T("chat.joinRequests")).OnClick(func() { a.openJoinRequests(peer) })

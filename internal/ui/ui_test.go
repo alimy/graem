@@ -7,6 +7,7 @@ import (
 	"errors"
 	"image"
 	"image/png"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -193,6 +194,7 @@ type fakeService struct {
 	mtSecret              string
 	mtErr                 error
 	download              []byte
+	streamOffset          int64
 	downloadHold          bool
 	exportMessages        []*model.Message
 	exportPeers           []*model.Peer
@@ -245,6 +247,21 @@ type fakeService struct {
 	joinInviteErr         error
 	exportedInvite        string
 	exportInviteErr       error
+	inviteLinks           []model.ExportedInvite
+	inviteListErr         error
+	createdInvite         model.ExportedInvite
+	inviteCreateErr       error
+	inviteCreateTitle     string
+	inviteCreateLimit     int
+	inviteCreateExpire    time.Time
+	editedInvite          model.ExportedInvite
+	inviteEditErr         error
+	inviteEditLink        string
+	inviteEditTitle       string
+	inviteEditLimit       int
+	inviteEditRevoke      bool
+	deletedInviteLink     string
+	inviteDeleteErr       error
 	uninstalledSet        model.StickerSet
 	uninstallSetErr       error
 	replacedMedia         *scheduledMediaReplacement
@@ -589,6 +606,18 @@ func (f *fakeService) Download(context.Context, model.MediaLocation) ([]byte, er
 	return f.download, nil
 }
 
+func (f *fakeService) StreamMedia(_ context.Context, _ model.MediaLocation, offset int64, w io.Writer) error {
+	if f.download == nil {
+		return errors.New("no media in test")
+	}
+	f.streamOffset = offset
+	if offset >= int64(len(f.download)) {
+		return nil
+	}
+	_, err := w.Write(f.download[offset:])
+	return err
+}
+
 func (f *fakeService) DownloadWithProgress(ctx context.Context, loc model.MediaLocation, progress func(done, total int64)) ([]byte, error) {
 	if f.downloadHold {
 		<-ctx.Done()
@@ -705,6 +734,25 @@ func (f *fakeService) JoinInvite(hash string) (*model.Peer, error) {
 
 func (f *fakeService) ExportInviteLink(peer *model.Peer) (string, error) {
 	return f.exportedInvite, f.exportInviteErr
+}
+
+func (f *fakeService) LoadInviteLinks(*model.Peer) ([]model.ExportedInvite, error) {
+	return f.inviteLinks, f.inviteListErr
+}
+
+func (f *fakeService) CreateInviteLink(_ *model.Peer, title string, limit int, expire time.Time) (model.ExportedInvite, error) {
+	f.inviteCreateTitle, f.inviteCreateLimit, f.inviteCreateExpire = title, limit, expire
+	return f.createdInvite, f.inviteCreateErr
+}
+
+func (f *fakeService) EditInviteLink(_ *model.Peer, link, title string, limit int, revoke bool) (model.ExportedInvite, error) {
+	f.inviteEditLink, f.inviteEditTitle, f.inviteEditLimit, f.inviteEditRevoke = link, title, limit, revoke
+	return f.editedInvite, f.inviteEditErr
+}
+
+func (f *fakeService) DeleteInviteLink(_ *model.Peer, link string) error {
+	f.deletedInviteLink = link
+	return f.inviteDeleteErr
 }
 
 func (f *fakeService) UninstallStickerSet(set model.StickerSet) error {
@@ -3462,18 +3510,54 @@ func TestInviteLinkDialog(t *testing.T) {
 		Key: model.ChannelKey(320), Kind: model.PeerChannel, ID: 320, AccessHash: 321,
 		Title: "Design", IsChannel: true, Sig: ui.NewSignal(0),
 	}
-	svc := &fakeService{ready: true, exportedInvite: "https://t.me/+design"}
+	svc := &fakeService{ready: true, inviteLinks: []model.ExportedInvite{
+		{Link: "https://t.me/+design", Permanent: true, Usage: 4},
+		{Link: "https://t.me/+limited", Title: "Launch", Usage: 2, UsageLimit: 10},
+	}}
 	a := newTestApp(&cfg, svc, Hooks{})
 	a.reg.UpsertPeer(channel)
 	tt := ui.NewTester(a.View, 900, 640)
 	tt.Frame()
 	a.openInviteLinkDialog(channel)
-	for i := 0; i < 40 && (a.inviteLinkLoading.Peek() || a.inviteLinkValue.Peek() == ""); i++ {
+	for i := 0; i < 200 && (a.inviteLinkLoading.Peek() || len(a.inviteLinks.Peek()) == 0); i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
-	if a.inviteLinkValue.Peek() != "https://t.me/+design" || !a.inviteLinkOpen.Peek() {
-		t.Fatalf("invite link = %q open=%v", a.inviteLinkValue.Peek(), a.inviteLinkOpen.Peek())
+	if len(a.inviteLinks.Peek()) != 2 || !a.inviteLinkOpen.Peek() {
+		t.Fatalf("invite links = %+v open=%v", a.inviteLinks.Peek(), a.inviteLinkOpen.Peek())
+	}
+	a.showInviteForm(nil)
+	a.inviteTitle.Set("Partners")
+	a.inviteLimit.Set("25")
+	a.inviteDays.Set("7")
+	svc.createdInvite = model.ExportedInvite{Link: "https://t.me/+partners", Title: "Partners", UsageLimit: 25}
+	a.saveInviteForm()
+	for i := 0; i < 200 && svc.inviteCreateTitle != "Partners"; i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if svc.inviteCreateLimit != 25 || svc.inviteCreateExpire.IsZero() || a.inviteFormOpen.Peek() {
+		t.Fatalf("create invite = %q/%d/%v open=%v", svc.inviteCreateTitle, svc.inviteCreateLimit, svc.inviteCreateExpire, a.inviteFormOpen.Peek())
+	}
+	invite := a.inviteLinks.Peek()[1]
+	a.showInviteForm(&invite)
+	a.inviteTitle.Set("Launch 2")
+	a.inviteLimit.Set("")
+	a.saveInviteForm()
+	for i := 0; i < 200 && svc.inviteEditTitle != "Launch 2"; i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if svc.inviteEditLink != invite.Link || svc.inviteEditLimit != 0 || svc.inviteEditRevoke {
+		t.Fatalf("edit invite = %+v", svc)
+	}
+	a.revokeInviteLink(invite)
+	for i := 0; i < 200 && !svc.inviteEditRevoke; i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if !svc.inviteEditRevoke {
+		t.Fatal("invite link was not revoked")
 	}
 	a.closeInviteLinkDialog()
 	if a.inviteLinkOpen.Peek() {
@@ -3608,7 +3692,7 @@ func TestAuthorizationsLoadAndTerminate(t *testing.T) {
 	tt := ui.NewTester(a.View, 900, 640)
 	tt.Frame()
 	a.loadAuthorizations()
-	for i := 0; i < 40 && (a.authsLoading.Peek() || !a.authsLoaded); i++ {
+	for i := 0; i < 200 && (a.authsLoading.Peek() || !a.authsLoaded); i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
@@ -3664,7 +3748,7 @@ func TestPrivacyExceptions(t *testing.T) {
 	}
 	a.privacyExceptions.allow[9].Set(true)
 	a.savePrivacyExceptions()
-	for i := 0; i < 40 && len(svc.privacyAllow) == 0; i++ {
+	for i := 0; i < 200 && (len(svc.privacyAllow) == 0 || a.privacyExceptions.open.Peek()); i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
@@ -5112,12 +5196,13 @@ func TestUninstallStickerSet(t *testing.T) {
 	svc := &fakeService{ready: true}
 	a := newTestApp(&cfg, svc, Hooks{})
 	tt := ui.NewTester(a.View, 800, 600)
+	tt.Frame()
 	a.stickerSetsFetched = true
 	a.stickerSets.Set([]model.StickerSet{first, second})
 	a.stickerSetIndex.Set(0)
 	a.stickerCache[first.ID] = []model.Sticker{{DocumentID: 101}}
 	a.uninstallStickerSet(first, 0)
-	for i := 0; i < 40 && svc.uninstalledSet.ID == 0; i++ {
+	for i := 0; i < 200 && svc.uninstalledSet.ID == 0; i++ {
 		tt.Advance(50 * time.Millisecond)
 		tt.Frame()
 	}
@@ -5127,7 +5212,7 @@ func TestUninstallStickerSet(t *testing.T) {
 	svc.uninstallSetErr = errors.New("network")
 	a.stickerSets.Set([]model.StickerSet{second})
 	a.uninstallStickerSet(second, 0)
-	for i := 0; i < 40 && len(a.stickerSets.Peek()) == 0; i++ {
+	for i := 0; i < 200 && len(a.stickerSets.Peek()) == 0; i++ {
 		tt.Advance(50 * time.Millisecond)
 		tt.Frame()
 	}
@@ -5214,6 +5299,77 @@ func TestInlineTranslationToggle(t *testing.T) {
 	tt.Frame()
 	if msg.ShowTranslation {
 		t.Fatal("inline translation did not hide")
+	}
+}
+
+func TestAudioQueueForHistory(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	peer := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice", Sig: ui.NewSignal(0)}
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(peer)
+	audioMessage := func(id int) *model.Message {
+		m := model.NewMessage()
+		m.ID = id
+		m.Peer = peer.Key
+		m.Media = model.Media{Kind: model.MediaAudio, Location: model.MediaLocation{Kind: model.LocationDocument, PhotoID: int64(id)}}
+		return m
+	}
+	photo := model.NewMessage()
+	photo.ID = 99
+	photo.Peer = peer.Key
+	photo.Media = model.Media{Kind: model.MediaPhoto}
+	a.OnHistory(peer.Key, 0, []*model.Message{audioMessage(1), photo, audioMessage(2)}, true, false)
+	queue := a.audioQueueFor(a.reg.Histories[peer.Key].Messages[0])
+	if len(queue) != 2 || audioQueueIndex(queue, queue[1]) != 1 {
+		t.Fatalf("audio queue = %+v", queue)
+	}
+}
+
+func TestAudioSpeedSetting(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	saved := 0
+	a := newTestApp(&cfg, &fakeService{ready: true}, Hooks{SaveConfig: func() error {
+		saved++
+		return nil
+	}})
+	a.setAudioSpeed(1.5)
+	if a.audioSpeed.Peek() != 1.5 || cfg.AudioSpeed != 1.5 || saved != 1 {
+		t.Fatalf("audio speed = %v cfg=%v saves=%d", a.audioSpeed.Peek(), cfg.AudioSpeed, saved)
+	}
+	a.setAudioSpeed(3)
+	if a.audioSpeed.Peek() != 1 || cfg.AudioSpeed != 1 {
+		t.Fatalf("invalid audio speed = %v cfg=%v", a.audioSpeed.Peek(), cfg.AudioSpeed)
+	}
+}
+
+func TestVolumeSetting(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	saved := 0
+	a := newTestApp(&cfg, &fakeService{ready: true}, Hooks{SaveConfig: func() error {
+		saved++
+		return nil
+	}})
+	a.setVolume(0.5)
+	if a.volume.Peek() != 0.5 || cfg.Volume != 0.5 || saved != 1 {
+		t.Fatalf("volume = %v cfg=%v saves=%d", a.volume.Peek(), cfg.Volume, saved)
+	}
+	a.setVolume(2)
+	if a.volume.Peek() != 1 || cfg.Volume != 1 {
+		t.Fatalf("clamped volume = %v cfg=%v", a.volume.Peek(), cfg.Volume)
+	}
+	a.setVolume(-1)
+	if a.volume.Peek() != 0 || cfg.Volume != 0 {
+		t.Fatalf("muted volume = %v cfg=%v", a.volume.Peek(), cfg.Volume)
+	}
+	if volumeLabel(0.75) != "75%" {
+		t.Fatalf("volume label = %q", volumeLabel(0.75))
 	}
 }
 

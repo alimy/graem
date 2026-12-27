@@ -78,12 +78,14 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
   downloads window with progress, cancel, retry, open and reveal actions, and
   a persistent file archive grouped by chat; a photo viewer
   with zoom, scrolling, previous/next navigation, album-aware swiping and
-  saving, a video viewer with play/pause, seeking and timestamps, and inline
+  saving, a video viewer with streamed playback, play/pause, seeking and
+  timestamps, and inline
   tdesktop-style photo sizing and grouped albums, web page/link preview cards,
   dice, bot-game, invoice, giveaway, story-mention and paid-media cards,
   call service details and Premium/Stars/TON gift service text,
   voice/audio playback with
-  play/pause, Telegram voice waveforms or progress seeking, timestamps
+  play/pause, 0.5–2× speed, volume control and queue navigation, Telegram
+  voice waveforms or progress seeking, timestamps
   and an optional larger player dialog; the photo and video viewers open
   in their own native dialog windows over the chat, with a transparent title
   area that doubles as the window drag handle. Ogg Opus is transcoded
@@ -280,7 +282,9 @@ a chat never waits on a busy cache. See
 - M1 targets a core chat experience with a basic account switcher. Switching and
   adding accounts is disabled while a session passcode is set. Custom folders are created,
   renamed, colored and reordered through `messages.updateDialogFilter`; their
-  peer filters are built from selected chats. Voice/video calls, stories,
+  peer filters are built from selected chats. Groups and channels expose
+  invite-link management with names, usage limits, expiry, copy, edit, revoke
+  and delete actions. Voice/video calls, stories,
   bots, mini apps, payments and many menus are not implemented yet.
 - Admin promotion/demotion exposes common rights and a rank; anonymous admins,
   granular per-right editing and basic-group admin tools are simplified.

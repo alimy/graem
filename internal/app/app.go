@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
@@ -686,6 +687,34 @@ func (a *App) ExportInviteLink(peer *model.Peer) (string, error) {
 	return "", errors.New("telegram client is not ready")
 }
 
+func (a *App) LoadInviteLinks(peer *model.Peer) ([]model.ExportedInvite, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadInviteLinks(peer)
+	}
+	return nil, errors.New("telegram client is not ready")
+}
+
+func (a *App) CreateInviteLink(peer *model.Peer, title string, usageLimit int, expireDate time.Time) (model.ExportedInvite, error) {
+	if c := a.tgClient(); c != nil {
+		return c.CreateInviteLink(peer, title, usageLimit, expireDate)
+	}
+	return model.ExportedInvite{}, errors.New("telegram client is not ready")
+}
+
+func (a *App) EditInviteLink(peer *model.Peer, link, title string, usageLimit int, revoke bool) (model.ExportedInvite, error) {
+	if c := a.tgClient(); c != nil {
+		return c.EditInviteLink(peer, link, title, usageLimit, revoke)
+	}
+	return model.ExportedInvite{}, errors.New("telegram client is not ready")
+}
+
+func (a *App) DeleteInviteLink(peer *model.Peer, link string) error {
+	if c := a.tgClient(); c != nil {
+		return c.DeleteInviteLink(peer, link)
+	}
+	return errors.New("telegram client is not ready")
+}
+
 func (a *App) LoadTwoStepState() (model.TwoStepState, error) {
 	if c := a.tgClient(); c != nil {
 		return c.LoadTwoStepState()
@@ -971,6 +1000,13 @@ func (a *App) GetFullPeer(peer *model.Peer) {
 	if c := a.tgClient(); c != nil {
 		c.GetFullPeer(peer)
 	}
+}
+
+func (a *App) StreamMedia(ctx context.Context, loc model.MediaLocation, offset int64, w io.Writer) error {
+	if c := a.tgClient(); c != nil {
+		return c.StreamMedia(ctx, loc, offset, w)
+	}
+	return errors.New("telegram client is not ready")
 }
 
 func (a *App) Download(ctx context.Context, loc model.MediaLocation) ([]byte, error) {

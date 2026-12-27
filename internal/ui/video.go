@@ -40,16 +40,25 @@ func (a *App) openVideo(m *model.Message) {
 		}
 	}
 	loc := m.Media.Location
+	stream, streamErr := a.startVideoStream(loc, m.Media.Size)
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-		defer cancel()
-		data, err := a.downloadBytes(ctx, loc)
-		var player *ui.VideoPlayer
-		var openErr error
-		if err == nil && len(data) > 0 {
-			player, openErr = myvideo.OpenData(data)
+		var (
+			player  *ui.VideoPlayer
+			openErr error
+			data    []byte
+		)
+		if streamErr == nil {
+			player, openErr = myvideo.OpenURL(stream.url)
+		} else {
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+			defer cancel()
+			data, openErr = a.downloadBytes(ctx, loc)
+			if openErr == nil && len(data) > 0 {
+				player, openErr = myvideo.OpenData(data)
+			}
 		}
 		if a.ctx == nil {
+			stream.close()
 			if player != nil {
 				player.Close()
 			}
@@ -57,12 +66,14 @@ func (a *App) openVideo(m *model.Message) {
 		}
 		a.ctx.Post(func() {
 			if !a.videoOpen.Peek() || a.videoMsg.Peek() != m {
+				stream.close()
 				if player != nil {
 					go player.Close()
 				}
 				return
 			}
-			if err != nil || len(data) == 0 || openErr != nil || player == nil {
+			if openErr != nil || player == nil {
+				stream.close()
 				if player != nil {
 					go player.Close()
 				}
@@ -70,7 +81,9 @@ func (a *App) openVideo(m *model.Message) {
 				a.videoErr.Set(i18n.T("video.failed"))
 				return
 			}
+			player.SetVolume(a.volume.Peek())
 			a.videoPlayer = player
+			a.videoStream = stream
 			a.videoData = data
 			a.videoDuration.Set(player.Duration().Seconds())
 			a.videoLoading.Set(false)
@@ -83,8 +96,11 @@ func (a *App) openVideo(m *model.Message) {
 func (a *App) stopVideo() {
 	player := a.videoPlayer
 	a.videoPlayer = nil
+	stream := a.videoStream
+	a.videoStream = nil
 	a.videoData = nil
 	a.videoSync = false
+	stream.close()
 	if player != nil {
 		go player.Close()
 	}
@@ -278,5 +294,10 @@ func (a *App) videoControls() {
 				model.DurationLabel(int(a.videoPos.Get())),
 				model.DurationLabel(int(a.videoDuration.Get())))
 		}).Style(s.FontSize(11), s.TextColor(s.RGBA(255, 255, 255, 0.65)))
+		ui.Dynamic(func() {
+			ui.MenuButton(volumeLabel(a.volume.Get()), a.volumeMenu).
+				Label(i18n.T("audio.volume")).
+				Style(s.Height(24), s.PaddingX(4), s.FontSize(11), s.TextColor(s.RGBA(255, 255, 255, 0.8)))
+		})
 	})
 }

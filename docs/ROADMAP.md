@@ -171,12 +171,15 @@ account/platform completeness.
 
 5. Group/channel administration: invite-link management, join-request list,
    administrator permissions, members and discussion/comments links. Status:
-   current-link export/copy and join-request handling are implemented; full
-   multi-link editing and permission screens remain.
+   multi-link creation/editing/revocation/deletion, name/limit/expiry fields,
+   current-link export/copy and join-request handling are implemented;
+   per-admin link filtering and permission screens remain.
 6. Profile completeness: photo crop/editor, shared media tabs, username/bio
    validation and contact actions matching tdesktop.
 7. Media playback parity: video streaming instead of full download, audio
-   queue and playback speed, waveform/seek/volume persistence.
+   queue and waveform/seek/volume persistence. Status: 0.5–2× audio speed,
+   per-chat audio queue, loopback video streaming with HTTP Range seeking and
+   persisted playback volume are implemented.
 8. Active call UI and call service controls (the service status text is
    already present).
 

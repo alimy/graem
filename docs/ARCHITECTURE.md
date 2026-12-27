@@ -308,14 +308,21 @@ Views are written once and follow signals.
   search adds a folder filter (`folder_id`). The options travel with the paging
   state, so a changed filter drops stale pages. Selecting a result closes the
   dialog and opens the chat at that message.
-- Voice/audio messages play inline in their bubble: a play/pause button, a
+- Audio messages build a per-chat playlist, auto-advance with `Player.OnEnd`,
+  and expose previous/next controls in the full player. Voice/audio messages
+  support 0.5×/1×/1.5×/2× playback speed with pitch
+  preservation, persisted in `audio_speed`; the speed is applied to inline and
+  full-player instances. They play inline in their bubble: a play/pause button, a
   seekable waveform for voice messages (decoded from Telegram's bit-packed
   5-bit samples, with a deterministic fallback) or a progress bar for audio,
   timestamps and download/error states. Downloading and decoding run off the
   main thread, through `mygo/audio` decoders (MP3, Vorbis, FLAC, AAC, AIFF,
   MP4); starting another message stops the previous player, and the context
   menu can open the larger player dialog for the same message.
-- Video messages open a full-window `ui.DialogBase`; the downloaded bytes feed
+- Video messages open a full-window `ui.DialogBase`; a loopback HTTP server
+  streams `upload.getFile` bytes through `StreamMedia` into the system media
+  player, supports HTTP Range requests for seeking, and falls back to a full
+  download when streaming is unavailable. The downloaded bytes feed
   `ui/video.OpenData`, with a play/pause button, a position slider, timestamps
   and Space as a shortcut. Closing the dialog closes the player and drops its
   data.
