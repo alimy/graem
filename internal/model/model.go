@@ -210,6 +210,7 @@ type Peer struct {
 	PhotoHasVideo bool
 	LangCode      string
 	InviteLink    string
+	LinkedChatID  int64
 	Date          int
 	Version       int
 	Usernames     []string
@@ -1061,6 +1062,9 @@ func mergePeer(dst, src *Peer) {
 	}
 	if src.InviteLink != "" {
 		dst.InviteLink = src.InviteLink
+	}
+	if src.LinkedChatID != 0 {
+		dst.LinkedChatID = src.LinkedChatID
 	}
 	if src.Date != 0 {
 		dst.Date = src.Date

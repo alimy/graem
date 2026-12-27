@@ -1941,6 +1941,28 @@ func TestSaveProfileRejectsTakenUsername(t *testing.T) {
 	}
 }
 
+func TestOpenLinkedDiscussion(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	channel := &model.Peer{
+		Key: model.ChannelKey(70), Kind: model.PeerChannel, ID: 70, AccessHash: 71,
+		Title: "News", IsChannel: true, LinkedChatID: 80, Sig: ui.NewSignal(0),
+	}
+	group := &model.Peer{
+		Key: model.ChannelKey(80), Kind: model.PeerChannel, ID: 80, AccessHash: 81,
+		Title: "News chat", IsGroup: true, Sig: ui.NewSignal(0),
+	}
+	a := newTestApp(&cfg, &fakeService{ready: true}, Hooks{})
+	a.reg.UpsertPeer(channel)
+	a.reg.UpsertPeer(group)
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(group)}
+	a.openDiscussion(channel)
+	if a.selected.Peek() != string(group.Key) {
+		t.Fatalf("selected = %q, want %q", a.selected.Peek(), group.Key)
+	}
+}
+
 func TestBlockAndUnblockPeer(t *testing.T) {
 	cfg := config.Default()
 	cfg.APIID = 1

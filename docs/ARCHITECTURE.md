@@ -292,7 +292,9 @@ Views are written once and follow signals.
   `inputUserSelf` or `inputUserEmpty` for all admins, `messages.exportChatInvite`
   with optional title/usage/expiry/`request_needed`,
   `messages.editExportedChatInvite` for rename/limit/revoke, and
-  `messages.deleteExportedChatInvite`.
+  `messages.deleteExportedChatInvite`. `channels.getFullChannel` exposes
+  `linked_chat_id`; the response chats are cached so the info panel can open
+  the discussion group.
 - The info panel offers group/channel editing through `channels.editTitle` or
   `messages.editChatTitle`, `messages.editChatAbout` and
   `channels.editPhoto`/`messages.editChatPhoto`; `OnPeerInfo` applies the new

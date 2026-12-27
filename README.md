@@ -98,9 +98,10 @@ This is milestone **M1**: a usable core client, not a full tdesktop replacement.
 - Light, dark and system themes using the classic tdesktop palette, plus four
   local chat-background palettes and cloud themes from `account.getThemes` with
   their base theme, accent color, outgoing message gradient and wallpaper.
-- Info panel with group/channel name, description/photo editing, searchable
-  member list, join requests, member removal and admin promotion/demotion with
-  rank and common rights (where the account is an admin), contact notes,
+- Info panel with group/channel name, description/photo editing, linked
+  discussion chats, a searchable member list, join requests, member removal
+  and admin promotion/demotion with rank and common rights (where the account
+  is an admin), contact notes,
   user block/unblock with blocked-list sync,
   group/channel invite-link management, settings in its own window
   (account with name/username/bio/photo editing, username availability

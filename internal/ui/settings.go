@@ -495,6 +495,9 @@ func (a *App) infoContent(peer *model.Peer, dialog *model.Dialog, compact bool) 
 				if peer.IsChannel {
 					ui.Button(i18n.T("chat.membersList")).OnClick(func() { a.openMembers(peer) })
 					ui.Button(i18n.T("chat.joinRequests")).OnClick(func() { a.openJoinRequests(peer) })
+					if peer.LinkedChatID != 0 {
+						ui.Button(i18n.T("chat.discussion")).OnClick(func() { a.openDiscussion(peer) })
+					}
 				}
 				return
 			}
@@ -551,6 +554,13 @@ func (a *App) infoContent(peer *model.Peer, dialog *model.Dialog, compact bool) 
 			}
 		})
 	})
+}
+
+func (a *App) openDiscussion(peer *model.Peer) {
+	if peer == nil || peer.LinkedChatID == 0 {
+		return
+	}
+	a.openServicePeer(model.ChannelKey(peer.LinkedChatID))
 }
 
 func (a *App) historyMessages(key model.PeerKey) []*model.Message {

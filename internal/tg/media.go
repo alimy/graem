@@ -123,6 +123,7 @@ func (c *Client) GetFullPeer(peer *model.Peer) {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		var updated *model.Peer
+		var extra []*model.Peer
 		switch peer.Kind {
 		case model.PeerUser:
 			input, err := inputUser(peer)
@@ -159,10 +160,27 @@ func (c *Client) GetFullPeer(peer *model.Peer) {
 				if full.ParticipantsCount > 0 {
 					cp.Members = full.ParticipantsCount
 				}
+				if full.LinkedChatID != 0 {
+					cp.LinkedChatID = full.LinkedChatID
+				}
 				if id, dc := photoInfo(full.ChatPhoto); id != 0 {
 					cp.PhotoID, cp.PhotoDCID = id, dc
 				}
 				updated = &cp
+			}
+			for _, raw := range res.Chats {
+				var linked *model.Peer
+				switch chat := raw.(type) {
+				case *tg.Channel:
+					linked = peerFromChannel(chat)
+				case *tg.Chat:
+					linked = peerFromChat(chat)
+				}
+				if linked == nil {
+					continue
+				}
+				c.rememberPeer(linked)
+				extra = append(extra, linked)
 			}
 		case model.PeerChat:
 			res, err := c.api.MessagesGetFullChat(ctx, peer.ID)
@@ -186,7 +204,7 @@ func (c *Client) GetFullPeer(peer *model.Peer) {
 		if updated.Kind == model.PeerUser {
 			c.handler.OnContactNote(updated.Key, updated.Note)
 		}
-		c.handler.OnPeers([]*model.Peer{updated})
+		c.handler.OnPeers(append(extra, updated))
 	}()
 }
 
