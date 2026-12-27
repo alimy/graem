@@ -32,7 +32,7 @@ func (c *Client) ExportInviteLink(peer *model.Peer) (string, error) {
 	return invite.Link, nil
 }
 
-func (c *Client) LoadInviteLinks(peer *model.Peer) ([]model.ExportedInvite, error) {
+func (c *Client) LoadInviteLinks(peer *model.Peer, allAdmins bool) ([]model.ExportedInvite, error) {
 	if !c.ready.Load() || peer == nil {
 		return nil, errString("telegram client is not ready")
 	}
@@ -42,9 +42,13 @@ func (c *Client) LoadInviteLinks(peer *model.Peer) ([]model.ExportedInvite, erro
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
+	admin := tg.InputUserClass(&tg.InputUserSelf{})
+	if allAdmins {
+		admin = &tg.InputUserEmpty{}
+	}
 	res, err := c.api.MessagesGetExportedChatInvites(ctx, &tg.MessagesGetExportedChatInvitesRequest{
 		Peer:    input,
-		AdminID: &tg.InputUserSelf{},
+		AdminID: admin,
 		Limit:   100,
 	})
 	if err != nil {
@@ -59,7 +63,7 @@ func (c *Client) LoadInviteLinks(peer *model.Peer) ([]model.ExportedInvite, erro
 	return links, nil
 }
 
-func (c *Client) CreateInviteLink(peer *model.Peer, title string, usageLimit int, expireDate time.Time) (model.ExportedInvite, error) {
+func (c *Client) CreateInviteLink(peer *model.Peer, title string, usageLimit int, expireDate time.Time, requestNeeded bool) (model.ExportedInvite, error) {
 	if !c.ready.Load() || peer == nil {
 		return model.ExportedInvite{}, errString("telegram client is not ready")
 	}
@@ -73,6 +77,9 @@ func (c *Client) CreateInviteLink(peer *model.Peer, title string, usageLimit int
 	}
 	if usageLimit > 0 {
 		req.SetUsageLimit(usageLimit)
+	}
+	if requestNeeded {
+		req.SetRequestNeeded(true)
 	}
 	if !expireDate.IsZero() {
 		req.SetExpireDate(int(expireDate.Unix()))

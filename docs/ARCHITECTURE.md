@@ -288,6 +288,11 @@ Views are written once and follow signals.
 - The info panel's **Shared media** entry opens a paged dialog backed by
   `messages.search` filters for photos/videos, documents, URLs, voice and
   music, with media tiles plus file/link/audio rows and load-more paging.
+- Invite-link management uses `messages.getExportedChatInvites` with either
+  `inputUserSelf` or `inputUserEmpty` for all admins, `messages.exportChatInvite`
+  with optional title/usage/expiry/`request_needed`,
+  `messages.editExportedChatInvite` for rename/limit/revoke, and
+  `messages.deleteExportedChatInvite`.
 - The info panel offers group/channel editing through `channels.editTitle` or
   `messages.editChatTitle`, `messages.editChatAbout` and
   `channels.editPhoto`/`messages.editChatPhoto`; `OnPeerInfo` applies the new

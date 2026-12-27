@@ -687,16 +687,16 @@ func (a *App) ExportInviteLink(peer *model.Peer) (string, error) {
 	return "", errors.New("telegram client is not ready")
 }
 
-func (a *App) LoadInviteLinks(peer *model.Peer) ([]model.ExportedInvite, error) {
+func (a *App) LoadInviteLinks(peer *model.Peer, allAdmins bool) ([]model.ExportedInvite, error) {
 	if c := a.tgClient(); c != nil {
-		return c.LoadInviteLinks(peer)
+		return c.LoadInviteLinks(peer, allAdmins)
 	}
 	return nil, errors.New("telegram client is not ready")
 }
 
-func (a *App) CreateInviteLink(peer *model.Peer, title string, usageLimit int, expireDate time.Time) (model.ExportedInvite, error) {
+func (a *App) CreateInviteLink(peer *model.Peer, title string, usageLimit int, expireDate time.Time, requestNeeded bool) (model.ExportedInvite, error) {
 	if c := a.tgClient(); c != nil {
-		return c.CreateInviteLink(peer, title, usageLimit, expireDate)
+		return c.CreateInviteLink(peer, title, usageLimit, expireDate, requestNeeded)
 	}
 	return model.ExportedInvite{}, errors.New("telegram client is not ready")
 }

@@ -31,6 +31,8 @@ func (a *App) openInviteLinkDialog(peer *model.Peer) {
 	a.inviteLimit.Set("")
 	a.inviteDays.Set("")
 	a.inviteBusy.Set(false)
+	a.inviteAllAdmins.Set(false)
+	a.inviteRequest.Set(false)
 	a.inviteLinkOpen.Set(true)
 	a.loadInviteLinks()
 }
@@ -41,8 +43,9 @@ func (a *App) loadInviteLinks() {
 		return
 	}
 	a.inviteLinkLoading.Set(true)
+	allAdmins := a.inviteAllAdmins.Peek()
 	go func() {
-		links, err := a.service.LoadInviteLinks(peer)
+		links, err := a.service.LoadInviteLinks(peer, allAdmins)
 		a.postUI(func() {
 			if a.inviteLinkPeer != peer {
 				return
@@ -66,6 +69,8 @@ func (a *App) closeInviteLinkDialog() {
 	a.inviteFormOpen.Set(false)
 	a.inviteEditing.Set("")
 	a.inviteBusy.Set(false)
+	a.inviteAllAdmins.Set(false)
+	a.inviteRequest.Set(false)
 	a.inviteLinkPeer = nil
 }
 
@@ -76,6 +81,7 @@ func (a *App) showInviteForm(invite *model.ExportedInvite) {
 		a.inviteTitle.Set("")
 		a.inviteLimit.Set("")
 		a.inviteDays.Set("")
+		a.inviteRequest.Set(false)
 		return
 	}
 	a.inviteEditing.Set(invite.Link)
@@ -86,6 +92,7 @@ func (a *App) showInviteForm(invite *model.ExportedInvite) {
 		a.inviteLimit.Set("")
 	}
 	a.inviteDays.Set("")
+	a.inviteRequest.Set(invite.RequestNeeded)
 }
 
 func (a *App) closeInviteForm() {
@@ -94,6 +101,7 @@ func (a *App) closeInviteForm() {
 	a.inviteTitle.Set("")
 	a.inviteLimit.Set("")
 	a.inviteDays.Set("")
+	a.inviteRequest.Set(false)
 }
 
 func (a *App) saveInviteForm() {
@@ -127,8 +135,9 @@ func (a *App) saveInviteForm() {
 	if days > 0 {
 		expire = time.Now().Add(time.Duration(days) * 24 * time.Hour)
 	}
+	requestNeeded := a.inviteRequest.Peek()
 	go func() {
-		invite, err := a.service.CreateInviteLink(peer, title, limit, expire)
+		invite, err := a.service.CreateInviteLink(peer, title, limit, expire, requestNeeded)
 		a.postUI(func() {
 			a.inviteBusy.Set(false)
 			if err != nil {
@@ -250,6 +259,7 @@ func (a *App) inviteLinkDialog() {
 				Label(i18n.T("chat.inviteNew"))
 			a.iconButton(iconClose, 32, a.closeInviteLinkDialog)
 		})
+		a.inviteAllAdminsRow()
 		ui.Show(func() bool { return a.inviteFormOpen.Get() }, func() {
 			a.inviteForm()
 		})
@@ -284,6 +294,28 @@ func (a *App) inviteLinkDialog() {
 			})
 		})
 	})
+}
+
+func (a *App) setInviteAllAdmins(all bool) {
+	if a.inviteAllAdmins.Peek() == all {
+		return
+	}
+	a.inviteAllAdmins.Set(all)
+	a.loadInviteLinks()
+}
+
+func (a *App) inviteAllAdminsRow() {
+	row := ui.Row().Style(
+		s.Width(s.Fill), s.Height(26), s.Align(s.Center), s.Gap(6), s.Cursor(s.CursorPointer),
+	).Children(func() {
+		ui.Show(func() bool { return a.inviteAllAdmins.Get() }, func() {
+			ui.Icon(iconCheck).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.Accent))
+		}, func() {
+			ui.Box().Style(s.Width(14), s.Height(14), s.Radius(3), s.BorderWidth(1), s.BorderColor(s.Palette.Border))
+		})
+		ui.Text(i18n.T("chat.inviteAllAdmins")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+	})
+	row.OnClick(func() { a.setInviteAllAdmins(!a.inviteAllAdmins.Peek()) })
 }
 
 func (a *App) inviteForm() {
@@ -321,6 +353,9 @@ func (a *App) inviteForm() {
 				})
 			}
 		})
+		if a.inviteEditing.Get() == "" {
+			ui.Checkbox(a.inviteRequest, i18n.T("chat.inviteApproval")).Label(i18n.T("chat.inviteApproval"))
+		}
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8)).Children(func() {
 			ui.Button(i18n.T("common.cancel")).OnClick(a.closeInviteForm)
 			ui.PrimaryButton(i18n.T("common.save")).OnClick(a.saveInviteForm)

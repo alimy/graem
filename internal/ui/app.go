@@ -78,8 +78,8 @@ type Service interface {
 	CheckInvite(hash string) (*model.PeerPreview, error)
 	JoinInvite(hash string) (*model.Peer, error)
 	ExportInviteLink(peer *model.Peer) (string, error)
-	LoadInviteLinks(peer *model.Peer) ([]model.ExportedInvite, error)
-	CreateInviteLink(peer *model.Peer, title string, usageLimit int, expireDate time.Time) (model.ExportedInvite, error)
+	LoadInviteLinks(peer *model.Peer, allAdmins bool) ([]model.ExportedInvite, error)
+	CreateInviteLink(peer *model.Peer, title string, usageLimit int, expireDate time.Time, requestNeeded bool) (model.ExportedInvite, error)
 	EditInviteLink(peer *model.Peer, link, title string, usageLimit int, revoke bool) (model.ExportedInvite, error)
 	DeleteInviteLink(peer *model.Peer, link string) error
 	LoadScheduled(peer *model.Peer)
@@ -570,6 +570,8 @@ type App struct {
 	inviteLimit       *ui.Signal[string]
 	inviteDays        *ui.Signal[string]
 	inviteBusy        *ui.Signal[bool]
+	inviteAllAdmins   *ui.Signal[bool]
+	inviteRequest     *ui.Signal[bool]
 	inviteLinkPeer    *model.Peer
 	sharedOpen        *ui.Signal[bool]
 	sharedFilter      *ui.Signal[model.SearchFilter]
@@ -996,6 +998,8 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		inviteLimit:        ui.NewSignal(""),
 		inviteDays:         ui.NewSignal(""),
 		inviteBusy:         ui.NewSignal(false),
+		inviteAllAdmins:    ui.NewSignal(false),
+		inviteRequest:      ui.NewSignal(false),
 		sharedOpen:         ui.NewSignal(false),
 		sharedFilter:       ui.NewSignal(model.SearchFilterMedia),
 		sharedItems:        ui.NewSignalFunc[[]*model.Message](nil, nil),
@@ -2501,6 +2505,8 @@ func (a *App) OnLoggedOut() {
 	a.inviteFormOpen.Set(false)
 	a.inviteEditing.Set("")
 	a.inviteBusy.Set(false)
+	a.inviteAllAdmins.Set(false)
+	a.inviteRequest.Set(false)
 	a.sharedOpen.Set(false)
 	a.sharedPeer = nil
 	a.sharedItems.Set(nil)

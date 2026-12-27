@@ -267,6 +267,8 @@ type fakeService struct {
 	inviteCreateTitle     string
 	inviteCreateLimit     int
 	inviteCreateExpire    time.Time
+	inviteCreateRequest   bool
+	inviteAllAdmins       bool
 	editedInvite          model.ExportedInvite
 	inviteEditErr         error
 	inviteEditLink        string
@@ -775,12 +777,13 @@ func (f *fakeService) LoadSharedMedia(_ *model.Peer, filter model.SearchFilter, 
 	return f.sharedMedia, f.sharedMediaDone, f.sharedMediaErr
 }
 
-func (f *fakeService) LoadInviteLinks(*model.Peer) ([]model.ExportedInvite, error) {
+func (f *fakeService) LoadInviteLinks(_ *model.Peer, allAdmins bool) ([]model.ExportedInvite, error) {
+	f.inviteAllAdmins = allAdmins
 	return f.inviteLinks, f.inviteListErr
 }
 
-func (f *fakeService) CreateInviteLink(_ *model.Peer, title string, limit int, expire time.Time) (model.ExportedInvite, error) {
-	f.inviteCreateTitle, f.inviteCreateLimit, f.inviteCreateExpire = title, limit, expire
+func (f *fakeService) CreateInviteLink(_ *model.Peer, title string, limit int, expire time.Time, requestNeeded bool) (model.ExportedInvite, error) {
+	f.inviteCreateTitle, f.inviteCreateLimit, f.inviteCreateExpire, f.inviteCreateRequest = title, limit, expire, requestNeeded
 	return f.createdInvite, f.inviteCreateErr
 }
 
@@ -3771,17 +3774,26 @@ func TestInviteLinkDialog(t *testing.T) {
 	if len(a.inviteLinks.Peek()) != 2 || !a.inviteLinkOpen.Peek() {
 		t.Fatalf("invite links = %+v open=%v", a.inviteLinks.Peek(), a.inviteLinkOpen.Peek())
 	}
+	a.setInviteAllAdmins(true)
+	for i := 0; i < 200 && !svc.inviteAllAdmins; i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if !svc.inviteAllAdmins {
+		t.Fatal("all-admin invite filter not applied")
+	}
 	a.showInviteForm(nil)
 	a.inviteTitle.Set("Partners")
 	a.inviteLimit.Set("25")
 	a.inviteDays.Set("7")
+	a.inviteRequest.Set(true)
 	svc.createdInvite = model.ExportedInvite{Link: "https://t.me/+partners", Title: "Partners", UsageLimit: 25}
 	a.saveInviteForm()
 	for i := 0; i < 200 && (svc.inviteCreateTitle != "Partners" || a.inviteBusy.Peek()); i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
-	if svc.inviteCreateLimit != 25 || svc.inviteCreateExpire.IsZero() || a.inviteFormOpen.Peek() {
+	if svc.inviteCreateLimit != 25 || !svc.inviteCreateRequest || svc.inviteCreateExpire.IsZero() || a.inviteFormOpen.Peek() {
 		t.Fatalf("create invite = %q/%d/%v open=%v", svc.inviteCreateTitle, svc.inviteCreateLimit, svc.inviteCreateExpire, a.inviteFormOpen.Peek())
 	}
 	invite := a.inviteLinks.Peek()[1]

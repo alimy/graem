@@ -172,8 +172,8 @@ account/platform completeness.
 5. Group/channel administration: invite-link management, join-request list,
    administrator permissions, members and discussion/comments links. Status:
    multi-link creation/editing/revocation/deletion, name/limit/expiry fields,
-   current-link export/copy and join-request handling are implemented;
-   per-admin link filtering and permission screens remain.
+   current-link export/copy, all-admin filtering, approval-required links and
+   join-request handling are implemented; permission screens remain.
 6. Profile completeness: shared media tabs (media/files/links/voice/audio),
    the square avatar crop editor (zoom, drag, 512px JPEG) and save-time
    `account.checkUsername` availability checks, user block/unblock and

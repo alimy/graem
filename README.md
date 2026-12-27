@@ -288,9 +288,10 @@ a chat never waits on a busy cache. See
   peer filters are built from selected chats. Each chat exposes shared media
   tabs for photos/videos, files, links, voice and audio with paging and
   download/play/open actions. Groups and channels expose
-  invite-link management with names, usage limits, expiry, copy, edit, revoke
-  and delete actions. Voice/video calls, stories,
-  bots, mini apps, payments and many menus are not implemented yet.
+  invite-link management with names, usage limits, expiry, approval-required
+  links, all-admin filtering, copy, edit, revoke and delete actions.
+  Voice/video calls, stories, bots, mini apps, payments and many menus are not
+  implemented yet.
 - Admin promotion/demotion exposes common rights and a rank; anonymous admins,
   granular per-right editing and basic-group admin tools are simplified.
 - Ogg Opus playback falls back to an installed `ffmpeg`; without it the audio
