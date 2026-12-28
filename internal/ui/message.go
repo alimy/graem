@@ -850,7 +850,9 @@ func (a *App) photoBitmapView(bitmap *ui.Bitmap, w, h float32) {
 	boxRatio := w / h
 	if imageRatio > boxRatio*1.03 || imageRatio < boxRatio*0.97 {
 		ui.ZStack().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-			ui.Image(bitmap).Fit(ui.Cover).Blur(12).Style(s.Width(s.Fill), s.Height(s.Fill))
+			ui.Image(bitmap).Fit(ui.Cover).Style(
+				s.Width(s.Fill), s.Height(s.Fill), s.Opacity(0.28),
+			)
 			ui.Image(bitmap).Fit(ui.Contain).Style(s.Width(s.Fill), s.Height(s.Fill))
 		})
 		return

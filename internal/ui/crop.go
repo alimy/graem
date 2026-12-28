@@ -2,6 +2,7 @@ package appui
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/color"
 	"image/draw"
@@ -43,6 +44,12 @@ func (a *App) openCropEditor(path string, peer model.PeerKey, profile bool) {
 	go func() {
 		data, err := os.ReadFile(path)
 		var img image.Image
+		if err == nil {
+			if cfg, _, cfgErr := image.DecodeConfig(bytes.NewReader(data)); cfgErr == nil &&
+				(cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > 80_000_000) {
+				err = errors.New(i18n.T("crop.failed"))
+			}
+		}
 		if err == nil {
 			img, _, err = image.Decode(bytes.NewReader(data))
 		}

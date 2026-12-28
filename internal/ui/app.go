@@ -2,6 +2,7 @@ package appui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"io"
@@ -213,6 +214,7 @@ type Hooks struct {
 	ReloadConfig func() error
 	SaveConfig   func() error
 	IsActive     func() bool
+	Heartbeat    func()
 	Store        Store
 }
 
@@ -582,6 +584,7 @@ type App struct {
 	sharedPeer        *model.Peer
 	sharedOffset      int
 	sharedGen         int
+	openedKey         model.PeerKey
 	cropOpen          *ui.Signal[bool]
 	cropLoading       *ui.Signal[bool]
 	cropBusy          *ui.Signal[bool]
@@ -1057,6 +1060,7 @@ func (a *App) View() {
 	a.bar = c.TitleBar()
 	a.refreshProxyInfo()
 	a.startTicker()
+	a.startHeartbeat()
 	a.startStickyTicker()
 	a.registerShortcuts()
 	active := c.WindowActive()
@@ -1226,6 +1230,16 @@ func (a *App) startTicker() {
 	tick()
 }
 
+func (a *App) startHeartbeat() {
+	if a.ctx == nil || a.hooks.Heartbeat == nil {
+		return
+	}
+	a.ctx.After(time.Second, func() {
+		a.hooks.Heartbeat()
+		a.startHeartbeat()
+	})
+}
+
 func (a *App) registerShortcuts() {
 	ui.Shortcut(ui.Ctrl, ui.KeyF, a.chatSearchShortcut)
 	ui.Shortcut(ui.Ctrl|ui.Shift, ui.KeyF, a.openGlobalSearch)
@@ -1353,6 +1367,7 @@ func (a *App) openChat(key model.PeerKey) {
 	if peer == nil {
 		return
 	}
+	a.openedKey = key
 	prev := a.selected.Peek()
 	if prev != "" && prev != string(key) {
 		a.drafts[model.PeerKey(prev)] = a.draft.Peek()
@@ -1953,13 +1968,15 @@ func (a *App) confirmAction(title, detail, label string, action func()) {
 }
 
 func (a *App) toast(msg string) {
-	if a.ctx != nil && msg != "" {
-		a.ctx.Toast(msg)
+	if a.ctx == nil || msg == "" {
+		return
 	}
+	defer func() { _ = recover() }()
+	a.ctx.Toast(msg)
 }
 
 func (a *App) updateBadge() {
-	a.reg.SortDialogs()
+	a.reg.CountUnread()
 	if a.hooks.Badge != nil {
 		a.hooks.Badge(a.reg.Unread)
 	}
@@ -2505,6 +2522,7 @@ func (a *App) OnLoggedOut() {
 	a.inviteFormOpen.Set(false)
 	a.inviteEditing.Set("")
 	a.inviteBusy.Set(false)
+	a.openedKey = ""
 	a.inviteAllAdmins.Set(false)
 	a.inviteRequest.Set(false)
 	a.sharedOpen.Set(false)
@@ -3324,7 +3342,7 @@ func (a *App) OnSendFailed(randomID int64, err error) {
 }
 
 func (a *App) OnError(err error) {
-	if err == nil {
+	if err == nil || errors.Is(err, context.Canceled) {
 		return
 	}
 	if a.dialogsLoading.Get() {

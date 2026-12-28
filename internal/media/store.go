@@ -1,11 +1,13 @@
 package media
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha1"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"image"
 	"os"
 	"path/filepath"
 	"sync"
@@ -126,6 +128,10 @@ func (s *Store) load(key string, loc model.MediaLocation, maxSide int, sig *ui.S
 			_ = os.Rename(tmp, path)
 		}
 	}
+	if !mediaDecodable(data) {
+		s.finishLoading(key)
+		return
+	}
 	bitmap, err := ui.DecodeBitmapScaled(data, maxSide)
 	if err != nil {
 		s.finishLoading(key)
@@ -205,6 +211,25 @@ func (s *Store) cleanup() {
 			}
 		}
 	}
+}
+
+const (
+	maxMediaBytes  = 64 << 20
+	maxMediaPixels = 80_000_000
+)
+
+func mediaDecodable(data []byte) bool {
+	if len(data) == 0 || len(data) > maxMediaBytes {
+		return false
+	}
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return true
+	}
+	if cfg.Width <= 0 || cfg.Height <= 0 {
+		return false
+	}
+	return int64(cfg.Width)*int64(cfg.Height) <= maxMediaPixels
 }
 
 func cacheKey(loc model.MediaLocation, maxSide int) string {

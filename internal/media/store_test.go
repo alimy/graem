@@ -155,6 +155,18 @@ func TestStoreDecodesWebP(t *testing.T) {
 	}
 }
 
+func TestMediaDecodable(t *testing.T) {
+	if mediaDecodable(nil) {
+		t.Fatal("nil image accepted")
+	}
+	if !mediaDecodable(pngBytes(t)) {
+		t.Fatal("valid PNG rejected")
+	}
+	if mediaDecodable(bytes.Repeat([]byte{0}, maxMediaBytes+1)) {
+		t.Fatal("oversized image accepted")
+	}
+}
+
 func TestCacheKeyIncludesFileReference(t *testing.T) {
 	a := model.MediaLocation{Kind: model.LocationDocument, PhotoID: 1, AccessHash: 2, FileReference: []byte{1, 2}}
 	b := a

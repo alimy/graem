@@ -26,11 +26,14 @@ type Store struct {
 	db      *sql.DB
 	closer  io.Closer
 	jobs    chan func(context.Context) error
+	stop    chan struct{}
 	done    chan struct{}
 	onError func(error)
 	once    sync.Once
 	mu      sync.Mutex
 	closed  bool
+	ctx     context.Context
+	cancel  context.CancelFunc
 }
 
 func Open(path string, onError func(error)) (*Store, error) {
@@ -207,12 +210,16 @@ func open(path string, key []byte, onError func(error)) (*Store, error) {
 	if onError == nil {
 		onError = func(error) {}
 	}
+	storeCtx, storeCancel := context.WithCancel(context.Background())
 	s := &Store{
 		db:      db,
 		closer:  closer,
 		jobs:    make(chan func(context.Context) error, 1024),
+		stop:    make(chan struct{}),
 		done:    make(chan struct{}),
 		onError: onError,
+		ctx:     storeCtx,
+		cancel:  storeCancel,
 	}
 	go s.writeLoop()
 	return s, nil
@@ -305,12 +312,20 @@ func (s *Store) DB() *sql.DB { return s.db }
 
 func (s *Store) writeLoop() {
 	defer close(s.done)
-	for job := range s.jobs {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		err := job(ctx)
-		cancel()
-		if err != nil {
-			s.onError(err)
+	for {
+		select {
+		case <-s.stop:
+			return
+		case job, ok := <-s.jobs:
+			if !ok {
+				return
+			}
+			ctx, cancel := context.WithTimeout(s.ctx, 20*time.Second)
+			err := job(ctx)
+			cancel()
+			if err != nil && s.ctx.Err() == nil {
+				s.onError(err)
+			}
 		}
 	}
 }
@@ -363,7 +378,13 @@ func (s *Store) Close() error {
 		s.closed = true
 		close(s.jobs)
 		s.mu.Unlock()
-		<-s.done
+		select {
+		case <-s.done:
+		case <-time.After(3 * time.Second):
+			close(s.stop)
+			s.cancel()
+			<-s.done
+		}
 		err = s.db.Close()
 		if s.closer != nil {
 			if closeErr := s.closer.Close(); err == nil {

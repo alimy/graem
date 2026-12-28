@@ -16,7 +16,9 @@ import (
 func (a *App) loadCloudWallpaper() {
 	path := strings.TrimSpace(a.cfg.CloudWallpaperFile)
 	if path == "" {
-		a.chatWallpaper.Set(nil)
+		if a.chatWallpaper.Peek() != nil {
+			a.chatWallpaper.Set(nil)
+		}
 		return
 	}
 	go func() {

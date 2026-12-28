@@ -56,6 +56,7 @@ type fakeService struct {
 	sent                  []string
 	files                 []string
 	historyLoads          []model.PeerKey
+	fullPeerLoads         []model.PeerKey
 	historyTopics         []int
 	historyAt             []searchTarget
 	topicLoads            []model.PeerKey
@@ -633,7 +634,12 @@ func (f *fakeService) SendContact(peer, contact *model.Peer, caption string, rep
 func (f *fakeService) PinDialog(*model.Peer, bool)  {}
 func (f *fakeService) DeleteChat(*model.Peer, bool) {}
 func (f *fakeService) ClearHistory(*model.Peer)     {}
-func (f *fakeService) GetFullPeer(*model.Peer)      {}
+func (f *fakeService) GetFullPeer(p *model.Peer) {
+	if p != nil {
+		f.fullPeerLoads = append(f.fullPeerLoads, p.Key)
+	}
+}
+
 func (f *fakeService) Download(context.Context, model.MediaLocation) ([]byte, error) {
 	if f.download == nil {
 		return nil, errors.New("no media in test")
@@ -1938,6 +1944,28 @@ func TestSaveProfileRejectsTakenUsername(t *testing.T) {
 	}
 	if svc.profileUsername != "" {
 		t.Fatalf("taken username was sent: %q", svc.profileUsername)
+	}
+}
+
+func TestOpenChatFromSelectionOnlyOnce(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice", Sig: ui.NewSignal(0)}
+	svc := &fakeService{ready: true, self: &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, IsSelf: true}}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(alice)
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.SetDialogs(a.reg.Dialogs)
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	a.openChat(alice.Key)
+	tt.Frame()
+	if len(svc.fullPeerLoads) != 1 || svc.fullPeerLoads[0] != alice.Key {
+		t.Fatalf("full peer loads = %v", svc.fullPeerLoads)
+	}
+	if len(svc.historyLoads) != 1 {
+		t.Fatalf("history loads = %v", svc.historyLoads)
 	}
 }
 

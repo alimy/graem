@@ -438,7 +438,7 @@ func (a *App) messageRowLabel(row model.ChatRow) string {
 				key = m.Peer
 			}
 			if from := a.reg.Peer(key); from != nil {
-				from.Sig.Get()
+				from.Sig.Peek()
 				sender = from.DisplayName()
 			}
 		}

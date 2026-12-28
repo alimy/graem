@@ -1150,13 +1150,17 @@ func (r *Registry) SortDialogs() {
 		}
 		return a.TopMessageID > b.TopMessageID
 	})
+	r.CountUnread()
+	r.DialogsSig.Set(r.Dialogs)
+}
+
+func (r *Registry) CountUnread() {
 	r.Unread = 0
 	for _, d := range r.Dialogs {
-		if !d.Muted {
+		if d != nil && !d.Muted {
 			r.Unread += d.Unread
 		}
 	}
-	r.DialogsSig.Set(r.Dialogs)
 }
 
 func (r *Registry) BumpDialogs() {
@@ -1340,7 +1344,7 @@ func (r *Registry) MarkReadInbox(peer PeerKey, maxID, stillUnread int) {
 		}
 		h.Rebuild()
 	}
-	r.SortDialogs()
+	r.CountUnread()
 }
 
 func (r *Registry) MarkUnreadInbox(peer PeerKey) {
@@ -1359,7 +1363,7 @@ func (r *Registry) MarkUnreadInbox(peer PeerKey) {
 			h.Rebuild()
 		}
 	}
-	r.SortDialogs()
+	r.CountUnread()
 }
 
 func (r *Registry) MarkReadOutbox(peer PeerKey, maxID int) {

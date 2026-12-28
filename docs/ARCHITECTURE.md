@@ -209,6 +209,22 @@ Views are written once and follow signals.
   custom-emoji documents load in goroutines and post back, while network
   history starts immediately. This avoids blocking for SQLite's busy timeout
   when the serialized cache writer holds the database.
+- Chat selection is idempotent: the selected-peer watch skips a key that
+  `openChat` already opened, so programmatic opens do not run twice. Reading a
+  chat no longer sorts the whole dialog list; only the unread total is
+  recounted.
+- Store open/close is serialized so cached-preview startup and the network
+  "ready" event cannot open the same encrypted database twice. Close drains
+  the write queue for up to three seconds, then cancels the current job and
+  stops the writer instead of blocking shutdown indefinitely.
+- Media decoding rejects inputs over 64 MiB or 80 megapixels before decoding.
+  Chat bubbles use a dimmed cover backdrop instead of a per-image Gaussian
+  blur, since many blurred photo layers could stall the first frame of a
+  media-heavy chat.
+- A UI watchdog logs all goroutine stacks if the main-thread heartbeat stops
+  for four seconds. It writes an `ui thread stalled` error to the app log,
+  which tells a blocked RPC, database call or renderer apart from general
+  slowness.
 - Gift service messages cover Premium days, Stars and TON amounts with
   localized actor text and a heart icon.
 - Call service messages include missed/busy/outgoing/incoming, video calls,

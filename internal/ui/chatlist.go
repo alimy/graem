@@ -104,12 +104,17 @@ func (a *App) sidebar() {
 		})
 		ui.Watch(func() string { return a.selected.Get() }, func(key, prev string) {
 			if key == "" {
+				a.openedKey = ""
 				return
 			}
 			if prev != "" && prev != key {
 				a.drafts[model.PeerKey(prev)] = a.draft.Peek()
 			}
-			a.openChat(model.PeerKey(key))
+			next := model.PeerKey(key)
+			if a.openedKey == next {
+				return
+			}
+			a.openChat(next)
 		})
 		ui.List(func() []*model.Dialog { return a.searchDialogs() },
 			func(d *model.Dialog) string {

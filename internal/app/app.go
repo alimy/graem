@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -47,9 +48,11 @@ type App struct {
 	mu            sync.Mutex
 	restartMu     sync.Mutex
 	storeMu       sync.Mutex
+	storeOpenMu   sync.Mutex
 	dataStore     *store.Store
 	storeUser     int64
 	cachePreview  atomic.Bool
+	uiBeat        atomic.Int64
 	proxy         *system.Proxy
 	proxyDetail   string
 	proxyDetected bool
@@ -110,7 +113,8 @@ func (a *App) start() {
 		IsActive: func() bool {
 			return a.win != nil && a.win.IsFocused()
 		},
-		Store: a,
+		Heartbeat: a.beatUI,
+		Store:     a,
 	})
 
 	hasSession := false
@@ -119,6 +123,7 @@ func (a *App) start() {
 	}
 	a.ui.SetStarting(a.cfg.Configured() && !a.sessionLocked && hasSession)
 
+	a.startUIWatchdog()
 	a.win = mygo.NewWindow(mygo.WindowOptions{
 		Title:           config.AppDisplay,
 		Width:           theme.WindowWidth,
@@ -337,10 +342,44 @@ func (a *App) tgClient() *graemtg.Client {
 }
 
 func (a *App) post(fn func()) {
-	if a.win == nil {
+	if a.win == nil || a.ctx == nil || a.ctx.Err() != nil {
 		return
 	}
 	a.win.Update(fn)
+}
+
+func (a *App) beatUI() {
+	a.uiBeat.Store(time.Now().UnixNano())
+}
+
+func (a *App) startUIWatchdog() {
+	a.beatUI()
+	go func() {
+		ticker := time.NewTicker(2 * time.Second)
+		defer ticker.Stop()
+		var lastDump time.Time
+		for {
+			select {
+			case <-a.ctx.Done():
+				return
+			case <-ticker.C:
+				last := time.Unix(0, a.uiBeat.Load())
+				if time.Since(last) < 4*time.Second {
+					continue
+				}
+				if time.Since(lastDump) < 20*time.Second {
+					continue
+				}
+				lastDump = time.Now()
+				buf := make([]byte, 2<<20)
+				n := runtime.Stack(buf, true)
+				a.log.Zap.Error("ui thread stalled",
+					zapString("age", time.Since(last).String()),
+					zapString("stacks", string(buf[:n])),
+				)
+			}
+		}
+	}()
 }
 
 func (a *App) reloadConfig() error {
@@ -1700,6 +1739,8 @@ func (a *App) OnError(err error) {
 }
 
 func (a *App) openStore(selfID int64) *store.Snapshot {
+	a.storeOpenMu.Lock()
+	defer a.storeOpenMu.Unlock()
 	a.storeMu.Lock()
 	if a.dataStore != nil && a.storeUser == selfID {
 		a.storeMu.Unlock()
@@ -1826,6 +1867,8 @@ func cachedSelf(peers []*model.Peer, meta accountMeta) *model.Peer {
 }
 
 func (a *App) closeStore() {
+	a.storeOpenMu.Lock()
+	defer a.storeOpenMu.Unlock()
 	a.storeMu.Lock()
 	dataStore := a.dataStore
 	a.dataStore = nil
@@ -1982,7 +2025,7 @@ func (a *App) CachedMessages(peer model.PeerKey, limit int) ([]*model.Message, b
 	if s == nil {
 		return nil, false
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	messages, err := s.LoadMessages(ctx, peer, limit)
 	if err != nil {
