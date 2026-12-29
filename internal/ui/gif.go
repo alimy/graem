@@ -75,7 +75,6 @@ func (a *App) loadGIF(m *model.Message) {
 		return
 	}
 	a.gifLoading[key] = true
-	a.gifRev.Update(func(v int) int { return v + 1 })
 	loc := m.Media.Location
 	apng := strings.Contains(strings.ToLower(m.Media.MimeType), "apng")
 	go func() {

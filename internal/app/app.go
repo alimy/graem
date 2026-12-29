@@ -2025,12 +2025,16 @@ func (a *App) CachedMessages(peer model.PeerKey, limit int) ([]*model.Message, b
 	if s == nil {
 		return nil, false
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	start := time.Now()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	messages, err := s.LoadMessages(ctx, peer, limit)
 	if err != nil {
-		a.log.Zap.Warn("load cached messages", zapErr(err))
+		a.log.Zap.Warn("load cached messages", zapString("elapsed", time.Since(start).String()), zapErr(err))
 		return nil, false
+	}
+	if elapsed := time.Since(start); elapsed > 500*time.Millisecond {
+		a.log.Zap.Debug("load cached messages slow", zapString("elapsed", elapsed.String()), zapInt("messages", len(messages)))
 	}
 	return messages, true
 }

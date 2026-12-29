@@ -1428,7 +1428,7 @@ func (a *App) openChat(key model.PeerKey) {
 		a.highlightQuery.Set("")
 		if (!peer.IsForum || a.activeTopic.Peek() == 1) && a.hooks.Store != nil && len(h.Messages) == 0 {
 			go func() {
-				cached, ok := a.hooks.Store.CachedMessages(key, 100)
+				cached, ok := a.hooks.Store.CachedMessages(key, 50)
 				if !ok || len(cached) == 0 {
 					return
 				}
