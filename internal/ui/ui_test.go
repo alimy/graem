@@ -1514,6 +1514,114 @@ func TestPhotoMessageOpensViewer(t *testing.T) {
 	}
 }
 
+func TestMessageTTLBadge(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Kin", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	a := newTestApp(&cfg, &fakeService{ready: true, self: self}, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.OnReady(self)
+	m := model.NewMessage()
+	m.ID = 5
+	m.Peer = alice.Key
+	m.From = alice.Key
+	m.Date = time.Now()
+	m.Text = "ephemeral message"
+	m.TTLPeriod = 3600
+	a.selected.Set(string(alice.Key))
+	a.OnHistory(alice.Key, 0, []*model.Message{m}, true, false)
+	tt := ui.NewTester(a.View, 800, 600)
+	tt.Frame()
+	if _, ok := tt.Find("Auto-delete timer"); !ok {
+		t.Fatalf("ttl badge missing: %v", tt.Texts())
+	}
+}
+
+func TestSpoilerPhotoRevealsBeforeOpeningViewer(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Kin", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	a := newTestApp(&cfg, &fakeService{ready: true, self: self}, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.OnReady(self)
+	m := model.NewMessage()
+	m.ID = 5
+	m.Peer = alice.Key
+	m.From = alice.Key
+	m.Date = time.Now()
+	m.Media = model.Media{
+		Kind: model.MediaPhoto, Width: 800, Height: 600, Spoiler: true,
+		Location: model.MediaLocation{Kind: model.LocationPhoto, PhotoID: 5, AccessHash: 1},
+	}
+	a.selected.Set(string(alice.Key))
+	a.OnHistory(alice.Key, 0, []*model.Message{m}, true, false)
+	tt := ui.NewTester(a.View, 800, 600)
+	tt.Frame()
+	if _, ok := tt.Find("Spoiler"); !ok {
+		t.Fatalf("spoiler label missing: %v", tt.Texts())
+	}
+	if err := tt.Click("Spoiler"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !m.MediaRevealed || a.viewerOpen.Peek() {
+		t.Fatalf("after reveal: revealed=%v viewer=%v", m.MediaRevealed, a.viewerOpen.Peek())
+	}
+	if err := tt.Click("Photo"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !a.viewerOpen.Peek() {
+		t.Fatal("revealed photo click did not open viewer")
+	}
+}
+
+func TestAlbumSpoilerRevealsSingleCell(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Kin", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	a := newTestApp(&cfg, &fakeService{ready: true, self: self}, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.OnReady(self)
+	photo := func(id int, spoiler bool) *model.Message {
+		m := model.NewMessage()
+		m.ID = id
+		m.Peer = alice.Key
+		m.From = alice.Key
+		m.Date = time.Now().Add(time.Duration(id) * time.Second)
+		m.GroupedID = 66
+		m.Media = model.Media{
+			Kind: model.MediaPhoto, Width: 320, Height: 240, Spoiler: spoiler,
+			Location: model.MediaLocation{Kind: model.LocationPhoto, PhotoID: int64(id), AccessHash: 1},
+		}
+		return m
+	}
+	first, second := photo(1, true), photo(2, false)
+	a.selected.Set(string(alice.Key))
+	a.OnHistory(alice.Key, 0, []*model.Message{first, second}, true, false)
+	tt := ui.NewTester(a.View, 800, 600)
+	tt.Frame()
+	if err := tt.Click("Spoiler"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !first.MediaRevealed || second.MediaRevealed || a.viewerOpen.Peek() {
+		t.Fatalf("album reveal: first=%v second=%v viewer=%v", first.MediaRevealed, second.MediaRevealed, a.viewerOpen.Peek())
+	}
+}
+
 func TestPhotoViewerStaysWithinAlbum(t *testing.T) {
 	cfg := config.Default()
 	cfg.APIID = 1
@@ -3916,6 +4024,26 @@ func TestParseInviteLink(t *testing.T) {
 	}
 	if _, ok := parseInviteLink("https://t.me/designhub"); ok {
 		t.Fatal("public link parsed as invite")
+	}
+}
+
+func TestServicePeerMissingOpensUnavailablePreview(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true, peerPreviewErr: errors.New("no access hash")}
+	a := newTestApp(&cfg, svc, Hooks{})
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	key := model.ChannelKey(321)
+	a.openServicePeer(key)
+	for i := 0; i < 200 && (a.previewLoading.Peek() || a.preview.Peek() == nil); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	data := a.preview.Peek()
+	if !a.previewOpen.Peek() || data == nil || !data.Unavailable || data.Peer == nil || data.Peer.Key != key {
+		t.Fatalf("unavailable preview = %+v open=%v", data, a.previewOpen.Peek())
 	}
 }
 

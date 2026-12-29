@@ -52,10 +52,13 @@ func (c *Client) RefreshMessages(peer *model.Peer, ids []int) {
 		if len(peers) > 0 {
 			c.handler.OnPeers(peers)
 		}
+		var msgs []*model.Message
 		for _, mc := range raw {
 			if msg := c.parseMessage(mc, es); msg != nil {
+				msgs = append(msgs, msg)
 				c.handler.OnEditMessage(msg)
 			}
 		}
+		c.emitServiceActionPeers(msgs)
 	}()
 }

@@ -269,6 +269,7 @@ func (c *Client) parseSearchMessages(res tg.MessagesMessagesClass, fallback *mod
 			msgs = append(msgs, msg)
 		}
 	}
+	c.emitServiceActionPeers(msgs)
 	sort.SliceStable(msgs, func(i, j int) bool {
 		if !msgs[i].Date.Equal(msgs[j].Date) {
 			return msgs[i].Date.After(msgs[j].Date)
@@ -379,6 +380,7 @@ func (c *Client) loadHistoryAt(ctx context.Context, peer *model.Peer, topicID, t
 			msgs = append(msgs, msg)
 		}
 	}
+	c.emitServiceActionPeers(msgs)
 	sort.SliceStable(msgs, func(i, j int) bool {
 		return model.LessMessage(msgs[i], msgs[j])
 	})

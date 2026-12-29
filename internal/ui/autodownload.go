@@ -65,6 +65,9 @@ func (a *App) maybeAutoDownload(m *model.Message) {
 	if m == nil || a.media == nil || m.Media.Location.Kind == model.LocationNone {
 		return
 	}
+	if m.Media.Spoiler && !m.MediaRevealed {
+		return
+	}
 	switch m.Media.Kind {
 	case model.MediaVideo, model.MediaAudio, model.MediaVoice, model.MediaFile:
 	default:

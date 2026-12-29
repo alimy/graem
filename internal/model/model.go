@@ -548,6 +548,7 @@ type Media struct {
 	StoryPeer         PeerKey
 	StoryID           int
 	StoryMention      bool
+	Spoiler           bool
 	PaidStars         int64
 	PaidCount         int
 	PaidUnlocked      bool
@@ -676,6 +677,7 @@ type Message struct {
 	TranslationErr     string
 	TranslationLoading bool
 	ShowTranslation    bool
+	MediaRevealed      bool
 	Rev                *ui.Signal[int]
 }
 

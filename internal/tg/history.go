@@ -69,6 +69,7 @@ func (c *Client) loadHistory(ctx context.Context, peer *model.Peer, topicID, off
 			msgs = append(msgs, msg)
 		}
 	}
+	c.emitServiceActionPeers(msgs)
 	sort.SliceStable(msgs, func(i, j int) bool {
 		if msgs[i].ID != msgs[j].ID {
 			return msgs[i].ID < msgs[j].ID

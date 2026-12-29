@@ -113,8 +113,9 @@ edge cases and richer join-request status.
   without captions, plus 1–10 item albums against tdesktop screenshots.
 
 Status: photo sizing, caption-driven minimum width, blurred backdrop, grouped
-corner ownership and the full complex layout for 5–10 items are implemented;
-spoiler/selection overlays remain.
+corner ownership, the full complex layout for 5–10 items, spoiler reveal for
+photos/videos/albums, cached thumbnail previews behind unrevealed spoilers,
+selection click overlays and TTL footer badges are implemented.
 
 ### Phase 5 — bubble/media mechanism audit
 
@@ -157,11 +158,12 @@ account/platform completeness.
 
 1. Complete `Phase 4`: exact grouped-photo corner ownership, the full
    `GroupedLayout` complex path for 5–10 items, less-crop caption tests and
-   spoiler/selection overlays.
+   spoiler/selection overlays. Status: implemented, including cached blurred
+   spoiler thumbnails and TTL footer badges.
 2. Complete service-message rendering: optional action icons/media, request-
-   to-join status, community resolution and offline fallbacks. Status: action
-   icons, call/gift text and invite request states are implemented; community
-   fallbacks remain.
+   to-join status, community resolution and offline fallbacks. Status:
+   implemented, including cached community peers emitted with history/updates,
+   localized unknown-peer fallbacks and unavailable-preview handling off cache.
 3. Finish ordinary-chat media cards: premium-gift service cards, paid-media
    purchase state, invoice payment entry points and story viewer entry.
 4. Expand the context menu/keyboard map and accessibility labels for every

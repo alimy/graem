@@ -165,6 +165,11 @@ func (a *App) openServicePeer(key model.PeerKey) {
 	}
 	peer := a.reg.Peer(key)
 	if peer == nil {
+		if key.Kind() == model.PeerChannel || key.Kind() == model.PeerChat {
+			peer = a.reg.UpsertPeer(&model.Peer{Key: key, Kind: key.Kind(), ID: key.ID()})
+			a.openChatPreview(peer)
+			return
+		}
 		a.toast(i18n.T("chat.peerUnavailable"))
 		return
 	}

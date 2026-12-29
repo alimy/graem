@@ -481,39 +481,44 @@ func (a *App) albumCellAt(m *model.Message, layout albumCellLayout, extra int, c
 	cell := ui.Box().Style(
 		s.Position(s.Absolute), s.Left(layout.x), s.Top(layout.y),
 		s.Width(layout.w), s.Height(layout.h), s.Radius(tl, tr, br, bl), s.Overflow(s.Clip),
-		s.Cursor(s.CursorPointer),
-	).Label(label).OnClick(open)
+	).Label(label)
 	cell.Children(func() {
-		a.photoImageViewCorners(display, layout.w, layout.h, auto, nil, [4]float32{tl, tr, br, bl})
-		if video {
-			ui.Box().Style(
-				s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
-				s.Align(s.Center), s.Justify(s.Center),
-			).Children(func() {
+		a.spoilerPhotoViewCorners(m, display, layout.w, layout.h, auto, open, [4]float32{tl, tr, br, bl})
+		ui.Dynamic(func() {
+			m.Rev.Get()
+			if m.Media.Spoiler && !m.MediaRevealed {
+				return
+			}
+			if video {
 				ui.Box().Style(
-					s.Width(40), s.Height(40), s.Radius(20),
-					s.Background(s.RGBA(0, 0, 0, 0.45)),
+					s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
 					s.Align(s.Center), s.Justify(s.Center),
 				).Children(func() {
-					ui.Icon(iconPlay).Style(s.Width(22), s.Height(22), s.TextColor(s.RGB(255, 255, 255)))
+					ui.Box().Style(
+						s.Width(40), s.Height(40), s.Radius(20),
+						s.Background(s.RGBA(0, 0, 0, 0.45)),
+						s.Align(s.Center), s.Justify(s.Center),
+					).Children(func() {
+						ui.Icon(iconPlay).Style(s.Width(22), s.Height(22), s.TextColor(s.RGB(255, 255, 255)))
+					})
 				})
-			})
-			if m.Media.Duration > 0 {
-				ui.Text(model.DurationLabel(m.Media.Duration)).Style(
-					s.Position(s.Absolute), s.Right(6), s.Bottom(6),
-					s.FontSize(11), s.TextColor(s.RGB(255, 255, 255)),
-					s.Background(s.RGBA(0, 0, 0, 0.45)), s.Padding(2, 6), s.Radius(5),
-				)
+				if m.Media.Duration > 0 {
+					ui.Text(model.DurationLabel(m.Media.Duration)).Style(
+						s.Position(s.Absolute), s.Right(6), s.Bottom(6),
+						s.FontSize(11), s.TextColor(s.RGB(255, 255, 255)),
+						s.Background(s.RGBA(0, 0, 0, 0.45)), s.Padding(2, 6), s.Radius(5),
+					)
+				}
 			}
-		}
-		if extra > 0 {
-			ui.Box().Style(
-				s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
-				s.Background(s.RGBA(0, 0, 0, 0.45)), s.Align(s.Center), s.Justify(s.Center),
-			).Children(func() {
-				ui.Text(fmt.Sprintf("+%d", extra)).Style(s.FontSize(20), s.FontWeight(s.Semibold), s.TextColor(s.RGB(255, 255, 255)))
-			})
-		}
+			if extra > 0 {
+				ui.Box().Style(
+					s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
+					s.Background(s.RGBA(0, 0, 0, 0.45)), s.Align(s.Center), s.Justify(s.Center),
+				).Children(func() {
+					ui.Text(fmt.Sprintf("+%d", extra)).Style(s.FontSize(20), s.FontWeight(s.Semibold), s.TextColor(s.RGB(255, 255, 255)))
+				})
+			}
+		})
 	})
 }
 

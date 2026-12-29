@@ -171,6 +171,7 @@ func open(path string, key []byte, onError func(error)) (*Store, error) {
 		{"story_peer", "TEXT NOT NULL DEFAULT ''"},
 		{"story_id", "INTEGER NOT NULL DEFAULT 0"},
 		{"story_mention", "INTEGER NOT NULL DEFAULT 0"},
+		{"spoiler", "INTEGER NOT NULL DEFAULT 0"},
 		{"paid_stars", "INTEGER NOT NULL DEFAULT 0"},
 		{"paid_count", "INTEGER NOT NULL DEFAULT 0"},
 		{"paid_unlocked", "INTEGER NOT NULL DEFAULT 0"},

@@ -21,6 +21,7 @@ var (
 	iconCheck    = svg(`<path d="m5 12 4.5 4.5L19 7"/>`)
 	iconChecks   = svg(`<path d="m3 12 4 4 8-8"/><path d="m11 16 1 1 9-9"/>`)
 	iconClock    = svg(`<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>`)
+	iconTTL      = svg(`<circle cx="12" cy="13" r="7"/><path d="M12 9v4l2.5 2M9 3h6M12 3v3"/>`)
 	iconPin      = svg(`<path d="m14 3 7 7-3 1-4 4-1 4-3-3-4 4-1-1 4-4-3-3 4-1 4-4 1-3Z"/>`)
 	iconMute     = svg(`<path d="M5 9v6h4l5 4V5L9 9H5Z"/><path d="m17 9 4 6M21 9l-4 6"/>`)
 	iconDelete   = svg(`<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>`)

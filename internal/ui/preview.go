@@ -208,13 +208,27 @@ func (a *App) serviceActionParts(m *model.Message) []servicePart {
 		return nil
 	}
 	name := func(key model.PeerKey) servicePart {
-		if peer := a.reg.Peer(key); peer != nil {
+		if peer := a.reg.Peer(key); peer != nil && (peer.Title != "" || peer.Username != "") {
 			return servicePart{Text: peer.DisplayName(), Peer: key}
 		}
-		if key != "" {
+		if key == "" {
+			return servicePart{Text: i18n.T("chat.service.aUser")}
+		}
+		switch key.Kind() {
+		case model.PeerUser:
+			return servicePart{Text: i18n.T("chat.service.aUser"), Peer: key}
+		case model.PeerChannel, model.PeerChat:
+			return servicePart{Text: i18n.T("chat.service.aChat"), Peer: key}
+		default:
 			return servicePart{Text: fmt.Sprintf("#%d", key.ID()), Peer: key}
 		}
-		return servicePart{Text: i18n.T("chat.service.aUser")}
+	}
+	communityName := func(key model.PeerKey) servicePart {
+		part := name(key)
+		if peer := a.reg.Peer(key); key != "" && (peer == nil || (peer.Title == "" && peer.Username == "")) {
+			part.Text = i18n.T("chat.service.aCommunity")
+		}
+		return part
 	}
 	actor := name(m.From)
 	joinGroup := i18n.T("service.joinedGroup")
@@ -274,7 +288,7 @@ func (a *App) serviceActionParts(m *model.Message) []servicePart {
 	case model.ServiceActionChatJoinedViaCommunity:
 		return template("service.viaCommunity", map[string]servicePart{
 			"actor":  actor,
-			"target": name(action.Target),
+			"target": communityName(action.Target),
 		})
 	case model.ServiceActionChatMigrateTo:
 		return template("service.migratedTo", map[string]servicePart{

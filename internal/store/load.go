@@ -461,7 +461,7 @@ SELECT mm.msg_id, mm.media_kind, mm.photo_id, mm.document_id,
        mm.invoice_currency, mm.invoice_total, mm.invoice_receipt_id, mm.invoice_test, mm.invoice_shipping,
        mm.giveaway_quantity, mm.giveaway_months, mm.giveaway_stars, mm.giveaway_until,
        mm.giveaway_winners, mm.giveaway_unclaimed, mm.giveaway_refunded, mm.giveaway_only_new,
-       mm.story_peer, mm.story_id, mm.story_mention,
+       mm.story_peer, mm.story_id, mm.story_mention, mm.spoiler,
        mm.paid_stars, mm.paid_count, mm.paid_unlocked,
        p.access_hash, p.file_reference, p.dc_id, p.width, p.height,
        d.access_hash, d.file_reference, d.dc_id, d.width, d.height
@@ -495,6 +495,7 @@ WHERE mm.peer_kind = ? AND mm.peer_id = ? AND mm.msg_id >= ? AND mm.msg_id <= ?`
 			giveawayRefunded, giveawayOnlyNew     int
 			storyPeer                             string
 			storyID, storyMention                 int
+			spoiler                               int
 			paidStars                             int64
 			paidCount, paidUnlocked               int
 			waveform                              []byte
@@ -512,7 +513,7 @@ WHERE mm.peer_kind = ? AND mm.peer_id = ? AND mm.msg_id >= ? AND mm.msg_id <= ?`
 			&invoiceCurrency, &invoiceTotal, &invoiceReceipt, &invoiceTest, &invoiceShipping,
 			&giveawayQuantity, &giveawayMonths, &giveawayStars, &giveawayUntil,
 			&giveawayWinners, &giveawayUnclaimed, &giveawayRefunded, &giveawayOnlyNew,
-			&storyPeer, &storyID, &storyMention,
+			&storyPeer, &storyID, &storyMention, &spoiler,
 			&paidStars, &paidCount, &paidUnlocked,
 			&photoAccess, &photoRef, &photoDC, &pW, &pH,
 			&docAccess, &docRef, &docDC, &dW, &dH,
@@ -559,6 +560,7 @@ WHERE mm.peer_kind = ? AND mm.peer_id = ? AND mm.msg_id >= ? AND mm.msg_id <= ?`
 			StoryPeer:         model.PeerKey(storyPeer),
 			StoryID:           storyID,
 			StoryMention:      storyMention != 0,
+			Spoiler:           spoiler != 0,
 			PaidStars:         paidStars,
 			PaidCount:         paidCount,
 			PaidUnlocked:      paidUnlocked != 0,
@@ -571,6 +573,16 @@ WHERE mm.peer_kind = ? AND mm.peer_id = ? AND mm.msg_id >= ? AND mm.msg_id <= ?`
 				FileReference: photoRef,
 				ThumbSize:     locationThumb,
 				DCID:          int(photoDC.Int64),
+			}
+			if thumb != "" {
+				media.Thumb = model.MediaLocation{
+					Kind:          model.LocationPhoto,
+					PhotoID:       photoID,
+					AccessHash:    photoAccess.Int64,
+					FileReference: photoRef,
+					ThumbSize:     thumb,
+					DCID:          int(photoDC.Int64),
+				}
 			}
 		} else if documentID != 0 {
 			media.Location = model.MediaLocation{

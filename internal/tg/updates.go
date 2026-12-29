@@ -192,6 +192,7 @@ func (c *Client) onNewMessage(e tg.Entities, mc tg.MessageClass) {
 	if msg == nil {
 		return
 	}
+	c.emitServiceActionPeers([]*model.Message{msg})
 	c.handler.OnNewMessage(msg)
 }
 
@@ -202,6 +203,7 @@ func (c *Client) onEditMessage(e tg.Entities, mc tg.MessageClass) {
 	if msg == nil {
 		return
 	}
+	c.emitServiceActionPeers([]*model.Message{msg})
 	c.handler.OnEditMessage(msg)
 }
 

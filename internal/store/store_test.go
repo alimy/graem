@@ -125,10 +125,14 @@ func TestMessagesMediaAndDelete(t *testing.T) {
 	photo.TranslationLang = "en"
 	photo.ShowTranslation = true
 	photo.Media = model.Media{
-		Kind: model.MediaPhoto, Width: 640, Height: 480,
+		Kind: model.MediaPhoto, Width: 640, Height: 480, Spoiler: true,
 		Location: model.MediaLocation{
 			Kind: model.LocationPhoto, PhotoID: 77, AccessHash: 88,
 			FileReference: []byte{1, 2, 3}, ThumbSize: "x", DCID: 4,
+		},
+		Thumb: model.MediaLocation{
+			Kind: model.LocationPhoto, PhotoID: 77, AccessHash: 88,
+			FileReference: []byte{1, 2, 3}, ThumbSize: "s", DCID: 4,
 		},
 	}
 	doc := model.NewMessage()
@@ -183,7 +187,8 @@ func TestMessagesMediaAndDelete(t *testing.T) {
 		t.Fatalf("messages = %d", len(msgs))
 	}
 	if msgs[0].ID != 10 || msgs[0].Media.Kind != model.MediaPhoto ||
-		msgs[0].Media.Location.PhotoID != 77 || len(msgs[0].Entities) != 1 {
+		msgs[0].Media.Location.PhotoID != 77 || msgs[0].Media.Thumb.ThumbSize != "s" ||
+		!msgs[0].Media.Spoiler || len(msgs[0].Entities) != 1 {
 		t.Fatalf("photo = %+v", msgs[0])
 	}
 	if msgs[1].ID != 11 || msgs[1].Media.Kind != model.MediaFile ||

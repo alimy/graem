@@ -542,6 +542,38 @@ func replyTopicID(header *tg.MessageReplyHeader) int {
 	return 0
 }
 
+func (c *Client) emitServiceActionPeers(messages []*model.Message) {
+	if c.handler == nil {
+		return
+	}
+	seen := make(map[model.PeerKey]bool, len(messages))
+	var out []*model.Peer
+	add := func(key model.PeerKey) {
+		if key == "" || seen[key] {
+			return
+		}
+		seen[key] = true
+		peer := c.cachedPeer(key)
+		if peer == nil || (peer.Title == "" && peer.Username == "" && peer.AccessHash == 0) {
+			return
+		}
+		out = append(out, peer)
+	}
+	for _, msg := range messages {
+		if msg == nil || !msg.Service {
+			continue
+		}
+		add(msg.From)
+		for _, key := range msg.ServiceAction.Users {
+			add(key)
+		}
+		add(msg.ServiceAction.Target)
+	}
+	if len(out) > 0 {
+		c.handler.OnPeers(out)
+	}
+}
+
 func (c *Client) rememberServiceActionPeers(msg *model.Message, es entitySet) {
 	if msg.From != "" {
 		c.peerRef(msg.From, es)
@@ -690,7 +722,7 @@ func (c *Client) parseMedia(media tg.MessageMediaClass, es entitySet) model.Medi
 	case *tg.MessageMediaPhoto:
 		photo, ok := v.Photo.AsNotEmpty()
 		if !ok {
-			return model.Media{Kind: model.MediaPhoto}
+			return model.Media{Kind: model.MediaPhoto, Spoiler: v.Spoiler}
 		}
 		w, h, thumb := photoSize(photo.Sizes)
 		loc := model.MediaLocation{
@@ -701,14 +733,28 @@ func (c *Client) parseMedia(media tg.MessageMediaClass, es entitySet) model.Medi
 			ThumbSize:     thumb,
 			DCID:          photo.DCID,
 		}
-		return model.Media{Kind: model.MediaPhoto, Location: loc, Width: w, Height: h}
+		media := model.Media{Kind: model.MediaPhoto, Location: loc, Width: w, Height: h, Spoiler: v.Spoiler}
+		if v.Spoiler {
+			if small := photoThumbSize(photo.Sizes); small != "" {
+				media.Thumb = model.MediaLocation{
+					Kind:          model.LocationPhoto,
+					PhotoID:       photo.ID,
+					AccessHash:    photo.AccessHash,
+					FileReference: append([]byte(nil), photo.FileReference...),
+					ThumbSize:     small,
+					DCID:          photo.DCID,
+				}
+			}
+		}
+		return media
 	case *tg.MessageMediaDocument:
 		doc, ok := v.Document.AsNotEmpty()
 		if !ok {
-			return model.Media{Kind: model.MediaFile}
+			return model.Media{Kind: model.MediaFile, Spoiler: v.Spoiler}
 		}
 		m := model.Media{
 			Kind:     mediaKind(doc, v),
+			Spoiler:  v.Spoiler,
 			FileName: fileName(doc),
 			MimeType: doc.MimeType,
 			Size:     doc.Size,
@@ -1015,6 +1061,41 @@ func photoSize(sizes []tg.PhotoSizeClass) (w, h int, thumb string) {
 		}
 	}
 	return w, h, thumb
+}
+
+func photoThumbSize(sizes []tg.PhotoSizeClass) string {
+	var (
+		small, any      string
+		smallArea, area int
+	)
+	for _, size := range sizes {
+		var sw, sh int
+		var st string
+		switch v := size.(type) {
+		case *tg.PhotoSize:
+			sw, sh, st = v.W, v.H, v.Type
+		case *tg.PhotoSizeProgressive:
+			sw, sh, st = v.W, v.H, v.Type
+		case *tg.PhotoCachedSize:
+			sw, sh, st = v.W, v.H, v.Type
+		default:
+			continue
+		}
+		if sw <= 0 || sh <= 0 || st == "" {
+			continue
+		}
+		current := sw * sh
+		if any == "" || current < area {
+			any, area = st, current
+		}
+		if sw <= 320 && sh <= 320 && (small == "" || current < smallArea) {
+			small, smallArea = st, current
+		}
+	}
+	if small != "" {
+		return small
+	}
+	return any
 }
 
 func documentThumb(thumbs []tg.PhotoSizeClass) (w, h int, size string) {

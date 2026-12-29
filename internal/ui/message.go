@@ -496,6 +496,10 @@ func (a *App) messageFooter(m *model.Message, date, tick s.Color) {
 		if !m.EditDate.IsZero() {
 			ui.Text(i18n.T("chat.edited")).Style(s.FontSize(11), s.TextColor(date))
 		}
+		if m.TTLPeriod > 0 {
+			label := i18n.T("chat.ttlBadge")
+			ui.Icon(iconTTL).Label(label).Tooltip(label).Style(s.Width(12), s.Height(12), s.TextColor(date))
+		}
 		ui.Text(i18n.ClockLabel(m.Date)).Style(s.FontSize(11), s.TextColor(date))
 		if m.Out {
 			switch m.State {
@@ -516,7 +520,7 @@ func (a *App) messageMedia(m *model.Message) {
 	media := m.Media
 	switch media.Kind {
 	case model.MediaPhoto:
-		a.photoViewWithCaption(media, m.Text, a.autoDownloadAllowed(a.reg.Peer(m.Peer), media), func() { a.openPhoto(m) })
+		a.photoViewWithCaption(m, m.Text, a.autoDownloadAllowed(a.reg.Peer(m.Peer), media), func() { a.openPhoto(m) })
 	case model.MediaSticker:
 		a.stickerView(m)
 	case model.MediaGif:
@@ -739,10 +743,11 @@ func (a *App) photoView(media model.Media, maxW, maxH float32, auto bool, onClic
 	a.photoImageView(media, w, h, auto, onClick)
 }
 
-func (a *App) photoViewWithCaption(media model.Media, caption string, auto bool, onClick func()) {
+func (a *App) photoViewWithCaption(m *model.Message, caption string, auto bool, onClick func()) {
+	media := m.Media
 	minW := photoCaptionMinWidth(caption)
 	w, h := photoDisplaySize(media, theme.BubbleContentMaxWidth, 430, max(minW, 200), 100)
-	a.photoImageView(media, w, h, auto, onClick)
+	a.spoilerPhotoViewCorners(m, media, w, h, auto, onClick, [4]float32{12, 12, 12, 12})
 }
 
 func photoDisplaySize(media model.Media, maxW, maxH, minW, minH float32) (float32, float32) {
@@ -904,16 +909,24 @@ func (a *App) documentView(m *model.Message) {
 			if media.Kind == model.MediaVideo {
 				onClick = func() { a.openVideo(m) }
 			}
-			a.photoView(model.Media{Location: media.Thumb, Width: media.Width, Height: media.Height}, 300, 200, true, onClick)
-			ui.Row().Style(
-				s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0),
-				s.Height(28), s.PaddingX(8), s.Align(s.Center), s.Gap(4),
-				s.Background(s.RGBA(0, 0, 0, 0.45)),
-			).Children(func() {
-				ui.Icon(iconPlay).Style(s.Width(14), s.Height(14), s.TextColor(s.RGB(255, 255, 255)))
-				if media.Duration > 0 {
-					ui.Text(model.DurationLabel(media.Duration)).Style(s.FontSize(12), s.TextColor(s.RGB(255, 255, 255)))
+			a.spoilerPhotoViewCorners(m, model.Media{
+				Location: media.Thumb, Width: media.Width, Height: media.Height, Spoiler: media.Spoiler,
+			}, 300, 200, true, onClick, [4]float32{12, 12, 12, 12})
+			ui.Dynamic(func() {
+				m.Rev.Get()
+				if media.Spoiler && !m.MediaRevealed {
+					return
 				}
+				ui.Row().Style(
+					s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0),
+					s.Height(28), s.PaddingX(8), s.Align(s.Center), s.Gap(4),
+					s.Background(s.RGBA(0, 0, 0, 0.45)),
+				).Children(func() {
+					ui.Icon(iconPlay).Style(s.Width(14), s.Height(14), s.TextColor(s.RGB(255, 255, 255)))
+					if media.Duration > 0 {
+						ui.Text(model.DurationLabel(media.Duration)).Style(s.FontSize(12), s.TextColor(s.RGB(255, 255, 255)))
+					}
+				})
 			})
 		})
 		return

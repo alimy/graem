@@ -46,6 +46,18 @@ func TestServiceActionJoinedAndLeft(t *testing.T) {
 	if !foundTarget {
 		t.Fatalf("community parts = %+v", parts)
 	}
+	missing := message(model.ServiceActionChatJoinedViaCommunity)
+	missing.ServiceAction.Target = model.ChannelKey(999)
+	parts = a.serviceActionParts(missing)
+	foundFallback := false
+	for _, part := range parts {
+		if part.Peer == missing.ServiceAction.Target && part.Text == "某个社区" {
+			foundFallback = true
+		}
+	}
+	if !foundFallback {
+		t.Fatalf("missing community fallback parts = %+v", parts)
+	}
 	if got := a.serviceText(message(model.ServiceActionChatDeleteUser, alice.Key)); got != "Alice 离开了群组" {
 		t.Fatalf("left text = %q", got)
 	}

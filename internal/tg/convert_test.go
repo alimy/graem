@@ -51,6 +51,71 @@ func TestParseUserMessage(t *testing.T) {
 	}
 }
 
+func TestParseMediaSpoiler(t *testing.T) {
+	c := testClient()
+	photo := c.parseMedia(&tg.MessageMediaPhoto{
+		Spoiler: true,
+		Photo: &tg.Photo{
+			ID: 3, AccessHash: 4,
+			Sizes: []tg.PhotoSizeClass{
+				&tg.PhotoSize{Type: "s", W: 90, H: 90},
+				&tg.PhotoSize{Type: "m", W: 320, H: 240},
+			},
+		},
+	}, newEntitySet(0))
+	if photo.Kind != model.MediaPhoto || !photo.Spoiler || photo.Thumb.ThumbSize != "s" {
+		t.Fatalf("photo = %+v", photo)
+	}
+	doc := c.parseMedia(&tg.MessageMediaDocument{
+		Spoiler: true,
+		Document: &tg.Document{
+			ID: 5, AccessHash: 6, MimeType: "video/mp4",
+			Attributes: []tg.DocumentAttributeClass{
+				&tg.DocumentAttributeVideo{W: 640, H: 480, Duration: 3},
+			},
+		},
+	}, newEntitySet(0))
+	if doc.Kind != model.MediaVideo || !doc.Spoiler {
+		t.Fatalf("doc = %+v", doc)
+	}
+}
+
+type peerCaptureHandler struct {
+	recordingHandler
+	peers []*model.Peer
+}
+
+func (h *peerCaptureHandler) OnPeers(peers []*model.Peer) {
+	h.peers = append(h.peers, peers...)
+}
+
+func TestEmitServiceActionPeers(t *testing.T) {
+	h := &peerCaptureHandler{}
+	c := &Client{peers: map[model.PeerKey]*model.Peer{}, handler: h}
+	community := &model.Peer{
+		Key: model.ChannelKey(55), Kind: model.PeerChannel, ID: 55,
+		AccessHash: 9, Title: "Design Hub",
+	}
+	c.rememberPeer(community)
+	msg := model.NewMessage()
+	msg.Service = true
+	msg.ServiceAction = model.ServiceAction{
+		Kind: model.ServiceActionChatJoinedViaCommunity, Target: community.Key,
+	}
+	c.emitServiceActionPeers([]*model.Message{msg})
+	if len(h.peers) != 1 || h.peers[0].Key != community.Key {
+		t.Fatalf("emitted peers = %+v", h.peers)
+	}
+	h.peers = nil
+	placeholder := &model.Peer{Key: model.ChannelKey(66), Kind: model.PeerChannel, ID: 66}
+	c.rememberPeer(placeholder)
+	msg.ServiceAction.Target = placeholder.Key
+	c.emitServiceActionPeers([]*model.Message{msg})
+	if len(h.peers) != 0 {
+		t.Fatalf("placeholder peer emitted: %+v", h.peers)
+	}
+}
+
 func TestParseForumTopicMessage(t *testing.T) {
 	c := testClient()
 	header := &tg.MessageReplyHeader{ForumTopic: true}

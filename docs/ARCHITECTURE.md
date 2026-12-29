@@ -147,8 +147,9 @@ history-around flow.
 Selection is part of `model.History`: `Selecting` and `Selected` feed
 `ChatRow.Selecting`/`Selected`, so toggling one message rebuilds the visible
 rows and the flattened list. Every bubble gets a check circle and a transparent
-click layer while selecting; the selection bar hides the pinned bar and offers
-forward, copy and delete for the chosen IDs.
+click layer while selecting (covering photo, video and album media so clicks
+select instead of opening viewers); the selection bar hides the pinned bar and
+offers forward, copy and delete for the chosen IDs.
 
 ## Model and chat rows
 
@@ -198,7 +199,11 @@ Views are written once and follow signals.
   tooltips, and selection checks are checkboxes. Service messages use
   `model.ServiceAction` plus localized templates; actor, target and community
   names become `ui.Link` runs, and peer targets route through the same chat
-  opener as Telegram links. A not-joined group/channel link opens a chat
+  opener as Telegram links. Service-action users/targets resolved from the
+  client peer cache are emitted with history/search/update batches so community
+  names survive offline restarts; unknown peers render localized fallbacks
+  (`a user`, `a chat`, `a community`) and groups/channels open the
+  unavailable-preview offline state instead of a dead toast. A not-joined group/channel link opens a chat
   preview built from `channels.getFullChannel`/`messages.getFullChat` plus the
   last five public messages; **Join** calls `channels.joinChannel`, adds the
   dialog and opens the chat. `t.me/+hash`, `t.me/joinchat/hash` and
@@ -253,7 +258,14 @@ Views are written once and follow signals.
   caption minimum widths and album grids. Images keep aspect-preserving cell
   sizing; cells that do not match get a dimmed cover backdrop. Albums use
   tdesktop's two/three/four-cell layouts (with a grid fallback for larger
-  groups) instead of a fixed two-column grid.
+  groups) instead of a fixed two-column grid. Spoiler photos, videos and album
+  cells stay blurred behind a centered label and do not auto-download the full
+  media until revealed; a small `Media.Thumb` preview is decoded and blurred
+  underneath, and the reveal state is runtime-only (`Message.MediaRevealed`),
+  while `Media.Spoiler`, the spoiler thumbnail size and `messages.ttl_period`
+  are parsed from `messageMediaPhoto`/`messageMediaDocument` and cached.
+  Messages with `TTLPeriod > 0` show a timer badge with an accessible label in
+  the bubble footer.
 - Bubbles use the tdesktop palette (`s.LightDark` pairs), 12 DIP corners with
   6 DIP attached corners, 430 DIP maximum width and 11/8 DIP padding. The last
   message of a group gets a 0 DIP tail corner and a tdesktop-style pointed tail
