@@ -182,7 +182,7 @@ func (a *App) albumGrid(messages []*model.Message) {
 	if len(messages) == 0 {
 		return
 	}
-	layouts, height := albumLayouts(messages, 430)
+	layouts, height := albumLayouts(messages, theme.BubbleContentMaxWidth)
 	if len(layouts) == 0 {
 		return
 	}
@@ -191,13 +191,13 @@ func (a *App) albumGrid(messages []*model.Message) {
 	if len(messages) > len(shown) {
 		extra = len(messages) - len(shown)
 	}
-	ui.Box().Style(s.Width(430), s.Height(height)).Children(func() {
+	ui.Box().Style(s.Width(theme.BubbleContentMaxWidth), s.Height(height)).Children(func() {
 		for i, layout := range shown {
 			count := 0
 			if i == len(shown)-1 {
 				count = extra
 			}
-			a.albumCellAt(messages[i], layout, count, 430, height)
+			a.albumCellAt(messages[i], layout, count, theme.BubbleContentMaxWidth, height)
 		}
 	})
 }

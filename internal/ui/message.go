@@ -741,7 +741,7 @@ func (a *App) photoView(media model.Media, maxW, maxH float32, auto bool, onClic
 
 func (a *App) photoViewWithCaption(media model.Media, caption string, auto bool, onClick func()) {
 	minW := photoCaptionMinWidth(caption)
-	w, h := photoDisplaySize(media, 430, 430, max(minW, 200), 100)
+	w, h := photoDisplaySize(media, theme.BubbleContentMaxWidth, 430, max(minW, 200), 100)
 	a.photoImageView(media, w, h, auto, onClick)
 }
 
@@ -785,7 +785,7 @@ func photoCaptionMinWidth(text string) float32 {
 		return 0
 	}
 	width := float32(maxLine)*7.5 + 24
-	return max(200, min(width, 430))
+	return max(200, min(width, theme.BubbleContentMaxWidth))
 }
 
 func (a *App) photoImageView(media model.Media, w, h float32, auto bool, onClick func()) {

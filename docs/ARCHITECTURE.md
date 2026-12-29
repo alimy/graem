@@ -247,9 +247,11 @@ Views are written once and follow signals.
   description and an optional thumbnail, with the whole card opening the URL
   through the platform shell or the Telegram link router. URL/site/type/author
   fields are cached with the message media.
-- Photo messages follow tdesktop's 430 DIP media cap, 200×100 DIP bubble
-  minimums, caption-driven minimum width and aspect-preserving cell sizing;
-  images that do not fill the cell get a blurred cover backdrop. Albums use
+- Photo messages follow tdesktop's 430 DIP bubble cap: media content is
+  capped at `BubbleMaxWidth - 2*BubblePadX` (408 DIP), so the image plus the
+  11 DIP side paddings never exceeds the bubble. The same 408 DIP cap drives
+  caption minimum widths and album grids. Images keep aspect-preserving cell
+  sizing; cells that do not match get a dimmed cover backdrop. Albums use
   tdesktop's two/three/four-cell layouts (with a grid fallback for larger
   groups) instead of a fixed two-column grid.
 - Bubbles use the tdesktop palette (`s.LightDark` pairs), 12 DIP corners with

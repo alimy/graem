@@ -19,17 +19,18 @@ const (
 	AvatarMsg    = 33
 	AvatarInfo   = 120
 
-	BubbleMaxWidth = 430
-	BubbleMinWidth = 160
-	BubblePadX     = 11
-	BubblePadY     = 8
-	BubbleRadius   = 12
-	BubbleSmall    = 6
-	BubbleMarginL  = 16
-	BubbleMarginR  = 56
-	BubbleMarginT  = 6
-	BubbleMarginB  = 2
-	MsgAvatarSkip  = 40
+	BubbleMaxWidth        = 430
+	BubbleContentMaxWidth = BubbleMaxWidth - 2*BubblePadX
+	BubbleMinWidth        = 160
+	BubblePadX            = 11
+	BubblePadY            = 8
+	BubbleRadius          = 12
+	BubbleSmall           = 6
+	BubbleMarginL         = 16
+	BubbleMarginR         = 56
+	BubbleMarginT         = 6
+	BubbleMarginB         = 2
+	MsgAvatarSkip         = 40
 
 	ComposerMinHeight = 40
 	ComposerMaxHeight = 224

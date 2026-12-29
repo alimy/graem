@@ -5709,8 +5709,11 @@ func TestPhotoCaptionMinWidth(t *testing.T) {
 		t.Fatalf("short caption width = %v", got)
 	}
 	long := strings.Repeat("wide caption ", 20)
-	if got := photoCaptionMinWidth(long); got != 430 {
+	if got := photoCaptionMinWidth(long); got != theme.BubbleContentMaxWidth {
 		t.Fatalf("long caption width = %v", got)
+	}
+	if theme.BubbleContentMaxWidth+2*theme.BubblePadX != theme.BubbleMaxWidth {
+		t.Fatalf("bubble content width %v does not fit max width %v", theme.BubbleContentMaxWidth, theme.BubbleMaxWidth)
 	}
 }
 
