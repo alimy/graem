@@ -1,0 +1,637 @@
+package appui
+
+import (
+	"context"
+	"errors"
+	"io"
+	"time"
+
+	"github.com/alimy/graem/internal/model"
+)
+
+func (f *fakeService) StartQR() { f.qrStarted = true }
+
+func (f *fakeService) UsePhone() {}
+
+func (f *fakeService) SendCode(phone string) { f.phone = phone }
+
+func (f *fakeService) ResendCode() { f.resendCodes++ }
+
+func (f *fakeService) SubmitCode(code string) { f.code = code }
+
+func (f *fakeService) SubmitPassword(password string) { f.password = password }
+
+func (f *fakeService) SubmitSignUp(first, last string) { f.first, f.last = first, last }
+
+func (f *fakeService) Logout() {}
+
+func (f *fakeService) LoadDialogs() {}
+
+func (f *fakeService) LoadHistory(p *model.Peer, topicID, _, _ int) {
+	if p != nil {
+		f.historyLoads = append(f.historyLoads, p.Key)
+		f.historyTopics = append(f.historyTopics, topicID)
+	}
+}
+
+func (f *fakeService) RefreshMessages(*model.Peer, []int) {}
+
+func (f *fakeService) LoadHistoryAt(p *model.Peer, topicID, targetID int) {
+	if p != nil {
+		f.historyAt = append(f.historyAt, searchTarget{peer: p.Key, topic: topicID, id: targetID})
+	}
+}
+
+func (f *fakeService) LoadTopics(p *model.Peer) {
+	if p != nil {
+		f.topicLoads = append(f.topicLoads, p.Key)
+	}
+}
+
+func (f *fakeService) CreateTopic(p *model.Peer, title string) {
+	if p != nil {
+		f.createdTopicPeer, f.createdTopicTitle = p.Key, title
+	}
+}
+
+func (f *fakeService) SearchMessages(query string, opts model.SearchOptions) {
+	f.searches = append(f.searches, query)
+	f.searchFilters = append(f.searchFilters, opts.Filter)
+	f.searchOptions = append(f.searchOptions, opts)
+}
+
+func (f *fakeService) SearchMessagesMore(query string, _ model.SearchOptions) {
+	f.searchesMore = append(f.searchesMore, query)
+}
+
+func (f *fakeService) SearchChat(p *model.Peer, query string, opts model.SearchOptions) {
+	if p != nil {
+		f.chatSearches = append(f.chatSearches, chatSearch{peer: p.Key, query: query})
+		f.chatSearchOptions = append(f.chatSearchOptions, opts)
+	}
+}
+
+func (f *fakeService) SearchChatMore(p *model.Peer, query string, _ model.SearchOptions) {
+	if p != nil {
+		f.chatSearchesMore = append(f.chatSearchesMore, chatSearch{peer: p.Key, query: query})
+	}
+}
+
+func searchOptionsAll() model.SearchOptions {
+	return model.SearchOptions{Filter: model.SearchFilterAll, FolderID: -1}
+}
+
+func searchOptionsPhotos() model.SearchOptions {
+	return model.SearchOptions{Filter: model.SearchFilterPhotos, FolderID: -1}
+}
+
+func (f *fakeService) SendText(_ *model.Peer, text string, _ int, topicID int) int64 {
+	f.sent = append(f.sent, text)
+	f.sentTopics = append(f.sentTopics, topicID)
+	return int64(len(f.sent) + 100)
+}
+
+func (f *fakeService) SendTextScheduled(_ *model.Peer, text string, when time.Time, replyTo, _, repeat int) int64 {
+	f.scheduledText, f.scheduledWhen, f.scheduledReply, f.scheduledRepeat = text, when, replyTo, repeat
+	return 1
+}
+
+func (f *fakeService) ReplaceScheduledMedia(_ *model.Peer, id int, path, caption string, when time.Time, repeat int) {
+	f.replacedMedia = &scheduledMediaReplacement{id: id, path: path, caption: caption, date: when, repeat: repeat}
+}
+
+func (f *fakeService) EditScheduled(_ *model.Peer, id int, text string, when time.Time, repeat int) {
+	f.editedScheduledID, f.editedScheduledText = id, text
+	f.editedScheduledWhen, f.editedScheduledRepeat = when, repeat
+}
+
+func (f *fakeService) LoadScheduled(p *model.Peer) {
+	if p != nil {
+		f.scheduledLoads = append(f.scheduledLoads, p.Key)
+	}
+}
+
+func (f *fakeService) DeleteScheduled(_ *model.Peer, ids []int) {
+	f.deletedScheduled = append(f.deletedScheduled, ids...)
+}
+
+func (f *fakeService) SendScheduledNow(_ *model.Peer, ids []int) {
+	f.sentScheduled = append(f.sentScheduled, ids...)
+}
+
+func (f *fakeService) SendFile(*model.Peer, string, string, int, int) {
+	f.files = append(f.files, "file")
+}
+
+func (f *fakeService) EditMessage(*model.Peer, int, string) {}
+
+func (f *fakeService) UpdateProfile(first, last, bio string) {
+	f.profileFirst, f.profileLast, f.profileBio = first, last, bio
+}
+
+func (f *fakeService) BlockPeer(peer *model.Peer, blocked bool) {
+	if peer != nil {
+		f.blockedPeer = peer.Key
+	}
+	f.blockedValue = blocked
+	f.blockCalls++
+}
+
+func (f *fakeService) LoadBlockedPeers() {
+	f.loadBlockedCalls++
+}
+
+func (f *fakeService) CheckUsername(username string) (bool, error) {
+	f.checkedUsername = username
+	if f.usernameCheckErr != nil {
+		return false, f.usernameCheckErr
+	}
+	return !f.usernameTaken, nil
+}
+
+func (f *fakeService) UpdateUsername(username string) {
+	f.profileUsername = username
+}
+
+func (f *fakeService) UploadProfilePhoto(path string) {
+	f.profilePhoto = path
+}
+
+func (f *fakeService) UploadPeerPhoto(p *model.Peer, path string) {
+	if p != nil {
+		f.peerPhotoPath = path
+	}
+}
+
+func (f *fakeService) EditPeerInfo(p *model.Peer, title, about string) {
+	if p != nil {
+		f.editedPeer, f.editedTitle, f.editedAbout = p.Key, title, about
+	}
+}
+
+func (f *fakeService) ResolveUsername(username string, messageID int) {
+	f.resolvedUsername, f.resolvedMessage = username, messageID
+}
+
+func (f *fakeService) LoadMembers(p *model.Peer) {
+	if p != nil {
+		f.memberLoads = append(f.memberLoads, p.Key)
+	}
+}
+
+func (f *fakeService) RemoveMember(peer, member *model.Peer) {
+	if peer != nil && member != nil {
+		f.removedFrom, f.removedMember = peer.Key, member.Key
+	}
+}
+
+func (f *fakeService) PromoteMember(peer, member *model.Peer, rights model.AdminRights, rank string) {
+	if peer != nil && member != nil {
+		f.promotedPeer, f.promotedMember = peer.Key, member.Key
+		f.promotedRights, f.promotedRank = rights, rank
+	}
+}
+
+func (f *fakeService) DemoteMember(peer, member *model.Peer) {
+	if peer != nil && member != nil {
+		f.demotedPeer, f.demotedMember = peer.Key, member.Key
+	}
+}
+
+func (f *fakeService) LoadJoinRequests(p *model.Peer) {
+	if p != nil {
+		f.joinLoads = append(f.joinLoads, p.Key)
+	}
+}
+
+func (f *fakeService) ResolveJoinRequest(_, user *model.Peer, approve bool) {
+	if user != nil {
+		f.resolvedJoinUser, f.resolvedJoinOK = user.Key, approve
+	}
+}
+
+func (f *fakeService) AddContact(phone, first, last string) {
+	f.contactPhone, f.contactFirst, f.contactLast = phone, first, last
+}
+
+func (f *fakeService) SaveContact(_ *model.Peer, phone, first, last, note string) {
+	f.contactPhone, f.contactFirst, f.contactLast, f.contactNote = phone, first, last, note
+	f.contactSaved = true
+}
+
+func (f *fakeService) DeleteContact(p *model.Peer) {
+	if p != nil {
+		f.deletedContact = p.Key
+	}
+}
+
+func (f *fakeService) SetArchived(p *model.Peer, archived bool) {
+	if p != nil {
+		f.archivedPeer, f.archived = p.Key, archived
+	}
+}
+
+func (f *fakeService) LoadFolderDialogs(folderID int) {
+	f.folderLoads = append(f.folderLoads, folderID)
+}
+
+func (f *fakeService) DeleteFolder(folderID int) {
+	f.deletedFolder = folderID
+}
+
+func (f *fakeService) RenameFolder(folderID int, title, emoticon string) {
+	f.renamedFolderID, f.renamedTitle, f.renamedEmoji = folderID, title, emoticon
+}
+
+func (f *fakeService) SetFolderColor(folderID, color int) {
+	f.folderColorID, f.folderColor = folderID, color
+}
+
+func (f *fakeService) ReorderFolders(ids []int) {
+	f.folderOrder = append([]int(nil), ids...)
+}
+
+func (f *fakeService) CreateFolder(title, emoticon string, peers []*model.Peer) {
+	f.createdFolderTitle, f.createdFolderEmoji = title, emoticon
+	f.createdFolderPeers = nil
+	for _, peer := range peers {
+		if peer != nil {
+			f.createdFolderPeers = append(f.createdFolderPeers, peer.Key)
+		}
+	}
+}
+
+func (f *fakeService) ForwardMessages(to, from *model.Peer, ids []int) {
+	if to == nil || from == nil {
+		return
+	}
+	f.forwards = append(f.forwards, forwardedMessage{to: to.Key, from: from.Key, ids: append([]int(nil), ids...)})
+}
+
+func (f *fakeService) DeleteMessages(*model.Peer, []int) {}
+
+func (f *fakeService) PinMessage(*model.Peer, int, bool) {}
+
+func (f *fakeService) SendReaction(peer *model.Peer, msgID int, emoji string, documentID int64) {
+	if peer != nil {
+		f.reactionPeer, f.reactionMsgID, f.reactionEmoji = peer.Key, msgID, emoji
+		f.reactionDocID = documentID
+	}
+}
+
+func (f *fakeService) LoadCustomEmoji(ids []int64) ([]model.Sticker, error) {
+	f.emojiIDs = append([]int64(nil), ids...)
+	return f.emojiDocs, f.emojiErr
+}
+
+func (f *fakeService) LoadReactionList(peer *model.Peer, msgID int) ([]model.ReactionUser, error) {
+	f.reactionUsersPeer, f.reactionUsersMsgID = peer, msgID
+	return f.reactionUsers, f.reactionErr
+}
+
+func (f *fakeService) VotePoll(peer *model.Peer, msgID int, options [][]byte) {
+	if peer != nil {
+		f.votePeer, f.voteMsgID = peer.Key, msgID
+	}
+	f.voteOptions = append([][]byte(nil), options...)
+}
+
+func (f *fakeService) ReadHistory(*model.Peer, int) {}
+
+func (f *fakeService) ReadReactions(peer *model.Peer, topicID int) {
+	if peer != nil {
+		f.readReactionPeer, f.readReactionTopic = peer.Key, topicID
+	}
+}
+
+func (f *fakeService) SetTyping(*model.Peer, int) {}
+
+func (f *fakeService) MarkDialogUnread(peer *model.Peer, unread bool) {
+	if peer != nil {
+		f.unreadPeer = peer.Key
+	}
+	f.unreadState = unread
+}
+
+func (f *fakeService) SetNotifySettings(peer *model.Peer, settings model.NotifySettings) {
+	if peer != nil {
+		f.notifyPeer = peer.Key
+	}
+	f.notifySettings = append(f.notifySettings, settings)
+}
+
+func (f *fakeService) SendLocation(peer *model.Peer, lat, lon float64, title, address, caption string, replyTo, topicID int) {
+	if peer != nil {
+		f.locationPeer = peer.Key
+	}
+	f.locationLat, f.locationLon = lat, lon
+	f.locationTitle, f.locationAddress = title, address
+	f.locationCaption = caption
+	f.locationReply, f.locationTopic = replyTo, topicID
+}
+
+func (f *fakeService) CreatePoll(peer *model.Peer, draft model.PollDraft, replyTo, topicID int) {
+	if peer != nil {
+		f.pollPeer = peer.Key
+	}
+	f.pollDraft = draft
+	f.pollReply, f.pollTopic = replyTo, topicID
+}
+
+func (f *fakeService) CreateTodo(peer *model.Peer, draft model.TodoDraft, replyTo, topicID int) {
+	if peer != nil {
+		f.todoPeer = peer.Key
+	}
+	f.todoDraft = draft
+	f.todoReply, f.todoTopic = replyTo, topicID
+}
+
+func (f *fakeService) ToggleTodo(peer *model.Peer, msgID int, ids []int, done bool) {
+	f.todoToggleMsg = msgID
+	f.todoToggleIDs = append([]int(nil), ids...)
+	f.todoToggleDone = done
+}
+
+func (f *fakeService) SendContact(peer, contact *model.Peer, caption string, replyTo, topicID int) {
+	if peer != nil {
+		f.contactSendPeer = peer.Key
+	}
+	if contact != nil {
+		f.contactSendContact = contact.Key
+	}
+	f.contactSendCaption = caption
+	f.contactSendReply, f.contactSendTopic = replyTo, topicID
+}
+
+func (f *fakeService) PinDialog(*model.Peer, bool) {}
+
+func (f *fakeService) DeleteChat(*model.Peer, bool) {}
+
+func (f *fakeService) ClearHistory(*model.Peer) {}
+
+func (f *fakeService) GetFullPeer(p *model.Peer) {
+	if p != nil {
+		f.fullPeerLoads = append(f.fullPeerLoads, p.Key)
+	}
+}
+
+func (f *fakeService) Download(context.Context, model.MediaLocation) ([]byte, error) {
+	if f.download == nil {
+		return nil, errors.New("no media in test")
+	}
+	return f.download, nil
+}
+
+func (f *fakeService) StreamMedia(_ context.Context, _ model.MediaLocation, offset int64, w io.Writer) error {
+	if f.download == nil {
+		return errors.New("no media in test")
+	}
+	f.streamOffset = offset
+	if offset >= int64(len(f.download)) {
+		return nil
+	}
+	_, err := w.Write(f.download[offset:])
+	return err
+}
+
+func (f *fakeService) DownloadWithProgress(ctx context.Context, loc model.MediaLocation, progress func(done, total int64)) ([]byte, error) {
+	if f.downloadHold {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	if progress != nil {
+		progress(int64(len(f.download)), int64(len(f.download)))
+	}
+	return f.Download(ctx, loc)
+}
+
+func (f *fakeService) ExportHistory(peer *model.Peer, since time.Time) ([]*model.Message, []*model.Peer, error) {
+	return f.exportMessages, f.exportPeers, f.exportErr
+}
+
+func (f *fakeService) InlineQuery(peer *model.Peer, username, query string) (*model.InlineResults, error) {
+	f.inlineUser, f.inlineText = username, query
+	return f.inlineResults, f.inlineErr
+}
+
+func (f *fakeService) SendInlineResult(peer *model.Peer, queryID int64, resultID string, replyTo, topicID int) int64 {
+	f.inlineSentQuery, f.inlineSentResult = queryID, resultID
+	return 1
+}
+
+func (f *fakeService) LoadStickerSets() ([]model.StickerSet, error) {
+	return f.stickerSets, f.stickerErr
+}
+
+func (f *fakeService) LoadStickerSet(set model.StickerSet) ([]model.Sticker, error) {
+	return f.stickerSetDocs[set.ID], f.stickerErr
+}
+
+func (f *fakeService) TranslateMessage(peer *model.Peer, msgID int, toLang string) (string, error) {
+	f.translatedPeer, f.translatedMsgID, f.translatedLang = peer, msgID, toLang
+	return f.translation, f.translationErr
+}
+
+func (f *fakeService) SearchStickers(query string) ([]model.Sticker, error) {
+	f.stickerSearchQuery = query
+	return f.stickerSearchResults, f.stickerSearchErr
+}
+
+func (f *fakeService) SendSticker(peer *model.Peer, sticker model.Sticker, replyTo, topicID int) int64 {
+	f.sentSticker = sticker
+	return 1
+}
+
+func (f *fakeService) LoadSavedGifs() ([]model.Sticker, error) {
+	return f.savedGifs, f.savedGifsErr
+}
+
+func (f *fakeService) SendGif(peer *model.Peer, gif model.Sticker, replyTo, topicID int) int64 {
+	f.sentGif = gif
+	return 1
+}
+
+func (f *fakeService) RemoveSavedGif(gif model.Sticker) error {
+	f.removedGif = gif
+	return f.removeGifErr
+}
+
+func (f *fakeService) LoadPrivacy() ([]model.PrivacySetting, error) {
+	return f.privacySettings, f.privacyErr
+}
+
+func (f *fakeService) SetPrivacy(key, value string, allow, disallow []model.PrivacyUser) error {
+	f.privacySetKey, f.privacySetValue = key, value
+	f.privacyAllow, f.privacyDisallow = allow, disallow
+	return f.privacySetErr
+}
+
+func (f *fakeService) LoadAuthorizations() ([]model.Authorization, error) {
+	return f.authorizations, f.authErr
+}
+
+func (f *fakeService) TerminateAuthorization(hash int64) error {
+	f.terminatedHash = hash
+	return f.terminateErr
+}
+
+func (f *fakeService) TerminateOtherAuthorizations() error {
+	f.terminatedOthers++
+	return f.terminateOthersErr
+}
+
+func (f *fakeService) LoadTwoStepState() (model.TwoStepState, error) {
+	return f.twoStepState, f.twoStepStateErr
+}
+
+func (f *fakeService) UpdateTwoStepPassword(current, next, hint string) error {
+	f.twoStepCurrent, f.twoStepNew, f.twoStepHint = current, next, hint
+	return f.twoStepUpdateErr
+}
+
+func (f *fakeService) LoadPeerPreview(peer *model.Peer) (*model.PeerPreview, error) {
+	return f.peerPreview, f.peerPreviewErr
+}
+
+func (f *fakeService) LoadStory(peer *model.Peer, storyID int) (*model.Message, error) {
+	if peer != nil {
+		f.storyPeer = peer.Key
+	}
+	f.storyID = storyID
+	return f.storyMsg, f.storyErr
+}
+
+func (f *fakeService) JoinPeer(peer *model.Peer) error {
+	f.joinedPeer = peer
+	return f.joinPeerErr
+}
+
+func (f *fakeService) CheckInvite(hash string) (*model.PeerPreview, error) {
+	f.inviteHash = hash
+	return f.invitePreview, f.invitePreviewErr
+}
+
+func (f *fakeService) JoinInvite(hash string) (*model.Peer, error) {
+	f.inviteHash = hash
+	return f.invitedPeer, f.joinInviteErr
+}
+
+func (f *fakeService) ExportInviteLink(peer *model.Peer) (string, error) {
+	return f.exportedInvite, f.exportInviteErr
+}
+
+func (f *fakeService) LoadSharedMedia(_ *model.Peer, filter model.SearchFilter, offsetID int) ([]*model.Message, bool, error) {
+	f.sharedMediaFilter = filter
+	f.sharedMediaOffset = offsetID
+	return f.sharedMedia, f.sharedMediaDone, f.sharedMediaErr
+}
+
+func (f *fakeService) LoadInviteLinks(_ *model.Peer, allAdmins bool) ([]model.ExportedInvite, error) {
+	f.inviteAllAdmins = allAdmins
+	return f.inviteLinks, f.inviteListErr
+}
+
+func (f *fakeService) CreateInviteLink(_ *model.Peer, title string, limit int, expire time.Time, requestNeeded bool) (model.ExportedInvite, error) {
+	f.inviteCreateTitle, f.inviteCreateLimit, f.inviteCreateExpire, f.inviteCreateRequest = title, limit, expire, requestNeeded
+	return f.createdInvite, f.inviteCreateErr
+}
+
+func (f *fakeService) EditInviteLink(_ *model.Peer, link, title string, limit int, revoke bool) (model.ExportedInvite, error) {
+	f.inviteEditLink, f.inviteEditTitle, f.inviteEditLimit, f.inviteEditRevoke = link, title, limit, revoke
+	return f.editedInvite, f.inviteEditErr
+}
+
+func (f *fakeService) DeleteInviteLink(_ *model.Peer, link string) error {
+	f.deletedInviteLink = link
+	return f.inviteDeleteErr
+}
+
+func (f *fakeService) UninstallStickerSet(set model.StickerSet) error {
+	f.uninstalledSet = set
+	return f.uninstallSetErr
+}
+
+func (f *fakeService) AvatarLocation(*model.Peer) (model.MediaLocation, bool) {
+	return model.MediaLocation{}, false
+}
+
+func (f *fakeService) LoadThemes() { f.themeLoads++ }
+
+func (f *fakeService) Accounts() []model.Account { return f.accounts }
+
+func (f *fakeService) SwitchAccount(id int64) error {
+	if f.switchErr != nil {
+		return f.switchErr
+	}
+	f.switchedAccount = id
+	for i := range f.accounts {
+		f.accounts[i].Active = f.accounts[i].ID == id
+	}
+	return nil
+}
+
+func (f *fakeService) AddAccount() error {
+	f.addAccountCalls++
+	return nil
+}
+
+func (f *fakeService) SessionLocked() bool { return f.locked }
+
+func (f *fakeService) SessionPasscodeEnabled() bool { return f.passcodeEnabled }
+
+func (f *fakeService) UnlockSession(passcode string) error {
+	if f.unlockErr != nil {
+		return f.unlockErr
+	}
+	f.unlockedPass, f.locked, f.passcodeEnabled = passcode, false, true
+	return nil
+}
+
+func (f *fakeService) SetSessionPasscode(current, next string) error {
+	if f.passcodeErr != nil {
+		return f.passcodeErr
+	}
+	f.passcodeCurrent, f.passcodeNext = current, next
+	f.passcodeEnabled = next != ""
+	return nil
+}
+
+func (f *fakeService) SetProxyMode(mode string) { f.proxyMode = mode }
+
+func (f *fakeService) SetPACProxy(source string) error {
+	f.proxyMode = "pac"
+	f.pacSource = source
+	return f.pacErr
+}
+
+func (f *fakeService) SetMTProxy(host string, port int, secret string) error {
+	f.proxyMode = "mtproxy"
+	f.mtHost, f.mtPort, f.mtSecret = host, port, secret
+	return f.mtErr
+}
+
+func (f *fakeService) TestConnection() { f.connectionTests++ }
+
+func (f *fakeService) SetManualProxy(scheme, host string, port int, username, password string) error {
+	f.proxyMode = "manual"
+	f.manualScheme = scheme
+	f.manualHost = host
+	f.manualPort = port
+	f.manualUser = username
+	f.manualPass = password
+	return f.manualErr
+}
+
+func (f *fakeService) ProxyStatus() (string, string, bool) {
+	return f.proxyMode, "", false
+}
+
+func (f *fakeService) DetectSystemProxy() (string, bool) {
+	return "socks5://127.0.0.1:7899", true
+}
+
+func (f *fakeService) IsReady() bool { return f.ready }
+
+func (f *fakeService) Self() *model.Peer {
+	return f.self
+}

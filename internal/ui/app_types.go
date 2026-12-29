@@ -1,0 +1,675 @@
+package appui
+
+import (
+	"context"
+	"image"
+	"io"
+	"sync/atomic"
+	"time"
+
+	"github.com/alimy/graem/internal/config"
+	"github.com/alimy/graem/internal/maps"
+	"github.com/alimy/graem/internal/media"
+	"github.com/alimy/graem/internal/model"
+	graemtg "github.com/alimy/graem/internal/tg"
+	"github.com/egoist/mygo/audio"
+	"github.com/egoist/mygo/ui"
+)
+
+type Screen uint8
+
+const (
+	ScreenAuth Screen = iota
+	ScreenMain
+)
+
+type Service interface {
+	StartQR()
+	UsePhone()
+	SendCode(phone string)
+	ResendCode()
+	SubmitCode(code string)
+	SubmitPassword(password string)
+	SubmitSignUp(first, last string)
+	Logout()
+
+	LoadDialogs()
+	LoadFolderDialogs(folderID int)
+	DeleteFolder(folderID int)
+	RenameFolder(folderID int, title, emoticon string)
+	CreateFolder(title, emoticon string, peers []*model.Peer)
+	ReorderFolders(ids []int)
+	SetFolderColor(folderID, color int)
+	LoadHistory(peer *model.Peer, topicID, offsetID, limit int)
+	LoadHistoryAt(peer *model.Peer, topicID, targetID int)
+	RefreshMessages(peer *model.Peer, ids []int)
+	LoadThemes()
+	LoadTopics(peer *model.Peer)
+	CreateTopic(peer *model.Peer, title string)
+	SearchMessages(query string, opts model.SearchOptions)
+	SearchMessagesMore(query string, opts model.SearchOptions)
+	LoadSharedMedia(peer *model.Peer, filter model.SearchFilter, offsetID int) ([]*model.Message, bool, error)
+	SearchChat(peer *model.Peer, query string, opts model.SearchOptions)
+	SearchChatMore(peer *model.Peer, query string, opts model.SearchOptions)
+	SendText(peer *model.Peer, text string, replyTo, topicID int) int64
+	SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo, topicID, repeat int) int64
+	ReplaceScheduledMedia(peer *model.Peer, id int, path, caption string, when time.Time, repeat int)
+	EditScheduled(peer *model.Peer, id int, text string, when time.Time, repeat int)
+	TranslateMessage(peer *model.Peer, msgID int, toLang string) (string, error)
+	LoadPrivacy() ([]model.PrivacySetting, error)
+	SetPrivacy(key, value string, allow, disallow []model.PrivacyUser) error
+	LoadAuthorizations() ([]model.Authorization, error)
+	TerminateAuthorization(hash int64) error
+	TerminateOtherAuthorizations() error
+	LoadTwoStepState() (model.TwoStepState, error)
+	UpdateTwoStepPassword(current, next, hint string) error
+	LoadPeerPreview(peer *model.Peer) (*model.PeerPreview, error)
+	LoadStory(peer *model.Peer, storyID int) (*model.Message, error)
+	JoinPeer(peer *model.Peer) error
+	CheckInvite(hash string) (*model.PeerPreview, error)
+	JoinInvite(hash string) (*model.Peer, error)
+	ExportInviteLink(peer *model.Peer) (string, error)
+	LoadInviteLinks(peer *model.Peer, allAdmins bool) ([]model.ExportedInvite, error)
+	CreateInviteLink(peer *model.Peer, title string, usageLimit int, expireDate time.Time, requestNeeded bool) (model.ExportedInvite, error)
+	EditInviteLink(peer *model.Peer, link, title string, usageLimit int, revoke bool) (model.ExportedInvite, error)
+	DeleteInviteLink(peer *model.Peer, link string) error
+	LoadScheduled(peer *model.Peer)
+	DeleteScheduled(peer *model.Peer, ids []int)
+	SendScheduledNow(peer *model.Peer, ids []int)
+	SendFile(peer *model.Peer, path, caption string, replyTo, topicID int)
+	SendLocation(peer *model.Peer, lat, lon float64, title, address, caption string, replyTo, topicID int)
+	SendContact(peer, contact *model.Peer, caption string, replyTo, topicID int)
+	CreatePoll(peer *model.Peer, draft model.PollDraft, replyTo, topicID int)
+	CreateTodo(peer *model.Peer, draft model.TodoDraft, replyTo, topicID int)
+	ToggleTodo(peer *model.Peer, msgID int, ids []int, done bool)
+	EditMessage(peer *model.Peer, id int, text string)
+	BlockPeer(peer *model.Peer, blocked bool)
+	LoadBlockedPeers()
+	UpdateProfile(first, last, bio string)
+	CheckUsername(username string) (bool, error)
+	UpdateUsername(username string)
+	UploadProfilePhoto(path string)
+	EditPeerInfo(peer *model.Peer, title, about string)
+	UploadPeerPhoto(peer *model.Peer, path string)
+	ResolveUsername(username string, messageID int)
+	LoadMembers(peer *model.Peer)
+	RemoveMember(peer, member *model.Peer)
+	PromoteMember(peer, member *model.Peer, rights model.AdminRights, rank string)
+	DemoteMember(peer, member *model.Peer)
+	LoadJoinRequests(peer *model.Peer)
+	ResolveJoinRequest(peer, user *model.Peer, approve bool)
+	AddContact(phone, first, last string)
+	SaveContact(peer *model.Peer, phone, first, last, note string)
+	DeleteContact(peer *model.Peer)
+	ForwardMessages(to, from *model.Peer, ids []int)
+	DeleteMessages(peer *model.Peer, ids []int)
+	PinMessage(peer *model.Peer, id int, unpin bool)
+	VotePoll(peer *model.Peer, msgID int, options [][]byte)
+	SendReaction(peer *model.Peer, msgID int, emoji string, documentID int64)
+	LoadCustomEmoji(ids []int64) ([]model.Sticker, error)
+	LoadReactionList(peer *model.Peer, msgID int) ([]model.ReactionUser, error)
+	ReadHistory(peer *model.Peer, maxID int)
+	ReadReactions(peer *model.Peer, topicID int)
+	MarkDialogUnread(peer *model.Peer, unread bool)
+	SetTyping(peer *model.Peer, topicID int)
+	SetNotifySettings(peer *model.Peer, settings model.NotifySettings)
+	PinDialog(peer *model.Peer, pinned bool)
+	SetArchived(peer *model.Peer, archived bool)
+	DeleteChat(peer *model.Peer, clear bool)
+	ClearHistory(peer *model.Peer)
+	GetFullPeer(peer *model.Peer)
+
+	Download(ctx context.Context, loc model.MediaLocation) ([]byte, error)
+	StreamMedia(ctx context.Context, loc model.MediaLocation, offset int64, w io.Writer) error
+	DownloadWithProgress(ctx context.Context, loc model.MediaLocation, progress func(done, total int64)) ([]byte, error)
+	ExportHistory(peer *model.Peer, since time.Time) ([]*model.Message, []*model.Peer, error)
+	InlineQuery(peer *model.Peer, username, query string) (*model.InlineResults, error)
+	SendInlineResult(peer *model.Peer, queryID int64, resultID string, replyTo, topicID int) int64
+	LoadStickerSets() ([]model.StickerSet, error)
+	LoadStickerSet(set model.StickerSet) ([]model.Sticker, error)
+	SearchStickers(query string) ([]model.Sticker, error)
+	LoadSavedGifs() ([]model.Sticker, error)
+	SendSticker(peer *model.Peer, sticker model.Sticker, replyTo, topicID int) int64
+	SendGif(peer *model.Peer, gif model.Sticker, replyTo, topicID int) int64
+	RemoveSavedGif(gif model.Sticker) error
+	UninstallStickerSet(set model.StickerSet) error
+	AvatarLocation(peer *model.Peer) (model.MediaLocation, bool)
+	Accounts() []model.Account
+	SwitchAccount(id int64) error
+	AddAccount() error
+	SessionLocked() bool
+	SessionPasscodeEnabled() bool
+	UnlockSession(passcode string) error
+	SetSessionPasscode(current, next string) error
+	TestConnection()
+	SetProxyMode(mode string)
+	SetManualProxy(scheme, host string, port int, username, password string) error
+	SetPACProxy(source string) error
+	SetMTProxy(host string, port int, secret string) error
+	ProxyStatus() (mode, detail string, detected bool)
+	DetectSystemProxy() (detail string, detected bool)
+	IsReady() bool
+	Self() *model.Peer
+}
+
+type Store interface {
+	PersistPeers(peers []*model.Peer)
+	PersistContacts(peers []*model.Peer, replace bool)
+	PersistFolders(folders []model.Folder)
+	PersistNote(peer model.PeerKey, note string)
+	PersistTopics(peer model.PeerKey, topics []model.Topic)
+	CachedTopics(peer model.PeerKey) ([]model.Topic, bool)
+	PersistDialogs(dialogs []*model.Dialog)
+	PersistDialog(dialog *model.Dialog)
+	PersistDraft(peer model.PeerKey, text string, entities []model.Entity, replyTo int)
+	PersistMessages(peer model.PeerKey, messages []*model.Message)
+	PersistDeleteMessages(peer model.PeerKey, ids []int)
+	PersistClearHistory(peer model.PeerKey)
+	PersistDeleteChat(peer model.PeerKey)
+	CachedMessages(peer model.PeerKey, limit int) ([]*model.Message, bool)
+	PersistStickerSets(sets []model.StickerSet)
+	PersistStickerSet(set model.StickerSet, stickers []model.Sticker)
+	CachedStickerSets() ([]model.StickerSet, bool)
+	CachedStickerSet(setID int64) ([]model.Sticker, bool)
+	PersistCustomEmoji(docs []model.Sticker)
+	CachedCustomEmoji(ids []int64) ([]model.Sticker, bool)
+	DatabaseSize() int64
+	CompactDatabase() error
+}
+
+type NotifyOptions struct {
+	SoundOff     bool
+	ShowPreviews bool
+}
+
+type WindowHandle interface {
+	Close()
+	Focus()
+}
+
+type WindowSpec struct {
+	Title    string
+	Width    int
+	Height   int
+	Modal    bool
+	OnClosed func()
+}
+
+type Hooks struct {
+	Notify       func(peer *model.Peer, text string, opts NotifyOptions)
+	OpenWindow   func(opts WindowSpec, view func()) WindowHandle
+	SaveFile     func(title, name string) (string, error)
+	ResizeMain   func(deltaWidth int)
+	Badge        func(unread int)
+	ReloadConfig func() error
+	SaveConfig   func() error
+	IsActive     func() bool
+	Heartbeat    func()
+	Store        Store
+}
+
+type App struct {
+	cfg     *config.Config
+	paths   config.Paths
+	service Service
+	hooks   Hooks
+
+	reg   *model.Registry
+	media *media.Store
+	ctx   *ui.Context
+	bar   ui.Reader[ui.TitleBar]
+
+	screen         *ui.Signal[Screen]
+	configured     *ui.Signal[bool]
+	starting       *ui.Signal[bool]
+	auth           *ui.Signal[graemtg.AuthState]
+	qrImage        *ui.Signal[*ui.Bitmap]
+	qrExpires      *ui.Signal[time.Time]
+	qrError        *ui.Signal[string]
+	codeResendLeft *ui.Signal[int]
+
+	accounts        *ui.Signal[[]model.Account]
+	locked          *ui.Signal[bool]
+	lockPass        *ui.Signal[string]
+	lockErr         *ui.Signal[string]
+	passcodeOpen    *ui.Signal[bool]
+	passcodeCurrent *ui.Signal[string]
+	passcodeNew     *ui.Signal[string]
+	passcodeConfirm *ui.Signal[string]
+	passcodeErr     *ui.Signal[string]
+	passcodeEnabled *ui.Signal[bool]
+
+	selected           *ui.Signal[string]
+	archive            *ui.Signal[bool]
+	folders            *ui.Signal[[]model.Folder]
+	folderDragging     *ui.Signal[int]
+	folderDropTarget   *ui.Signal[int]
+	customFolder       *ui.Signal[int]
+	customDialogs      *ui.Signal[map[int][]*model.Dialog]
+	folderLoading      *ui.Signal[int]
+	query              *ui.Signal[string]
+	draft              *ui.Signal[string]
+	replyTo            *ui.Signal[*model.Message]
+	editing            *ui.Signal[*model.Message]
+	infoOpen           *ui.Signal[bool]
+	infoDialogOpen     *ui.Signal[bool]
+	infoAddedWidth     int
+	topics             *ui.Signal[[]model.Topic]
+	topicsLoading      *ui.Signal[bool]
+	activeTopic        *ui.Signal[int]
+	topicCreateOpen    *ui.Signal[bool]
+	topicCreateTitle   *ui.Signal[string]
+	topicCreateErr     *ui.Signal[string]
+	settingsOpen       *ui.Signal[bool]
+	settingsPage       *ui.Signal[string]
+	settingsCtx        *ui.Context
+	settingsWin        WindowHandle
+	narrowChat         *ui.Signal[bool]
+	tick               *ui.Signal[int]
+	uploading          *ui.Signal[bool]
+	ready              *ui.Signal[bool]
+	connected          *ui.Signal[bool]
+	emojiOpen          *ui.Signal[bool]
+	emojiCategory      *ui.Signal[int]
+	emojiTab           *ui.Signal[string]
+	stickerSets        *ui.Signal[[]model.StickerSet]
+	stickerSetIndex    *ui.Signal[int]
+	stickers           *ui.Signal[[]model.Sticker]
+	stickerSetsLoading *ui.Signal[bool]
+	stickerSetsFetched bool
+	stickerSetFetching map[int64]bool
+	customEmoji        map[int64]model.Sticker
+	customEmojiLoading map[int64]bool
+	customEmojiFailed  map[int64]bool
+	customEmojiRev     *ui.Signal[int]
+	reactionOpen       *ui.Signal[bool]
+	reactionUsers      *ui.Signal[[]model.ReactionUser]
+	reactionLoading    *ui.Signal[bool]
+	reactionErr        *ui.Signal[string]
+	reactionPeer       *model.Peer
+	reactionMsg        *model.Message
+	translationOpen    *ui.Signal[bool]
+	translationLoading *ui.Signal[bool]
+	translationText    *ui.Signal[string]
+	translationErr     *ui.Signal[string]
+	translationMsg     *model.Message
+	stickersLoading    *ui.Signal[bool]
+	stickerErr         *ui.Signal[string]
+	savedGifs          *ui.Signal[[]model.Sticker]
+	savedGifsLoading   *ui.Signal[bool]
+	savedGifsErr       *ui.Signal[string]
+	savedGifsFetched   bool
+	stickerSearch      *ui.Signal[string]
+	stickerSearching   *ui.Signal[bool]
+	stickerSearchErr   *ui.Signal[string]
+	stickerSearchDocs  *ui.Signal[[]model.Sticker]
+	stickerSearchSeq   int
+	stickerCache       map[int64][]model.Sticker
+	attachOpen         *ui.Signal[bool]
+	inlineOpen         *ui.Signal[bool]
+	inlineResults      *ui.Signal[*model.InlineResults]
+	inlineLoading      *ui.Signal[bool]
+	inlineErr          *ui.Signal[string]
+	inlineSeq          int
+	inlineBot          string
+	inlineQuery        string
+	attachClose        int
+	emojiClose         int
+	gifRev             *ui.Signal[int]
+	gifPlayers         map[string]*ui.VideoPlayer
+	gifOrder           []string
+	gifLoading         map[string]bool
+	gifFailed          map[string]bool
+	stickerSignals     map[string]*ui.Signal[int]
+	stickerRuntimes    map[string]*stickerRuntime
+	stickerOrder       []string
+	stickerLoading     map[string]bool
+	stickerFailed      map[string]bool
+	dialogsLoading     *ui.Signal[bool]
+	connectSlow        *ui.Signal[bool]
+	proxyOpen          *ui.Signal[bool]
+	proxyMode          *ui.Signal[string]
+	proxyChoice        *ui.Signal[string]
+	proxyScheme        *ui.Signal[string]
+	proxyPACURL        *ui.Signal[string]
+	proxyMTHost        *ui.Signal[string]
+	proxyMTPort        *ui.Signal[string]
+	proxyMTSecret      *ui.Signal[string]
+	proxyHost          *ui.Signal[string]
+	proxyPort          *ui.Signal[string]
+	proxyUser          *ui.Signal[string]
+	proxyPass          *ui.Signal[string]
+	proxyFormErr       *ui.Signal[string]
+	proxyImportOpen    *ui.Signal[bool]
+	proxyImportText    *ui.Signal[string]
+	proxyImportErr     *ui.Signal[string]
+	downloadsOpen      *ui.Signal[bool]
+	downloads          *ui.Signal[[]*DownloadTask]
+	exportOpen         *ui.Signal[bool]
+	exportFormat       *ui.Signal[string]
+	exportRange        *ui.Signal[string]
+	exportMedia        *ui.Signal[bool]
+	exportBusy         *ui.Signal[bool]
+	exportProgress     *ui.Signal[int]
+	exportStatus       *ui.Signal[string]
+	exportErr          *ui.Signal[string]
+	downloadsWin       WindowHandle
+	filesOpen          *ui.Signal[bool]
+	fileArchive        *ui.Signal[[]*FileArchiveEntry]
+	filesWin           WindowHandle
+	downloadSeq        int
+	viewerOpen         *ui.Signal[bool]
+	viewerMsg          *ui.Signal[*model.Message]
+	viewerCtx          *ui.Context
+	photoWin           WindowHandle
+	viewerIndex        *ui.Signal[int]
+	viewerCount        *ui.Signal[int]
+	viewerZoom         *ui.Signal[float32]
+	viewerPhotos       []*model.Message
+	viewerScroll       *ui.ScrollState
+	videoOpen          *ui.Signal[bool]
+	videoMsg           *ui.Signal[*model.Message]
+	videoCtx           *ui.Context
+	videoWin           WindowHandle
+	videoLoading       *ui.Signal[bool]
+	videoErr           *ui.Signal[string]
+	videoPos           *ui.Signal[float64]
+	videoDuration      *ui.Signal[float64]
+	audioOpen          *ui.Signal[bool]
+	audioMsg           *ui.Signal[*model.Message]
+	audioLoading       *ui.Signal[bool]
+	audioErr           *ui.Signal[string]
+	audioPos           *ui.Signal[float64]
+	audioDuration      *ui.Signal[float64]
+	inlineAudioKey     *ui.Signal[string]
+	inlineAudioLoading *ui.Signal[bool]
+	inlineAudioPlaying *ui.Signal[bool]
+	inlineAudioErr     *ui.Signal[string]
+	inlineAudioPos     *ui.Signal[float64]
+	inlineAudioDur     *ui.Signal[float64]
+	searchOpen         *ui.Signal[bool]
+	searchScope        *ui.Signal[string]
+	searchFilter       *ui.Signal[model.SearchFilter]
+	searchFrom         *ui.Signal[string]
+	searchDate         *ui.Signal[string]
+	searchSince        *ui.Signal[time.Time]
+	searchFolder       *ui.Signal[int]
+	searchFromOpen     *ui.Signal[bool]
+	searchFromQuery    *ui.Signal[string]
+	searchFromList     *ui.Signal[[]*model.Peer]
+	searchFromLoading  *ui.Signal[bool]
+	searchQuery        *ui.Signal[string]
+	recentSearches     *ui.Signal[[]string]
+	searchResults      *ui.Signal[[]*model.Message]
+	searchLoading      *ui.Signal[bool]
+	searchMoreLoading  *ui.Signal[bool]
+	searchError        *ui.Signal[string]
+	searchDone         *ui.Signal[bool]
+	forwardOpen        *ui.Signal[bool]
+	forwardQuery       *ui.Signal[string]
+	scheduleOpen       *ui.Signal[bool]
+	scheduleText       *ui.Signal[string]
+	scheduleDate       *ui.Signal[time.Time]
+	scheduleRepeat     *ui.Signal[int]
+	scheduleErr        *ui.Signal[string]
+	scheduledOpen      *ui.Signal[bool]
+	scheduledMsgs      *ui.Signal[[]*model.Message]
+	scheduledLoading   *ui.Signal[bool]
+	locationOpen       *ui.Signal[bool]
+	locationLat        *ui.Signal[string]
+	locationLon        *ui.Signal[string]
+	locationName       *ui.Signal[string]
+	locationAddress    *ui.Signal[string]
+	locationErr        *ui.Signal[string]
+	contactSendOpen    *ui.Signal[bool]
+	contactSendQuery   *ui.Signal[string]
+	pollOpen           *ui.Signal[bool]
+	pollQuestion       *ui.Signal[string]
+	pollAnonymous      *ui.Signal[bool]
+	pollMultiple       *ui.Signal[bool]
+	pollQuiz           *ui.Signal[bool]
+	pollSolution       *ui.Signal[string]
+	pollErr            *ui.Signal[string]
+	pollCount          *ui.Signal[int]
+	pollOptions        [maxPollOptions]*ui.Signal[string]
+	pollCorrect        [maxPollOptions]*ui.Signal[bool]
+	todoOpen           *ui.Signal[bool]
+	todoTitle          *ui.Signal[string]
+	todoOthersAppend   *ui.Signal[bool]
+	todoOthersComplete *ui.Signal[bool]
+	todoErr            *ui.Signal[string]
+	todoCount          *ui.Signal[int]
+	todoItems          [maxTodoItems]*ui.Signal[string]
+	profileOpen        *ui.Signal[bool]
+	profileFirst       *ui.Signal[string]
+	profileLast        *ui.Signal[string]
+	profileBio         *ui.Signal[string]
+	profileUsername    *ui.Signal[string]
+	profileErr         *ui.Signal[string]
+	profileChecking    *ui.Signal[bool]
+	profileGen         int
+	groupEditOpen      *ui.Signal[bool]
+	groupTitle         *ui.Signal[string]
+	groupAbout         *ui.Signal[string]
+	groupErr           *ui.Signal[string]
+	membersOpen        *ui.Signal[bool]
+	members            *ui.Signal[[]*model.Peer]
+	membersCount       *ui.Signal[int]
+	membersLoading     *ui.Signal[bool]
+	membersQuery       *ui.Signal[string]
+	membersCanManage   *ui.Signal[bool]
+	promoteOpen        *ui.Signal[bool]
+	promoteRank        *ui.Signal[string]
+	promoteChange      *ui.Signal[bool]
+	promoteDelete      *ui.Signal[bool]
+	promoteBan         *ui.Signal[bool]
+	promoteInvite      *ui.Signal[bool]
+	promotePin         *ui.Signal[bool]
+	promoteCall        *ui.Signal[bool]
+	joinOpen           *ui.Signal[bool]
+	joinRequests       *ui.Signal[[]model.JoinRequest]
+	joinCount          *ui.Signal[int]
+	joinLoading        *ui.Signal[bool]
+	folderEditOpen     *ui.Signal[bool]
+	folderEditTitle    *ui.Signal[string]
+	folderEditEmoji    *ui.Signal[string]
+	folderEditErr      *ui.Signal[string]
+	folderCreateOpen   *ui.Signal[bool]
+	folderCreateTitle  *ui.Signal[string]
+	folderCreateEmoji  *ui.Signal[string]
+	folderCreateQuery  *ui.Signal[string]
+	folderCreateSel    *ui.Signal[map[model.PeerKey]bool]
+	folderCreateErr    *ui.Signal[string]
+	contactOpen        *ui.Signal[bool]
+	contactPhone       *ui.Signal[string]
+	contactFirst       *ui.Signal[string]
+	contactLast        *ui.Signal[string]
+	contactNote        *ui.Signal[string]
+	contactErr         *ui.Signal[string]
+	proxyDetail        *ui.Signal[string]
+	proxyDetected      *ui.Signal[bool]
+	connectionChecking *ui.Signal[bool]
+	connectionFailed   *ui.Signal[bool]
+	connectionResult   *ui.Signal[string]
+
+	themeMode         *ui.Signal[string]
+	chatBackground    *ui.Signal[string]
+	uiScale           *ui.Signal[float64]
+	messageFontScale  *ui.Signal[float64]
+	messageDensity    *ui.Signal[string]
+	audioSpeed        *ui.Signal[float64]
+	volume            *ui.Signal[float64]
+	cloudThemesOpen   *ui.Signal[bool]
+	cloudThemes       *ui.Signal[[]model.CloudTheme]
+	cloudThemeLoading *ui.Signal[bool]
+	chatWallpaper     *ui.Signal[*ui.Bitmap]
+	language          *ui.Signal[string]
+	translateLang     *ui.Signal[string]
+	notifications     *ui.Signal[bool]
+	notificationSound *ui.Signal[bool]
+	notifyOpen        *ui.Signal[bool]
+	notifyPreviews    *ui.Signal[bool]
+	notifySound       *ui.Signal[bool]
+	autoPrivate       *ui.Signal[bool]
+	autoGroups        *ui.Signal[bool]
+	autoChannels      *ui.Signal[bool]
+	autoPhotos        *ui.Signal[bool]
+	autoVideos        *ui.Signal[bool]
+	autoFiles         *ui.Signal[bool]
+	autoAudio         *ui.Signal[bool]
+	autoMaxMB         *ui.Signal[int]
+	autoMetered       *ui.Signal[bool]
+	cacheMediaBytes   *ui.Signal[int64]
+	cacheMediaFiles   *ui.Signal[int]
+	cacheDBBytes      *ui.Signal[int64]
+	cacheScanning     *ui.Signal[bool]
+	cacheStatsLoaded  bool
+	privacyValues     map[string]string
+	privacyAllow      map[string][]model.PrivacyUser
+	privacyDisallow   map[string][]model.PrivacyUser
+	privacyLoaded     bool
+	privacyExceptions privacyExceptionsState
+	privacyLoading    *ui.Signal[bool]
+	privacyErr        *ui.Signal[string]
+	privacyRev        *ui.Signal[int]
+	authorizations    *ui.Signal[[]model.Authorization]
+	authsLoading      *ui.Signal[bool]
+	authsErr          *ui.Signal[string]
+	authsLoaded       bool
+	twoStepOpen       *ui.Signal[bool]
+	twoStepEnabled    *ui.Signal[bool]
+	twoStepHint       *ui.Signal[string]
+	twoStepCurrent    *ui.Signal[string]
+	twoStepNew        *ui.Signal[string]
+	twoStepHintInput  *ui.Signal[string]
+	twoStepLoading    *ui.Signal[bool]
+	twoStepErr        *ui.Signal[string]
+	twoStepStateReady bool
+	previewOpen       *ui.Signal[bool]
+	previewLoading    *ui.Signal[bool]
+	previewErr        *ui.Signal[string]
+	preview           *ui.Signal[*model.PeerPreview]
+	previewJoining    *ui.Signal[bool]
+	previewTarget     *model.Peer
+	previewInviteHash string
+	inviteLinkOpen    *ui.Signal[bool]
+	inviteLinkLoading *ui.Signal[bool]
+	inviteLinkErr     *ui.Signal[string]
+	inviteLinks       *ui.Signal[[]model.ExportedInvite]
+	inviteFormOpen    *ui.Signal[bool]
+	inviteEditing     *ui.Signal[string]
+	inviteTitle       *ui.Signal[string]
+	inviteLimit       *ui.Signal[string]
+	inviteDays        *ui.Signal[string]
+	inviteBusy        *ui.Signal[bool]
+	inviteAllAdmins   *ui.Signal[bool]
+	inviteRequest     *ui.Signal[bool]
+	inviteLinkPeer    *model.Peer
+	sharedOpen        *ui.Signal[bool]
+	sharedFilter      *ui.Signal[model.SearchFilter]
+	sharedItems       *ui.Signal[[]*model.Message]
+	sharedLoading     *ui.Signal[bool]
+	sharedDone        *ui.Signal[bool]
+	sharedErr         *ui.Signal[string]
+	sharedPeer        *model.Peer
+	sharedOffset      int
+	sharedGen         int
+	openedKey         model.PeerKey
+	cropOpen          *ui.Signal[bool]
+	cropLoading       *ui.Signal[bool]
+	cropBusy          *ui.Signal[bool]
+	cropErr           *ui.Signal[string]
+	cropBitmap        *ui.Signal[*ui.Bitmap]
+	cropZoom          *ui.Signal[float64]
+	cropPan           *ui.Signal[ui.Point]
+	cropInSettings    *ui.Signal[bool]
+	cropImage         image.Image
+	cropGen           int
+	cropPeer          model.PeerKey
+	cropProfile       bool
+	metered           atomic.Bool
+	autoDownloads     map[string]bool
+	mapPreviewer      *maps.Previewer
+	mapPreviews       map[string]*ui.Signal[*ui.Bitmap]
+	mapFailures       map[string]bool
+	mapRev            *ui.Signal[int]
+	sendOnEnter       *ui.Signal[bool]
+
+	lockEl                ui.Element
+	passcodeEl            ui.Element
+	searchEl              ui.Element
+	searchDialogEl        ui.Element
+	searchFromEl          ui.Element
+	searchFromPeer        model.PeerKey
+	searchFromSeq         int
+	forwardEl             ui.Element
+	scheduleEl            ui.Element
+	locationEl            ui.Element
+	contactSendEl         ui.Element
+	pollEl                ui.Element
+	todoEl                ui.Element
+	profileEl             ui.Element
+	groupEl               ui.Element
+	membersEl             ui.Element
+	contactEl             ui.Element
+	folderEditEl          ui.Element
+	folderCreateEl        ui.Element
+	topicCreateEl         ui.Element
+	contactPeer           model.PeerKey
+	contactEdit           bool
+	groupPeer             model.PeerKey
+	membersPeer           model.PeerKey
+	promotePeer           model.PeerKey
+	promoteMember         model.PeerKey
+	promoteEditing        bool
+	joinPeer              model.PeerKey
+	notifyPeer            model.PeerKey
+	notifyApplying        bool
+	folderEditID          int
+	forwardMsgs           []*model.Message
+	forwardFrom           model.PeerKey
+	schedulePeer          model.PeerKey
+	scheduleReply         int
+	scheduleExistingID    int
+	scheduleExistingMedia model.MediaKind
+	scheduleExistingName  string
+	scheduleMediaPath     string
+	scheduleMediaName     string
+	scheduledPeer         model.PeerKey
+	locationPeer          model.PeerKey
+	contactSendPeer       model.PeerKey
+	pollPeer              model.PeerKey
+	todoPeer              model.PeerKey
+	exportPeer            model.PeerKey
+	savedDialog           *model.Dialog
+	videoPlayer           *ui.VideoPlayer
+	videoStream           *videoStreamServer
+	videoData             []byte
+	videoSync             bool
+	audioPlayer           *audio.Player
+	audioData             []byte
+	audioQueue            []*model.Message
+	audioQueueIndex       int
+	audioSync             bool
+	inlineAudioPlayer     *audio.Player
+	inlineAudioData       []byte
+	inlineAudioSync       bool
+	inlineAudioGen        int
+	composer              ui.Element
+	composerArea          *ui.TextAreaElement
+	msgList               *ui.ListElement[model.ChatRow, string]
+
+	searchSeq      int
+	searchPeer     model.PeerKey
+	jumpID         int
+	jumpPeer       model.PeerKey
+	jumpContext    *ui.Signal[model.PeerKey]
+	highlightPeer  *ui.Signal[model.PeerKey]
+	highlightQuery *ui.Signal[string]
+	stickyDate     *ui.Signal[string]
+	drafts         map[model.PeerKey]string
+	topicByPeer    map[model.PeerKey]int
+	msgPeer        map[int]model.PeerKey
+	pollSelected   map[string]map[string]bool
+	authForm       *authForm
+}
