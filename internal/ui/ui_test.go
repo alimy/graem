@@ -247,6 +247,10 @@ type fakeService struct {
 	twoStepUpdateErr      error
 	peerPreview           *model.PeerPreview
 	peerPreviewErr        error
+	storyMsg              *model.Message
+	storyErr              error
+	storyPeer             model.PeerKey
+	storyID               int
 	joinedPeer            *model.Peer
 	joinPeerErr           error
 	invitePreview         *model.PeerPreview
@@ -756,6 +760,14 @@ func (f *fakeService) UpdateTwoStepPassword(current, next, hint string) error {
 
 func (f *fakeService) LoadPeerPreview(peer *model.Peer) (*model.PeerPreview, error) {
 	return f.peerPreview, f.peerPreviewErr
+}
+
+func (f *fakeService) LoadStory(peer *model.Peer, storyID int) (*model.Message, error) {
+	if peer != nil {
+		f.storyPeer = peer.Key
+	}
+	f.storyID = storyID
+	return f.storyMsg, f.storyErr
 }
 
 func (f *fakeService) JoinPeer(peer *model.Peer) error {
@@ -4024,6 +4036,91 @@ func TestParseInviteLink(t *testing.T) {
 	}
 	if _, ok := parseInviteLink("https://t.me/designhub"); ok {
 		t.Fatal("public link parsed as invite")
+	}
+}
+
+func TestStoryMentionOpensViewer(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	story := model.NewMessage()
+	story.ID = 7
+	story.Peer = alice.Key
+	story.From = alice.Key
+	story.Date = time.Now().Add(-time.Hour)
+	story.Text = "story caption"
+	story.Media = model.Media{
+		Kind: model.MediaPhoto, Width: 720, Height: 1280,
+		Location: model.MediaLocation{Kind: model.LocationPhoto, PhotoID: 77, AccessHash: 9},
+	}
+	svc := &fakeService{ready: true, self: self, storyMsg: story}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.OnReady(self)
+	mention := model.NewMessage()
+	mention.ID = 6
+	mention.Peer = alice.Key
+	mention.From = alice.Key
+	mention.Date = time.Now()
+	mention.Media = model.Media{
+		Kind: model.MediaStory, StoryPeer: alice.Key, StoryID: 7, StoryMention: true,
+	}
+	a.selected.Set(string(alice.Key))
+	a.OnHistory(alice.Key, 0, []*model.Message{mention}, true, false)
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	if err := tt.Click("Mentioned in a story"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 200 && !a.viewerOpen.Peek(); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if svc.storyPeer != alice.Key || svc.storyID != 7 {
+		t.Fatalf("story request = %q %d", svc.storyPeer, svc.storyID)
+	}
+	if !a.viewerOpen.Peek() || a.viewerMsg.Peek() != story {
+		t.Fatalf("story viewer open=%v msg=%+v", a.viewerOpen.Peek(), a.viewerMsg.Peek())
+	}
+}
+
+func TestStoryUnavailableKeepsViewerClosed(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	svc := &fakeService{ready: true, self: self, storyErr: errors.New("gone")}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.OnReady(self)
+	mention := model.NewMessage()
+	mention.ID = 6
+	mention.Peer = alice.Key
+	mention.From = alice.Key
+	mention.Date = time.Now()
+	mention.Media = model.Media{Kind: model.MediaStory, StoryPeer: alice.Key, StoryID: 7}
+	a.selected.Set(string(alice.Key))
+	a.OnHistory(alice.Key, 0, []*model.Message{mention}, true, false)
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	if err := tt.Click("Story"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 100 && svc.storyID == 0; i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	tt.Advance(20 * time.Millisecond)
+	tt.Frame()
+	if a.viewerOpen.Peek() {
+		t.Fatal("unavailable story opened viewer")
 	}
 }
 

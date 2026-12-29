@@ -698,6 +698,13 @@ func (a *App) LoadPeerPreview(peer *model.Peer) (*model.PeerPreview, error) {
 	return nil, errors.New("telegram client is not ready")
 }
 
+func (a *App) LoadStory(peer *model.Peer, storyID int) (*model.Message, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadStory(peer, storyID)
+	}
+	return nil, errors.New("telegram client is not ready")
+}
+
 func (a *App) JoinPeer(peer *model.Peer) error {
 	if c := a.tgClient(); c != nil {
 		return c.JoinPeer(peer)

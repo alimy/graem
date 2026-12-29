@@ -74,6 +74,59 @@ func (c *Client) LoadPeerPreview(peer *model.Peer) (*model.PeerPreview, error) {
 	return preview, nil
 }
 
+func (c *Client) LoadStory(peer *model.Peer, storyID int) (*model.Message, error) {
+	if !c.ready.Load() || peer == nil || storyID <= 0 {
+		return nil, errString("story is unavailable")
+	}
+	input, err := inputPeer(peer)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	res, err := c.api.StoriesGetStoriesByID(ctx, &tg.StoriesGetStoriesByIDRequest{
+		Peer: input,
+		ID:   []int{storyID},
+	})
+	if err != nil {
+		return nil, err
+	}
+	es := newEntitySet(0).absorb(res.Users, res.Chats)
+	for _, raw := range res.Stories {
+		item, ok := raw.(*tg.StoryItem)
+		if !ok || item.ID != storyID {
+			continue
+		}
+		if msg := c.parseStoryItem(item, peer, es); msg != nil {
+			return msg, nil
+		}
+	}
+	return nil, errString("story is unavailable")
+}
+
+func (c *Client) parseStoryItem(item *tg.StoryItem, peer *model.Peer, es entitySet) *model.Message {
+	if item == nil || peer == nil || item.Media == nil {
+		return nil
+	}
+	media := c.parseMedia(item.Media, es)
+	if media.Kind != model.MediaPhoto && media.Kind != model.MediaVideo {
+		return nil
+	}
+	msg := model.NewMessage()
+	msg.ID = item.ID
+	msg.Peer = peer.Key
+	msg.From = keyFromPeer(item.FromID)
+	if msg.From == "" {
+		msg.From = peer.Key
+	}
+	msg.Date = time.Unix(int64(item.Date), 0)
+	msg.Text = item.Caption
+	msg.Entities = parseEntities(item.Entities)
+	msg.Media = media
+	msg.State = model.StateSent
+	return msg
+}
+
 func (c *Client) JoinPeer(peer *model.Peer) error {
 	if !c.ready.Load() || peer == nil || peer.Kind != model.PeerChannel {
 		return errString("this chat cannot be joined")

@@ -116,6 +116,49 @@ func TestEmitServiceActionPeers(t *testing.T) {
 	}
 }
 
+func TestParseStoryItem(t *testing.T) {
+	c := testClient()
+	peer := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	item := &tg.StoryItem{
+		ID:      9,
+		Date:    1700000000,
+		Caption: "story caption",
+		FromID:  &tg.PeerUser{UserID: 8},
+		Media: &tg.MessageMediaPhoto{
+			Spoiler: true,
+			Photo: &tg.Photo{
+				ID: 3, AccessHash: 4,
+				Sizes: []tg.PhotoSizeClass{&tg.PhotoSize{Type: "m", W: 320, H: 480}},
+			},
+		},
+	}
+	msg := c.parseStoryItem(item, peer, newEntitySet(0))
+	if msg == nil || msg.ID != 9 || msg.Peer != peer.Key || msg.From != peer.Key ||
+		msg.Text != "story caption" || msg.Date.Unix() != 1700000000 ||
+		msg.Media.Kind != model.MediaPhoto || msg.Media.Width != 320 || !msg.Media.Spoiler {
+		t.Fatalf("story message = %+v", msg)
+	}
+	video := &tg.StoryItem{
+		ID:   10,
+		Date: 1700000001,
+		Media: &tg.MessageMediaDocument{
+			Document: &tg.Document{
+				ID: 5, AccessHash: 6, MimeType: "video/mp4",
+				Attributes: []tg.DocumentAttributeClass{
+					&tg.DocumentAttributeVideo{W: 640, H: 480, Duration: 5},
+				},
+			},
+		},
+	}
+	msg = c.parseStoryItem(video, peer, newEntitySet(0))
+	if msg == nil || msg.Media.Kind != model.MediaVideo || msg.Media.Duration != 5 {
+		t.Fatalf("story video = %+v", msg)
+	}
+	if msg := c.parseStoryItem(&tg.StoryItem{ID: 11, Media: &tg.MessageMediaPoll{}}, peer, newEntitySet(0)); msg != nil {
+		t.Fatalf("unsupported story accepted: %+v", msg)
+	}
+}
+
 func TestParseForumTopicMessage(t *testing.T) {
 	c := testClient()
 	header := &tg.MessageReplyHeader{ForumTopic: true}

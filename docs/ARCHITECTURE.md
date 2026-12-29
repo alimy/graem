@@ -248,6 +248,10 @@ Views are written once and follow signals.
 - Dice messages render the large dice emoji with the rolled value; game
   messages render a card with title, description, optional photo and bot-game
   label. Both are cached in `message_media`.
+- Story mention media renders a card; clicking it loads the story with
+  `stories.getStoriesByID`, converts the photo/video media into a synthetic
+  message, and opens the existing photo viewer or video player (with loading
+  and unavailable-story toasts). Unsupported story media is rejected.
 - Web page media renders a tdesktop-style card: uppercase site name, title,
   description and an optional thumbnail, with the whole card opening the URL
   through the platform shell or the Telegram link router. URL/site/type/author

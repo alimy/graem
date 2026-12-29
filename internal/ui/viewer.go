@@ -43,6 +43,10 @@ func (a *App) openPhoto(m *model.Message) {
 			break
 		}
 	}
+	a.showPhotoViewer(photos, index)
+}
+
+func (a *App) showPhotoViewer(photos []*model.Message, index int) {
 	a.closeVideo()
 	a.viewerPhotos = photos
 	a.viewerShow(index)

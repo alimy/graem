@@ -137,9 +137,10 @@ selection click overlays and TTL footer badges are implemented.
 Status: web page/link preview cards now cover URL, site name, title,
 description, optional photo/document thumbnail and external/Telegram URL
 routing. Dice, bot-game, invoice and giveaway cards are implemented and
-cached; story-mention and paid-media cards are implemented, while invoice
-payment execution, story viewing, paid-media purchase and actual call
-controls remain; call service status text is implemented.
+cached; story-mention cards open the story viewer via `stories.getStoriesByID`
+(photo/video viewer reuse), and paid-media cards are implemented; invoice
+payment execution, paid-media purchase and actual call controls remain; call
+service status text is implemented.
 
 ### Phase 6 — rollout and guardrails
 
@@ -165,7 +166,9 @@ account/platform completeness.
    implemented, including cached community peers emitted with history/updates,
    localized unknown-peer fallbacks and unavailable-preview handling off cache.
 3. Finish ordinary-chat media cards: premium-gift service cards, paid-media
-   purchase state, invoice payment entry points and story viewer entry.
+   purchase state, invoice payment entry points and story viewer entry. Status:
+   story viewer entry is implemented; premium-gift cards, paid-media purchase
+   and invoice payment entry points remain.
 4. Expand the context menu/keyboard map and accessibility labels for every
    supported message subtype.
 

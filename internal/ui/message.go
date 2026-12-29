@@ -632,7 +632,11 @@ func (a *App) storyView(m *model.Message) {
 		s.Cursor(s.CursorPointer), s.Hover(s.Background(ink.Alpha(0.1))),
 	).Label(title)
 	if peer != nil {
-		card.OnClick(func() { a.openServicePeer(peer.Key) })
+		if media.StoryID > 0 {
+			card.OnClick(func() { a.openStory(peer, media.StoryID) })
+		} else {
+			card.OnClick(func() { a.openServicePeer(peer.Key) })
+		}
 	}
 	card.Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(9)).Children(func() {
