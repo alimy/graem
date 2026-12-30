@@ -17,6 +17,8 @@ func TestSettingsStickersPage(t *testing.T) {
 	a := newTestApp(&cfg, svc, Hooks{})
 	a.stickerSetsFetched = true
 	a.stickerSets.Set([]model.StickerSet{{ID: 5, Title: "Cats", Count: 12}})
+	a.screen.Set(ScreenMain)
+	a.ready.Set(true)
 	a.OpenSettings()
 	a.settingsPage.Set("stickers")
 	tt := ui.NewTester(a.View, 1000, 700)
