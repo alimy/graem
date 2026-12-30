@@ -28,11 +28,11 @@ func (c *Client) LoadStars() (model.StarsState, error) {
 	if history, ok := status.GetHistory(); ok {
 		for _, tr := range history {
 			entry := model.StarsTransaction{
-				ID:          tr.ID,
-				Date:        time.Unix(int64(tr.Date), 0),
-				Refund:      tr.Refund,
-				Pending:     tr.Pending,
-				Failed:      tr.Failed,
+				ID:      tr.ID,
+				Date:    time.Unix(int64(tr.Date), 0),
+				Refund:  tr.Refund,
+				Pending: tr.Pending,
+				Failed:  tr.Failed,
 			}
 			if amount, ok := tr.Amount.(*tg.StarsAmount); ok && amount != nil {
 				entry.Amount = amount.Amount
