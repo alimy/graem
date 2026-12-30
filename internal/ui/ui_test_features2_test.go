@@ -287,6 +287,7 @@ func TestStoryMentionOpensViewer(t *testing.T) {
 	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
 	story := model.NewMessage()
 	story.ID = 7
+	story.StoryID = 7
 	story.Peer = alice.Key
 	story.From = alice.Key
 	story.Date = time.Now().Add(-time.Hour)
@@ -325,6 +326,16 @@ func TestStoryMentionOpensViewer(t *testing.T) {
 	}
 	if !a.viewerOpen.Peek() || a.viewerMsg.Peek() != story {
 		t.Fatalf("story viewer open=%v msg=%+v", a.viewerOpen.Peek(), a.viewerMsg.Peek())
+	}
+	if err := tt.Click("React to story"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 200 && svc.storyReactionID == 0; i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if svc.storyReactionPeer != alice.Key || svc.storyReactionID != 7 || svc.storyReactionEmoji != "❤️" {
+		t.Fatalf("story reaction = %q %d %q", svc.storyReactionPeer, svc.storyReactionID, svc.storyReactionEmoji)
 	}
 }
 

@@ -129,6 +129,15 @@ func (f *fakeService) UpdateProfile(first, last, bio string) {
 	f.profileFirst, f.profileLast, f.profileBio = first, last, bio
 }
 
+func (f *fakeService) SendStoryReaction(peer *model.Peer, storyID int, emoji string) error {
+	if peer != nil {
+		f.storyReactionPeer = peer.Key
+	}
+	f.storyReactionID = storyID
+	f.storyReactionEmoji = emoji
+	return f.storyReactionErr
+}
+
 func (f *fakeService) DeletePasskey(id string) error {
 	f.deletedPasskey = id
 	return f.deletePasskeyErr

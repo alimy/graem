@@ -279,9 +279,36 @@ func (a *App) viewerHeader() {
 		}).Style(s.FontSize(12), s.TextColor(muted), s.Width(40), s.TextAlign(s.Center))
 		a.viewerTextButton("−", i18n.T("viewer.zoomOut"), a.viewerZoomOut)
 		a.viewerTextButton("+", i18n.T("viewer.zoomIn"), a.viewerZoomIn)
+		ui.Dynamic(func() {
+			m := a.viewerMsg.Get()
+			if m == nil || m.StoryID <= 0 {
+				return
+			}
+			a.viewerIconButton(iconHeart, i18n.T("story.react"), func() { a.reactToStory(m) })
+		})
 		a.viewerIconButton(iconDownload, i18n.T("viewer.download"), a.viewerSave)
 		a.viewerIconButton(iconClose, i18n.T("viewer.close"), a.closePhotoViewer)
 	})
+}
+
+func (a *App) reactToStory(m *model.Message) {
+	if m == nil || m.StoryID <= 0 || a.service == nil {
+		return
+	}
+	peer := a.reg.Peer(m.Peer)
+	if peer == nil {
+		return
+	}
+	go func() {
+		err := a.service.SendStoryReaction(peer, m.StoryID, "❤️")
+		a.postUI(func() {
+			if err != nil {
+				a.toast(i18n.T("story.reactFailed"))
+				return
+			}
+			a.toast(i18n.T("story.reacted"))
+		})
+	}()
 }
 
 func (a *App) viewerSave() {

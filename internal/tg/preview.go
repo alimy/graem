@@ -104,6 +104,30 @@ func (c *Client) LoadStory(peer *model.Peer, storyID int) (*model.Message, error
 	return nil, errString("story is unavailable")
 }
 
+func (c *Client) SendStoryReaction(peer *model.Peer, storyID int, emoji string) error {
+	if !c.ready.Load() || peer == nil || storyID <= 0 || emoji == "" {
+		return errString("story reaction is unavailable")
+	}
+	input, err := inputPeer(peer)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	req := &tg.StoriesSendReactionRequest{
+		Peer:     input,
+		StoryID:  storyID,
+		Reaction: &tg.ReactionEmoji{Emoticon: emoji},
+	}
+	req.SetAddToRecent(true)
+	res, err := c.api.StoriesSendReaction(ctx, req)
+	if err != nil {
+		return err
+	}
+	c.consumeUpdates(res)
+	return nil
+}
+
 func (c *Client) parseStoryItem(item *tg.StoryItem, peer *model.Peer, es entitySet) *model.Message {
 	if item == nil || peer == nil || item.Media == nil {
 		return nil
@@ -114,6 +138,7 @@ func (c *Client) parseStoryItem(item *tg.StoryItem, peer *model.Peer, es entityS
 	}
 	msg := model.NewMessage()
 	msg.ID = item.ID
+	msg.StoryID = item.ID
 	msg.Peer = peer.Key
 	msg.From = keyFromPeer(item.FromID)
 	if msg.From == "" {

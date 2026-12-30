@@ -68,6 +68,10 @@ type fakeService struct {
 	callEnded             bool
 	deletedPasskey        string
 	deletePasskeyErr      error
+	storyReactionPeer     model.PeerKey
+	storyReactionID       int
+	storyReactionEmoji    string
+	storyReactionErr      error
 	loadBlockedCalls      int
 	checkedUsername       string
 	usernameTaken         bool

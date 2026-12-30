@@ -133,7 +133,7 @@ func TestParseStoryItem(t *testing.T) {
 		},
 	}
 	msg := c.parseStoryItem(item, peer, newEntitySet(0))
-	if msg == nil || msg.ID != 9 || msg.Peer != peer.Key || msg.From != peer.Key ||
+	if msg == nil || msg.ID != 9 || msg.StoryID != 9 || msg.Peer != peer.Key || msg.From != peer.Key ||
 		msg.Text != "story caption" || msg.Date.Unix() != 1700000000 ||
 		msg.Media.Kind != model.MediaPhoto || msg.Media.Width != 320 || !msg.Media.Spoiler {
 		t.Fatalf("story message = %+v", msg)

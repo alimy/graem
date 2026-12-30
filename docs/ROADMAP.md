@@ -213,7 +213,10 @@ account/platform completeness.
    implemented; passkey WebAuthn registration/login and in-app recovery-email
    change confirmation remain, as does trusted-peer store parity.
 10. Stories viewer/posting/reactions, mini apps/web views, payments/Stars,
-    Premium, gifts, TON and Business pages.
+    Premium, gifts, TON and Business pages. Status: story viewer entry and
+    quick ❤️ story reaction (`stories.sendReaction`) are implemented;
+    posting/archives/full reactions, mini apps/WebView and Premium/Business/
+    TON pages remain.
 11. Packaging for Linux/macOS/Windows, signing, auto-update and a full
     tdesktop-style accessibility/keyboard audit.
 

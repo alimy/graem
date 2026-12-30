@@ -679,6 +679,7 @@ type Message struct {
 	ServiceText        string
 	ServiceAction      ServiceAction
 	TTLPeriod          int
+	StoryID            int
 	State              MessageState
 	RandomID           int64
 	Reactions          []MessageReaction
