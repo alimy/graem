@@ -168,6 +168,9 @@ func (a *App) messageBubble(row model.ChatRow) {
 				if m.Out && m.ID > 0 {
 					a.menuItem(menu, i18n.T("chat.edit"), iconEdit).OnClick(func() { a.editMessage(m) })
 				}
+				if m.Out && m.State == model.StateFailed {
+					a.menuItem(menu, i18n.T("common.retry"), iconSend).OnClick(func() { a.retryMessage(m) })
+				}
 				if !m.Service && m.ID > 0 {
 					a.menuSubmenu(menu, i18n.T("chat.react"), iconEmoji, func(sub *ui.Menu) {
 						a.fillReactionMenu(sub, m)

@@ -95,6 +95,36 @@ func (a *App) send() {
 	a.updateBadge()
 }
 
+func (a *App) retryMessage(m *model.Message) {
+	if m == nil || !m.Out || m.State != model.StateFailed || a.service == nil {
+		return
+	}
+	peer := a.reg.Peer(m.Peer)
+	if peer == nil {
+		return
+	}
+	if m.Media.Kind != model.MediaNone && m.Media.Location.Kind != model.LocationNone {
+		return
+	}
+	var id int64
+	if len(m.Entities) > 0 {
+		id = a.service.SendTextStyled(peer, m.Text, m.Entities, m.ReplyToID, m.TopicID, false, 0)
+	} else {
+		id = a.service.SendText(peer, m.Text, m.ReplyToID, m.TopicID)
+	}
+	delete(a.msgPeer, m.ID)
+	m.RandomID = id
+	m.ID = -int(id)
+	m.Date = time.Now()
+	m.State = model.StatePending
+	m.Touch()
+	a.msgPeer[m.ID] = peer.Key
+	if h := a.currentHistory(); h != nil {
+		h.Rebuild()
+	}
+	a.scrollToEnd()
+}
+
 func (a *App) lastEditableOutgoing() *model.Message {
 	h := a.currentHistory()
 	if h == nil {

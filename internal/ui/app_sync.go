@@ -252,7 +252,7 @@ func (a *App) OnHistory(peer model.PeerKey, topicID int, messages []*model.Messa
 			if m == nil {
 				continue
 			}
-			if d := a.reg.Dialog(peer); d != nil && m.Out && m.ID <= d.ReadOutboxMaxID {
+			if d := a.reg.Dialog(peer); d != nil && m.Out && m.ID > 0 && m.ID <= d.ReadOutboxMaxID {
 				m.State = model.StateRead
 			}
 			h.Messages = append(h.Messages, m)
@@ -342,7 +342,7 @@ func (a *App) OnHistoryAt(peer model.PeerKey, topicID int, messages []*model.Mes
 		if m == nil {
 			continue
 		}
-		if d := a.reg.Dialog(peer); d != nil && m.Out && m.ID <= d.ReadOutboxMaxID {
+		if d := a.reg.Dialog(peer); d != nil && m.Out && m.ID > 0 && m.ID <= d.ReadOutboxMaxID {
 			m.State = model.StateRead
 		}
 		h.Messages = append(h.Messages, m)
