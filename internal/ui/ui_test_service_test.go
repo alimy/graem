@@ -129,6 +129,13 @@ func (f *fakeService) UpdateProfile(first, last, bio string) {
 	f.profileFirst, f.profileLast, f.profileBio = first, last, bio
 }
 
+func (f *fakeService) ReportPeer(peer *model.Peer) error {
+	if peer != nil {
+		f.reportedPeer = peer.Key
+	}
+	return f.reportErr
+}
+
 func (f *fakeService) BlockPeer(peer *model.Peer, blocked bool) {
 	if peer != nil {
 		f.blockedPeer = peer.Key

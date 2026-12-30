@@ -504,6 +504,14 @@ func (a *App) infoContent(peer *model.Peer, dialog *model.Dialog, compact bool) 
 			if peer.Kind != model.PeerUser || peer.IsSelf {
 				return
 			}
+			ui.Button(i18n.T("chat.sendMessage")).OnClick(func() { a.openLinkedPeer(peer, 0) })
+			if peer.Username != "" {
+				ui.Button(i18n.T("contacts.copyUsername")).OnClick(func() { a.copyContactValue("@" + peer.Username) })
+				ui.Button(i18n.T("contacts.copyLink")).OnClick(func() { a.copyContactLink(peer) })
+			}
+			if peer.Phone != "" {
+				ui.Button(i18n.T("contacts.copyPhone")).OnClick(func() { a.copyContactValue(peer.Phone) })
+			}
 			if peer.Blocked {
 				ui.Button(i18n.T("contacts.unblock")).OnClick(func() { a.toggleBlockPeer(peer) })
 			} else {
@@ -512,9 +520,11 @@ func (a *App) infoContent(peer *model.Peer, dialog *model.Dialog, compact bool) 
 			if peer.IsContact {
 				ui.Button(i18n.T("contacts.edit")).OnClick(func() { a.openContactEditor(peer) })
 				ui.Button(i18n.T("contacts.delete")).OnClick(func() { a.deleteContact(peer) })
+				ui.Button(i18n.T("contacts.report")).OnClick(func() { a.reportPeer(peer) })
 				return
 			}
 			ui.Button(i18n.T("contacts.add")).OnClick(func() { a.openContactEditor(peer) })
+			ui.Button(i18n.T("contacts.report")).OnClick(func() { a.reportPeer(peer) })
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Gap(10), s.Padding(12, 0)).Children(func() {
 			a.infoAction(iconMute, func() {

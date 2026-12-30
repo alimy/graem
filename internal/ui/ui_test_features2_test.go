@@ -110,7 +110,7 @@ func TestSharedMediaDialog(t *testing.T) {
 		t.Fatalf("shared media = %+v filter=%q open=%v", a.sharedItems.Peek(), svc.sharedMediaFilter, a.sharedOpen.Peek())
 	}
 	a.setSharedFilter(model.SearchFilterLinks)
-	for i := 0; i < 200 && svc.sharedMediaFilter != model.SearchFilterLinks; i++ {
+	for i := 0; i < 200 && (svc.sharedMediaFilter != model.SearchFilterLinks || a.sharedOffset != 3); i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}

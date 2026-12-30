@@ -174,6 +174,29 @@ func (c *Client) DeleteContact(peer *model.Peer) {
 	}()
 }
 
+func (c *Client) ReportPeer(peer *model.Peer) error {
+	if !c.ready.Load() || peer == nil || peer.IsSelf {
+		return errString("report is unavailable")
+	}
+	input, err := inputPeer(peer)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	ok, err := c.api.AccountReportPeer(ctx, &tg.AccountReportPeerRequest{
+		Peer:   input,
+		Reason: &tg.InputReportReasonSpam{},
+	})
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return errString("report was not accepted")
+	}
+	return nil
+}
+
 func (c *Client) BlockPeer(peer *model.Peer, blocked bool) {
 	if !c.ready.Load() || peer == nil || peer.IsSelf {
 		return

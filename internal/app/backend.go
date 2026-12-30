@@ -508,6 +508,13 @@ func (a *App) SaveContact(peer *model.Peer, phone, first, last, note string) {
 	}
 }
 
+func (a *App) ReportPeer(peer *model.Peer) error {
+	if c := a.tgClient(); c != nil {
+		return c.ReportPeer(peer)
+	}
+	return errors.New("telegram client is not ready")
+}
+
 func (a *App) DeleteContact(peer *model.Peer) {
 	if c := a.tgClient(); c != nil {
 		c.DeleteContact(peer)

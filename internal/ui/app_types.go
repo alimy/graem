@@ -85,6 +85,7 @@ type Service interface {
 	ToggleTodo(peer *model.Peer, msgID int, ids []int, done bool)
 	EditMessage(peer *model.Peer, id int, text string)
 	BlockPeer(peer *model.Peer, blocked bool)
+	ReportPeer(peer *model.Peer) error
 	LoadBlockedPeers()
 	UpdateProfile(first, last, bio string)
 	CheckUsername(username string) (bool, error)

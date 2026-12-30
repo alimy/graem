@@ -190,10 +190,10 @@ account/platform completeness.
    editor (posts/edits, topics, stories, anonymous, add-admins, direct
    messages, ranks/linked peers/welcome messages) are implemented.
 6. Profile completeness: shared media tabs (media/files/links/voice/audio),
-   the square avatar crop editor (zoom, drag, 512px JPEG) and save-time
-   `account.checkUsername` availability checks, user block/unblock and
-   blocked-list sync are implemented; remaining contact actions matching
-   tdesktop are still open.
+   the square avatar crop editor (zoom, drag, 512px JPEG), save-time
+   `account.checkUsername` availability checks, user block/unblock, blocked-
+   list sync, send-message, copy username/link/phone and `account.reportPeer`
+   spam reporting are implemented.
 7. Media playback parity: video streaming instead of full download, audio
    queue and waveform/seek/volume persistence. Status: 0.5–2× audio speed,
    per-chat audio queue, loopback video streaming with HTTP Range seeking and

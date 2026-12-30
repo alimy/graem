@@ -50,6 +50,49 @@ func (a *App) toggleBlockPeer(peer *model.Peer) {
 	)
 }
 
+func (a *App) copyContactValue(value string) {
+	if value == "" || a.ctx == nil {
+		return
+	}
+	a.ctx.WriteClipboard(value)
+	a.toast(i18n.T("contacts.copied"))
+}
+
+func (a *App) copyContactLink(peer *model.Peer) {
+	if peer == nil || peer.Username == "" {
+		return
+	}
+	a.copyContactValue("https://t.me/" + peer.Username)
+}
+
+func (a *App) reportPeer(peer *model.Peer) {
+	if peer == nil || peer.IsSelf || a.service == nil {
+		return
+	}
+	a.confirmAction(
+		i18n.T("contacts.report"),
+		i18n.Tf("contacts.reportDetail", peer.DisplayName()),
+		i18n.T("contacts.reportAction"),
+		func() { a.reportPeerNow(peer) },
+	)
+}
+
+func (a *App) reportPeerNow(peer *model.Peer) {
+	if peer == nil || peer.IsSelf || a.service == nil {
+		return
+	}
+	go func() {
+		err := a.service.ReportPeer(peer)
+		a.postUI(func() {
+			if err != nil {
+				a.toast(i18n.T("contacts.reportFailed"))
+				return
+			}
+			a.toast(i18n.T("contacts.reported"))
+		})
+	}()
+}
+
 func (a *App) blockPeerNow(peer *model.Peer, blocked bool) {
 	if peer == nil || peer.IsSelf {
 		return
