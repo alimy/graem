@@ -1,8 +1,13 @@
 package appui
 
 import (
+	"context"
+	"os"
+	"path/filepath"
 	"strings"
+	"time"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -78,6 +83,7 @@ func (a *App) selectionBarView(peer model.PeerKey) {
 				return i18n.Tf("selection.count", len(h.SelectedMessages()))
 			}).Style(selectionCount)
 			a.iconButton(iconForward, 30, func() { a.forwardSelected(peer) })
+			a.iconButton(iconDownload, 30, func() { a.saveSelectedMedia(peer) })
 			a.iconButton(iconCopy, 30, func() { a.copySelected(peer) })
 			a.iconButton(iconDelete, 30, func() { a.deleteSelected(peer) })
 		})
@@ -210,4 +216,77 @@ func (a *App) pruneSelection(peer model.PeerKey, ids []int) {
 		return
 	}
 	h.Rebuild()
+}
+
+func (a *App) selectedMediaMessages(peer model.PeerKey) []*model.Message {
+	h := a.reg.Histories[peer]
+	if h == nil {
+		return nil
+	}
+	out := make([]*model.Message, 0, len(h.Messages))
+	for _, m := range h.SelectedMessages() {
+		if m == nil || m.Media.Location.Kind == model.LocationNone {
+			continue
+		}
+		switch m.Media.Kind {
+		case model.MediaPhoto, model.MediaVideo, model.MediaVoice, model.MediaAudio, model.MediaSticker, model.MediaGif, model.MediaFile:
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+func (a *App) saveSelectedMedia(peer model.PeerKey) {
+	if len(a.selectedMediaMessages(peer)) == 0 {
+		a.toast(i18n.T("selection.noMedia"))
+		return
+	}
+	ctx := a.ctx
+	go func() {
+		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+			Title:     i18n.T("selection.saveMedia"),
+			Directory: true,
+		})
+		if err != nil || len(paths) == 0 {
+			return
+		}
+		if ctx != nil {
+			ctx.Post(func() { a.saveSelectedMediaToDir(peer, paths[0]) })
+			return
+		}
+		a.saveSelectedMediaToDir(peer, paths[0])
+	}()
+}
+
+func (a *App) saveSelectedMediaToDir(peer model.PeerKey, dir string) {
+	msgs := a.selectedMediaMessages(peer)
+	if len(msgs) == 0 || dir == "" || a.service == nil {
+		return
+	}
+	go func() {
+		saved := 0
+		for _, m := range msgs {
+			dlCtx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+			data, err := a.service.DownloadWithProgress(dlCtx, m.Media.Location, nil)
+			cancel()
+			if err != nil || len(data) == 0 {
+				continue
+			}
+			path := filepath.Join(dir, exportMediaName(m))
+			if err := os.WriteFile(path, data, 0o644); err != nil {
+				continue
+			}
+			saved++
+		}
+		a.postUI(func() {
+			if saved > 0 {
+				if h := a.reg.Histories[peer]; h != nil {
+					h.ClearSelection()
+				}
+				a.toast(i18n.Tf("selection.mediaSaved", saved))
+				return
+			}
+			a.toast(i18n.T("selection.saveFailed"))
+		})
+	}()
 }
