@@ -38,6 +38,7 @@ type Config struct {
 	Notifications        bool           `json:"notifications"`
 	NotificationSound    bool           `json:"notification_sound"`
 	SendOnEnter          bool           `json:"send_on_enter"`
+	AutoLockSeconds      int            `json:"auto_lock_seconds"`
 	AutoDownloadPrivate  bool           `json:"auto_download_private"`
 	AutoDownloadGroups   bool           `json:"auto_download_groups"`
 	AutoDownloadChannels bool           `json:"auto_download_channels"`
@@ -174,6 +175,11 @@ func ResolvePaths() (Paths, error) {
 }
 
 func (c *Config) normalize() {
+	switch c.AutoLockSeconds {
+	case 0, 60, 300, 900, 3600:
+	default:
+		c.AutoLockSeconds = 0
+	}
 	switch c.Theme {
 	case "light", "dark", "system":
 	default:

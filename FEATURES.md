@@ -177,7 +177,7 @@
 |---|---|---|
 | Main / Account（资料/用户名/电话/Bio/头像） | ✅ | 含 Add to story/Stories archive |
 | Notifications（总开关/声音/预览/按聊天规则/反应通知） | 🟡 | 全局 + 按聊天 mute/preview/sound；反应通知/账号级通知设置较简 |
-| Privacy & Security（隐私/拉黑/两步验证/设备/Passcode/Passkeys） | 🟡 | 隐私/2FA/设备/Passcode/Passkey 列表；自动锁定、恢复邮箱修改、高级例外缺 |
+| Privacy & Security（隐私/拉黑/两步验证/设备/Passcode/Passkeys） | 🟡 | 隐私/2FA/设备/Passcode/自动锁定/Passkey 列表；恢复邮箱修改、高级例外缺 |
 | Devices/Active Sessions | ✅ | 列表、终止单个/其他 |
 | Chat Settings（背景/字体/密度/输入/翻译/自动下载） | ✅ | 本地背景、字体缩放、消息密度、发送方式、翻译语言 |
 | Folders | ✅ | 创建/重命名/删除/颜色/排序 |
@@ -195,7 +195,7 @@
 | Dictionaries / Dictation / Spellchecker | ❌ | 未实现 |
 | Global TTL / Self-destruction defaults | ✅ | 隐私与安全页可读取/设置新聊天默认自动删除时长 |
 | Power Saving / Experimental / FAQ / Support | ❌ | 未实现 |
-| Auto-lock 定时 / 应用锁 | 🟡 | 本地 passcode 手动锁；无自动锁定计时 |
+| Auto-lock 定时 / 应用锁 | ✅ | 手动 passcode 锁 + 应用窗口无活动自动锁定（Off/1/5/15 分钟/1 小时，本地配置持久化） |
 | 表情/贴纸/主题高级管理 | 🟡 | 基础主题/云主题/贴纸包；主题编辑器/分享缺 |
 
 ## 9. Stories

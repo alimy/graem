@@ -37,6 +37,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		passcodeErr:        ui.NewSignal(""),
 		passcodeEnabled:    ui.NewSignal(service.SessionPasscodeEnabled()),
 		passcodeBusy:       ui.NewSignal(false),
+		autoLock:           ui.NewSignal(cfg.AutoLockSeconds),
 		selected:           ui.NewSignal(""),
 		archive:            ui.NewSignal(false),
 		folders:            ui.NewSignalFunc[[]model.Folder](nil, nil),

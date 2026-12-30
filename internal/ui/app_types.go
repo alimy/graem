@@ -288,6 +288,8 @@ type App struct {
 	passcodeErr     *ui.Signal[string]
 	passcodeEnabled *ui.Signal[bool]
 	passcodeBusy    *ui.Signal[bool]
+	autoLock        *ui.Signal[int]
+	autoLockIdle    time.Time
 
 	selected           *ui.Signal[string]
 	archive            *ui.Signal[bool]

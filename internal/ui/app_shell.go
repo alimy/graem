@@ -225,6 +225,11 @@ func (a *App) startHeartbeat() {
 	}
 	a.ctx.After(time.Second, func() {
 		a.hooks.Heartbeat()
+		active := true
+		if a.ctx != nil {
+			active = a.ctx.WindowActive().Get()
+		}
+		a.checkAutoLock(active, time.Now())
 		a.startHeartbeat()
 	})
 }

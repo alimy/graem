@@ -3,6 +3,7 @@ package appui
 import (
 	"fmt"
 	"sort"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -65,6 +66,23 @@ func (a *App) settingsPrivacy() {
 			}
 			return i18n.T("settings.passcodeOff")
 		}, a.openPasscodeDialog)
+		ui.Row().Style(settingsRowStyle).Children(func() {
+			ui.Icon(iconLock).Style(s.Width(20), s.Height(20), s.TextColor(s.Palette.TextMuted))
+			ui.Column().Style(s.Grow(1), s.Gap(2), s.MinWidth(0)).Children(func() {
+				ui.Text(i18n.T("settings.autoLock")).Style(settingsLabel)
+				ui.Text(i18n.T("settings.autoLockHint")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+			})
+			ui.Dynamic(func() {
+				ui.MenuButton(autoLockLabel(a.autoLock.Get()), func(m *ui.Menu) {
+					styleMenu(m)
+					for _, option := range autoLockOptions {
+						option := option
+						m.Item(autoLockLabel(option)).Radio(a.autoLock.Get() == option).
+							OnClick(func() { a.setAutoLock(option) })
+					}
+				})
+			})
+		})
 		ui.Row().Style(settingsRowStyle).Children(func() {
 			ui.Icon(iconClock).Style(s.Width(20), s.Height(20), s.TextColor(s.Palette.TextMuted))
 			ui.Text(i18n.T("settings.globalTTL")).Style(settingsLabel)
@@ -464,4 +482,59 @@ func (a *App) setGlobalTTL(period int) {
 			a.toast(i18n.T("settings.globalTTL.saved"))
 		})
 	}()
+}
+
+var autoLockOptions = []int{0, 60, 300, 900, 3600}
+
+func autoLockLabel(seconds int) string {
+	switch seconds {
+	case 60:
+		return i18n.T("settings.autoLock.min1")
+	case 300:
+		return i18n.T("settings.autoLock.min5")
+	case 900:
+		return i18n.T("settings.autoLock.min15")
+	case 3600:
+		return i18n.T("settings.autoLock.hour")
+	default:
+		return i18n.T("settings.autoLock.off")
+	}
+}
+
+func (a *App) setAutoLock(seconds int) {
+	switch seconds {
+	case 0, 60, 300, 900, 3600:
+	default:
+		seconds = 0
+	}
+	if a.cfg != nil {
+		a.cfg.AutoLockSeconds = seconds
+	}
+	a.autoLock.Set(seconds)
+	a.autoLockIdle = time.Time{}
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+}
+
+func (a *App) checkAutoLock(active bool, now time.Time) {
+	if active {
+		a.autoLockIdle = time.Time{}
+		return
+	}
+	if a.locked.Peek() || !a.passcodeEnabled.Peek() || a.autoLock.Peek() <= 0 {
+		a.autoLockIdle = time.Time{}
+		return
+	}
+	if a.autoLockIdle.IsZero() {
+		a.autoLockIdle = now
+		return
+	}
+	if now.Sub(a.autoLockIdle) < time.Duration(a.autoLock.Peek())*time.Second {
+		return
+	}
+	a.autoLockIdle = time.Time{}
+	a.lockPass.Set("")
+	a.lockErr.Set("")
+	a.locked.Set(true)
 }
