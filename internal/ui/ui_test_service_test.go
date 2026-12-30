@@ -132,6 +132,13 @@ func (f *fakeService) LoadChannelBoosts(peer *model.Peer) (*model.ChannelBoosts,
 	return f.boosts, f.boostsErr
 }
 
+func (f *fakeService) LoadPinnedMessages(peer *model.Peer) ([]*model.Message, []*model.Peer, error) {
+	if peer != nil {
+		f.pinnedListPeer = peer.Key
+	}
+	return f.pinnedList, f.pinnedListPeers, f.pinnedListErr
+}
+
 func (f *fakeService) LoadWebAuthorizations() ([]model.WebAuthorization, error) {
 	return f.websites, f.websitesErr
 }

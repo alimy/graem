@@ -85,6 +85,10 @@ type fakeService struct {
 	websitesErr           error
 	terminatedWebHash     int64
 	terminatedAllWebsites bool
+	pinnedList            []*model.Message
+	pinnedListPeers       []*model.Peer
+	pinnedListErr         error
+	pinnedListPeer        model.PeerKey
 	unbanPeer             model.PeerKey
 	unbanMember           model.PeerKey
 	unbanErr              error

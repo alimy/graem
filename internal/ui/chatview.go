@@ -247,6 +247,11 @@ func (a *App) pinnedBar(key model.PeerKey) {
 				m.Rev.Get()
 				return model.FirstLine(a.messagePreview(m), 120)
 			}).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Grow(1))
+			a.iconButton(iconMore, 28, func() {
+				if peer := a.reg.Peer(key); peer != nil {
+					a.openPinnedList(peer)
+				}
+			})
 			a.iconButton(iconClose, 28, func() {
 				if m := a.pinnedMessage(key); m != nil {
 					a.pinMessage(m)
