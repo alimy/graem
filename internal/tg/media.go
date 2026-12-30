@@ -171,6 +171,9 @@ func (c *Client) GetFullPeer(peer *model.Peer) {
 				if full.ParticipantsCount > 0 {
 					cp.Members = full.ParticipantsCount
 				}
+				if full.SlowmodeSeconds > 0 {
+					cp.SlowModeSeconds = full.SlowmodeSeconds
+				}
 				if full.LinkedChatID != 0 {
 					cp.LinkedChatID = full.LinkedChatID
 				}

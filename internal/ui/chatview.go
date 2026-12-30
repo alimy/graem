@@ -569,6 +569,18 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 		}, func() {
 			a.composerModeBar()
 		})
+		ui.Show(func() bool {
+			peer.Sig.Get()
+			return peer.SlowModeSeconds > 0
+		}, func() {
+			ui.Row().Style(s.Padding(4, 12), s.Gap(6), s.Align(s.Center)).Children(func() {
+				ui.Icon(iconClock).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.TextMuted))
+				ui.Text(func() string {
+					peer.Sig.Get()
+					return i18n.Tf("chat.slowModeHint", model.DurationLabel(peer.SlowModeSeconds))
+				}).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+			})
+		})
 		ui.Show(func() bool { return a.uploading.Get() }, func() {
 			ui.Row().Style(s.Padding(2, 14), s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Spinner()

@@ -88,6 +88,9 @@ func mergePeer(dst, src *Peer) {
 	if src.Members != 0 {
 		dst.Members = src.Members
 	}
+	if src.SlowModeSeconds != 0 {
+		dst.SlowModeSeconds = src.SlowModeSeconds
+	}
 	if src.LastSeen.After(dst.LastSeen) {
 		dst.LastSeen = src.LastSeen
 	}

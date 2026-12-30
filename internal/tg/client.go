@@ -642,6 +642,8 @@ func friendlyError(err error) string {
 			return "That username is invalid."
 		case strings.Contains(e.Type, "PASSWORD_HASH_INVALID"):
 			return "The password is invalid."
+		case strings.Contains(e.Type, "SLOWMODE_WAIT"):
+			return "Slow mode is enabled: please wait before sending another message."
 		case strings.Contains(e.Type, "SESSION_PASSWORD_NEEDED"):
 			return "Two-step verification is required."
 		case strings.Contains(e.Type, "API_ID_INVALID"), strings.Contains(e.Type, "API_ID_PUBLISHED_FLOOD"):
