@@ -328,7 +328,7 @@ func ClockLabel(t time.Time) string {
 
 func DurationLabel(seconds int) string {
 	if seconds <= 0 {
-		return ""
+		return "0:00"
 	}
 	h := seconds / 3600
 	m := (seconds % 3600) / 60

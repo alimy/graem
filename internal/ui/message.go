@@ -5,6 +5,7 @@ import (
 	"math"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo"
 
@@ -401,7 +402,14 @@ func (a *App) messageFooter(m *model.Message, date, tick s.Color) {
 		}
 		if m.TTLPeriod > 0 {
 			label := i18n.T("chat.ttlBadge")
-			ui.Icon(iconTTL).Label(label).Tooltip(label).Style(s.Width(12), s.Height(12), s.TextColor(date))
+			ui.Row().Style(s.Align(s.Center), s.Gap(2)).Children(func() {
+				ui.Icon(iconTTL).Label(label).Tooltip(label).Style(s.Width(12), s.Height(12), s.TextColor(date))
+				ui.Text(func() string {
+					a.tick.Get()
+					m.Rev.Get()
+					return ttlCountdownLabel(m, time.Now())
+				}).Style(s.FontSize(11), s.TextColor(date))
+			})
 		}
 		if m.Views > 0 {
 			label := i18n.T("chat.views")
@@ -838,4 +846,15 @@ func compactCount(n int) string {
 	default:
 		return fmt.Sprint(n)
 	}
+}
+
+func ttlCountdownLabel(m *model.Message, now time.Time) string {
+	if m == nil || m.TTLPeriod <= 0 {
+		return ""
+	}
+	remaining := m.Date.Add(time.Duration(m.TTLPeriod) * time.Second).Sub(now)
+	if remaining <= 0 {
+		return model.DurationLabel(0)
+	}
+	return model.DurationLabel(int(remaining.Seconds()))
 }
