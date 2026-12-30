@@ -21,7 +21,7 @@ import (
 	graemtg "github.com/alimy/graem/internal/tg"
 )
 
-var exportRanges = []string{"all", "7d", "30d", "90d"}
+var exportRanges = []string{"all", "7d", "30d", "90d", "custom"}
 
 type exportDocument struct {
 	Peer         exportPeer      `json:"peer"`
@@ -71,6 +71,8 @@ func (a *App) openExportChat() {
 	a.exportPeer = peer.Key
 	a.exportFormat.Set("html")
 	a.exportRange.Set("all")
+	a.exportFrom.Set("")
+	a.exportTo.Set("")
 	a.exportMedia.Set(true)
 	a.exportBusy.Set(false)
 	a.exportProgress.Set(0)
@@ -103,6 +105,33 @@ func exportSince(key string) time.Time {
 	}
 }
 
+func parseExportDate(value string) (time.Time, bool) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return time.Time{}, true
+	}
+	t, err := time.ParseInLocation("2006-01-02", value, time.Local)
+	return t, err == nil
+}
+
+func exportCustomRange(fromText, toText string) (time.Time, time.Time, bool) {
+	from, ok := parseExportDate(fromText)
+	if !ok {
+		return time.Time{}, time.Time{}, false
+	}
+	to, ok := parseExportDate(toText)
+	if !ok {
+		return time.Time{}, time.Time{}, false
+	}
+	if !to.IsZero() {
+		to = to.Add(24 * time.Hour)
+	}
+	if !from.IsZero() && !to.IsZero() && to.Before(from) {
+		return time.Time{}, time.Time{}, false
+	}
+	return from, to, true
+}
+
 func (a *App) exportChat() {
 	if a.exportBusy.Peek() {
 		return
@@ -114,14 +143,24 @@ func (a *App) exportChat() {
 	format := a.exportFormat.Peek()
 	rng := a.exportRange.Peek()
 	includeMedia := a.exportMedia.Peek()
+	since := exportSince(rng)
+	var until time.Time
+	if rng == "custom" {
+		var ok bool
+		since, until, ok = exportCustomRange(a.exportFrom.Peek(), a.exportTo.Peek())
+		if !ok {
+			a.exportErr.Set(i18n.T("export.dateInvalid"))
+			return
+		}
+	}
 	a.exportBusy.Set(true)
 	a.exportProgress.Set(0)
 	a.exportStatus.Set(i18n.T("export.preparing"))
 	a.exportErr.Set("")
-	go a.runExport(peer, format, rng, includeMedia)
+	go a.runExport(peer, format, since, until, includeMedia)
 }
 
-func (a *App) runExport(peer *model.Peer, format, rng string, includeMedia bool) {
+func (a *App) runExport(peer *model.Peer, format string, since, until time.Time, includeMedia bool) {
 	target, err := a.exportTarget(peer)
 	if err != nil {
 		a.finishExport(err)
@@ -135,10 +174,19 @@ func (a *App) runExport(peer *model.Peer, format, rng string, includeMedia bool)
 		return
 	}
 	a.postExport(func() { a.exportStatus.Set(i18n.T("export.fetching")) })
-	messages, participants, err := a.service.ExportHistory(peer, exportSince(rng))
+	messages, participants, err := a.service.ExportHistory(peer, since)
 	if err != nil {
 		a.finishExport(err)
 		return
+	}
+	if !until.IsZero() {
+		filtered := make([]*model.Message, 0, len(messages))
+		for _, m := range messages {
+			if m != nil && m.Date.Before(until) {
+				filtered = append(filtered, m)
+			}
+		}
+		messages = filtered
 	}
 	a.postExport(func() { a.exportProgress.Set(15) })
 
@@ -302,6 +350,22 @@ func (a *App) exportDialog() {
 								OnClick(func() { a.exportRange.Set(value) })
 						}
 					})
+				})
+			})
+			ui.Show(func() bool { return a.exportRange.Get() == "custom" }, func() {
+				ui.Row().Style(settingsRowStyle).Children(func() {
+					ui.Text(i18n.T("export.from")).Style(settingsLabel)
+					ui.TextInput(a.exportFrom).
+						Placeholder("YYYY-MM-DD").
+						Style(profileField).
+						Label(i18n.T("export.from"))
+				})
+				ui.Row().Style(settingsRowStyle).Children(func() {
+					ui.Text(i18n.T("export.to")).Style(settingsLabel)
+					ui.TextInput(a.exportTo).
+						Placeholder("YYYY-MM-DD").
+						Style(profileField).
+						Label(i18n.T("export.to"))
 				})
 			})
 			ui.Row().Style(settingsRowStyle).Children(func() {

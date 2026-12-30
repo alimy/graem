@@ -191,6 +191,8 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		exportOpen:         ui.NewSignal(false),
 		exportFormat:       ui.NewSignal("html"),
 		exportRange:        ui.NewSignal("all"),
+		exportFrom:         ui.NewSignal(""),
+		exportTo:           ui.NewSignal(""),
 		exportMedia:        ui.NewSignal(true),
 		exportBusy:         ui.NewSignal(false),
 		exportProgress:     ui.NewSignal(0),

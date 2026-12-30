@@ -422,6 +422,8 @@ type App struct {
 	exportOpen         *ui.Signal[bool]
 	exportFormat       *ui.Signal[string]
 	exportRange        *ui.Signal[string]
+	exportFrom         *ui.Signal[string]
+	exportTo           *ui.Signal[string]
 	exportMedia        *ui.Signal[bool]
 	exportBusy         *ui.Signal[bool]
 	exportProgress     *ui.Signal[int]
