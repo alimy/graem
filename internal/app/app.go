@@ -471,7 +471,7 @@ func (a *App) notify(peer *model.Peer, body string, opts appui.NotifyOptions) {
 	if a.win != nil && a.win.IsFocused() {
 		return
 	}
-	if a.cfg.NotificationSound && !opts.SoundOff && a.sound != nil {
+	if a.cfg.NotificationSound && !a.cfg.PowerSaving && !opts.SoundOff && a.sound != nil {
 		a.sound.Play()
 	}
 	if !mygo.NotificationsSupported() {

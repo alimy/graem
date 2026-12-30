@@ -964,7 +964,7 @@ func (a *App) applyMotion(c *ui.Context) {
 	if c == nil {
 		return
 	}
-	if a.cfg != nil && a.cfg.ReduceAnimations {
+	if a.cfg != nil && (a.cfg.ReduceAnimations || a.cfg.PowerSaving) {
 		c.SetMotion(ui.MotionReduced)
 		return
 	}
@@ -977,6 +977,18 @@ func (a *App) setReduceAnimations(on bool) {
 	}
 	a.cfg.ReduceAnimations = on
 	a.reduceAnimations.Set(on)
+	a.applyThemeToWindows()
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+}
+
+func (a *App) setPowerSaving(on bool) {
+	if a.cfg == nil {
+		return
+	}
+	a.cfg.PowerSaving = on
+	a.powerSaving.Set(on)
 	a.applyThemeToWindows()
 	if a.hooks.SaveConfig != nil {
 		_ = a.hooks.SaveConfig()

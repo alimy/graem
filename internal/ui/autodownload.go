@@ -16,6 +16,9 @@ func (a *App) SetNetworkMetered(metered bool) {
 }
 
 func (a *App) autoDownloadAllowed(peer *model.Peer, media model.Media) bool {
+	if a.powerSaving.Peek() {
+		return false
+	}
 	if a.metered.Load() && !a.autoMetered.Peek() {
 		return false
 	}
