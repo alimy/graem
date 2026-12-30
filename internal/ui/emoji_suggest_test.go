@@ -49,4 +49,8 @@ func TestEmojiSuggestApplyAndTab(t *testing.T) {
 	if a.draft.Peek() != "hello ❤️ " || a.emojiSuggestOpen.Peek() {
 		t.Fatalf("draft=%q open=%v", a.draft.Peek(), a.emojiSuggestOpen.Peek())
 	}
+	a.draft.Set("hi :)")
+	if !a.maybeAutoReplaceEmoji() || a.draft.Peek() != "hi 🙂" {
+		t.Fatalf("auto replace draft=%q", a.draft.Peek())
+	}
 }

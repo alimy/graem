@@ -624,6 +624,9 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 					a.inlineQueryChanged(text)
 					a.commandQueryChanged(text)
 					a.emojiSuggestChanged(text)
+					if !a.emojiSuggestOpen.Peek() {
+						a.maybeAutoReplaceEmoji()
+					}
 				}).
 				OnSubmit(a.send)
 			area.Label(i18n.T("chat.messageField"))

@@ -108,6 +108,16 @@ func (a *App) commentsDialog() {
 			ui.Text(i18n.T("chat.comments")).Style(
 				s.FontSize(19), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.Grow(1),
 			)
+			ui.Dynamic(func() {
+				data := a.commentsData.Get()
+				if data == nil || data.DiscussionPeer == nil {
+					return
+				}
+				ui.Button(i18n.T("chat.discussion")).Style(s.Height(28)).OnClick(func() {
+					a.closeComments()
+					a.openServicePeer(data.DiscussionPeer.Key)
+				})
+			})
 			a.iconButton(iconClose, 32, a.closeComments)
 		})
 		ui.Dynamic(func() {
