@@ -206,6 +206,7 @@ func cropSourceRectFor(width, height int, viewW, viewH float32, zoom float64, pa
 	}
 	return image.Rect(left, top, left+w, top+h)
 }
+
 func cropDisplaySize(width, height int, zoom float64) (float32, float32) {
 	return cropDisplaySizeFor(width, height, cropViewport, cropViewport, zoom)
 }
@@ -219,6 +220,7 @@ func cropDisplaySizeFor(width, height int, viewW, viewH float32, zoom float64) (
 	scale := cover * zoom
 	return float32(float64(width) * scale), float32(float64(height) * scale)
 }
+
 func (a *App) cropDialog() {
 	ui.Dialog(a.cropOpen, func(panel ui.Element) {
 		panel.Label(i18n.T("crop.title"))
