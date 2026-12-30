@@ -745,6 +745,7 @@ type App struct {
 	mapFailures       map[string]bool
 	mapRev            *ui.Signal[int]
 	sendOnEnter       *ui.Signal[bool]
+	reduceAnimations  *ui.Signal[bool]
 
 	lockEl                ui.Element
 	passcodeEl            ui.Element

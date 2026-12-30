@@ -213,6 +213,7 @@ func (a *App) photoWindowView() {
 	c := ui.Current()
 	a.viewerCtx = c
 	theme.ApplyAccent(c, a.cfg.Theme, a.cloudAccent())
+	a.applyMotion(c)
 	c.SetZoom(float32(a.cfg.UIScale))
 	ui.Shortcut(0, ui.KeyEscape, a.closePhotoViewer)
 	ui.Shortcut(0, ui.KeyLeft, a.viewerPrev)

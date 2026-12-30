@@ -442,6 +442,7 @@ func (a *App) applyThemeToWindows() {
 	for _, c := range []*ui.Context{a.ctx, a.settingsCtx, a.viewerCtx, a.videoCtx} {
 		if c != nil {
 			theme.ApplyAccent(c, a.cfg.Theme, a.cloudAccent())
+			a.applyMotion(c)
 		}
 	}
 }
@@ -956,5 +957,28 @@ func (a *App) confirmUploadPreview() {
 	a.clearComposerAfterSend(current)
 	if a.ctx != nil {
 		a.ctx.After(2*time.Second, func() { a.uploading.Set(false) })
+	}
+}
+
+func (a *App) applyMotion(c *ui.Context) {
+	if c == nil {
+		return
+	}
+	if a.cfg != nil && a.cfg.ReduceAnimations {
+		c.SetMotion(ui.MotionReduced)
+		return
+	}
+	c.SetMotion(ui.MotionSystem)
+}
+
+func (a *App) setReduceAnimations(on bool) {
+	if a.cfg == nil {
+		return
+	}
+	a.cfg.ReduceAnimations = on
+	a.reduceAnimations.Set(on)
+	a.applyThemeToWindows()
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
 	}
 }

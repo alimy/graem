@@ -473,6 +473,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		mapFailures:        map[string]bool{},
 		mapRev:             ui.NewSignal(0),
 		sendOnEnter:        ui.NewSignal(cfg.SendOnEnter),
+		reduceAnimations:   ui.NewSignal(cfg.ReduceAnimations),
 		drafts:             map[model.PeerKey]string{},
 		topicByPeer:        map[model.PeerKey]int{},
 		msgPeer:            map[int]model.PeerKey{},

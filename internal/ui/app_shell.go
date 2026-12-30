@@ -25,6 +25,7 @@ func (a *App) View() {
 	a.ctx = c
 	i18n.SetLang(i18n.Resolve(a.cfg.Language))
 	theme.ApplyAccent(c, a.cfg.Theme, a.cloudAccent())
+	a.applyMotion(c)
 	c.SetZoom(float32(a.cfg.UIScale))
 	if a.media == nil {
 		a.media = media.New(a.paths.MediaDir, a.service, c.Post)

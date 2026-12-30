@@ -41,6 +41,7 @@ type Config struct {
 	AutoLockSeconds      int            `json:"auto_lock_seconds"`
 	StoryDraftPath       string         `json:"story_draft_path"`
 	StoryDraftCaption    string         `json:"story_draft_caption"`
+	ReduceAnimations     bool           `json:"reduce_animations"`
 	AutoDownloadPrivate  bool           `json:"auto_download_private"`
 	AutoDownloadGroups   bool           `json:"auto_download_groups"`
 	AutoDownloadChannels bool           `json:"auto_download_channels"`

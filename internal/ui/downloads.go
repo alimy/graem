@@ -85,6 +85,7 @@ func (a *App) downloadsWindowClosed() {
 func (a *App) downloadsWindowView() {
 	c := ui.Current()
 	theme.ApplyAccent(c, a.cfg.Theme, a.cloudAccent())
+	a.applyMotion(c)
 	c.SetZoom(float32(a.cfg.UIScale))
 	ui.Shortcut(0, ui.KeyEscape, a.closeDownloads)
 	ui.Column().Style(

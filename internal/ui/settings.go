@@ -105,6 +105,7 @@ func (a *App) settingsWindowView() {
 	c := ui.Current()
 	a.settingsCtx = c
 	theme.ApplyAccent(c, a.cfg.Theme, a.cloudAccent())
+	a.applyMotion(c)
 	c.SetZoom(float32(a.cfg.UIScale))
 	ui.Shortcut(0, ui.KeyEscape, a.closeSettings)
 	ui.Column().Style(settingsPageStyle).Children(func() {
@@ -324,6 +325,15 @@ func (a *App) settingsChat() {
 	ui.Row().Style(settingsRowStyle).Children(func() {
 		ui.Text(i18n.T("settings.sendOnEnter")).Style(settingsLabel)
 		ui.Switch(a.sendOnEnter, "")
+	})
+	ui.Watch(func() bool { return a.reduceAnimations.Get() }, func(v, prev bool) {
+		if v != prev {
+			a.setReduceAnimations(v)
+		}
+	})
+	ui.Row().Style(settingsRowStyle).Children(func() {
+		ui.Text(i18n.T("settings.reduceAnimations")).Style(settingsLabel)
+		ui.Switch(a.reduceAnimations, "")
 	})
 }
 

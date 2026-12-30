@@ -175,6 +175,7 @@ func (a *App) videoWindowView() {
 	c := ui.Current()
 	a.videoCtx = c
 	theme.ApplyAccent(c, a.cfg.Theme, a.cloudAccent())
+	a.applyMotion(c)
 	c.SetZoom(float32(a.cfg.UIScale))
 	ui.Shortcut(0, ui.KeyEscape, a.closeVideo)
 	ui.Shortcut(0, ui.KeySpace, a.toggleVideo)
