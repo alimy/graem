@@ -154,7 +154,10 @@ func (a *App) sendableContacts() []*model.Peer {
 	query := strings.ToLower(strings.TrimSpace(a.contactSendQuery.Get()))
 	out := make([]*model.Peer, 0, len(a.reg.Peers))
 	for _, peer := range a.reg.Peers {
-		if peer == nil || peer.IsSelf || peer.Kind != model.PeerUser || !peer.IsContact || peer.Phone == "" {
+		if peer == nil || peer.Kind != model.PeerUser || peer.Phone == "" {
+			continue
+		}
+		if !peer.IsSelf && !peer.IsContact {
 			continue
 		}
 		if query != "" &&
