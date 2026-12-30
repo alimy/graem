@@ -229,6 +229,8 @@ func (a *App) attachPanel(panel ui.Element) {
 		a.attachAction(i18n.T("chat.attach.location"), iconPin, a.openLocation)
 		a.attachAction(i18n.T("chat.attach.contact"), iconUser, a.openSendContact)
 		a.attachAction(i18n.T("chat.attach.music"), iconVolume, a.attachAudio)
+		a.attachAction(i18n.T("chat.attach.voice"), iconPhone, func() { a.openRecord("voice") })
+		a.attachAction(i18n.T("chat.attach.video"), iconPlay, func() { a.openRecord("video") })
 		a.attachAction(i18n.T("chat.attach.poll"), iconChart, a.openCreatePoll)
 		a.attachAction(i18n.T("chat.attach.todo"), iconCheck, a.openCreateTodo)
 		a.attachAction(i18n.T("chat.silentSend"), iconMute, a.toggleSilentSend)

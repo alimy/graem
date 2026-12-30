@@ -330,6 +330,8 @@ type App struct {
 	uploadPreviewReply int
 	uploadPreviewTopic int
 	uploadPreviewCap   string
+	recordOpen         *ui.Signal[bool]
+	recordKind         *ui.Signal[string]
 	ready              *ui.Signal[bool]
 	connected          *ui.Signal[bool]
 	emojiOpen          *ui.Signal[bool]

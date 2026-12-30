@@ -76,6 +76,7 @@ func (a *App) View() {
 	a.transferDialog()
 	a.statsDialog()
 	a.uploadPreviewDialog()
+	a.recordDialog()
 	a.contactQRDialog()
 	a.boostsDialog()
 	a.relatedDialog()
