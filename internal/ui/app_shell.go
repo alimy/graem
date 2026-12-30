@@ -70,6 +70,7 @@ func (a *App) View() {
 	a.videoViewer()
 	a.callDialog()
 	a.storyPostDialog()
+	a.storyArchiveDialog()
 	a.downloadsDialog()
 	a.filesDialog()
 	a.audioViewer()

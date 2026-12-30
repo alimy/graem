@@ -542,6 +542,22 @@ func (f *fakeService) PayMessage(peer *model.Peer, msgID int) error {
 	return f.payErr
 }
 
+func (f *fakeService) LoadStoriesArchive(peer *model.Peer, offsetID, limit int) ([]*model.Message, bool, error) {
+	if peer != nil {
+		f.archivePeer = peer.Key
+	}
+	f.archiveOffset = offsetID
+	return f.archiveStories, true, f.archiveErr
+}
+
+func (f *fakeService) DeleteStories(peer *model.Peer, ids []int) error {
+	if peer != nil {
+		f.deletedStoriesPeer = peer.Key
+	}
+	f.deletedStoryIDs = append([]int(nil), ids...)
+	return f.deleteStoriesErr
+}
+
 func (f *fakeService) LoadPeerStories(peer *model.Peer) ([]*model.Message, error) {
 	if peer != nil {
 		f.peerStoriesPeer = peer.Key

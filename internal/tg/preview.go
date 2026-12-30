@@ -122,8 +122,12 @@ func (c *Client) LoadPeerStories(peer *model.Peer) ([]*model.Message, error) {
 		return nil, nil
 	}
 	es := newEntitySet(0).absorb(res.Users, res.Chats)
-	out := make([]*model.Message, 0, len(res.Stories.Stories))
-	for _, raw := range res.Stories.Stories {
+	return c.parseStoryList(res.Stories.Stories, peer, es), nil
+}
+
+func (c *Client) parseStoryList(items []tg.StoryItemClass, peer *model.Peer, es entitySet) []*model.Message {
+	out := make([]*model.Message, 0, len(items))
+	for _, raw := range items {
 		item, ok := raw.(*tg.StoryItem)
 		if !ok {
 			continue
@@ -132,7 +136,50 @@ func (c *Client) LoadPeerStories(peer *model.Peer) ([]*model.Message, error) {
 			out = append(out, msg)
 		}
 	}
-	return out, nil
+	return out
+}
+
+func (c *Client) LoadStoriesArchive(peer *model.Peer, offsetID, limit int) ([]*model.Message, bool, error) {
+	if !c.ready.Load() || peer == nil {
+		return nil, true, errString("stories are unavailable")
+	}
+	if limit <= 0 {
+		limit = 30
+	}
+	input, err := inputPeer(peer)
+	if err != nil {
+		return nil, true, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	res, err := c.api.StoriesGetStoriesArchive(ctx, &tg.StoriesGetStoriesArchiveRequest{
+		Peer:     input,
+		OffsetID: offsetID,
+		Limit:    limit,
+	})
+	if err != nil {
+		return nil, true, err
+	}
+	es := newEntitySet(0).absorb(res.Users, res.Chats)
+	msgs := c.parseStoryList(res.Stories, peer, es)
+	return msgs, len(res.Stories) < limit, nil
+}
+
+func (c *Client) DeleteStories(peer *model.Peer, ids []int) error {
+	if !c.ready.Load() || peer == nil || len(ids) == 0 {
+		return errString("story deletion is unavailable")
+	}
+	input, err := inputPeer(peer)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	_, err = c.api.StoriesDeleteStories(ctx, &tg.StoriesDeleteStoriesRequest{
+		Peer: input,
+		ID:   ids,
+	})
+	return err
 }
 
 func (c *Client) SendStoryReaction(peer *model.Peer, storyID int, emoji string) error {

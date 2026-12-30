@@ -67,6 +67,8 @@ type Service interface {
 	LoadPeerPreview(peer *model.Peer) (*model.PeerPreview, error)
 	LoadStory(peer *model.Peer, storyID int) (*model.Message, error)
 	LoadPeerStories(peer *model.Peer) ([]*model.Message, error)
+	LoadStoriesArchive(peer *model.Peer, offsetID, limit int) ([]*model.Message, bool, error)
+	DeleteStories(peer *model.Peer, ids []int) error
 	SendStory(peer *model.Peer, path, caption string, pinned bool) error
 	SendStoryReaction(peer *model.Peer, storyID int, emoji string) error
 	PayMessage(peer *model.Peer, msgID int) error
@@ -404,6 +406,10 @@ type App struct {
 	storyPostPinned    *ui.Signal[bool]
 	storyPostBusy      *ui.Signal[bool]
 	storyPostErr       *ui.Signal[string]
+	storyArchiveOpen   *ui.Signal[bool]
+	storyArchiveItems  *ui.Signal[[]*model.Message]
+	storyArchiveLoad   *ui.Signal[bool]
+	storyArchiveErr    *ui.Signal[string]
 	audioOpen          *ui.Signal[bool]
 	audioMsg           *ui.Signal[*model.Message]
 	audioLoading       *ui.Signal[bool]

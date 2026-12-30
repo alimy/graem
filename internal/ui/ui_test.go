@@ -80,6 +80,13 @@ type fakeService struct {
 	peerStories           []*model.Message
 	peerStoriesErr        error
 	peerStoriesPeer       model.PeerKey
+	archiveStories        []*model.Message
+	archiveErr            error
+	archivePeer           model.PeerKey
+	archiveOffset         int
+	deletedStoriesPeer    model.PeerKey
+	deletedStoryIDs       []int
+	deleteStoriesErr      error
 	loadBlockedCalls      int
 	checkedUsername       string
 	usernameTaken         bool

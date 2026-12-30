@@ -260,6 +260,20 @@ func (a *App) EndCall() {
 	}
 }
 
+func (a *App) LoadStoriesArchive(peer *model.Peer, offsetID, limit int) ([]*model.Message, bool, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadStoriesArchive(peer, offsetID, limit)
+	}
+	return nil, true, errors.New("telegram client is not ready")
+}
+
+func (a *App) DeleteStories(peer *model.Peer, ids []int) error {
+	if c := a.tgClient(); c != nil {
+		return c.DeleteStories(peer, ids)
+	}
+	return errors.New("telegram client is not ready")
+}
+
 func (a *App) LoadPeerStories(peer *model.Peer) ([]*model.Message, error) {
 	if c := a.tgClient(); c != nil {
 		return c.LoadPeerStories(peer)

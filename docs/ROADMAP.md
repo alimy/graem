@@ -215,9 +215,11 @@ account/platform completeness.
 10. Stories viewer/posting/reactions, mini apps/web views, payments/Stars,
     Premium, gifts, TON and Business pages. Status: story viewer entry and
     quick ❤️ story reaction (`stories.sendReaction`) and photo story posting
-    (`stories.sendStory`, caption/pin-to-profile), plus peer active-story
-    viewer (`stories.getPeerStories`); video stories/archives/full reactions,
-    mini apps/WebView and Premium/Business/TON pages remain.
+    (`stories.sendStory`, caption/pin-to-profile), peer active-story viewer
+    (`stories.getPeerStories`) and story archive listing/view/delete
+    (`stories.getStoriesArchive`/`stories.deleteStories`) are implemented;
+    video stories/full reactions, mini apps/WebView and Premium/Business/TON
+    pages remain.
 11. Packaging for Linux/macOS/Windows, signing, auto-update and a full
     tdesktop-style accessibility/keyboard audit.
 
