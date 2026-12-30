@@ -198,8 +198,12 @@ account/platform completeness.
    queue and waveform/seek/volume persistence. Status: 0.5–2× audio speed,
    per-chat audio queue, loopback video streaming with HTTP Range seeking and
    persisted playback volume are implemented.
-8. Active call UI and call service controls (the service status text is
-   already present).
+8. Active call UI and call service controls. Status: outgoing/incoming call
+   signaling through gotd `telegram/calls`, active call window (calling/
+   connecting/connected timer, mute toggle, accept/decline/end), header/info
+   call buttons and call-back action on phone-call service messages are
+   implemented; microphone/speaker RTP engines and group-call join media
+   remain.
 
 ### P2 — account, platform and M3 features
 

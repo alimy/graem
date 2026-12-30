@@ -173,6 +173,9 @@ func (a *App) chatHeaderView(key model.PeerKey, peer *model.Peer, dialog *model.
 				return a.statusText(peer, dialog)
 			}).Style(chatStatus)
 		})
+		if peer.Kind == model.PeerUser && !peer.IsSelf {
+			a.iconButtonElement(iconPhone, 36, func() { a.startCall(peer) }).Label(i18n.T("chat.call"))
+		}
 		a.iconButtonElement(iconSearch, 36, a.openChatSearch).Label(i18n.T("chat.search"))
 		side := a.iconButtonElement(iconSidebar, 36, a.toggleInfoPanel)
 		side.Label(i18n.T("chat.info"))

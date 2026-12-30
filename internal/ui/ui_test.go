@@ -62,6 +62,10 @@ type fakeService struct {
 	blockCalls            int
 	reportedPeer          model.PeerKey
 	reportErr             error
+	callStartedPeer       model.PeerKey
+	callAccepted          bool
+	callRejected          bool
+	callEnded             bool
 	loadBlockedCalls      int
 	checkedUsername       string
 	usernameTaken         bool

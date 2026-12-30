@@ -129,6 +129,18 @@ func (f *fakeService) UpdateProfile(first, last, bio string) {
 	f.profileFirst, f.profileLast, f.profileBio = first, last, bio
 }
 
+func (f *fakeService) StartCall(peer *model.Peer) {
+	if peer != nil {
+		f.callStartedPeer = peer.Key
+	}
+}
+
+func (f *fakeService) AcceptCall() { f.callAccepted = true }
+
+func (f *fakeService) RejectCall() { f.callRejected = true }
+
+func (f *fakeService) EndCall() { f.callEnded = true }
+
 func (f *fakeService) ReportPeer(peer *model.Peer) error {
 	if peer != nil {
 		f.reportedPeer = peer.Key

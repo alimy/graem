@@ -365,6 +365,18 @@ func (a *App) OnPollUpdate(peer model.PeerKey, msgID int, poll *model.Poll) {
 	})
 }
 
+func (a *App) OnIncomingCall(peer *model.Peer, video bool) {
+	a.post(func() {
+		a.ui.OnIncomingCall(peer, video)
+	})
+}
+
+func (a *App) OnCallState(peer *model.Peer, state model.CallState, err error) {
+	a.post(func() {
+		a.ui.OnCallState(peer, state, err)
+	})
+}
+
 func (a *App) OnPaidMediaUnlocked(peer model.PeerKey, msgID int, items []model.Media) {
 	a.post(func() {
 		a.ui.OnPaidMediaUnlocked(peer, msgID, items)

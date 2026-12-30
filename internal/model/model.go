@@ -334,6 +334,17 @@ func (d *Dialog) TimeLabel(now time.Time) string {
 	return TimeLabel(d.LastDate, now)
 }
 
+type CallState string
+
+const (
+	CallIdle       CallState = ""
+	CallCalling    CallState = "calling"
+	CallConnecting CallState = "connecting"
+	CallConnected  CallState = "connected"
+	CallIncoming   CallState = "incoming"
+	CallEnded      CallState = "ended"
+)
+
 type MessageState uint8
 
 const (

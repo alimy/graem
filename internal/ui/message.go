@@ -220,6 +220,12 @@ func (a *App) serviceContextMenu(menu *ui.Menu, m *model.Message) {
 		a.menuItem(menu, i18n.T("chat.copyLink"), iconLink).
 			OnClick(func() { a.copyMessageLink(m) })
 	}
+	if m.ServiceAction.Kind == model.ServiceActionPhoneCall {
+		if peer := a.reg.Peer(m.Peer); peer != nil && peer.Kind == model.PeerUser && !peer.IsSelf {
+			a.menuItem(menu, i18n.T("chat.callBack"), iconPhone).
+				OnClick(func() { a.startCall(peer) })
+		}
+	}
 	menu.Separator()
 	a.menuItem(menu, i18n.T("chat.delete"), iconDelete).Danger().
 		IconColor(s.Palette.Danger).

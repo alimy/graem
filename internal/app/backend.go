@@ -236,6 +236,30 @@ func (a *App) PayMessage(peer *model.Peer, msgID int) error {
 	return errors.New("telegram client is not ready")
 }
 
+func (a *App) StartCall(peer *model.Peer) {
+	if c := a.tgClient(); c != nil {
+		c.StartCall(peer)
+	}
+}
+
+func (a *App) AcceptCall() {
+	if c := a.tgClient(); c != nil {
+		c.AcceptCall()
+	}
+}
+
+func (a *App) RejectCall() {
+	if c := a.tgClient(); c != nil {
+		c.RejectCall()
+	}
+}
+
+func (a *App) EndCall() {
+	if c := a.tgClient(); c != nil {
+		c.EndCall()
+	}
+}
+
 func (a *App) JoinPeer(peer *model.Peer) error {
 	if c := a.tgClient(); c != nil {
 		return c.JoinPeer(peer)

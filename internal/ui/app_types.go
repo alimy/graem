@@ -66,6 +66,10 @@ type Service interface {
 	LoadPeerPreview(peer *model.Peer) (*model.PeerPreview, error)
 	LoadStory(peer *model.Peer, storyID int) (*model.Message, error)
 	PayMessage(peer *model.Peer, msgID int) error
+	StartCall(peer *model.Peer)
+	AcceptCall()
+	RejectCall()
+	EndCall()
 	JoinPeer(peer *model.Peer) error
 	CheckInvite(hash string) (*model.PeerPreview, error)
 	JoinInvite(hash string) (*model.Peer, error)
@@ -377,6 +381,17 @@ type App struct {
 	videoErr           *ui.Signal[string]
 	videoPos           *ui.Signal[float64]
 	videoDuration      *ui.Signal[float64]
+	callOpen           *ui.Signal[bool]
+	callPeer           *ui.Signal[*model.Peer]
+	callState          *ui.Signal[model.CallState]
+	callIncoming       *ui.Signal[bool]
+	callVideo          *ui.Signal[bool]
+	callMuted          *ui.Signal[bool]
+	callSeconds        *ui.Signal[int]
+	callSince          time.Time
+	callGen            int
+	callWin            WindowHandle
+	callCtx            *ui.Context
 	audioOpen          *ui.Signal[bool]
 	audioMsg           *ui.Signal[*model.Message]
 	audioLoading       *ui.Signal[bool]

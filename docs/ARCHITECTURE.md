@@ -239,7 +239,15 @@ Views are written once and follow signals.
 - Gift service messages render a centered card with a heart badge, localized
   actor text and the paid price when present (Premium days, Stars and TON).
 - Call service messages include missed/busy/outgoing/incoming, video calls,
-  call duration, group-call ended state and scheduled group-call dates.
+  call duration, group-call ended state and scheduled group-call dates, plus a
+  **Call back** menu action for user calls.
+- Active calls use `telegram/calls` for 1:1 DH signaling and WebRTC media
+  transport: `StartCall` drives `phone.requestCall`/`confirmCall`, incoming
+  requests surface through `OnIncomingCall`, and `AcceptCall`/`RejectCall`/
+  `EndCall` map to `acceptCall`/`discardCall`. The active call window shows
+  peer avatar/name, calling/connecting/connected timer, mute toggle and
+  accept/decline/end controls; header/profile call buttons start calls. The
+  audio/video RTP encoding pipeline is not wired yet, so media stays silent.
 - Paid media shows a locked card with the Stars price, item count and an
   **Unlock** action, or the unlocked state when extended media is present.
   Unlocking calls `payments.getPaymentForm` + `payments.sendStarsForm` for

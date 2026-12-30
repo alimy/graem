@@ -99,6 +99,8 @@ type Handler interface {
 	OnScheduledRemoved(peer model.PeerKey, ids []int)
 	OnError(err error)
 	OnConnectionCheck(latency time.Duration, err error)
+	OnIncomingCall(peer *model.Peer, video bool)
+	OnCallState(peer *model.Peer, state model.CallState, err error)
 }
 
 type authCmdKind uint8

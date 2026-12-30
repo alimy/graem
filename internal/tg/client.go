@@ -44,6 +44,7 @@ type Client struct {
 	api        *tg.Client
 	dispatcher *tg.UpdateDispatcher
 	gaps       *updates.Manager
+	calls      *callRuntime
 
 	authCmds chan authCommand
 	qrEvents chan qrEvent
@@ -145,6 +146,7 @@ func (c *Client) Start(ctx context.Context) error {
 	c.telegram = client
 	c.api = client.API()
 	c.registerUpdates(&dispatcher)
+	c.setupCalls(&dispatcher)
 
 	fields := []zap.Field{
 		zapInt("api_id", c.cfg.APIID),
