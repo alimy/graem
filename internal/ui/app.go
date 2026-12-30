@@ -342,6 +342,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		folderEditTitle:    ui.NewSignal(""),
 		folderEditEmoji:    ui.NewSignal(""),
 		folderEditErr:      ui.NewSignal(""),
+		folderEditRules:    ui.NewSignal(model.FolderFilters{}),
 		folderCreateOpen:   ui.NewSignal(false),
 		folderCreateTitle:  ui.NewSignal(""),
 		folderCreateEmoji:  ui.NewSignal(""),

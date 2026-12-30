@@ -37,6 +37,7 @@ type Service interface {
 	LoadFolderDialogs(folderID int)
 	DeleteFolder(folderID int)
 	RenameFolder(folderID int, title, emoticon string)
+	UpdateFolderRules(folderID int, rules model.FolderFilters)
 	CreateFolder(title, emoticon string, peers []*model.Peer)
 	ReorderFolders(ids []int)
 	SetFolderColor(folderID, color int)
@@ -599,6 +600,7 @@ type App struct {
 	folderEditTitle    *ui.Signal[string]
 	folderEditEmoji    *ui.Signal[string]
 	folderEditErr      *ui.Signal[string]
+	folderEditRules    *ui.Signal[model.FolderFilters]
 	folderCreateOpen   *ui.Signal[bool]
 	folderCreateTitle  *ui.Signal[string]
 	folderCreateEmoji  *ui.Signal[string]

@@ -64,10 +64,14 @@ func TestRenameCustomFolder(t *testing.T) {
 	tt.Advance(60 * time.Millisecond)
 	a.folderEditTitle.Set("Projects")
 	a.folderEditEmoji.Set("🚀")
+	a.folderEditRules.Set(model.FolderFilters{Groups: true, ExcludeMuted: true})
 	a.saveFolderEdit()
 	tt.Frame()
 	if svc.renamedFolderID != 2 || svc.renamedTitle != "Projects" || svc.renamedEmoji != "🚀" {
 		t.Fatalf("renamed = %d %q %q", svc.renamedFolderID, svc.renamedTitle, svc.renamedEmoji)
+	}
+	if svc.folderRulesID != 2 || !svc.folderRules.Groups || !svc.folderRules.ExcludeMuted {
+		t.Fatalf("folder rules = %d %+v", svc.folderRulesID, svc.folderRules)
 	}
 	a.OnFolderRenamed(2, "Projects", "🚀")
 	folders := a.folders.Peek()

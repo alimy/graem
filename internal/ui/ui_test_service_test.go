@@ -508,6 +508,11 @@ func (f *fakeService) DeleteFolder(folderID int) {
 	f.deletedFolder = folderID
 }
 
+func (f *fakeService) UpdateFolderRules(folderID int, rules model.FolderFilters) {
+	f.folderRulesID = folderID
+	f.folderRules = rules
+}
+
 func (f *fakeService) RenameFolder(folderID int, title, emoticon string) {
 	f.renamedFolderID, f.renamedTitle, f.renamedEmoji = folderID, title, emoticon
 }

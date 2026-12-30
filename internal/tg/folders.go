@@ -41,6 +41,16 @@ func (c *Client) loadFolders(ctx context.Context) {
 			Emoticon: emoticon,
 			Color:    color,
 			HasColor: hasColor,
+			Filters: model.FolderFilters{
+				Contacts:        f.Contacts,
+				NonContacts:     f.NonContacts,
+				Groups:          f.Groups,
+				Broadcasts:      f.Broadcasts,
+				Bots:            f.Bots,
+				ExcludeMuted:    f.ExcludeMuted,
+				ExcludeRead:     f.ExcludeRead,
+				ExcludeArchived: f.ExcludeArchived,
+			},
 		})
 	}
 	c.handler.OnFolders(folders)
@@ -117,6 +127,49 @@ func (c *Client) RenameFolder(folderID int, title, emoticon string) {
 			return
 		}
 		c.handler.OnFolderRenamed(folderID, title, strings.TrimSpace(emoticon))
+	}()
+}
+
+func (c *Client) UpdateFolderRules(folderID int, rules model.FolderFilters) {
+	if folderID <= 1 || !c.ready.Load() {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		res, err := c.api.MessagesGetDialogFilters(ctx)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		var filter *tg.DialogFilter
+		for _, raw := range res.Filters {
+			if candidate, ok := raw.(*tg.DialogFilter); ok && candidate.ID == folderID {
+				filter = candidate
+				break
+			}
+		}
+		if filter == nil {
+			c.handler.OnError(errString("folder not found"))
+			return
+		}
+		filter.SetContacts(rules.Contacts)
+		filter.SetNonContacts(rules.NonContacts)
+		filter.SetGroups(rules.Groups)
+		filter.SetBroadcasts(rules.Broadcasts)
+		filter.SetBots(rules.Bots)
+		filter.SetExcludeMuted(rules.ExcludeMuted)
+		filter.SetExcludeRead(rules.ExcludeRead)
+		filter.SetExcludeArchived(rules.ExcludeArchived)
+		filter.SetFlags()
+		req := &tg.MessagesUpdateDialogFilterRequest{ID: folderID}
+		req.SetFilter(filter)
+		if _, err := c.api.MessagesUpdateDialogFilter(ctx, req); err != nil {
+			c.log.Zap.Warn("update folder rules", zapInt("folder", folderID), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		c.loadFolders(ctx)
 	}()
 }
 

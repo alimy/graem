@@ -78,6 +78,12 @@ func (a *App) RenameFolder(folderID int, title, emoticon string) {
 	}
 }
 
+func (a *App) UpdateFolderRules(folderID int, rules model.FolderFilters) {
+	if c := a.tgClient(); c != nil {
+		c.UpdateFolderRules(folderID, rules)
+	}
+}
+
 func (a *App) CreateFolder(title, emoticon string, peers []*model.Peer) {
 	if c := a.tgClient(); c != nil {
 		c.CreateFolder(title, emoticon, peers)

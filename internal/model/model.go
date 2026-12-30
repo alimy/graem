@@ -48,12 +48,24 @@ type ExportedInvite struct {
 	ExpireDate    time.Time
 }
 
+type FolderFilters struct {
+	Contacts        bool
+	NonContacts     bool
+	Groups          bool
+	Broadcasts      bool
+	Bots            bool
+	ExcludeMuted    bool
+	ExcludeRead     bool
+	ExcludeArchived bool
+}
+
 type Folder struct {
 	ID       int
 	Title    string
 	Emoticon string
 	Color    int
 	HasColor bool
+	Filters  FolderFilters
 }
 
 type CloudTheme struct {
