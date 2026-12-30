@@ -167,11 +167,18 @@ func (a *App) SendText(peer *model.Peer, text string, replyTo, topicID int) int6
 	return 0
 }
 
-func (a *App) SendTextStyled(peer *model.Peer, text string, entities []model.Entity, replyTo, topicID int, silent bool) int64 {
+func (a *App) SendTextStyled(peer *model.Peer, text string, entities []model.Entity, replyTo, topicID int, silent bool, effect int64) int64 {
 	if c := a.tgClient(); c != nil {
-		return c.SendTextStyled(peer, text, entities, replyTo, topicID, silent)
+		return c.SendTextStyled(peer, text, entities, replyTo, topicID, silent, effect)
 	}
 	return 0
+}
+
+func (a *App) LoadAvailableEffects() ([]model.MessageEffect, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadAvailableEffects()
+	}
+	return nil, nil
 }
 
 func (a *App) SendTextSilent(peer *model.Peer, text string, replyTo, topicID int) int64 {

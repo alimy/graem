@@ -51,10 +51,11 @@ func (a *App) send() {
 	if plain == "" {
 		plain = text
 	}
+	effect := a.effectID.Peek()
 	var id int64
 	switch {
-	case len(entities) > 0:
-		id = a.service.SendTextStyled(peer, plain, entities, reply, topicID, silent)
+	case len(entities) > 0 || effect != 0:
+		id = a.service.SendTextStyled(peer, plain, entities, reply, topicID, silent, effect)
 	case silent:
 		id = a.service.SendTextSilent(peer, plain, reply, topicID)
 	default:
@@ -79,6 +80,8 @@ func (a *App) send() {
 	a.draft.Set("")
 	a.replyTo.Set(nil)
 	a.silent.Set(false)
+	a.effectID.Set(0)
+	a.effectEmoji.Set("")
 	delete(a.drafts, peer.Key)
 	if d := a.reg.Dialog(peer.Key); d != nil {
 		d.Draft = ""
@@ -140,6 +143,8 @@ func (a *App) cancelComposerMode() {
 	a.replyTo.Set(nil)
 	a.editing.Set(nil)
 	a.silent.Set(false)
+	a.effectID.Set(0)
+	a.effectEmoji.Set("")
 }
 
 func (a *App) copyMessage(m *model.Message) {
@@ -226,6 +231,7 @@ func (a *App) attachPanel(panel ui.Element) {
 		a.attachAction(i18n.T("chat.attach.poll"), iconChart, a.openCreatePoll)
 		a.attachAction(i18n.T("chat.attach.todo"), iconCheck, a.openCreateTodo)
 		a.attachAction(i18n.T("chat.silentSend"), iconMute, a.toggleSilentSend)
+		a.attachAction(i18n.T("chat.effect"), iconSparkles, a.openEffects)
 	})
 }
 

@@ -799,3 +799,9 @@ func (m *Message) Copy() *Message {
 }
 
 func (m *Message) IsService() bool { return m != nil && m.Service }
+
+type MessageEffect struct {
+	ID      int64
+	Emoji   string
+	Premium bool
+}

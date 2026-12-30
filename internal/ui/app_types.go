@@ -53,7 +53,8 @@ type Service interface {
 	SearchChatMore(peer *model.Peer, query string, opts model.SearchOptions)
 	SendText(peer *model.Peer, text string, replyTo, topicID int) int64
 	SendTextSilent(peer *model.Peer, text string, replyTo, topicID int) int64
-	SendTextStyled(peer *model.Peer, text string, entities []model.Entity, replyTo, topicID int, silent bool) int64
+	SendTextStyled(peer *model.Peer, text string, entities []model.Entity, replyTo, topicID int, silent bool, effect int64) int64
+	LoadAvailableEffects() ([]model.MessageEffect, error)
 	SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo, topicID, repeat int) int64
 	ReplaceScheduledMedia(peer *model.Peer, id int, path, caption string, when time.Time, repeat int)
 	EditScheduled(peer *model.Peer, id int, text string, when time.Time, repeat int)
@@ -757,6 +758,12 @@ type App struct {
 	inlineAudioSync       bool
 	inlineAudioGen        int
 	silent                *ui.Signal[bool]
+	effectID              *ui.Signal[int64]
+	effectEmoji           *ui.Signal[string]
+	effectsOpen           *ui.Signal[bool]
+	effects               *ui.Signal[[]model.MessageEffect]
+	effectsLoading        *ui.Signal[bool]
+	effectsErr            *ui.Signal[string]
 	composer              ui.Element
 	composerArea          *ui.TextAreaElement
 	msgList               *ui.ListElement[model.ChatRow, string]

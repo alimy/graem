@@ -38,6 +38,9 @@ type fakeService struct {
 	sent                  []string
 	silentSent            []bool
 	sentEntities          [][]model.Entity
+	sentEffect            int64
+	effects               []model.MessageEffect
+	effectsErr            error
 	files                 []string
 	historyLoads          []model.PeerKey
 	fullPeerLoads         []model.PeerKey

@@ -99,12 +99,17 @@ func (f *fakeService) SendTextSilent(_ *model.Peer, text string, _ int, topicID 
 	return int64(len(f.sent) + 100)
 }
 
-func (f *fakeService) SendTextStyled(_ *model.Peer, text string, entities []model.Entity, _ int, topicID int, silent bool) int64 {
+func (f *fakeService) SendTextStyled(_ *model.Peer, text string, entities []model.Entity, _ int, topicID int, silent bool, effect int64) int64 {
 	f.sent = append(f.sent, text)
 	f.sentTopics = append(f.sentTopics, topicID)
 	f.silentSent = append(f.silentSent, silent)
 	f.sentEntities = append(f.sentEntities, entities)
+	f.sentEffect = effect
 	return int64(len(f.sent) + 100)
+}
+
+func (f *fakeService) LoadAvailableEffects() ([]model.MessageEffect, error) {
+	return f.effects, f.effectsErr
 }
 
 func (f *fakeService) SendTextScheduled(_ *model.Peer, text string, when time.Time, replyTo, _, repeat int) int64 {

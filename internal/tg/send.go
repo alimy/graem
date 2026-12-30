@@ -50,15 +50,15 @@ func (c *Client) SendReaction(peer *model.Peer, msgID int, emoji string, documen
 }
 
 func (c *Client) SendText(peer *model.Peer, text string, replyTo, topicID int) int64 {
-	return c.sendText(peer, text, nil, replyTo, topicID, false)
+	return c.sendText(peer, text, nil, replyTo, topicID, false, 0)
 }
 
 func (c *Client) SendTextSilent(peer *model.Peer, text string, replyTo, topicID int) int64 {
-	return c.sendText(peer, text, nil, replyTo, topicID, true)
+	return c.sendText(peer, text, nil, replyTo, topicID, true, 0)
 }
 
-func (c *Client) SendTextStyled(peer *model.Peer, text string, entities []model.Entity, replyTo, topicID int, silent bool) int64 {
-	return c.sendText(peer, text, entities, replyTo, topicID, silent)
+func (c *Client) SendTextStyled(peer *model.Peer, text string, entities []model.Entity, replyTo, topicID int, silent bool, effect int64) int64 {
+	return c.sendText(peer, text, entities, replyTo, topicID, silent, effect)
 }
 
 func entityClassFromModel(e model.Entity) tg.MessageEntityClass {
@@ -102,7 +102,7 @@ func messageEntitiesFromModel(entities []model.Entity) []tg.MessageEntityClass {
 	return out
 }
 
-func (c *Client) sendText(peer *model.Peer, text string, entities []model.Entity, replyTo, topicID int, silent bool) int64 {
+func (c *Client) sendText(peer *model.Peer, text string, entities []model.Entity, replyTo, topicID int, silent bool, effect int64) int64 {
 	id := randomID()
 	if peer == nil || strings.TrimSpace(text) == "" {
 		return id
@@ -122,6 +122,9 @@ func (c *Client) sendText(peer *model.Peer, text string, entities []model.Entity
 		}
 		if silent {
 			req.SetSilent(true)
+		}
+		if effect != 0 {
+			req.SetEffect(effect)
 		}
 		if tgEntities := messageEntitiesFromModel(entities); len(tgEntities) > 0 {
 			req.SetEntities(tgEntities)
