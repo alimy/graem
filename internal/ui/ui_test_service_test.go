@@ -132,6 +132,20 @@ func (f *fakeService) LoadChannelBoosts(peer *model.Peer) (*model.ChannelBoosts,
 	return f.boosts, f.boostsErr
 }
 
+func (f *fakeService) LoadWebAuthorizations() ([]model.WebAuthorization, error) {
+	return f.websites, f.websitesErr
+}
+
+func (f *fakeService) TerminateWebAuthorization(hash int64) error {
+	f.terminatedWebHash = hash
+	return f.websitesErr
+}
+
+func (f *fakeService) TerminateOtherWebAuthorizations() error {
+	f.terminatedAllWebsites = true
+	return f.websitesErr
+}
+
 func (f *fakeService) SetCloseFriends(ids []int64) error {
 	f.closeFriends = append([]int64(nil), ids...)
 	return f.closeFriendsErr

@@ -81,6 +81,10 @@ type fakeService struct {
 	folderRules           model.FolderFilters
 	closeFriends          []int64
 	closeFriendsErr       error
+	websites              []model.WebAuthorization
+	websitesErr           error
+	terminatedWebHash     int64
+	terminatedAllWebsites bool
 	unbanPeer             model.PeerKey
 	unbanMember           model.PeerKey
 	unbanErr              error

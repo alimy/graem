@@ -876,3 +876,16 @@ type Comments struct {
 	Messages       []*Message
 	Total          int
 }
+
+type WebAuthorization struct {
+	Hash        int64
+	BotID       int64
+	BotTitle    string
+	Domain      string
+	Browser     string
+	Platform    string
+	DateCreated time.Time
+	DateActive  time.Time
+	IP          string
+	Region      string
+}

@@ -84,6 +84,7 @@ func (a *App) View() {
 	a.restrictedDialog()
 	a.commentsDialog()
 	a.closeFriendsDialog()
+	a.websitesDialog()
 	a.downloadsDialog()
 	a.filesDialog()
 	a.audioViewer()

@@ -203,6 +203,27 @@ func (a *App) SetPeerStoriesHidden(peer *model.Peer, hidden bool) error {
 	return nil
 }
 
+func (a *App) LoadWebAuthorizations() ([]model.WebAuthorization, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadWebAuthorizations()
+	}
+	return nil, nil
+}
+
+func (a *App) TerminateWebAuthorization(hash int64) error {
+	if c := a.tgClient(); c != nil {
+		return c.TerminateWebAuthorization(hash)
+	}
+	return nil
+}
+
+func (a *App) TerminateOtherWebAuthorizations() error {
+	if c := a.tgClient(); c != nil {
+		return c.TerminateOtherWebAuthorizations()
+	}
+	return nil
+}
+
 func (a *App) SetCloseFriends(ids []int64) error {
 	if c := a.tgClient(); c != nil {
 		return c.SetCloseFriends(ids)

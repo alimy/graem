@@ -70,6 +70,9 @@ type Service interface {
 	LoadRestrictedMembers(peer *model.Peer) ([]*model.Peer, error)
 	LoadComments(peer *model.Peer, msgID int) (*model.Comments, []*model.Peer, error)
 	SetCloseFriends(ids []int64) error
+	LoadWebAuthorizations() ([]model.WebAuthorization, error)
+	TerminateWebAuthorization(hash int64) error
+	TerminateOtherWebAuthorizations() error
 	UnbanMember(peer, member *model.Peer) error
 	SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo, topicID, repeat int) int64
 	ReplaceScheduledMedia(peer *model.Peer, id int, path, caption string, when time.Time, repeat int)
@@ -855,6 +858,10 @@ type App struct {
 	closeFriendsSel       *ui.Signal[map[model.PeerKey]bool]
 	closeFriendsBusy      *ui.Signal[bool]
 	closeFriendsErr       *ui.Signal[string]
+	websites              *ui.Signal[[]model.WebAuthorization]
+	websitesLoading       *ui.Signal[bool]
+	websitesErr           *ui.Signal[string]
+	websitesLoaded        bool
 	composer              ui.Element
 	composerArea          *ui.TextAreaElement
 	msgList               *ui.ListElement[model.ChatRow, string]
