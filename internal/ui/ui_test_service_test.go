@@ -125,6 +125,13 @@ func (f *fakeService) QRCodeImage(text string) (image.Image, error) {
 	return image.NewRGBA(image.Rect(0, 0, 16, 16)), f.qrErr
 }
 
+func (f *fakeService) LoadChannelBoosts(peer *model.Peer) (*model.ChannelBoosts, error) {
+	if peer != nil {
+		f.boostsPeer = peer.Key
+	}
+	return f.boosts, f.boostsErr
+}
+
 func (f *fakeService) LoadChannelStats(peer *model.Peer) (*model.ChannelStats, []*model.Peer, error) {
 	if peer != nil {
 		f.statsPeer = peer.Key

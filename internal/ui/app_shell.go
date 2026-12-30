@@ -77,6 +77,7 @@ func (a *App) View() {
 	a.statsDialog()
 	a.uploadPreviewDialog()
 	a.contactQRDialog()
+	a.boostsDialog()
 	a.downloadsDialog()
 	a.filesDialog()
 	a.audioViewer()

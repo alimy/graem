@@ -826,3 +826,13 @@ type ChannelStats struct {
 	Metrics    []ChannelStatMetric
 	TopMembers []ChannelTopMember
 }
+
+type ChannelBoosts struct {
+	Level              int
+	Boosts             int
+	CurrentLevelBoosts int
+	NextLevelBoosts    int
+	MyBoost            bool
+	GiftBoosts         int
+	BoostURL           string
+}

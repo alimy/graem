@@ -169,6 +169,13 @@ func (a *App) SendText(peer *model.Peer, text string, replyTo, topicID int) int6
 	return 0
 }
 
+func (a *App) LoadChannelBoosts(peer *model.Peer) (*model.ChannelBoosts, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadChannelBoosts(peer)
+	}
+	return nil, nil
+}
+
 func (a *App) QRCodeImage(text string) (image.Image, error) {
 	return graemtg.QRCodeImage(text)
 }
