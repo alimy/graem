@@ -44,7 +44,12 @@ func TestOpenPeerStoriesShowsViewer(t *testing.T) {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
-	if svc.peerStoriesPeer != alice.Key || !a.viewerOpen.Peek() || a.viewerCount.Peek() != 1 {
-		t.Fatalf("peer stories = %q open=%v count=%d", svc.peerStoriesPeer, a.viewerOpen.Peek(), a.viewerCount.Peek())
+	for i := 0; i < 200 && svc.readStoryID != 7; i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if svc.peerStoriesPeer != alice.Key || !a.viewerOpen.Peek() || a.viewerCount.Peek() != 1 ||
+		svc.readStoryPeer != alice.Key || svc.readStoryID != 7 {
+		t.Fatalf("peer stories = %q open=%v count=%d read=%q/%d", svc.peerStoriesPeer, a.viewerOpen.Peek(), a.viewerCount.Peek(), svc.readStoryPeer, svc.readStoryID)
 	}
 }

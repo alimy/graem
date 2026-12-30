@@ -266,6 +266,8 @@ var en = map[string]string{
 	"story.deleted":               "Story deleted",
 	"story.deleteFailed":          "Could not delete this story",
 	"story.view":                  "View",
+	"story.pinnedToast":           "Story pinned",
+	"story.unpinnedToast":         "Story unpinned",
 	"story.add":                   "Stories",
 	"story.addAction":             "Add to story",
 	"story.choosePhoto":           "Choose photo",

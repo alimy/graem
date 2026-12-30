@@ -87,6 +87,11 @@ type fakeService struct {
 	deletedStoriesPeer    model.PeerKey
 	deletedStoryIDs       []int
 	deleteStoriesErr      error
+	readStoryPeer         model.PeerKey
+	readStoryID           int
+	pinnedStoryPeer       model.PeerKey
+	pinnedStoryID         int
+	pinnedStoryValue      bool
 	loadBlockedCalls      int
 	checkedUsername       string
 	usernameTaken         bool

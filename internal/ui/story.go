@@ -21,6 +21,7 @@ func (a *App) openStory(peer *model.Peer, storyID int) {
 				a.toast(i18n.T("story.unavailable"))
 				return
 			}
+			a.markStoryRead(msg)
 			switch msg.Media.Kind {
 			case model.MediaPhoto:
 				a.showPhotoViewer([]*model.Message{msg}, 0)
@@ -61,7 +62,26 @@ func (a *App) openPeerStories(peer *model.Peer) {
 				a.toast(i18n.T("story.unavailable"))
 				return
 			}
+			for _, msg := range msgs {
+				if msg != nil && msg.StoryID > 0 {
+					a.markStoryRead(msg)
+				}
+			}
 			a.showPhotoViewer(photos, 0)
 		})
+	}()
+}
+
+func (a *App) markStoryRead(m *model.Message) {
+	if m == nil || m.StoryID <= 0 || a.service == nil {
+		return
+	}
+	peer := a.reg.Peer(m.Peer)
+	if peer == nil || (a.reg.Self != nil && peer.Key == a.reg.Self.Key) {
+		return
+	}
+	storyID := m.StoryID
+	go func() {
+		_ = a.service.ReadStory(peer, storyID)
 	}()
 }

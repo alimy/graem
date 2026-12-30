@@ -182,6 +182,47 @@ func (c *Client) DeleteStories(peer *model.Peer, ids []int) error {
 	return err
 }
 
+func (c *Client) ReadStory(peer *model.Peer, storyID int) error {
+	if !c.ready.Load() || peer == nil || storyID <= 0 {
+		return errString("story is unavailable")
+	}
+	input, err := inputPeer(peer)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if _, err := c.api.StoriesReadStories(ctx, &tg.StoriesReadStoriesRequest{
+		Peer:  input,
+		MaxID: storyID,
+	}); err != nil {
+		return err
+	}
+	_, err = c.api.StoriesIncrementStoryViews(ctx, &tg.StoriesIncrementStoryViewsRequest{
+		Peer: input,
+		ID:   []int{storyID},
+	})
+	return err
+}
+
+func (c *Client) ToggleStoryPinned(peer *model.Peer, storyID int, pinned bool) error {
+	if !c.ready.Load() || peer == nil || storyID <= 0 {
+		return errString("story is unavailable")
+	}
+	input, err := inputPeer(peer)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	_, err = c.api.StoriesTogglePinned(ctx, &tg.StoriesTogglePinnedRequest{
+		Peer:   input,
+		ID:     []int{storyID},
+		Pinned: pinned,
+	})
+	return err
+}
+
 func (c *Client) SendStoryReaction(peer *model.Peer, storyID int, emoji string) error {
 	if !c.ready.Load() || peer == nil || storyID <= 0 || emoji == "" {
 		return errString("story reaction is unavailable")
@@ -223,6 +264,7 @@ func (c *Client) parseStoryItem(item *tg.StoryItem, peer *model.Peer, es entityS
 		msg.From = peer.Key
 	}
 	msg.Date = time.Unix(int64(item.Date), 0)
+	msg.Pinned = item.Pinned
 	msg.Text = item.Caption
 	msg.Entities = parseEntities(item.Entities)
 	msg.Media = media

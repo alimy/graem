@@ -49,6 +49,14 @@ func TestStoryArchiveListsViewsAndDeletes(t *testing.T) {
 		t.Fatalf("archive view = open=%v msg=%+v", a.viewerOpen.Peek(), a.viewerMsg.Peek())
 	}
 	a.closePhotoViewer()
+	a.toggleStoryPin(story)
+	for i := 0; i < 200 && svc.pinnedStoryID == 0; i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if svc.pinnedStoryPeer != self.Key || svc.pinnedStoryID != 9 || !svc.pinnedStoryValue || !story.Pinned {
+		t.Fatalf("pin story = %q %d %v pinned=%v", svc.pinnedStoryPeer, svc.pinnedStoryID, svc.pinnedStoryValue, story.Pinned)
+	}
 	a.deleteStoryNow(story)
 	for i := 0; i < 200 && len(a.storyArchiveItems.Peek()) != 0; i++ {
 		tt.Advance(10 * time.Millisecond)

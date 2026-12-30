@@ -71,6 +71,8 @@ type Service interface {
 	DeleteStories(peer *model.Peer, ids []int) error
 	SendStory(peer *model.Peer, path, caption string, pinned bool) error
 	SendStoryReaction(peer *model.Peer, storyID int, emoji string) error
+	ReadStory(peer *model.Peer, storyID int) error
+	ToggleStoryPinned(peer *model.Peer, storyID int, pinned bool) error
 	PayMessage(peer *model.Peer, msgID int) error
 	StartCall(peer *model.Peer)
 	AcceptCall()

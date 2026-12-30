@@ -54,6 +54,31 @@ func (a *App) viewStoryArchiveItem(m *model.Message) {
 	}
 }
 
+func (a *App) toggleStoryPin(m *model.Message) {
+	if m == nil || m.StoryID <= 0 || a.reg.Self == nil || a.service == nil {
+		return
+	}
+	self := a.reg.Self
+	storyID := m.StoryID
+	pinned := !m.Pinned
+	go func() {
+		err := a.service.ToggleStoryPinned(self, storyID, pinned)
+		a.postUI(func() {
+			if err != nil {
+				a.toast(err.Error())
+				return
+			}
+			m.Pinned = pinned
+			m.Touch()
+			if pinned {
+				a.toast(i18n.T("story.pinnedToast"))
+			} else {
+				a.toast(i18n.T("story.unpinnedToast"))
+			}
+		})
+	}()
+}
+
 func (a *App) deleteStoryArchiveItem(m *model.Message) {
 	if m == nil || m.StoryID <= 0 || a.reg.Self == nil {
 		return
@@ -149,6 +174,11 @@ func (a *App) storyArchiveRow(m *model.Message) {
 			}
 			ui.Text(text).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 		})
+		pinLabel := i18n.T("chat.pin")
+		if m.Pinned {
+			pinLabel = i18n.T("chat.unpin")
+		}
+		ui.Button(pinLabel).Style(s.Height(28)).OnClick(func() { a.toggleStoryPin(m) })
 		ui.Button(i18n.T("story.view")).Style(s.Height(28)).OnClick(func() { a.viewStoryArchiveItem(m) })
 		ui.Button(i18n.T("story.delete")).Style(s.Height(28)).OnClick(func() { a.deleteStoryArchiveItem(m) })
 	})

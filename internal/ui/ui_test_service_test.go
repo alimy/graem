@@ -137,6 +137,23 @@ func (f *fakeService) SendStory(peer *model.Peer, path, caption string, pinned b
 	return f.storyPostErr
 }
 
+func (f *fakeService) ReadStory(peer *model.Peer, storyID int) error {
+	if peer != nil {
+		f.readStoryPeer = peer.Key
+	}
+	f.readStoryID = storyID
+	return nil
+}
+
+func (f *fakeService) ToggleStoryPinned(peer *model.Peer, storyID int, pinned bool) error {
+	if peer != nil {
+		f.pinnedStoryPeer = peer.Key
+	}
+	f.pinnedStoryID = storyID
+	f.pinnedStoryValue = pinned
+	return nil
+}
+
 func (f *fakeService) SendStoryReaction(peer *model.Peer, storyID int, emoji string) error {
 	if peer != nil {
 		f.storyReactionPeer = peer.Key
