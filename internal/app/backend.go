@@ -288,6 +288,13 @@ func (a *App) SendStory(peer *model.Peer, path, caption string, pinned bool) err
 	return errors.New("telegram client is not ready")
 }
 
+func (a *App) LoadStars() (model.StarsState, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadStars()
+	}
+	return model.StarsState{}, errors.New("telegram client is not ready")
+}
+
 func (a *App) ReadStory(peer *model.Peer, storyID int) error {
 	if c := a.tgClient(); c != nil {
 		return c.ReadStory(peer, storyID)

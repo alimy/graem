@@ -220,8 +220,10 @@ account/platform completeness.
     (`stories.getStoriesArchive`/`stories.deleteStories`), plus story read/view
     receipts (`stories.readStories`/`incrementStoryViews`) and archive
     pin/unpin (`stories.togglePinned`) and emoji reaction menu/own-story delete
-    from the viewer are implemented; video stories, mini apps/WebView and
-    Premium/Business/TON pages remain.
+    from the viewer are implemented; a Stars/Premium settings page shows live
+    balance, transaction history and Premium promo periods
+    (`payments.getStarsStatus`/`help.getPremiumPromo`). Video stories, TON/
+    Business pages, mini apps/WebView and Premium purchase execution remain.
 11. Packaging for Linux/macOS/Windows, signing, auto-update and a full
     tdesktop-style accessibility/keyboard audit.
 

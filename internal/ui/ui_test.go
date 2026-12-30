@@ -92,6 +92,8 @@ type fakeService struct {
 	pinnedStoryPeer       model.PeerKey
 	pinnedStoryID         int
 	pinnedStoryValue      bool
+	starsState            model.StarsState
+	starsErr              error
 	loadBlockedCalls      int
 	checkedUsername       string
 	usernameTaken         bool

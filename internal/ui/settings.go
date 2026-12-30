@@ -47,6 +47,7 @@ func (a *App) settingsView() {
 				ui.Text(i18n.T("settings.title")).Style(s.FontSize(16), s.FontWeight(s.Semibold), s.Grow(1))
 			})
 			a.settingsNavItem("account", i18n.T("settings.account"))
+			a.settingsNavItem("stars", i18n.T("settings.stars"))
 			a.settingsNavItem("notifications", i18n.T("settings.notifications"))
 			a.settingsNavItem("privacy", i18n.T("settings.privacy"))
 			a.settingsNavItem("devices", i18n.T("settings.devices"))
@@ -65,6 +66,8 @@ func (a *App) settingsPages() {
 	ui.Column().Style(settingsContent).Children(func() {
 		ui.DynamicOn(func() string { return a.settingsPage.Get() }, func(page string) {
 			switch page {
+			case "stars":
+				a.settingsStars()
 			case "notifications":
 				a.settingsNotifications()
 			case "chat":
@@ -150,6 +153,9 @@ func (a *App) settingsNavItem(id, label string) {
 		}
 		if id == "devices" {
 			a.loadAuthorizations()
+		}
+		if id == "stars" {
+			a.loadStars()
 		}
 	})
 }

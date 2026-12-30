@@ -137,6 +137,10 @@ func (f *fakeService) SendStory(peer *model.Peer, path, caption string, pinned b
 	return f.storyPostErr
 }
 
+func (f *fakeService) LoadStars() (model.StarsState, error) {
+	return f.starsState, f.starsErr
+}
+
 func (f *fakeService) ReadStory(peer *model.Peer, storyID int) error {
 	if peer != nil {
 		f.readStoryPeer = peer.Key
