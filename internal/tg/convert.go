@@ -407,6 +407,9 @@ func (c *Client) parseUserMessage(m *tg.Message, es entitySet) *model.Message {
 	if m.FwdFrom.FromID != nil || m.FwdFrom.FromName != "" || m.FwdFrom.SavedFromPeer != nil {
 		msg.FwdFrom = forwardName(m.FwdFrom, c, es)
 	}
+	if botID, ok := m.GetViaBotID(); ok && botID != 0 {
+		msg.ViaBot = model.UserKey(botID)
+	}
 	if m.PostAuthor != "" {
 		msg.PostAuthor = m.PostAuthor
 	}

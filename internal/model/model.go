@@ -693,6 +693,7 @@ type Message struct {
 	Views              int
 	Forwards           int
 	FwdFrom            string
+	ViaBot             PeerKey
 	PostAuthor         string
 	GroupedID          int64
 	Media              Media

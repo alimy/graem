@@ -310,6 +310,7 @@ var en = map[string]string{
 	"contact.send.search":            "Search contacts",
 	"contact.send.empty":             "No contacts with a phone number.",
 	"chat.emoji":                     "Emoji",
+	"chat.viaBot":                    "via %s",
 	"chat.restrictedMembers":         "Restricted members",
 	"settings.restrictedMembers":     "Restricted members",
 	"restricted.unban":               "Unban",

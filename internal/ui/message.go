@@ -280,6 +280,23 @@ func (a *App) messageBody(m *model.Message, row model.ChatRow, ink, link, date, 
 	if m.FwdFrom != "" {
 		ui.Text(i18n.T("chat.forwarded")+" "+m.FwdFrom).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(date), s.SingleLine(true))
 	}
+	if m.ViaBot != "" {
+		ui.Text(func() string {
+			name := ""
+			if bot := a.reg.Peer(m.ViaBot); bot != nil {
+				bot.Sig.Get()
+				if bot.Username != "" {
+					name = "@" + bot.Username
+				} else {
+					name = bot.DisplayName()
+				}
+			}
+			if name == "" {
+				return ""
+			}
+			return i18n.Tf("chat.viaBot", name)
+		}).Style(s.FontSize(11), s.TextColor(date), s.SingleLine(true))
+	}
 	if m.ReplyToID > 0 {
 		a.replyHeader(m, ink, link, date)
 	}
