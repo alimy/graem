@@ -112,6 +112,13 @@ func (f *fakeService) LoadAvailableEffects() ([]model.MessageEffect, error) {
 	return f.effects, f.effectsErr
 }
 
+func (f *fakeService) SendAudio(peer *model.Peer, path, caption string, replyTo, topicID int) {
+	if peer != nil {
+		f.audioPeer = peer.Key
+	}
+	f.audioPath, f.audioCaption = path, caption
+}
+
 func (f *fakeService) LoadChannelStats(peer *model.Peer) (*model.ChannelStats, []*model.Peer, error) {
 	if peer != nil {
 		f.statsPeer = peer.Key

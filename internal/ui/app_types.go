@@ -54,6 +54,7 @@ type Service interface {
 	SendText(peer *model.Peer, text string, replyTo, topicID int) int64
 	SendTextSilent(peer *model.Peer, text string, replyTo, topicID int) int64
 	SendTextStyled(peer *model.Peer, text string, entities []model.Entity, replyTo, topicID int, silent bool, effect int64) int64
+	SendAudio(peer *model.Peer, path, caption string, replyTo, topicID int)
 	LoadAvailableEffects() ([]model.MessageEffect, error)
 	TransferChatOwner(peer, member *model.Peer, password string) error
 	LoadChannelStats(peer *model.Peer) (*model.ChannelStats, []*model.Peer, error)

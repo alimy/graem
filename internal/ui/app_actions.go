@@ -228,6 +228,7 @@ func (a *App) attachPanel(panel ui.Element) {
 		a.attachAction(i18n.T("chat.attach.photoFile"), iconPhoto, a.attachFile)
 		a.attachAction(i18n.T("chat.attach.location"), iconPin, a.openLocation)
 		a.attachAction(i18n.T("chat.attach.contact"), iconUser, a.openSendContact)
+		a.attachAction(i18n.T("chat.attach.music"), iconVolume, a.attachAudio)
 		a.attachAction(i18n.T("chat.attach.poll"), iconChart, a.openCreatePoll)
 		a.attachAction(i18n.T("chat.attach.todo"), iconCheck, a.openCreateTodo)
 		a.attachAction(i18n.T("chat.silentSend"), iconMute, a.toggleSilentSend)
@@ -851,3 +852,43 @@ func (a *App) strikeSelection()    { a.wrapComposerSelection("~~", "~~") }
 func (a *App) spoilerSelection()   { a.wrapComposerSelection("||", "||") }
 func (a *App) codeSelection()      { a.wrapComposerSelection("`", "`") }
 func (a *App) linkSelection()      { a.wrapComposerSelection("[", "](https://)") }
+
+func (a *App) attachAudio() {
+	peer := a.selectedPeer()
+	if peer == nil {
+		return
+	}
+	if !a.service.IsReady() {
+		a.toast(i18n.T("auth.connecting"))
+		return
+	}
+	ctx := a.ctx
+	caption := strings.TrimSpace(a.draft.Peek())
+	reply := 0
+	if m := a.replyTo.Peek(); m != nil {
+		reply = m.ID
+	}
+	go func() {
+		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+			Title:    i18n.T("chat.attach.music"),
+			Multiple: false,
+		})
+		if err != nil || len(paths) == 0 {
+			return
+		}
+		ctx.Post(func() {
+			current := a.selectedPeer()
+			if current == nil {
+				return
+			}
+			topicID := a.topicIDFor(current)
+			a.service.SendAudio(current, paths[0], caption, reply, topicID)
+			a.uploading.Set(true)
+			a.toast(i18n.T("chat.uploading"))
+			a.clearComposerAfterSend(current)
+			if a.ctx != nil {
+				a.ctx.After(2*time.Second, func() { a.uploading.Set(false) })
+			}
+		})
+	}()
+}

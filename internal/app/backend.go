@@ -167,6 +167,12 @@ func (a *App) SendText(peer *model.Peer, text string, replyTo, topicID int) int6
 	return 0
 }
 
+func (a *App) SendAudio(peer *model.Peer, path, caption string, replyTo, topicID int) {
+	if c := a.tgClient(); c != nil {
+		c.SendAudio(peer, path, caption, replyTo, topicID)
+	}
+}
+
 func (a *App) SendTextStyled(peer *model.Peer, text string, entities []model.Entity, replyTo, topicID int, silent bool, effect int64) int64 {
 	if c := a.tgClient(); c != nil {
 		return c.SendTextStyled(peer, text, entities, replyTo, topicID, silent, effect)

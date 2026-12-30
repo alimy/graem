@@ -49,6 +49,9 @@ type fakeService struct {
 	statsPeers            []*model.Peer
 	statsErr              error
 	statsPeer             model.PeerKey
+	audioPeer             model.PeerKey
+	audioPath             string
+	audioCaption          string
 	files                 []string
 	historyLoads          []model.PeerKey
 	fullPeerLoads         []model.PeerKey

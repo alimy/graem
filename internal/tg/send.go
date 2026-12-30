@@ -350,6 +350,53 @@ func (c *Client) SendFile(peer *model.Peer, path, caption string, replyTo, topic
 	}()
 }
 
+func (c *Client) SendAudio(peer *model.Peer, path, caption string, replyTo, topicID int) {
+	if peer == nil || path == "" {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		defer cancel()
+		input, err := inputPeer(peer)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		u := uploader.NewUploader(c.api).WithThreads(4)
+		file, err := u.FromPath(ctx, path)
+		if err != nil {
+			c.log.Zap.Warn("upload audio", zapString("path", path), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		sender := message.NewSender(c.api).WithUploader(u)
+		req := sender.To(input)
+		builder := &req.Builder
+		switch {
+		case topicID > 1 && replyTo > 0:
+			builder = builder.Reply(replyTo)
+		case topicID > 1:
+			builder = builder.Reply(topicID)
+		case replyTo > 0:
+			builder = builder.Reply(replyTo)
+		}
+		var opts []message.StyledTextOption
+		if strings.TrimSpace(caption) != "" {
+			opts = append(opts, styling.Plain(caption))
+		}
+		base := filepath.Base(path)
+		title := strings.TrimSuffix(base, filepath.Ext(base))
+		media := message.Audio(file, opts...).Filename(base).Title(title)
+		res, err := builder.Media(ctx, media)
+		if err != nil {
+			c.log.Zap.Warn("send audio", zapString("path", path), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		c.consumeUpdates(res)
+	}()
+}
+
 func (c *Client) SendLocation(peer *model.Peer, lat, lon float64, title, address, caption string, replyTo, topicID int) {
 	if peer == nil || !c.ready.Load() {
 		return
