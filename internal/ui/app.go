@@ -194,6 +194,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		storyPostPath:      ui.NewSignal(""),
 		storyPostCaption:   ui.NewSignal(""),
 		storyPostPinned:    ui.NewSignal(false),
+		storyPostPrivacy:   ui.NewSignal("all"),
 		storyPostBusy:      ui.NewSignal(false),
 		storyPostErr:       ui.NewSignal(""),
 		storyArchiveOpen:   ui.NewSignal(false),

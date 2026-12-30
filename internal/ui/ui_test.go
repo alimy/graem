@@ -115,6 +115,7 @@ type fakeService struct {
 	storyPostedPath       string
 	storyPostedCaption    string
 	storyPostedPinned     bool
+	storyPostedPrivacy    string
 	storyPostErr          error
 	peerStories           []*model.Message
 	peerStoriesErr        error

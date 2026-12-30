@@ -94,7 +94,7 @@ type Service interface {
 	SetSlowMode(peer *model.Peer, seconds int) error
 	LoadAdminLog(peer *model.Peer, query string) ([]model.AdminLogEvent, []*model.Peer, error)
 	DeleteStories(peer *model.Peer, ids []int) error
-	SendStory(peer *model.Peer, path, caption string, pinned bool) error
+	SendStory(peer *model.Peer, path, caption string, pinned bool, privacy string) error
 	SendStoryReaction(peer *model.Peer, storyID int, emoji string) error
 	ReadStory(peer *model.Peer, storyID int) error
 	ToggleStoryPinned(peer *model.Peer, storyID int, pinned bool) error
@@ -451,6 +451,7 @@ type App struct {
 	storyPostPath      *ui.Signal[string]
 	storyPostCaption   *ui.Signal[string]
 	storyPostPinned    *ui.Signal[bool]
+	storyPostPrivacy   *ui.Signal[string]
 	storyPostBusy      *ui.Signal[bool]
 	storyPostErr       *ui.Signal[string]
 	storyArchiveOpen   *ui.Signal[bool]

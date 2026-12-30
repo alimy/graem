@@ -22,6 +22,7 @@ func (a *App) openStoryPostDialog() {
 	a.storyPostPath.Set("")
 	a.storyPostCaption.Set("")
 	a.storyPostPinned.Set(false)
+	a.storyPostPrivacy.Set("all")
 	a.storyPostBusy.Set(false)
 	a.storyPostErr.Set("")
 	a.storyPostOpen.Set(true)
@@ -75,10 +76,11 @@ func (a *App) saveStoryPost() {
 	}
 	caption := strings.TrimSpace(a.storyPostCaption.Peek())
 	pinned := a.storyPostPinned.Peek()
+	privacy := a.storyPostPrivacy.Peek()
 	a.storyPostBusy.Set(true)
 	a.storyPostErr.Set("")
 	go func() {
-		err := a.service.SendStory(self, path, caption, pinned)
+		err := a.service.SendStory(self, path, caption, pinned, privacy)
 		a.postUI(func() {
 			a.storyPostBusy.Set(false)
 			if err != nil {
@@ -128,6 +130,27 @@ func (a *App) storyPostDialog() {
 				Label(i18n.T("story.caption"))
 		})
 		ui.Checkbox(a.storyPostPinned, i18n.T("story.pin"))
+		ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+			ui.Text(i18n.T("story.privacy")).Style(profileLabel)
+			ui.Row().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+				for _, option := range []struct{ value, label string }{
+					{"all", i18n.T("story.privacyAll")},
+					{"contacts", i18n.T("story.privacyContacts")},
+					{"close_friends", i18n.T("story.privacyCloseFriends")},
+				} {
+					opt := option
+					ui.Button(opt.label).Style(
+						s.Height(30), s.PaddingX(10), s.FontSize(12),
+						s.Background(func() s.Color {
+							if a.storyPostPrivacy.Get() == opt.value {
+								return s.Palette.Accent.Alpha(0.2)
+							}
+							return s.Palette.Surface
+						}),
+					).OnClick(func() { a.storyPostPrivacy.Set(opt.value) })
+				}
+			})
+		})
 		ui.Show(func() bool { return a.storyPostErr.Get() != "" }, func() {
 			ui.Text(func() string { return a.storyPostErr.Get() }).Style(profileError)
 		})

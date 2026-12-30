@@ -241,11 +241,12 @@ func (f *fakeService) UpdateProfile(first, last, bio string) {
 	f.profileFirst, f.profileLast, f.profileBio = first, last, bio
 }
 
-func (f *fakeService) SendStory(peer *model.Peer, path, caption string, pinned bool) error {
+func (f *fakeService) SendStory(peer *model.Peer, path, caption string, pinned bool, privacy string) error {
 	if peer != nil {
 		f.storyPostedPeer = peer.Key
 	}
 	f.storyPostedPath, f.storyPostedCaption, f.storyPostedPinned = path, caption, pinned
+	f.storyPostedPrivacy = privacy
 	return f.storyPostErr
 }
 

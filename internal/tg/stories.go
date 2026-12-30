@@ -12,7 +12,7 @@ import (
 	"github.com/alimy/graem/internal/model"
 )
 
-func (c *Client) SendStory(peer *model.Peer, path, caption string, pinned bool) error {
+func (c *Client) SendStory(peer *model.Peer, path, caption string, pinned bool, privacy string) error {
 	if !c.ready.Load() || peer == nil || strings.TrimSpace(path) == "" {
 		return errString("story is unavailable")
 	}
@@ -34,12 +34,19 @@ func (c *Client) SendStory(peer *model.Peer, path, caption string, pinned bool) 
 		return err
 	}
 	media := &tg.InputMediaUploadedPhoto{File: file}
+	var rule tg.InputPrivacyRuleClass = &tg.InputPrivacyValueAllowAll{}
+	switch privacy {
+	case "contacts":
+		rule = &tg.InputPrivacyValueAllowContacts{}
+	case "close_friends":
+		rule = &tg.InputPrivacyValueAllowCloseFriends{}
+	}
 	req := &tg.StoriesSendStoryRequest{
 		Peer:         input,
 		Media:        media,
 		RandomID:     int64(randomID()),
 		Pinned:       pinned,
-		PrivacyRules: []tg.InputPrivacyRuleClass{&tg.InputPrivacyValueAllowAll{}},
+		PrivacyRules: []tg.InputPrivacyRuleClass{rule},
 	}
 	req.SetPeriod(86400)
 	if text := strings.TrimSpace(caption); text != "" {

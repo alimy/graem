@@ -169,6 +169,13 @@ func (a *App) SendText(peer *model.Peer, text string, replyTo, topicID int) int6
 	return 0
 }
 
+func (a *App) SendStory(peer *model.Peer, path, caption string, pinned bool, privacy string) error {
+	if c := a.tgClient(); c != nil {
+		return c.SendStory(peer, path, caption, pinned, privacy)
+	}
+	return nil
+}
+
 func (a *App) ExportStoryLink(peer *model.Peer, storyID int) (string, error) {
 	if c := a.tgClient(); c != nil {
 		return c.ExportStoryLink(peer, storyID)
@@ -375,13 +382,6 @@ func (a *App) LoadPeerStories(peer *model.Peer) ([]*model.Message, error) {
 		return c.LoadPeerStories(peer)
 	}
 	return nil, errors.New("telegram client is not ready")
-}
-
-func (a *App) SendStory(peer *model.Peer, path, caption string, pinned bool) error {
-	if c := a.tgClient(); c != nil {
-		return c.SendStory(peer, path, caption, pinned)
-	}
-	return errors.New("telegram client is not ready")
 }
 
 func (a *App) LoadAdminLog(peer *model.Peer, query string) ([]model.AdminLogEvent, []*model.Peer, error) {
