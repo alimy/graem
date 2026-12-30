@@ -633,6 +633,7 @@ type App struct {
 	notifyOpen        *ui.Signal[bool]
 	notifyPreviews    *ui.Signal[bool]
 	notifySound       *ui.Signal[bool]
+	notifyStories     *ui.Signal[bool]
 	autoPrivate       *ui.Signal[bool]
 	autoGroups        *ui.Signal[bool]
 	autoChannels      *ui.Signal[bool]

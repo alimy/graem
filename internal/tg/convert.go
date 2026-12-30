@@ -103,6 +103,10 @@ func notifySettingsFrom(s tg.PeerNotifySettings) model.NotifySettings {
 			out.Sound = false
 		}
 	}
+	if muted, ok := s.GetStoriesMuted(); ok {
+		out.StoriesMuted = muted
+		out.StoriesSet = muted
+	}
 	return out
 }
 

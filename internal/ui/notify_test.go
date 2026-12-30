@@ -123,4 +123,11 @@ func TestPerChatNotifySettings(t *testing.T) {
 	if len(svc.notifySettings) != 3 || !svc.notifySettings[2].Sound || !svc.notifySettings[2].SoundSet {
 		t.Fatalf("sound toggle = %+v", svc.notifySettings)
 	}
+	dialog.StoriesMuted = false
+	a.openNotifySettings(dialog)
+	a.notifyStories.Set(true)
+	a.applyNotifyToggles()
+	if len(svc.notifySettings) != 4 || !svc.notifySettings[3].StoriesMuted || !svc.notifySettings[3].StoriesSet || !dialog.StoriesMuted {
+		t.Fatalf("stories toggle = %+v dialog=%v", svc.notifySettings, dialog.StoriesMuted)
+	}
 }

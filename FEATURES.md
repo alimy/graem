@@ -176,7 +176,7 @@
 | tdesktop 设置分类 | Graem 状态 | 备注 |
 |---|---|---|
 | Main / Account（资料/用户名/电话/Bio/头像） | ✅ | 含 Add to story/Stories archive |
-| Notifications（总开关/声音/预览/按聊天规则/反应通知） | 🟡 | 全局 + 按聊天 mute/preview/sound；反应通知/账号级通知设置较简 |
+| Notifications（总开关/声音/预览/按聊天规则/反应通知） | 🟡 | 全局 + 按聊天 mute/preview/sound/story mute；反应通知/账号级通知设置较简 |
 | Privacy & Security（隐私/拉黑/两步验证/设备/Passcode/Passkeys） | 🟡 | 隐私/2FA/设备/Passcode/自动锁定/Passkey 列表；恢复邮箱修改、高级例外缺 |
 | Devices/Active Sessions | ✅ | 列表、终止单个/其他 |
 | Chat Settings（背景/字体/密度/输入/翻译/自动下载） | ✅ | 本地背景、字体缩放、消息密度、发送方式、翻译语言 |

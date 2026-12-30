@@ -35,6 +35,7 @@ func (a *App) openNotifySettings(d *model.Dialog) {
 	a.notifyApplying = true
 	a.notifyPreviews.Set(d.ShowPreviews)
 	a.notifySound.Set(d.NotifySound)
+	a.notifyStories.Set(d.StoriesMuted)
 	a.notifyApplying = false
 	a.notifyOpen.Set(true)
 }
@@ -196,7 +197,9 @@ func (a *App) applyNotifyToggles() {
 	settings := d.NotifySettings()
 	settings.ShowPreviews = a.notifyPreviews.Peek()
 	settings.Sound = a.notifySound.Peek()
-	if settings.ShowPreviews == d.ShowPreviews && settings.Sound == d.NotifySound {
+	settings.StoriesMuted = a.notifyStories.Peek()
+	settings.StoriesSet = true
+	if settings.ShowPreviews == d.ShowPreviews && settings.Sound == d.NotifySound && settings.StoriesMuted == d.StoriesMuted {
 		return
 	}
 	a.applyNotifySettings(d.Peer.Key, settings)
@@ -218,6 +221,7 @@ func (a *App) applyNotifySettings(peer model.PeerKey, settings model.NotifySetti
 		a.notifyApplying = true
 		a.notifyPreviews.Set(settings.ShowPreviews)
 		a.notifySound.Set(settings.Sound)
+		a.notifyStories.Set(settings.StoriesMuted)
 		a.notifyApplying = false
 	}
 	a.updateBadge()
@@ -286,6 +290,18 @@ func (a *App) notifyDialog() {
 			}
 		})
 		ui.Watch(func() bool { return a.notifySound.Get() }, func(v, prev bool) {
+			if v != prev {
+				a.applyNotifyToggles()
+			}
+		})
+		ui.Row().Style(settingsRowStyle).Children(func() {
+			ui.Column().Style(s.Grow(1), s.Gap(2), s.MinWidth(0)).Children(func() {
+				ui.Text(i18n.T("chat.notifications.stories")).Style(settingsLabel)
+				ui.Text(i18n.T("chat.notifications.storiesHint")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+			})
+			ui.Switch(a.notifyStories, "")
+		})
+		ui.Watch(func() bool { return a.notifyStories.Get() }, func(v, prev bool) {
 			if v != prev {
 				a.applyNotifyToggles()
 			}

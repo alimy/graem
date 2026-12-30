@@ -282,6 +282,7 @@ type Dialog struct {
 	NotifySilent    bool
 	ShowPreviews    bool
 	NotifySound     bool
+	StoriesMuted    bool
 	Draft           string
 	DraftReplyTo    int
 	DraftEntities   []Entity
@@ -293,6 +294,8 @@ type NotifySettings struct {
 	ShowPreviews bool
 	Sound        bool
 	SoundSet     bool
+	StoriesMuted bool
+	StoriesSet   bool
 }
 
 func NewDialog(p *Peer) *Dialog {
@@ -307,6 +310,9 @@ func (d *Dialog) ApplyNotify(s NotifySettings) {
 	d.Muted = !s.MuteUntil.IsZero() && s.MuteUntil.After(time.Now())
 	d.ShowPreviews = s.ShowPreviews
 	d.NotifySound = s.Sound
+	if s.StoriesSet {
+		d.StoriesMuted = s.StoriesMuted
+	}
 	d.Touch()
 }
 
@@ -318,7 +324,7 @@ func (d *Dialog) NotifySettings() NotifySettings {
 	if !d.Muted {
 		until = time.Time{}
 	}
-	return NotifySettings{MuteUntil: until, ShowPreviews: d.ShowPreviews, Sound: d.NotifySound}
+	return NotifySettings{MuteUntil: until, ShowPreviews: d.ShowPreviews, Sound: d.NotifySound, StoriesMuted: d.StoriesMuted, StoriesSet: true}
 }
 
 func (d *Dialog) MutedAt(now time.Time) bool {

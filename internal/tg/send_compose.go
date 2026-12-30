@@ -371,6 +371,9 @@ func (c *Client) SetNotifySettings(peer *model.Peer, settings model.NotifySettin
 				update.SetSound(&tg.NotificationSoundNone{})
 			}
 		}
+		if settings.StoriesSet {
+			update.SetStoriesMuted(settings.StoriesMuted)
+		}
 		_, err = c.api.AccountUpdateNotifySettings(ctx, &tg.AccountUpdateNotifySettingsRequest{
 			Peer:     &tg.InputNotifyPeer{Peer: input},
 			Settings: update,
