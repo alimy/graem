@@ -62,6 +62,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		narrowChat:         ui.NewSignal(false),
 		tick:               ui.NewSignal(0),
 		uploading:          ui.NewSignal(false),
+		uploadPreviewOpen:  ui.NewSignal(false),
 		ready:              ui.NewSignal(false),
 		connected:          ui.NewSignal(true),
 		emojiOpen:          ui.NewSignal(false),

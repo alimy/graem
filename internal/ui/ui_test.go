@@ -52,6 +52,9 @@ type fakeService struct {
 	audioPeer             model.PeerKey
 	audioPath             string
 	audioCaption          string
+	uploadPeer            model.PeerKey
+	uploadPath            string
+	uploadCaption         string
 	files                 []string
 	historyLoads          []model.PeerKey
 	fullPeerLoads         []model.PeerKey

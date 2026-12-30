@@ -350,14 +350,7 @@ func (a *App) attachFile() {
 			if current == nil {
 				return
 			}
-			topicID := a.topicIDFor(current)
-			for _, path := range paths {
-				a.service.SendFile(current, path, caption, reply, topicID)
-			}
-			a.uploading.Set(true)
-			a.toast(i18n.T("chat.uploading"))
-			a.clearComposerAfterSend(current)
-			a.ctx.After(2*time.Second, func() { a.uploading.Set(false) })
+			a.openUploadPreview(current, paths, false, caption, reply, a.topicIDFor(current))
 		})
 	}()
 }
@@ -881,14 +874,55 @@ func (a *App) attachAudio() {
 			if current == nil {
 				return
 			}
-			topicID := a.topicIDFor(current)
-			a.service.SendAudio(current, paths[0], caption, reply, topicID)
-			a.uploading.Set(true)
-			a.toast(i18n.T("chat.uploading"))
-			a.clearComposerAfterSend(current)
-			if a.ctx != nil {
-				a.ctx.After(2*time.Second, func() { a.uploading.Set(false) })
-			}
+			a.openUploadPreview(current, []string{paths[0]}, true, caption, reply, a.topicIDFor(current))
 		})
 	}()
+}
+
+func (a *App) openUploadPreview(peer *model.Peer, paths []string, audio bool, caption string, reply, topicID int) {
+	if peer == nil || len(paths) == 0 {
+		return
+	}
+	a.uploadPreviewPeer = peer.Key
+	a.uploadPreviewPaths = append([]string(nil), paths...)
+	a.uploadPreviewAudio = audio
+	a.uploadPreviewReply = reply
+	a.uploadPreviewTopic = topicID
+	a.uploadPreviewCap = caption
+	a.uploadPreviewOpen.Set(true)
+}
+
+func (a *App) closeUploadPreview() {
+	a.uploadPreviewOpen.Set(false)
+	a.uploadPreviewPaths = nil
+	a.uploadPreviewCap = ""
+}
+
+func (a *App) confirmUploadPreview() {
+	current := a.reg.Peer(a.uploadPreviewPeer)
+	if current == nil && a.selected.Peek() != "" {
+		current = a.selectedPeer()
+	}
+	if current == nil || len(a.uploadPreviewPaths) == 0 {
+		a.closeUploadPreview()
+		return
+	}
+	paths := append([]string(nil), a.uploadPreviewPaths...)
+	audio := a.uploadPreviewAudio
+	caption := a.uploadPreviewCap
+	reply, topicID := a.uploadPreviewReply, a.uploadPreviewTopic
+	a.closeUploadPreview()
+	for _, path := range paths {
+		if audio {
+			a.service.SendAudio(current, path, caption, reply, topicID)
+		} else {
+			a.service.SendFile(current, path, caption, reply, topicID)
+		}
+	}
+	a.uploading.Set(true)
+	a.toast(i18n.T("chat.uploading"))
+	a.clearComposerAfterSend(current)
+	if a.ctx != nil {
+		a.ctx.After(2*time.Second, func() { a.uploading.Set(false) })
+	}
 }

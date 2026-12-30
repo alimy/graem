@@ -309,6 +309,13 @@ type App struct {
 	narrowChat         *ui.Signal[bool]
 	tick               *ui.Signal[int]
 	uploading          *ui.Signal[bool]
+	uploadPreviewOpen  *ui.Signal[bool]
+	uploadPreviewPaths []string
+	uploadPreviewAudio bool
+	uploadPreviewPeer  model.PeerKey
+	uploadPreviewReply int
+	uploadPreviewTopic int
+	uploadPreviewCap   string
 	ready              *ui.Signal[bool]
 	connected          *ui.Signal[bool]
 	emojiOpen          *ui.Signal[bool]

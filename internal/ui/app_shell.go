@@ -75,6 +75,7 @@ func (a *App) View() {
 	a.effectsDialog()
 	a.transferDialog()
 	a.statsDialog()
+	a.uploadPreviewDialog()
 	a.downloadsDialog()
 	a.filesDialog()
 	a.audioViewer()
