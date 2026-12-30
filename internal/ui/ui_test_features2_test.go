@@ -22,12 +22,17 @@ func TestCloudWallpaperSave(t *testing.T) {
 	cfg.APIID = 1
 	cfg.APIHash = "x"
 	a := newTestApp(&cfg, &fakeService{ready: true}, Hooks{SaveConfig: func() error { return nil }})
-	ui.NewTester(a.View, 900, 640)
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1))); err != nil {
 		t.Fatal(err)
 	}
 	a.saveCloudWallpaper(buf.Bytes())
+	for i := 0; i < 200 && cfg.CloudWallpaperFile == ""; i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
 	if cfg.CloudWallpaperFile == "" || a.chatWallpaper.Peek() == nil {
 		t.Fatalf("wallpaper = %q bitmap=%v", cfg.CloudWallpaperFile, a.chatWallpaper.Peek())
 	}

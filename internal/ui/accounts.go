@@ -25,9 +25,11 @@ func (a *App) switchAccount(id int64) {
 		a.toast(i18n.T("accounts.passcodeBlocked"))
 		return
 	}
-	if err := a.service.SwitchAccount(id); err != nil {
-		a.toast(i18n.T("accounts.failed"))
-	}
+	go func() {
+		if err := a.service.SwitchAccount(id); err != nil {
+			a.postUI(func() { a.toast(i18n.T("accounts.failed")) })
+		}
+	}()
 }
 
 func (a *App) addAccount() {
@@ -35,9 +37,11 @@ func (a *App) addAccount() {
 		a.toast(i18n.T("accounts.passcodeBlocked"))
 		return
 	}
-	if err := a.service.AddAccount(); err != nil {
-		a.toast(i18n.T("accounts.failed"))
-	}
+	go func() {
+		if err := a.service.AddAccount(); err != nil {
+			a.postUI(func() { a.toast(i18n.T("accounts.failed")) })
+		}
+	}()
 }
 
 func accountLabel(account model.Account) string {

@@ -200,8 +200,16 @@ func (a *App) SwitchAccount(id int64) error {
 	a.sessionLocked = false
 	a.sessionMu.Unlock()
 	a.cachePreview.Store(false)
-	if a.ui != nil {
-		a.ui.OnAccountSwitched(a.Accounts())
+	accounts := a.Accounts()
+	notify := func() {
+		if a.ui != nil {
+			a.ui.OnAccountSwitched(accounts)
+		}
+	}
+	if a.win != nil {
+		a.post(notify)
+	} else {
+		notify()
 	}
 	a.loadCachedAccount()
 	if a.cfg.Configured() {
@@ -228,8 +236,16 @@ func (a *App) AddAccount() error {
 	a.sessionLocked = false
 	a.sessionMu.Unlock()
 	a.cachePreview.Store(false)
-	if a.ui != nil {
-		a.ui.OnAccountSwitched(a.Accounts())
+	accounts := a.Accounts()
+	notify := func() {
+		if a.ui != nil {
+			a.ui.OnAccountSwitched(accounts)
+		}
+	}
+	if a.win != nil {
+		a.post(notify)
+	} else {
+		notify()
 	}
 	if a.cfg.Configured() {
 		a.startTG()

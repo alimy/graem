@@ -59,6 +59,13 @@ func TestFileArchive(t *testing.T) {
 	}
 	entries := a.fileArchive.Peek()
 	a.deleteArchiveEntry(entries[0])
+	deadline = time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(task.Path); os.IsNotExist(err) {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 	if _, err := os.Stat(task.Path); !os.IsNotExist(err) {
 		t.Fatalf("file was not removed: %v", err)
 	}

@@ -52,9 +52,11 @@ func (a *App) saveFileArchiveEntry(task *DownloadTask) {
 		return
 	}
 	_ = os.WriteFile(task.Path+fileArchiveSuffix, append(data, '\n'), 0o600)
-	if a.filesOpen.Peek() || a.filesWin != nil {
-		a.loadFileArchive()
-	}
+	a.postUI(func() {
+		if a.filesOpen.Peek() || a.filesWin != nil {
+			a.loadFileArchive()
+		}
+	})
 }
 
 func (a *App) openFileArchive() {
@@ -245,8 +247,6 @@ func (a *App) deleteArchiveEntry(entry *FileArchiveEntry) {
 	if entry == nil {
 		return
 	}
-	_ = os.Remove(entry.Path)
-	_ = os.Remove(entry.Path + fileArchiveSuffix)
 	entries := a.fileArchive.Peek()
 	out := make([]*FileArchiveEntry, 0, len(entries))
 	for _, candidate := range entries {
@@ -256,15 +256,25 @@ func (a *App) deleteArchiveEntry(entry *FileArchiveEntry) {
 	}
 	a.fileArchive.Set(out)
 	a.toast(i18n.T("files.deleted"))
+	path := entry.Path
+	go func() {
+		_ = os.Remove(path)
+		_ = os.Remove(path + fileArchiveSuffix)
+	}()
 }
 
 func (a *App) openDownloadsFolder() {
 	dir := filepath.Join(a.paths.DataDir, "downloads")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		a.toast(err.Error())
-		return
-	}
-	_ = mygo.Shell.OpenPath(dir)
+	go func() {
+		err := os.MkdirAll(dir, 0o700)
+		a.postUI(func() {
+			if err != nil {
+				a.toast(err.Error())
+				return
+			}
+			_ = mygo.Shell.OpenPath(dir)
+		})
+	}()
 }
 
 func (a *App) loadFileArchive() {

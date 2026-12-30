@@ -14,6 +14,8 @@ import (
 )
 
 func (a *App) loadCloudWallpaper() {
+	a.wallpaperGen++
+	gen := a.wallpaperGen
 	path := strings.TrimSpace(a.cfg.CloudWallpaperFile)
 	if path == "" {
 		if a.chatWallpaper.Peek() != nil {
@@ -24,39 +26,62 @@ func (a *App) loadCloudWallpaper() {
 	go func() {
 		data, err := os.ReadFile(path)
 		if err != nil {
-			a.postUI(func() { a.chatWallpaper.Set(nil) })
+			a.postUI(func() {
+				if gen == a.wallpaperGen {
+					a.chatWallpaper.Set(nil)
+				}
+			})
 			return
 		}
 		img, _, err := image.Decode(bytes.NewReader(data))
 		if err != nil {
-			a.postUI(func() { a.chatWallpaper.Set(nil) })
+			a.postUI(func() {
+				if gen == a.wallpaperGen {
+					a.chatWallpaper.Set(nil)
+				}
+			})
 			return
 		}
 		bitmap := ui.NewBitmap(img)
-		a.postUI(func() { a.chatWallpaper.Set(bitmap) })
+		a.postUI(func() {
+			if gen == a.wallpaperGen {
+				a.chatWallpaper.Set(bitmap)
+			}
+		})
 	}()
 }
 
 func (a *App) saveCloudWallpaper(data []byte) {
-	img, _, err := image.Decode(bytes.NewReader(data))
-	if err != nil || img == nil {
-		return
-	}
-	path := filepath.Join(a.paths.CacheDir, "cloud-wallpaper")
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return
-	}
-	if err := os.WriteFile(path, data, 0o600); err != nil {
-		return
-	}
-	a.cfg.CloudWallpaperFile = path
-	a.chatWallpaper.Set(ui.NewBitmap(img))
-	if a.hooks.SaveConfig != nil {
-		_ = a.hooks.SaveConfig()
-	}
+	a.wallpaperGen++
+	gen := a.wallpaperGen
+	go func() {
+		img, _, err := image.Decode(bytes.NewReader(data))
+		if err != nil || img == nil {
+			return
+		}
+		path := filepath.Join(a.paths.CacheDir, "cloud-wallpaper")
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			return
+		}
+		if err := os.WriteFile(path, data, 0o600); err != nil {
+			return
+		}
+		bitmap := ui.NewBitmap(img)
+		a.postUI(func() {
+			if gen != a.wallpaperGen {
+				return
+			}
+			a.cfg.CloudWallpaperFile = path
+			a.chatWallpaper.Set(bitmap)
+			if a.hooks.SaveConfig != nil {
+				_ = a.hooks.SaveConfig()
+			}
+		})
+	}()
 }
 
 func (a *App) clearCloudWallpaper() {
+	a.wallpaperGen++
 	a.cfg.CloudWallpaperFile = ""
 	a.chatWallpaper.Set(nil)
 	if a.hooks.SaveConfig != nil {

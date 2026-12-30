@@ -34,7 +34,9 @@ func (a *App) lockView() {
 				ui.Text(func() string { return a.lockErr.Get() }).Style(authError)
 			})
 			ui.Row().Style(s.Justify(s.Center)).Children(func() {
-				ui.PrimaryButton(i18n.T("lock.unlock")).Style(authButton).OnClick(a.unlockSession)
+				ui.PrimaryButton(i18n.T("lock.unlock")).Style(authButton).
+					Disabled(func() bool { return a.lockBusy.Get() }).
+					OnClick(a.unlockSession)
 			})
 			ui.Row().Style(s.Justify(s.Center)).Children(func() {
 				ui.Text(i18n.T("menu.quit")).Style(authLink).OnClick(func() { mygo.App.Quit() })
@@ -51,18 +53,28 @@ func (a *App) lockView() {
 }
 
 func (a *App) unlockSession() {
+	if a.lockBusy.Peek() {
+		return
+	}
 	passcode := a.lockPass.Peek()
 	if passcode == "" {
 		a.lockErr.Set(i18n.T("lock.required"))
 		return
 	}
-	if err := a.service.UnlockSession(passcode); err != nil {
-		a.lockErr.Set(i18n.T("lock.wrong"))
-		return
-	}
-	a.lockPass.Set("")
+	a.lockBusy.Set(true)
 	a.lockErr.Set("")
-	a.locked.Set(false)
+	go func() {
+		err := a.service.UnlockSession(passcode)
+		a.postUI(func() {
+			a.lockBusy.Set(false)
+			if err != nil {
+				a.lockErr.Set(i18n.T("lock.wrong"))
+				return
+			}
+			a.lockPass.Set("")
+			a.locked.Set(false)
+		})
+	}()
 }
 
 func (a *App) openPasscodeDialog() {
@@ -101,13 +113,24 @@ func (a *App) savePasscode() {
 		a.passcodeErr.Set(i18n.T("passcode.mismatch"))
 		return
 	}
-	if err := a.service.SetSessionPasscode(current, next); err != nil {
-		a.passcodeErr.Set(i18n.T("passcode.wrong"))
+	if a.passcodeBusy.Peek() {
 		return
 	}
-	a.passcodeEnabled.Set(true)
-	a.passcodeOpen.Set(false)
-	a.toast(i18n.T("passcode.set"))
+	a.passcodeBusy.Set(true)
+	a.passcodeErr.Set("")
+	go func() {
+		err := a.service.SetSessionPasscode(current, next)
+		a.postUI(func() {
+			a.passcodeBusy.Set(false)
+			if err != nil {
+				a.passcodeErr.Set(i18n.T("passcode.wrong"))
+				return
+			}
+			a.passcodeEnabled.Set(true)
+			a.passcodeOpen.Set(false)
+			a.toast(i18n.T("passcode.set"))
+		})
+	}()
 }
 
 func (a *App) removePasscode() {
@@ -116,13 +139,24 @@ func (a *App) removePasscode() {
 		a.passcodeErr.Set(i18n.T("passcode.currentRequired"))
 		return
 	}
-	if err := a.service.SetSessionPasscode(current, ""); err != nil {
-		a.passcodeErr.Set(i18n.T("passcode.wrong"))
+	if a.passcodeBusy.Peek() {
 		return
 	}
-	a.passcodeEnabled.Set(false)
-	a.passcodeOpen.Set(false)
-	a.toast(i18n.T("passcode.removed"))
+	a.passcodeBusy.Set(true)
+	a.passcodeErr.Set("")
+	go func() {
+		err := a.service.SetSessionPasscode(current, "")
+		a.postUI(func() {
+			a.passcodeBusy.Set(false)
+			if err != nil {
+				a.passcodeErr.Set(i18n.T("passcode.wrong"))
+				return
+			}
+			a.passcodeEnabled.Set(false)
+			a.passcodeOpen.Set(false)
+			a.toast(i18n.T("passcode.removed"))
+		})
+	}()
 }
 
 func (a *App) passcodeDialog() {

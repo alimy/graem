@@ -240,12 +240,14 @@ type App struct {
 	locked          *ui.Signal[bool]
 	lockPass        *ui.Signal[string]
 	lockErr         *ui.Signal[string]
+	lockBusy        *ui.Signal[bool]
 	passcodeOpen    *ui.Signal[bool]
 	passcodeCurrent *ui.Signal[string]
 	passcodeNew     *ui.Signal[string]
 	passcodeConfirm *ui.Signal[string]
 	passcodeErr     *ui.Signal[string]
 	passcodeEnabled *ui.Signal[bool]
+	passcodeBusy    *ui.Signal[bool]
 
 	selected           *ui.Signal[string]
 	archive            *ui.Signal[bool]
@@ -534,6 +536,7 @@ type App struct {
 	cloudThemes       *ui.Signal[[]model.CloudTheme]
 	cloudThemeLoading *ui.Signal[bool]
 	chatWallpaper     *ui.Signal[*ui.Bitmap]
+	wallpaperGen      int
 	language          *ui.Signal[string]
 	translateLang     *ui.Signal[string]
 	notifications     *ui.Signal[bool]

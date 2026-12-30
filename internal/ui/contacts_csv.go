@@ -89,9 +89,9 @@ func (a *App) exportContacts() {
 		a.toast(i18n.T("contacts.none"))
 		return
 	}
-	data := contactsToCSV(peers)
 	ctx := a.ctx
 	go func() {
+		data := contactsToCSV(peers)
 		path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 			Title:       i18n.T("settings.contacts.export"),
 			DefaultPath: filepath.Join(a.paths.ConfigDir, "contacts.csv"),

@@ -634,14 +634,20 @@ func TestLockedSessionUnlock(t *testing.T) {
 	svc.unlockErr = errors.New("wrong")
 	a.lockPass.Set("bad")
 	a.unlockSession()
-	tt.Frame()
+	for i := 0; i < 200 && !tt.HasText("Wrong passcode."); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
 	if !tt.HasText("Wrong passcode.") || !a.locked.Peek() {
 		t.Fatalf("wrong passcode = locked=%v texts=%v", a.locked.Peek(), tt.Texts())
 	}
 	svc.unlockErr = nil
 	a.lockPass.Set("secret")
 	a.unlockSession()
-	tt.Frame()
+	for i := 0; i < 200 && a.locked.Peek(); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
 	if a.locked.Peek() || svc.unlockedPass != "secret" || tt.HasText("Græm is locked") {
 		t.Fatalf("unlock = locked=%v pass=%q texts=%v", a.locked.Peek(), svc.unlockedPass, tt.Texts())
 	}
@@ -659,6 +665,10 @@ func TestSessionPasscodeDialog(t *testing.T) {
 	a.passcodeNew.Set("1234")
 	a.passcodeConfirm.Set("1234")
 	a.savePasscode()
+	for i := 0; i < 200 && a.passcodeBusy.Peek(); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
 	if svc.passcodeNext != "1234" || !svc.passcodeEnabled || !a.passcodeEnabled.Peek() || a.passcodeOpen.Peek() {
 		t.Fatalf("set passcode = next=%q enabled=%v signal=%v open=%v", svc.passcodeNext, svc.passcodeEnabled, a.passcodeEnabled.Peek(), a.passcodeOpen.Peek())
 	}
@@ -667,12 +677,20 @@ func TestSessionPasscodeDialog(t *testing.T) {
 	a.passcodeNew.Set("5678")
 	a.passcodeConfirm.Set("5678")
 	a.savePasscode()
+	for i := 0; i < 200 && a.passcodeBusy.Peek(); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
 	if svc.passcodeCurrent != "1234" || svc.passcodeNext != "5678" {
 		t.Fatalf("change passcode = %q %q", svc.passcodeCurrent, svc.passcodeNext)
 	}
 	a.openPasscodeDialog()
 	a.passcodeCurrent.Set("5678")
 	a.removePasscode()
+	for i := 0; i < 200 && a.passcodeBusy.Peek(); i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
 	if svc.passcodeEnabled || a.passcodeEnabled.Peek() || a.passcodeOpen.Peek() {
 		t.Fatalf("remove passcode = enabled=%v signal=%v open=%v", svc.passcodeEnabled, a.passcodeEnabled.Peek(), a.passcodeOpen.Peek())
 	}
@@ -705,6 +723,10 @@ func TestAccountSwitcher(t *testing.T) {
 	if err := tt.Click("Bob"); err != nil {
 		t.Fatal(err)
 	}
+	for i := 0; i < 200 && svc.switchedAccount != 2; i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
 	if svc.switchedAccount != 2 {
 		t.Fatalf("switched = %d", svc.switchedAccount)
 	}
@@ -716,6 +738,10 @@ func TestAccountSwitcher(t *testing.T) {
 	}
 	a.passcodeEnabled.Set(false)
 	a.addAccount()
+	for i := 0; i < 200 && svc.addAccountCalls != 1; i++ {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
 	if svc.addAccountCalls != 1 {
 		t.Fatalf("add account calls = %d", svc.addAccountCalls)
 	}
