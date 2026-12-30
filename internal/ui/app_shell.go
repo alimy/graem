@@ -73,6 +73,7 @@ func (a *App) View() {
 	a.storyArchiveDialog()
 	a.adminLogDialog()
 	a.effectsDialog()
+	a.transferDialog()
 	a.downloadsDialog()
 	a.filesDialog()
 	a.audioViewer()

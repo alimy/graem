@@ -41,6 +41,10 @@ type fakeService struct {
 	sentEffect            int64
 	effects               []model.MessageEffect
 	effectsErr            error
+	transferPeer          model.PeerKey
+	transferMember        model.PeerKey
+	transferPassword      string
+	transferErr           error
 	files                 []string
 	historyLoads          []model.PeerKey
 	fullPeerLoads         []model.PeerKey

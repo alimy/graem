@@ -217,6 +217,10 @@ func (a *App) memberRow(member *model.Peer) {
 			return
 		}
 		peer := a.reg.Peer(a.membersPeer)
+		if peer != nil && peer.IsCreator && !member.IsCreator {
+			a.menuItem(menu, i18n.T("chat.transferOwner"), iconInfo).OnClick(func() { a.openTransfer(member) })
+			menu.Separator()
+		}
 		if peer != nil && a.membersCanManage.Get() && !member.IsCreator {
 			if member.IsAdmin {
 				a.menuItem(menu, i18n.T("chat.editAdmin"), iconEdit).OnClick(func() { a.openAdminEditor(member) })

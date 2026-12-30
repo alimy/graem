@@ -112,6 +112,17 @@ func (f *fakeService) LoadAvailableEffects() ([]model.MessageEffect, error) {
 	return f.effects, f.effectsErr
 }
 
+func (f *fakeService) TransferChatOwner(peer, member *model.Peer, password string) error {
+	if peer != nil {
+		f.transferPeer = peer.Key
+	}
+	if member != nil {
+		f.transferMember = member.Key
+	}
+	f.transferPassword = password
+	return f.transferErr
+}
+
 func (f *fakeService) SendTextScheduled(_ *model.Peer, text string, when time.Time, replyTo, _, repeat int) int64 {
 	f.scheduledText, f.scheduledWhen, f.scheduledReply, f.scheduledRepeat = text, when, replyTo, repeat
 	return 1

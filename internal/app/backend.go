@@ -174,6 +174,13 @@ func (a *App) SendTextStyled(peer *model.Peer, text string, entities []model.Ent
 	return 0
 }
 
+func (a *App) TransferChatOwner(peer, member *model.Peer, password string) error {
+	if c := a.tgClient(); c != nil {
+		return c.TransferChatOwner(peer, member, password)
+	}
+	return nil
+}
+
 func (a *App) LoadAvailableEffects() ([]model.MessageEffect, error) {
 	if c := a.tgClient(); c != nil {
 		return c.LoadAvailableEffects()
