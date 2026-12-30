@@ -517,6 +517,7 @@ func (a *App) infoContent(peer *model.Peer, dialog *model.Dialog, compact bool) 
 				ui.Button(i18n.T("chat.inviteLinks")).OnClick(func() { a.openInviteLinkDialog(peer) })
 				if peer.Kind == model.PeerChannel {
 					ui.Button(i18n.T("chat.adminLog")).OnClick(func() { a.openAdminLog(peer) })
+					ui.Button(i18n.T("chat.stats")).OnClick(func() { a.openStats(peer) })
 				}
 				if peer.IsChannel {
 					ui.Button(i18n.T("chat.membersList")).OnClick(func() { a.openMembers(peer) })

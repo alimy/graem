@@ -56,6 +56,7 @@ type Service interface {
 	SendTextStyled(peer *model.Peer, text string, entities []model.Entity, replyTo, topicID int, silent bool, effect int64) int64
 	LoadAvailableEffects() ([]model.MessageEffect, error)
 	TransferChatOwner(peer, member *model.Peer, password string) error
+	LoadChannelStats(peer *model.Peer) (*model.ChannelStats, []*model.Peer, error)
 	SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo, topicID, repeat int) int64
 	ReplaceScheduledMedia(peer *model.Peer, id int, path, caption string, when time.Time, repeat int)
 	EditScheduled(peer *model.Peer, id int, text string, when time.Time, repeat int)
@@ -771,6 +772,12 @@ type App struct {
 	transferPassword      *ui.Signal[string]
 	transferErr           *ui.Signal[string]
 	transferBusy          *ui.Signal[bool]
+	statsOpen             *ui.Signal[bool]
+	statsData             *ui.Signal[*model.ChannelStats]
+	statsLoading          *ui.Signal[bool]
+	statsErr              *ui.Signal[string]
+	statsPeer             model.PeerKey
+	statsGen              int
 	composer              ui.Element
 	composerArea          *ui.TextAreaElement
 	msgList               *ui.ListElement[model.ChatRow, string]

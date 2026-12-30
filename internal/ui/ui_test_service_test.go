@@ -112,6 +112,13 @@ func (f *fakeService) LoadAvailableEffects() ([]model.MessageEffect, error) {
 	return f.effects, f.effectsErr
 }
 
+func (f *fakeService) LoadChannelStats(peer *model.Peer) (*model.ChannelStats, []*model.Peer, error) {
+	if peer != nil {
+		f.statsPeer = peer.Key
+	}
+	return f.stats, f.statsPeers, f.statsErr
+}
+
 func (f *fakeService) TransferChatOwner(peer, member *model.Peer, password string) error {
 	if peer != nil {
 		f.transferPeer = peer.Key

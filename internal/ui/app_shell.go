@@ -74,6 +74,7 @@ func (a *App) View() {
 	a.adminLogDialog()
 	a.effectsDialog()
 	a.transferDialog()
+	a.statsDialog()
 	a.downloadsDialog()
 	a.filesDialog()
 	a.audioViewer()

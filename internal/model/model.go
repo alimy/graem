@@ -805,3 +805,23 @@ type MessageEffect struct {
 	Emoji   string
 	Premium bool
 }
+
+type ChannelStatMetric struct {
+	Key      string
+	Current  float64
+	Previous float64
+	Percent  bool
+}
+
+type ChannelTopMember struct {
+	Peer  PeerKey
+	Value int64
+}
+
+type ChannelStats struct {
+	Broadcast  bool
+	PeriodFrom time.Time
+	PeriodTo   time.Time
+	Metrics    []ChannelStatMetric
+	TopMembers []ChannelTopMember
+}

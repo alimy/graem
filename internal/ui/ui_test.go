@@ -45,6 +45,10 @@ type fakeService struct {
 	transferMember        model.PeerKey
 	transferPassword      string
 	transferErr           error
+	stats                 *model.ChannelStats
+	statsPeers            []*model.Peer
+	statsErr              error
+	statsPeer             model.PeerKey
 	files                 []string
 	historyLoads          []model.PeerKey
 	fullPeerLoads         []model.PeerKey
