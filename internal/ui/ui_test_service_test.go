@@ -132,6 +132,22 @@ func (f *fakeService) LoadChannelBoosts(peer *model.Peer) (*model.ChannelBoosts,
 	return f.boosts, f.boostsErr
 }
 
+func (f *fakeService) LoadCommonChats(peer *model.Peer) ([]*model.Peer, error) {
+	if peer != nil {
+		f.relatedPeer = peer.Key
+		f.relatedKind = "common"
+	}
+	return f.related, f.relatedErr
+}
+
+func (f *fakeService) LoadSimilarChannels(peer *model.Peer) ([]*model.Peer, error) {
+	if peer != nil {
+		f.relatedPeer = peer.Key
+		f.relatedKind = "similar"
+	}
+	return f.related, f.relatedErr
+}
+
 func (f *fakeService) LoadChannelStats(peer *model.Peer) (*model.ChannelStats, []*model.Peer, error) {
 	if peer != nil {
 		f.statsPeer = peer.Key

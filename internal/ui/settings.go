@@ -519,6 +519,7 @@ func (a *App) infoContent(peer *model.Peer, dialog *model.Dialog, compact bool) 
 					ui.Button(i18n.T("chat.adminLog")).OnClick(func() { a.openAdminLog(peer) })
 					ui.Button(i18n.T("chat.stats")).OnClick(func() { a.openStats(peer) })
 					ui.Button(i18n.T("chat.boosts")).OnClick(func() { a.openBoosts(peer) })
+					ui.Button(i18n.T("chat.similarChannels")).OnClick(func() { a.openRelated(peer, "similar") })
 				}
 				if peer.IsChannel {
 					ui.Button(i18n.T("chat.membersList")).OnClick(func() { a.openMembers(peer) })
@@ -533,6 +534,7 @@ func (a *App) infoContent(peer *model.Peer, dialog *model.Dialog, compact bool) 
 				return
 			}
 			ui.Button(i18n.T("chat.sendMessage")).OnClick(func() { a.openLinkedPeer(peer, 0) })
+			ui.Button(i18n.T("chat.commonChats")).OnClick(func() { a.openRelated(peer, "common") })
 			ui.Button(i18n.T("chat.call")).OnClick(func() { a.startCall(peer) })
 			ui.Button(i18n.T("story.add")).OnClick(func() { a.openPeerStories(peer) })
 			if peer.Username != "" {

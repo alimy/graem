@@ -169,6 +169,20 @@ func (a *App) SendText(peer *model.Peer, text string, replyTo, topicID int) int6
 	return 0
 }
 
+func (a *App) LoadCommonChats(peer *model.Peer) ([]*model.Peer, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadCommonChats(peer)
+	}
+	return nil, nil
+}
+
+func (a *App) LoadSimilarChannels(peer *model.Peer) ([]*model.Peer, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadSimilarChannels(peer)
+	}
+	return nil, nil
+}
+
 func (a *App) LoadChannelBoosts(peer *model.Peer) (*model.ChannelBoosts, error) {
 	if c := a.tgClient(); c != nil {
 		return c.LoadChannelBoosts(peer)

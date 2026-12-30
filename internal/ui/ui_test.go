@@ -54,6 +54,10 @@ type fakeService struct {
 	boosts                *model.ChannelBoosts
 	boostsErr             error
 	boostsPeer            model.PeerKey
+	related               []*model.Peer
+	relatedErr            error
+	relatedPeer           model.PeerKey
+	relatedKind           string
 	audioPeer             model.PeerKey
 	audioPath             string
 	audioCaption          string
