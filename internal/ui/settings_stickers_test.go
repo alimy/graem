@@ -1,0 +1,34 @@
+package appui
+
+import (
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/alimy/graem/internal/config"
+	"github.com/alimy/graem/internal/model"
+)
+
+func TestSettingsStickersPage(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.stickerSetsFetched = true
+	a.stickerSets.Set([]model.StickerSet{{ID: 5, Title: "Cats", Count: 12}})
+	a.OpenSettings()
+	a.settingsPage.Set("stickers")
+	tt := ui.NewTester(a.View, 1000, 700)
+	tt.Frame()
+	if !tt.HasText("Stickers & Emoji") || !tt.HasText("Cats") || !tt.HasText("12 stickers") {
+		t.Fatalf("stickers settings texts = %v", tt.Texts())
+	}
+	if err := tt.Click("Remove"); err != nil {
+		t.Fatalf("remove sticker set: %v", err)
+	}
+	waitFor(t, func() bool { return svc.uninstalledSet.ID == 5 })
+	if len(a.stickerSets.Peek()) != 0 {
+		t.Fatalf("sticker sets = %+v", a.stickerSets.Peek())
+	}
+}
