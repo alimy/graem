@@ -537,6 +537,7 @@ func (a *App) infoContent(peer *model.Peer, dialog *model.Dialog, compact bool) 
 			if peer.Username != "" {
 				ui.Button(i18n.T("contacts.copyUsername")).OnClick(func() { a.copyContactValue("@" + peer.Username) })
 				ui.Button(i18n.T("contacts.copyLink")).OnClick(func() { a.copyContactLink(peer) })
+				ui.Button(i18n.T("chat.qrCode")).OnClick(func() { a.openContactQR(peer) })
 			}
 			if peer.Phone != "" {
 				ui.Button(i18n.T("contacts.copyPhone")).OnClick(func() { a.copyContactValue(peer.Phone) })

@@ -3,6 +3,7 @@ package appui
 import (
 	"context"
 	"errors"
+	"image"
 	"io"
 	"time"
 
@@ -117,6 +118,11 @@ func (f *fakeService) SendAudio(peer *model.Peer, path, caption string, replyTo,
 		f.audioPeer = peer.Key
 	}
 	f.audioPath, f.audioCaption = path, caption
+}
+
+func (f *fakeService) QRCodeImage(text string) (image.Image, error) {
+	f.qrText = text
+	return image.NewRGBA(image.Rect(0, 0, 16, 16)), f.qrErr
 }
 
 func (f *fakeService) LoadChannelStats(peer *model.Peer) (*model.ChannelStats, []*model.Peer, error) {

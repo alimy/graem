@@ -285,6 +285,8 @@ var zh = map[string]string{
 	"contact.send.search":         "搜索联系人",
 	"contact.send.empty":          "没有带电话号码的联系人。",
 	"chat.emoji":                  "表情",
+	"chat.qrCode": "二维码名片",
+	"chat.qrUnavailable": "该联系人暂无可用的二维码信息。",
 	"chat.emojiSuggest":           "表情建议",
 	"chat.slowModeHint":           "慢速模式：每 %s 可发送一条消息",
 	"chat.uploadPreview.title":    "发送附件",

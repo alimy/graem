@@ -310,6 +310,8 @@ var en = map[string]string{
 	"contact.send.search":         "Search contacts",
 	"contact.send.empty":          "No contacts with a phone number.",
 	"chat.emoji":                  "Emoji",
+	"chat.qrCode": "QR code",
+	"chat.qrUnavailable": "QR code is unavailable for this contact.",
 	"chat.emojiSuggest":           "Emoji suggestions",
 	"chat.slowModeHint":           "Slow mode: one message every %s",
 	"chat.uploadPreview.title":    "Send attachments",

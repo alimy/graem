@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
 	"io"
 	"time"
 
 	"github.com/alimy/graem/internal/model"
+	graemtg "github.com/alimy/graem/internal/tg"
 )
 
 func (a *App) StartQR() {
@@ -165,6 +167,10 @@ func (a *App) SendText(peer *model.Peer, text string, replyTo, topicID int) int6
 		return c.SendText(peer, text, replyTo, topicID)
 	}
 	return 0
+}
+
+func (a *App) QRCodeImage(text string) (image.Image, error) {
+	return graemtg.QRCodeImage(text)
 }
 
 func (a *App) SendAudio(peer *model.Peer, path, caption string, replyTo, topicID int) {

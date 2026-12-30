@@ -58,6 +58,7 @@ type Service interface {
 	LoadAvailableEffects() ([]model.MessageEffect, error)
 	TransferChatOwner(peer, member *model.Peer, password string) error
 	LoadChannelStats(peer *model.Peer) (*model.ChannelStats, []*model.Peer, error)
+	QRCodeImage(text string) (image.Image, error)
 	SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo, topicID, repeat int) int64
 	ReplaceScheduledMedia(peer *model.Peer, id int, path, caption string, when time.Time, repeat int)
 	EditScheduled(peer *model.Peer, id int, text string, when time.Time, repeat int)
@@ -789,6 +790,11 @@ type App struct {
 	statsErr              *ui.Signal[string]
 	statsPeer             model.PeerKey
 	statsGen              int
+	contactQROpen         *ui.Signal[bool]
+	contactQRImage        *ui.Signal[*ui.Bitmap]
+	contactQRPeer         model.PeerKey
+	contactQRText         string
+	contactQRErr          *ui.Signal[string]
 	composer              ui.Element
 	composerArea          *ui.TextAreaElement
 	msgList               *ui.ListElement[model.ChatRow, string]

@@ -49,6 +49,8 @@ type fakeService struct {
 	statsPeers            []*model.Peer
 	statsErr              error
 	statsPeer             model.PeerKey
+	qrText                string
+	qrErr                 error
 	audioPeer             model.PeerKey
 	audioPath             string
 	audioCaption          string
