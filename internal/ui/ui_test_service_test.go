@@ -137,6 +137,14 @@ func (f *fakeService) SendStory(peer *model.Peer, path, caption string, pinned b
 	return f.storyPostErr
 }
 
+func (f *fakeService) LoadAdminLog(peer *model.Peer, query string) ([]model.AdminLogEvent, []*model.Peer, error) {
+	if peer != nil {
+		f.adminLogPeer = peer.Key
+	}
+	f.adminLogQuery = query
+	return f.adminLogEvents, f.adminLogPeers, f.adminLogErr
+}
+
 func (f *fakeService) LoadGroupSettings(peer *model.Peer) (model.GroupPermissions, int, error) {
 	perms := f.groupPerms
 	if !perms.SendMessages && !perms.SendMedia && !perms.SendStickers && !perms.SendGifs &&

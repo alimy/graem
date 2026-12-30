@@ -288,6 +288,13 @@ func (a *App) SendStory(peer *model.Peer, path, caption string, pinned bool) err
 	return errors.New("telegram client is not ready")
 }
 
+func (a *App) LoadAdminLog(peer *model.Peer, query string) ([]model.AdminLogEvent, []*model.Peer, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadAdminLog(peer, query)
+	}
+	return nil, nil, errors.New("telegram client is not ready")
+}
+
 func (a *App) LoadGroupSettings(peer *model.Peer) (model.GroupPermissions, int, error) {
 	if c := a.tgClient(); c != nil {
 		return c.LoadGroupSettings(peer)

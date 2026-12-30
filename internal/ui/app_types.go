@@ -78,6 +78,7 @@ type Service interface {
 	LoadGroupSettings(peer *model.Peer) (model.GroupPermissions, int, error)
 	SaveGroupPermissions(peer *model.Peer, perms model.GroupPermissions) error
 	SetSlowMode(peer *model.Peer, seconds int) error
+	LoadAdminLog(peer *model.Peer, query string) ([]model.AdminLogEvent, []*model.Peer, error)
 	DeleteStories(peer *model.Peer, ids []int) error
 	SendStory(peer *model.Peer, path, caption string, pinned bool) error
 	SendStoryReaction(peer *model.Peer, storyID int, emoji string) error
@@ -449,6 +450,13 @@ type App struct {
 	groupSlowMode      *ui.Signal[int]
 	groupPerm          [11]*ui.Signal[bool]
 	groupSlowOrig      int
+	adminLogOpen       *ui.Signal[bool]
+	adminLogPeer       model.PeerKey
+	adminLogItems      *ui.Signal[[]model.AdminLogEvent]
+	adminLogLoading    *ui.Signal[bool]
+	adminLogErr        *ui.Signal[string]
+	adminLogQuery      *ui.Signal[string]
+	adminLogGen        int
 	audioOpen          *ui.Signal[bool]
 	audioMsg           *ui.Signal[*model.Message]
 	audioLoading       *ui.Signal[bool]

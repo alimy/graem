@@ -114,6 +114,11 @@ type fakeService struct {
 	savedGroupPeer        model.PeerKey
 	savedSlowPeer         model.PeerKey
 	savedSlowSeconds      int
+	adminLogEvents        []model.AdminLogEvent
+	adminLogPeers         []*model.Peer
+	adminLogErr           error
+	adminLogQuery         string
+	adminLogPeer          model.PeerKey
 	loadBlockedCalls      int
 	checkedUsername       string
 	usernameTaken         bool

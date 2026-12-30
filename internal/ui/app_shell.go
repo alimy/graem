@@ -71,6 +71,7 @@ func (a *App) View() {
 	a.callDialog()
 	a.storyPostDialog()
 	a.storyArchiveDialog()
+	a.adminLogDialog()
 	a.downloadsDialog()
 	a.filesDialog()
 	a.audioViewer()
