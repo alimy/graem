@@ -147,6 +147,26 @@ func TestParseInlineButtonMarkup(t *testing.T) {
 	if string(got.Buttons[1][0].Callback) != string([]byte{1, 2}) || got.Buttons[1][1].CopyText != "hello" {
 		t.Fatalf("action buttons = %+v", got.Buttons[1])
 	}
+	reply := c.parseUserMessage(&tg.Message{
+		ID:      6,
+		PeerID:  &tg.PeerUser{UserID: 7},
+		FromID:  &tg.PeerUser{UserID: 8},
+		Date:    1700000000,
+		Message: "menu",
+		ReplyMarkup: &tg.ReplyKeyboardMarkup{Rows: []tg.KeyboardButtonRow{
+			{Buttons: []tg.KeyboardButton{
+				{Text: "Send Me", Type: &tg.ButtonTypeDefault{}},
+				{Text: "Mini App", Type: &tg.ButtonTypeSimpleWebView{URL: "https://t.me/app"}},
+			}},
+		}},
+	}, newEntitySet(0))
+	if reply == nil || len(reply.Buttons) != 1 || len(reply.Buttons[0]) != 2 {
+		t.Fatalf("reply buttons = %+v", reply)
+	}
+	if reply.Buttons[0][0].SendText != "Send Me" || reply.Buttons[0][1].URL != "https://t.me/app" ||
+		!reply.Buttons[0][1].WebApp {
+		t.Fatalf("reply keyboard = %+v", reply.Buttons[0])
+	}
 }
 
 func TestParseStoryItem(t *testing.T) {

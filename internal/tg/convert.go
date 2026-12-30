@@ -416,37 +416,60 @@ func (c *Client) parseUserMessage(m *tg.Message, es entitySet) *model.Message {
 }
 
 func parseMessageButtons(markup tg.ReplyMarkupClass) [][]model.MessageButton {
-	inline, ok := markup.(*tg.ReplyInlineMarkup)
-	if !ok {
+	switch value := markup.(type) {
+	case *tg.ReplyInlineMarkup:
+		out := make([][]model.MessageButton, 0, len(value.Rows))
+		for _, row := range value.Rows {
+			buttons := make([]model.MessageButton, 0, len(row.Buttons))
+			for _, raw := range row.Buttons {
+				button := model.MessageButton{Text: raw.Text}
+				switch typ := raw.Type.(type) {
+				case *tg.InlineButtonTypeURL:
+					button.URL = typ.URL
+				case *tg.InlineButtonTypeWebView:
+					button.URL = typ.URL
+					button.WebApp = true
+				case *tg.InlineButtonTypeURLAuth:
+					button.URL = typ.URL
+				case *tg.InlineButtonTypeCallback:
+					button.Callback = append([]byte(nil), typ.Data...)
+				case *tg.InlineButtonTypeCopy:
+					button.CopyText = typ.CopyText
+				default:
+					continue
+				}
+				buttons = append(buttons, button)
+			}
+			if len(buttons) > 0 {
+				out = append(out, buttons)
+			}
+		}
+		return out
+	case *tg.ReplyKeyboardMarkup:
+		out := make([][]model.MessageButton, 0, len(value.Rows))
+		for _, row := range value.Rows {
+			buttons := make([]model.MessageButton, 0, len(row.Buttons))
+			for _, raw := range row.Buttons {
+				button := model.MessageButton{Text: raw.Text}
+				switch typ := raw.Type.(type) {
+				case *tg.ButtonTypeDefault:
+					button.SendText = raw.Text
+				case *tg.ButtonTypeSimpleWebView:
+					button.URL = typ.URL
+					button.WebApp = true
+				default:
+					continue
+				}
+				buttons = append(buttons, button)
+			}
+			if len(buttons) > 0 {
+				out = append(out, buttons)
+			}
+		}
+		return out
+	default:
 		return nil
 	}
-	out := make([][]model.MessageButton, 0, len(inline.Rows))
-	for _, row := range inline.Rows {
-		buttons := make([]model.MessageButton, 0, len(row.Buttons))
-		for _, raw := range row.Buttons {
-			button := model.MessageButton{Text: raw.Text}
-			switch value := raw.Type.(type) {
-			case *tg.InlineButtonTypeURL:
-				button.URL = value.URL
-			case *tg.InlineButtonTypeWebView:
-				button.URL = value.URL
-				button.WebApp = true
-			case *tg.InlineButtonTypeURLAuth:
-				button.URL = value.URL
-			case *tg.InlineButtonTypeCallback:
-				button.Callback = append([]byte(nil), value.Data...)
-			case *tg.InlineButtonTypeCopy:
-				button.CopyText = value.CopyText
-			default:
-				continue
-			}
-			buttons = append(buttons, button)
-		}
-		if len(buttons) > 0 {
-			out = append(out, buttons)
-		}
-	}
-	return out
 }
 
 func parseReactions(reactions tg.MessageReactions) []model.MessageReaction {

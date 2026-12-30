@@ -351,6 +351,7 @@ type MessageButton struct {
 	WebApp   bool
 	Callback []byte
 	CopyText string
+	SendText string
 }
 
 type MessageState uint8

@@ -706,6 +706,14 @@ func (a *App) pressMessageButton(m *model.Message, button model.MessageButton) {
 		a.toast(i18n.T("contacts.copied"))
 		return
 	}
+	if button.SendText != "" {
+		peer := a.reg.Peer(m.Peer)
+		if peer == nil || a.service == nil {
+			return
+		}
+		a.service.SendText(peer, button.SendText, m.ID, a.topicIDFor(peer))
+		return
+	}
 	if button.WebApp && button.URL != "" {
 		a.openWebApp(button.URL)
 		return

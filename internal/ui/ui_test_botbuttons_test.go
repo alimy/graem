@@ -42,6 +42,7 @@ func TestInlineButtonsOpenWebAppAndCallback(t *testing.T) {
 	msg.Buttons = [][]model.MessageButton{
 		{{Text: "Open App", URL: "https://t.me/app", WebApp: true}},
 		{{Text: "Press", Callback: []byte{7, 8}}},
+		{{Text: "Send Me", SendText: "hello bot"}},
 	}
 	a.selected.Set(string(alice.Key))
 	a.OnHistory(alice.Key, 0, []*model.Message{msg}, true, false)
@@ -64,5 +65,12 @@ func TestInlineButtonsOpenWebAppAndCallback(t *testing.T) {
 	if svc.botButtonPeer != alice.Key || svc.botButtonMsgID != 10 ||
 		len(svc.botButtonData) != 2 || svc.botButtonData[0] != 7 || svc.botButtonData[1] != 8 {
 		t.Fatalf("callback = %q %d %v", svc.botButtonPeer, svc.botButtonMsgID, svc.botButtonData)
+	}
+	if err := tt.Click("Send Me"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if len(svc.sent) != 1 || svc.sent[0] != "hello bot" {
+		t.Fatalf("reply keyboard send = %v", svc.sent)
 	}
 }
