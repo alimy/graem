@@ -142,6 +142,9 @@ func (c *Client) GetFullPeer(peer *model.Peer) {
 			cp.Note = note.Text
 			if info, ok := full.GetBotInfo(); ok {
 				cp.IsBot = true
+				if cp.Bio == "" {
+					cp.Bio = info.Description
+				}
 				commands := make([]model.BotCommand, 0, len(info.Commands))
 				for _, cmd := range info.Commands {
 					commands = append(commands, model.BotCommand{

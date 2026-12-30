@@ -593,6 +593,14 @@ func (a *App) infoContent(peer *model.Peer, dialog *model.Dialog, compact bool) 
 				a.infoRow(i18n.T("chat.messagesCount"), fmt.Sprint(len(a.historyMessages(peer.Key))))
 				a.infoRow(i18n.T("chat.unread"), fmt.Sprint(dialog.Unread))
 			}
+			if peer.IsBot && len(peer.BotCommands) > 0 {
+				ui.Text(i18n.T("chat.botCommands")).Style(
+					s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted), s.MarginTop(8),
+				)
+				for _, cmd := range peer.BotCommands {
+					a.infoRow("/"+cmd.Command, cmd.Description)
+				}
+			}
 		})
 	})
 }
