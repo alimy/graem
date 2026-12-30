@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/alimy/graem/internal/i18n"
+	"github.com/alimy/graem/internal/model"
 )
 
 func (a *App) openStoryPostDialog() {
@@ -28,6 +29,7 @@ func (a *App) openStoryPostDialog() {
 	}
 	a.storyPostPinned.Set(false)
 	a.storyPostPrivacy.Set("all")
+	a.storyPostSelected.Set(map[model.PeerKey]bool{})
 	a.storyPostBusy.Set(false)
 	a.storyPostErr.Set("")
 	a.storyPostOpen.Set(true)
@@ -113,10 +115,24 @@ func (a *App) saveStoryPost() {
 	caption := strings.TrimSpace(a.storyPostCaption.Peek())
 	pinned := a.storyPostPinned.Peek()
 	privacy := a.storyPostPrivacy.Peek()
+	selectedMap := a.storyPostSelected.Peek()
+	selected := make([]*model.Peer, 0, len(selectedMap))
+	for key, on := range selectedMap {
+		if !on {
+			continue
+		}
+		if peer := a.reg.Peer(key); peer != nil {
+			selected = append(selected, peer)
+		}
+	}
+	if privacy == "selected" && len(selected) == 0 {
+		a.storyPostErr.Set(i18n.T("story.privacySelectRequired"))
+		return
+	}
 	a.storyPostBusy.Set(true)
 	a.storyPostErr.Set("")
 	go func() {
-		err := a.service.SendStory(self, path, caption, pinned, privacy)
+		err := a.service.SendStory(self, path, caption, pinned, privacy, selected)
 		a.postUI(func() {
 			a.storyPostBusy.Set(false)
 			if err != nil {
@@ -176,6 +192,7 @@ func (a *App) storyPostDialog() {
 					{"all", i18n.T("story.privacyAll")},
 					{"contacts", i18n.T("story.privacyContacts")},
 					{"close_friends", i18n.T("story.privacyCloseFriends")},
+					{"selected", i18n.T("story.privacySelected")},
 				} {
 					opt := option
 					ui.Button(opt.label).Style(
@@ -188,6 +205,13 @@ func (a *App) storyPostDialog() {
 						}),
 					).OnClick(func() { a.storyPostPrivacy.Set(opt.value) })
 				}
+			})
+			ui.Show(func() bool { return a.storyPostPrivacy.Get() == "selected" }, func() {
+				ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
+					ui.Button(i18n.Tf("story.privacyChoose", len(a.storyPostSelected.Get()))).
+						Style(s.Height(30), s.FontSize(12)).
+						OnClick(a.openStoryPrivacyPicker)
+				})
 			})
 		})
 		ui.Show(func() bool { return a.storyPostErr.Get() != "" }, func() {

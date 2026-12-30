@@ -175,9 +175,9 @@ func (a *App) SendText(peer *model.Peer, text string, replyTo, topicID int) int6
 	return 0
 }
 
-func (a *App) SendStory(peer *model.Peer, path, caption string, pinned bool, privacy string) error {
+func (a *App) SendStory(peer *model.Peer, path, caption string, pinned bool, privacy string, selected []*model.Peer) error {
 	if c := a.tgClient(); c != nil {
-		return c.SendStory(peer, path, caption, pinned, privacy)
+		return c.SendStory(peer, path, caption, pinned, privacy, selected)
 	}
 	return nil
 }

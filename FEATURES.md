@@ -208,7 +208,7 @@
 | 发布图片 Story + caption + 置顶 | ✅ | ✅ | `stories.sendStory`，24h、allow-all |
 | 发布视频 Story / 多图 / 相册 | ✅ | ⏸ | 仅图片 Story；视频/相册未做 |
 | Story 草稿 / 发布前编辑器（裁剪/文字/贴纸/天气/音乐/区域） | ✅ | ❌ | 无 Story 编辑器与草稿 |
-| Story 隐私规则 / Close Friends / 选择联系人 | ✅ | 🟡 | 发布时可选择所有人/联系人/密友规则；自定义联系人列表未做 |
+| Story 隐私规则 / Close Friends / 选择联系人 | ✅ | ✅ | 发布时可选择所有人/联系人/密友/指定联系人（多选）隐私规则 |
 | Story 归档列表/删除/置顶 | ✅ | ✅ | `getStoriesArchive`/`deleteStories`/`togglePinned` |
 | Story 浏览者列表/统计 | ✅ | ✅ | 归档 Story 可打开浏览者列表，显示浏览/转发/回应计数、用户、时间与回应 emoji |
 | Story 链接/举报/隐藏/归档状态细分 | ✅ | ✅ | 查看器菜单支持导出复制 Story 链接、举报 Story、隐藏该用户 Stories；归档列表区分置顶/删除 |

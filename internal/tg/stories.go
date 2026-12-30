@@ -12,7 +12,7 @@ import (
 	"github.com/alimy/graem/internal/model"
 )
 
-func (c *Client) SendStory(peer *model.Peer, path, caption string, pinned bool, privacy string) error {
+func (c *Client) SendStory(peer *model.Peer, path, caption string, pinned bool, privacy string, selected []*model.Peer) error {
 	if !c.ready.Load() || peer == nil || strings.TrimSpace(path) == "" {
 		return errString("story is unavailable")
 	}
@@ -34,19 +34,35 @@ func (c *Client) SendStory(peer *model.Peer, path, caption string, pinned bool, 
 		return err
 	}
 	media := &tg.InputMediaUploadedPhoto{File: file}
-	var rule tg.InputPrivacyRuleClass = &tg.InputPrivacyValueAllowAll{}
+	var rules []tg.InputPrivacyRuleClass
 	switch privacy {
 	case "contacts":
-		rule = &tg.InputPrivacyValueAllowContacts{}
+		rules = []tg.InputPrivacyRuleClass{&tg.InputPrivacyValueAllowContacts{}}
 	case "close_friends":
-		rule = &tg.InputPrivacyValueAllowCloseFriends{}
+		rules = []tg.InputPrivacyRuleClass{&tg.InputPrivacyValueAllowCloseFriends{}}
+	case "selected":
+		users := make([]tg.InputUserClass, 0, len(selected))
+		for _, peer := range selected {
+			if peer == nil || peer.Kind != model.PeerUser {
+				continue
+			}
+			if inputUser, err := inputUser(peer); err == nil {
+				users = append(users, inputUser)
+			}
+		}
+		if len(users) == 0 {
+			return errString("select at least one person for story privacy")
+		}
+		rules = []tg.InputPrivacyRuleClass{&tg.InputPrivacyValueAllowUsers{Users: users}}
+	default:
+		rules = []tg.InputPrivacyRuleClass{&tg.InputPrivacyValueAllowAll{}}
 	}
 	req := &tg.StoriesSendStoryRequest{
 		Peer:         input,
 		Media:        media,
 		RandomID:     int64(randomID()),
 		Pinned:       pinned,
-		PrivacyRules: []tg.InputPrivacyRuleClass{rule},
+		PrivacyRules: rules,
 	}
 	req.SetPeriod(86400)
 	if text := strings.TrimSpace(caption); text != "" {
