@@ -181,6 +181,10 @@ func (a *App) settingsAccount() {
 		ui.Text(i18n.T("settings.editProfile")).Style(settingsLabel)
 		ui.Button(i18n.T("common.edit")).OnClick(a.openProfileEditor)
 	})
+	ui.Row().Style(settingsRowStyle).Children(func() {
+		ui.Text(i18n.T("story.add")).Style(settingsLabel)
+		ui.Button(i18n.T("story.addAction")).OnClick(a.openStoryPostDialog)
+	})
 	a.settingsValueRow(i18n.T("settings.name"), a.selfName())
 	a.settingsValueRow(i18n.T("settings.username"), a.selfUsername())
 	a.settingsValueRow(i18n.T("settings.phone"), a.selfPhone())

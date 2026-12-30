@@ -72,6 +72,11 @@ type fakeService struct {
 	storyReactionID       int
 	storyReactionEmoji    string
 	storyReactionErr      error
+	storyPostedPeer       model.PeerKey
+	storyPostedPath       string
+	storyPostedCaption    string
+	storyPostedPinned     bool
+	storyPostErr          error
 	loadBlockedCalls      int
 	checkedUsername       string
 	usernameTaken         bool

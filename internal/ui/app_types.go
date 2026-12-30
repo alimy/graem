@@ -66,6 +66,7 @@ type Service interface {
 	DeletePasskey(id string) error
 	LoadPeerPreview(peer *model.Peer) (*model.PeerPreview, error)
 	LoadStory(peer *model.Peer, storyID int) (*model.Message, error)
+	SendStory(peer *model.Peer, path, caption string, pinned bool) error
 	SendStoryReaction(peer *model.Peer, storyID int, emoji string) error
 	PayMessage(peer *model.Peer, msgID int) error
 	StartCall(peer *model.Peer)
@@ -396,6 +397,12 @@ type App struct {
 	callGen            int
 	callWin            WindowHandle
 	callCtx            *ui.Context
+	storyPostOpen      *ui.Signal[bool]
+	storyPostPath      *ui.Signal[string]
+	storyPostCaption   *ui.Signal[string]
+	storyPostPinned    *ui.Signal[bool]
+	storyPostBusy      *ui.Signal[bool]
+	storyPostErr       *ui.Signal[string]
 	audioOpen          *ui.Signal[bool]
 	audioMsg           *ui.Signal[*model.Message]
 	audioLoading       *ui.Signal[bool]
