@@ -44,7 +44,16 @@ func TestTwoStepPasswordFlow(t *testing.T) {
 	cfg := config.Default()
 	cfg.APIID = 1
 	cfg.APIHash = "x"
-	svc := &fakeService{ready: true, twoStepState: model.TwoStepState{Enabled: true, Hint: "pet name"}}
+	svc := &fakeService{ready: true, twoStepState: model.TwoStepState{
+		Enabled:      true,
+		Hint:         "pet name",
+		HasRecovery:  true,
+		LoginEmail:   "a***@example.com",
+		PendingEmail: "p***@example.com",
+		Passkeys: []model.Passkey{
+			{ID: "pk1", Name: "Laptop passkey", Date: time.Now().Add(-time.Hour)},
+		},
+	}}
 	a := newTestApp(&cfg, svc, Hooks{})
 	tt := ui.NewTester(a.View, 900, 640)
 	tt.Frame()
@@ -55,6 +64,23 @@ func TestTwoStepPasswordFlow(t *testing.T) {
 	}
 	if !a.twoStepStateReady || !a.twoStepEnabled.Peek() || a.twoStepHintInput.Peek() != "pet name" {
 		t.Fatalf("two-step state ready=%v enabled=%v hint=%q", a.twoStepStateReady, a.twoStepEnabled.Peek(), a.twoStepHintInput.Peek())
+	}
+	if a.twoStepRecovery.Peek() != "a***@example.com" || len(a.twoStepPasskeys.Peek()) != 1 ||
+		!tt.HasText("Laptop passkey") || !tt.HasText("Pending verification: p***@example.com") {
+		t.Fatalf("security info = %q %+v texts=%v", a.twoStepRecovery.Peek(), a.twoStepPasskeys.Peek(), tt.Texts())
+	}
+	a.deletePasskeyNow("pk1")
+	for i := 0; i < 200 && svc.deletedPasskey == ""; i++ {
+		tt.Advance(10 * time.Millisecond)
+	}
+	if svc.deletedPasskey != "pk1" {
+		t.Fatalf("deleted passkey = %q", svc.deletedPasskey)
+	}
+	for i := 0; i < 200 && len(a.twoStepPasskeys.Peek()) != 0; i++ {
+		tt.Advance(10 * time.Millisecond)
+	}
+	if len(a.twoStepPasskeys.Peek()) != 0 {
+		t.Fatalf("passkeys after delete = %+v", a.twoStepPasskeys.Peek())
 	}
 	a.twoStepCurrent.Set("old-password")
 	a.twoStepNew.Set("new-password")

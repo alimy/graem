@@ -66,6 +66,8 @@ type fakeService struct {
 	callAccepted          bool
 	callRejected          bool
 	callEnded             bool
+	deletedPasskey        string
+	deletePasskeyErr      error
 	loadBlockedCalls      int
 	checkedUsername       string
 	usernameTaken         bool

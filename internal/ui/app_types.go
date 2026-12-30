@@ -63,6 +63,7 @@ type Service interface {
 	TerminateOtherAuthorizations() error
 	LoadTwoStepState() (model.TwoStepState, error)
 	UpdateTwoStepPassword(current, next, hint string) error
+	DeletePasskey(id string) error
 	LoadPeerPreview(peer *model.Peer) (*model.PeerPreview, error)
 	LoadStory(peer *model.Peer, storyID int) (*model.Message, error)
 	PayMessage(peer *model.Peer, msgID int) error
@@ -572,6 +573,9 @@ type App struct {
 	twoStepNew        *ui.Signal[string]
 	twoStepHintInput  *ui.Signal[string]
 	twoStepLoading    *ui.Signal[bool]
+	twoStepRecovery   *ui.Signal[string]
+	twoStepPending    *ui.Signal[string]
+	twoStepPasskeys   *ui.Signal[[]model.Passkey]
 	twoStepErr        *ui.Signal[string]
 	twoStepStateReady bool
 	previewOpen       *ui.Signal[bool]

@@ -716,9 +716,19 @@ type PeerPreview struct {
 	Messages      []*Message
 }
 
+type Passkey struct {
+	ID   string
+	Name string
+	Date time.Time
+}
+
 type TwoStepState struct {
-	Enabled bool
-	Hint    string
+	Enabled      bool
+	Hint         string
+	HasRecovery  bool
+	LoginEmail   string
+	PendingEmail string
+	Passkeys     []Passkey
 }
 
 type Authorization struct {

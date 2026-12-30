@@ -129,6 +129,11 @@ func (f *fakeService) UpdateProfile(first, last, bio string) {
 	f.profileFirst, f.profileLast, f.profileBio = first, last, bio
 }
 
+func (f *fakeService) DeletePasskey(id string) error {
+	f.deletedPasskey = id
+	return f.deletePasskeyErr
+}
+
 func (f *fakeService) StartCall(peer *model.Peer) {
 	if peer != nil {
 		f.callStartedPeer = peer.Key

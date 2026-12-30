@@ -1,10 +1,13 @@
 package appui
 
 import (
+	"time"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/alimy/graem/internal/i18n"
+	"github.com/alimy/graem/internal/model"
 )
 
 func (a *App) loadTwoStepState() {
@@ -23,6 +26,12 @@ func (a *App) loadTwoStepState() {
 			a.twoStepStateReady = true
 			a.twoStepEnabled.Set(state.Enabled)
 			a.twoStepHint.Set(state.Hint)
+			a.twoStepRecovery.Set(state.LoginEmail)
+			a.twoStepPending.Set(state.PendingEmail)
+			if state.HasRecovery && state.LoginEmail == "" && state.PendingEmail == "" {
+				a.twoStepRecovery.Set(i18n.T("twoStep.emailNone"))
+			}
+			a.twoStepPasskeys.Set(state.Passkeys)
 			if a.twoStepOpen.Peek() && a.twoStepHintInput.Peek() == "" {
 				a.twoStepHintInput.Set(state.Hint)
 			}
@@ -49,6 +58,34 @@ func (a *App) closeTwoStepDialog() {
 	a.twoStepLoading.Set(false)
 }
 
+func (a *App) deletePasskey(passkey model.Passkey) {
+	if passkey.ID == "" || a.service == nil {
+		return
+	}
+	a.deletePasskeyNow(passkey.ID)
+}
+
+func (a *App) deletePasskeyNow(id string) {
+	go func() {
+		err := a.service.DeletePasskey(id)
+		a.postUI(func() {
+			if err != nil {
+				a.toast(i18n.T("twoStep.passkeyDeleted") + ": " + err.Error())
+				return
+			}
+			current := a.twoStepPasskeys.Peek()
+			out := make([]model.Passkey, 0, len(current))
+			for _, entry := range current {
+				if entry.ID != id {
+					out = append(out, entry)
+				}
+			}
+			a.twoStepPasskeys.Set(out)
+			a.toast(i18n.T("twoStep.passkeyDeleted"))
+		})
+	}()
+}
+
 func (a *App) twoStepDialog() {
 	ui.Dialog(a.twoStepOpen, func(panel ui.Element) {
 		panel.Label(i18n.T("twoStep.title"))
@@ -62,6 +99,42 @@ func (a *App) twoStepDialog() {
 		ui.Text(i18n.T("twoStep.description")).Style(
 			s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.4),
 		)
+		ui.Dynamic(func() {
+			a.twoStepRecovery.Get()
+			a.twoStepPending.Get()
+			a.twoStepPasskeys.Get()
+			ui.Column().Style(s.Width(s.Fill), s.Gap(4), s.Padding(10), s.Radius(8), s.Background(s.Palette.SurfacePressed)).Children(func() {
+				ui.Text(i18n.T("twoStep.loginEmail")+": "+func() string {
+					if email := a.twoStepRecovery.Get(); email != "" {
+						return email
+					}
+					return i18n.T("twoStep.emailNone")
+				}()).Style(s.FontSize(12), s.TextColor(s.Palette.Text))
+				if pending := a.twoStepPending.Get(); pending != "" {
+					ui.Text(i18n.Tf("twoStep.emailPending", pending)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+				}
+				ui.Text(i18n.T("twoStep.passkeys")).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text))
+				passkeys := a.twoStepPasskeys.Get()
+				if len(passkeys) == 0 {
+					ui.Text(i18n.T("twoStep.noPasskeys")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+				} else {
+					for _, passkey := range passkeys {
+						passkey := passkey
+						ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+							ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+								ui.Text(passkey.Name).Style(s.FontSize(12), s.TextColor(s.Palette.Text), s.SingleLine(true))
+								if !passkey.Date.IsZero() {
+									ui.Text(i18n.DateLabel(passkey.Date, time.Now())).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+								}
+							})
+							ui.Button(i18n.T("twoStep.deletePasskey")).Style(s.Height(26)).OnClick(func() {
+								a.deletePasskey(passkey)
+							})
+						})
+					}
+				}
+			})
+		})
 		ui.Dynamic(func() {
 			if a.twoStepLoading.Get() && !a.twoStepStateReady {
 				ui.Row().Style(s.Width(s.Fill), s.Height(100), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {

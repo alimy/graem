@@ -260,6 +260,13 @@ func (a *App) EndCall() {
 	}
 }
 
+func (a *App) DeletePasskey(id string) error {
+	if c := a.tgClient(); c != nil {
+		return c.DeletePasskey(id)
+	}
+	return errors.New("telegram client is not ready")
+}
+
 func (a *App) JoinPeer(peer *model.Peer) error {
 	if c := a.tgClient(); c != nil {
 		return c.JoinPeer(peer)

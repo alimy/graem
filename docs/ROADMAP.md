@@ -208,6 +208,10 @@ account/platform completeness.
 ### P2 — account, platform and M3 features
 
 9. Passkey login, recovery email and trusted-peer/offline-cache parity.
+   Status: passkey listing/removal (`account.getPasskeys`/`account.deletePasskey`)
+   and login/recovery-email/pending-email status in the two-step dialog are
+   implemented; passkey WebAuthn registration/login and in-app recovery-email
+   change confirmation remain, as does trusted-peer store parity.
 10. Stories viewer/posting/reactions, mini apps/web views, payments/Stars,
     Premium, gifts, TON and Business pages.
 11. Packaging for Linux/macOS/Windows, signing, auto-update and a full
