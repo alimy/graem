@@ -48,6 +48,7 @@ func (a *App) settingsView() {
 			})
 			a.settingsNavItem("account", i18n.T("settings.account"))
 			a.settingsNavItem("stars", i18n.T("settings.stars"))
+			a.settingsNavItem("business", i18n.T("settings.business"))
 			a.settingsNavItem("notifications", i18n.T("settings.notifications"))
 			a.settingsNavItem("privacy", i18n.T("settings.privacy"))
 			a.settingsNavItem("devices", i18n.T("settings.devices"))
@@ -68,6 +69,8 @@ func (a *App) settingsPages() {
 			switch page {
 			case "stars":
 				a.settingsStars()
+			case "business":
+				a.settingsBusiness()
 			case "notifications":
 				a.settingsNotifications()
 			case "chat":
@@ -100,6 +103,8 @@ func (a *App) settingsWindowView() {
 		ui.Row().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
 			ui.Column().Style(settingsNavStyle).Children(func() {
 				a.settingsNavItem("account", i18n.T("settings.account"))
+				a.settingsNavItem("stars", i18n.T("settings.stars"))
+				a.settingsNavItem("business", i18n.T("settings.business"))
 				a.settingsNavItem("notifications", i18n.T("settings.notifications"))
 				a.settingsNavItem("privacy", i18n.T("settings.privacy"))
 				a.settingsNavItem("devices", i18n.T("settings.devices"))
@@ -156,6 +161,9 @@ func (a *App) settingsNavItem(id, label string) {
 		}
 		if id == "stars" {
 			a.loadStars()
+		}
+		if id == "business" {
+			a.loadBusinessLinks()
 		}
 	})
 }

@@ -70,6 +70,9 @@ type Service interface {
 	LoadStoriesArchive(peer *model.Peer, offsetID, limit int) ([]*model.Message, bool, error)
 	LoadStars() (model.StarsState, error)
 	PressBotButton(peer *model.Peer, msgID int, data []byte) (string, string, error)
+	LoadBusinessLinks() ([]model.BusinessLink, error)
+	CreateBusinessLink(message, title string) (model.BusinessLink, error)
+	DeleteBusinessLink(link string) error
 	DeleteStories(peer *model.Peer, ids []int) error
 	SendStory(peer *model.Peer, path, caption string, pinned bool) error
 	SendStoryReaction(peer *model.Peer, storyID int, emoji string) error
@@ -427,6 +430,12 @@ type App struct {
 	starsErr           *ui.Signal[string]
 	starsState         *ui.Signal[model.StarsState]
 	webWin             WindowHandle
+	businessLoading    *ui.Signal[bool]
+	businessErr        *ui.Signal[string]
+	businessLinks      *ui.Signal[[]model.BusinessLink]
+	businessMessage    *ui.Signal[string]
+	businessTitle      *ui.Signal[string]
+	businessBusy       *ui.Signal[bool]
 	audioOpen          *ui.Signal[bool]
 	audioMsg           *ui.Signal[*model.Message]
 	audioLoading       *ui.Signal[bool]

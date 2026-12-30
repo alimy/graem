@@ -100,6 +100,11 @@ type fakeService struct {
 	botButtonMessage      string
 	botButtonURL          string
 	botButtonErr          error
+	businessLinks         []model.BusinessLink
+	businessErr           error
+	createdBusinessTitle  string
+	createdBusinessMsg    string
+	deletedBusinessLink   string
 	loadBlockedCalls      int
 	checkedUsername       string
 	usernameTaken         bool

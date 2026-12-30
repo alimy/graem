@@ -227,8 +227,11 @@ account/platform completeness.
     `messages.getBotCallbackAnswer` and WebApp buttons open an untrusted
     embedded mygo WebView window (inline keyboards and reply keyboards with
     send-text/WebApp buttons); Stars page also lists TON balance, top-up
-    options and Premium bot-URL open actions. Video stories, Business pages
-    and Telegram WebApp JS bridge/real purchase execution remain.
+    options and Premium bot-URL open actions; a Business settings page lists,
+    creates, copies and deletes business chat links
+    (`account.getBusinessChatLinks`/`createBusinessChatLink`/`deleteBusinessChatLink`).
+    Video stories, richer Business automation pages and Telegram WebApp JS
+    bridge/real purchase execution remain.
 11. Packaging for Linux/macOS/Windows, signing, auto-update and a full
     tdesktop-style accessibility/keyboard audit.
 

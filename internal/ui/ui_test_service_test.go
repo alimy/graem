@@ -137,6 +137,23 @@ func (f *fakeService) SendStory(peer *model.Peer, path, caption string, pinned b
 	return f.storyPostErr
 }
 
+func (f *fakeService) LoadBusinessLinks() ([]model.BusinessLink, error) {
+	return f.businessLinks, f.businessErr
+}
+
+func (f *fakeService) CreateBusinessLink(message, title string) (model.BusinessLink, error) {
+	f.createdBusinessMsg, f.createdBusinessTitle = message, title
+	if f.businessErr != nil {
+		return model.BusinessLink{}, f.businessErr
+	}
+	return model.BusinessLink{Link: "https://t.me/m/new", Slug: "new", Message: message, Title: title}, nil
+}
+
+func (f *fakeService) DeleteBusinessLink(link string) error {
+	f.deletedBusinessLink = link
+	return f.businessErr
+}
+
 func (f *fakeService) PressBotButton(peer *model.Peer, msgID int, data []byte) (string, string, error) {
 	if peer != nil {
 		f.botButtonPeer = peer.Key
