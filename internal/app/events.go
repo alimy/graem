@@ -365,6 +365,12 @@ func (a *App) OnPollUpdate(peer model.PeerKey, msgID int, poll *model.Poll) {
 	})
 }
 
+func (a *App) OnPaidMediaUnlocked(peer model.PeerKey, msgID int, items []model.Media) {
+	a.post(func() {
+		a.ui.OnPaidMediaUnlocked(peer, msgID, items)
+	})
+}
+
 func (a *App) OnMessageID(randomID int64, id int) {
 	a.post(func() {
 		a.ui.OnMessageID(randomID, id)

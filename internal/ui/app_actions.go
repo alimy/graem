@@ -127,10 +127,17 @@ func (a *App) cancelComposerMode() {
 }
 
 func (a *App) copyMessage(m *model.Message) {
-	if m == nil || m.Text == "" {
+	if m == nil {
 		return
 	}
-	a.ctx.WriteClipboard(m.Text)
+	text := m.Text
+	if m.Service && text == "" {
+		text = a.serviceText(m)
+	}
+	if text == "" {
+		return
+	}
+	a.ctx.WriteClipboard(text)
 	a.toast(i18n.T("chat.copied"))
 }
 

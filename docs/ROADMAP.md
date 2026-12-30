@@ -138,9 +138,11 @@ Status: web page/link preview cards now cover URL, site name, title,
 description, optional photo/document thumbnail and external/Telegram URL
 routing. Dice, bot-game, invoice and giveaway cards are implemented and
 cached; story-mention cards open the story viewer via `stories.getStoriesByID`
-(photo/video viewer reuse), and paid-media cards are implemented; invoice
-payment execution, paid-media purchase and actual call controls remain; call
-service status text is implemented.
+(photo/video viewer reuse), premium-gift service messages render priced cards,
+and invoice/paid-media cards support Telegram Stars payment plus in-place
+paid-media unlock updates. Non-Stars payment forms, payment-verification
+web flows and actual call controls remain; call service status text is
+implemented.
 
 ### Phase 6 — rollout and guardrails
 
@@ -167,10 +169,16 @@ account/platform completeness.
    localized unknown-peer fallbacks and unavailable-preview handling off cache.
 3. Finish ordinary-chat media cards: premium-gift service cards, paid-media
    purchase state, invoice payment entry points and story viewer entry. Status:
-   story viewer entry is implemented; premium-gift cards, paid-media purchase
-   and invoice payment entry points remain.
+   implemented for Telegram Stars payments (`payments.sendStarsForm`), paid
+   media unlock updates and gift cards; non-Stars card checkout and
+   verification web flows remain.
 4. Expand the context menu/keyboard map and accessibility labels for every
-   supported message subtype.
+   supported message subtype. Status: album/service menus now include media
+   view/save/pin/reply navigation, service copy/delete, select-all/copy-selected
+   and Alt+Up/Down chat switching shortcuts, focusable labelled bubbles and
+   media-type accessibility labels; further tdesktop menu parity (keyboard
+   context menus across every custom surface and remaining subtype-specific
+   actions) stays open.
 
 ### P1 — chat and group functionality
 

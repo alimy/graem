@@ -65,6 +65,7 @@ type Service interface {
 	UpdateTwoStepPassword(current, next, hint string) error
 	LoadPeerPreview(peer *model.Peer) (*model.PeerPreview, error)
 	LoadStory(peer *model.Peer, storyID int) (*model.Message, error)
+	PayMessage(peer *model.Peer, msgID int) error
 	JoinPeer(peer *model.Peer) error
 	CheckInvite(hash string) (*model.PeerPreview, error)
 	JoinInvite(hash string) (*model.Peer, error)

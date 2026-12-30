@@ -172,6 +172,31 @@ func (a *App) selectionCheck(row model.ChatRow) {
 		})
 }
 
+func (a *App) selectAllMessages() {
+	key := model.PeerKey(a.selected.Peek())
+	h := a.reg.Histories[key]
+	if h == nil {
+		return
+	}
+	ids := make([]int, 0, len(h.Messages))
+	for _, m := range h.Messages {
+		if m != nil && m.ID > 0 && !m.Service {
+			ids = append(ids, m.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	h.StartSelectionIDs(ids)
+}
+
+func (a *App) copySelectedShortcut() {
+	key := model.PeerKey(a.selected.Peek())
+	if a.selecting(key) {
+		a.copySelected(key)
+	}
+}
+
 func (a *App) pruneSelection(peer model.PeerKey, ids []int) {
 	h := a.reg.Histories[peer]
 	if h == nil || !h.Selecting {

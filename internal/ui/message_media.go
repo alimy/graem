@@ -13,6 +13,44 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+func (a *App) giftServiceBubble(m *model.Message) {
+	price := ""
+	action := m.ServiceAction
+	if action.GiftAmount > 0 && action.GiftCurrency != "" {
+		if action.GiftCurrency == "TON" {
+			price = fmt.Sprintf("%.4f TON", float64(action.GiftAmount)/1e9)
+		} else {
+			price = invoiceAmount(action.GiftCurrency, action.GiftAmount)
+		}
+	}
+	ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Padding(8, 16)).Children(func() {
+		card := ui.Row().Style(
+			s.Padding(8, 12), s.Radius(12), s.Background(theme.ServiceBG),
+			s.Align(s.Center), s.Gap(9), s.MaxWidth(theme.BubbleMaxWidth),
+		).Focusable().Role(ui.RoleGroup).Label(a.serviceText(m))
+		card.ContextMenu(func(menu *ui.Menu) { a.serviceContextMenu(menu, m) })
+		card.Children(func() {
+			ui.Box().Style(
+				s.Width(32), s.Height(32), s.Radius(16),
+				s.Background(s.Palette.Accent.Alpha(0.2)),
+				s.Align(s.Center), s.Justify(s.Center),
+			).Children(func() {
+				ui.Icon(iconHeart).Style(s.Width(17), s.Height(17), s.TextColor(s.Palette.Accent))
+			})
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+				ui.RichText(func() { a.serviceRuns(m) }).Style(
+					s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(theme.ServiceFG),
+				)
+				if price != "" {
+					ui.Text(i18n.Tf("gift.paidWith", price)).Style(
+						s.FontSize(11), s.TextColor(theme.ServiceFG),
+					)
+				}
+			})
+		})
+	})
+}
+
 func (a *App) diceView(m *model.Message) {
 	media := m.Media
 	emoji := media.DiceEmoticon
@@ -65,7 +103,11 @@ func (a *App) paidMediaView(m *model.Message) {
 		s.Width(s.Fill), s.Padding(10), s.Radius(8), s.Background(ink.Alpha(0.06)),
 	).Label(i18n.T("chat.paidMedia")).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(9)).Children(func() {
-			ui.Icon(iconLock).Style(s.Width(24), s.Height(24), s.TextColor(link))
+			icon := iconLock
+			if media.PaidUnlocked {
+				icon = iconCheck
+			}
+			ui.Icon(icon).Style(s.Width(24), s.Height(24), s.TextColor(link))
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 				ui.Text(i18n.T("chat.paidMedia")).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(ink), s.SingleLine(true))
 				ui.Text(status).Style(s.FontSize(12), s.TextColor(link), s.SingleLine(true))
@@ -74,6 +116,12 @@ func (a *App) paidMediaView(m *model.Message) {
 				}
 			})
 		})
+		if !media.PaidUnlocked && media.PaidStars > 0 && m.ID > 0 && !m.Out {
+			ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.PaddingTop(6)).Children(func() {
+				ui.Button(i18n.T("paid.unlockAction")).Style(s.Height(28), s.Radius(8)).
+					OnClick(func() { a.unlockPaidMedia(m) })
+			})
+		}
 	})
 }
 
@@ -191,6 +239,12 @@ func (a *App) invoiceView(m *model.Message) {
 		}
 		if media.InvoiceTest {
 			ui.Text(i18n.T("chat.invoiceTest")).Style(s.FontSize(11), s.TextColor(date))
+		}
+		if media.ReceiptMsgID == 0 && m.ID > 0 && !m.Out {
+			ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.PaddingTop(6)).Children(func() {
+				ui.Button(i18n.T("invoice.pay")).Style(s.Height(28), s.Radius(8)).
+					OnClick(func() { a.payInvoice(m) })
+			})
 		}
 	})
 }
@@ -341,7 +395,7 @@ func (a *App) staticStickerViewSize(media model.Media, size float32) {
 	if size < 40 {
 		placeholder = "✦"
 	}
-	ui.Box().Style(s.Width(size), s.Height(size)).Children(func() {
+	ui.Box().Style(s.Width(size), s.Height(size)).Label(i18n.T("chat.sticker")).Role(ui.RoleImage).Children(func() {
 		ui.Dynamic(func() {
 			if a.media == nil {
 				ui.Text(placeholder).Style(s.FontSize(min(size*0.7, 13)), s.TextColor(s.Palette.TextMuted))

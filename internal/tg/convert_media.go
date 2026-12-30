@@ -188,10 +188,14 @@ func (c *Client) parseMedia(media tg.MessageMediaClass, es entitySet) model.Medi
 			PaidStars: v.StarsAmount,
 			PaidCount: len(v.ExtendedMedia),
 		}
-		for _, item := range v.ExtendedMedia {
-			if _, ok := item.(*tg.MessageExtendedMedia); ok {
-				paid.PaidUnlocked = true
-				break
+		for _, raw := range v.ExtendedMedia {
+			item, ok := raw.(*tg.MessageExtendedMedia)
+			if !ok {
+				continue
+			}
+			paid.PaidUnlocked = true
+			if inner := c.parseMedia(item.Media, es); inner.Kind != model.MediaNone {
+				paid.PaidItems = append(paid.PaidItems, inner)
 			}
 		}
 		return paid
@@ -412,6 +416,20 @@ func documentThumb(thumbs []tg.PhotoSizeClass) (w, h int, size string) {
 		}
 	}
 	return w, h, size
+}
+
+func (c *Client) parseExtendedMedia(items []tg.MessageExtendedMediaClass, es entitySet) []model.Media {
+	out := make([]model.Media, 0, len(items))
+	for _, raw := range items {
+		item, ok := raw.(*tg.MessageExtendedMedia)
+		if !ok || item.Media == nil {
+			continue
+		}
+		if media := c.parseMedia(item.Media, es); media.Kind != model.MediaNone {
+			out = append(out, media)
+		}
+	}
+	return out
 }
 
 func geoLat(point tg.GeoPointClass) float64 {

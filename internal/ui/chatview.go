@@ -447,10 +447,65 @@ func (a *App) messageRowLabel(row model.ChatRow) string {
 			parts = append(parts, sender)
 		}
 		parts = append(parts, i18n.TimeLabel(m.Date, time.Now()))
-		if preview := model.FirstLine(a.messagePreview(m), 120); preview != "" {
+		mediaLabel := a.mediaAccessibilityLabel(m)
+		preview := model.FirstLine(a.messagePreview(m), 120)
+		if mediaLabel != "" && mediaLabel != preview {
+			parts = append(parts, mediaLabel)
+		}
+		if preview != "" {
 			parts = append(parts, preview)
 		}
 		return strings.Join(parts, ", ")
+	default:
+		return ""
+	}
+}
+
+func (a *App) mediaAccessibilityLabel(m *model.Message) string {
+	if m == nil || m.Media.Kind == model.MediaNone {
+		return ""
+	}
+	switch m.Media.Kind {
+	case model.MediaPhoto:
+		return i18n.T("chat.photo")
+	case model.MediaVideo:
+		return i18n.T("chat.video")
+	case model.MediaVoice:
+		return i18n.T("chat.voice")
+	case model.MediaAudio:
+		return i18n.T("chat.audio")
+	case model.MediaSticker:
+		return i18n.T("chat.sticker")
+	case model.MediaGif:
+		return i18n.T("chat.gif")
+	case model.MediaFile:
+		return i18n.T("chat.file")
+	case model.MediaWebPage:
+		return i18n.T("chat.webpage")
+	case model.MediaPoll:
+		return i18n.T("chat.poll.anonymous")
+	case model.MediaTodo:
+		return i18n.T("chat.todo")
+	case model.MediaDice:
+		return i18n.T("chat.dice")
+	case model.MediaGame:
+		return i18n.T("chat.game")
+	case model.MediaInvoice:
+		return i18n.T("chat.invoice")
+	case model.MediaGiveaway:
+		return i18n.T("chat.giveaway")
+	case model.MediaGiveawayResults:
+		return i18n.T("chat.giveawayResults")
+	case model.MediaStory:
+		return i18n.T("chat.story")
+	case model.MediaPaidMedia:
+		return i18n.T("chat.paidMedia")
+	case model.MediaGeo:
+		return i18n.T("chat.location")
+	case model.MediaVenue:
+		return i18n.T("chat.venue")
+	case model.MediaContact:
+		return i18n.T("chat.contact")
 	default:
 		return ""
 	}

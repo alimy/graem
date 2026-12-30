@@ -550,6 +550,7 @@ type Media struct {
 	PaidStars         int64
 	PaidCount         int
 	PaidUnlocked      bool
+	PaidItems         []Media
 }
 
 func (m Media) Label() string {

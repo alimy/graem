@@ -231,6 +231,9 @@ type fakeService struct {
 	peerPreviewErr        error
 	storyMsg              *model.Message
 	storyErr              error
+	payPeer               model.PeerKey
+	payMsgID              int
+	payErr                error
 	storyPeer             model.PeerKey
 	storyID               int
 	joinedPeer            *model.Peer

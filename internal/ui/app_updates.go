@@ -278,6 +278,27 @@ func (a *App) OnMessageReactions(peer model.PeerKey, msgID int, reactions []mode
 	}
 }
 
+func (a *App) OnPaidMediaUnlocked(peer model.PeerKey, msgID int, items []model.Media) {
+	h := a.reg.Histories[peer]
+	if h == nil {
+		return
+	}
+	m := h.MessageByID(msgID)
+	if m == nil || m.Media.Kind != model.MediaPaidMedia {
+		return
+	}
+	m.Media.PaidUnlocked = true
+	m.Media.PaidItems = items
+	m.Touch()
+	if a.hooks.Store != nil && a.cacheableMessage(m) {
+		a.hooks.Store.PersistMessages(peer, []*model.Message{m})
+	}
+	if d := a.reg.Dialog(peer); d != nil && d.TopMessageID == msgID {
+		d.LastText = model.DialogPreviewText(m)
+		d.Touch()
+	}
+}
+
 func (a *App) OnMessageID(randomID int64, id int) {
 	for _, h := range a.reg.Histories {
 		for i, m := range h.Messages {

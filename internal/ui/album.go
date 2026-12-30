@@ -64,7 +64,7 @@ func (a *App) albumBubble(row model.ChatRow) {
 				s.Radius(bubbleCorners(row.Group, out)),
 				a.bubbleFill(out, bg),
 				s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: theme.BubbleShadow}),
-			)
+			).Focusable().Role(ui.RoleGroup).Label(a.messageRowLabel(row))
 			if row.Group == model.GroupSingle || row.Group == model.GroupLast {
 				bubble.Children(func() {
 					a.bubbleTail(out, a.bubbleTailColor(out, bg))
@@ -93,6 +93,15 @@ func (a *App) albumBubble(row model.ChatRow) {
 			bubble.ContextMenu(func(menu *ui.Menu) {
 				styleMenu(menu)
 				caption := albumCaption(row.Album)
+				if m.Media.Kind == model.MediaPhoto && m.Media.Location.Kind != model.LocationNone {
+					a.menuItem(menu, i18n.T("chat.viewPhoto"), iconPhoto).OnClick(func() { a.openPhoto(m) })
+				}
+				if m.Media.Kind == model.MediaVideo && m.Media.Location.Kind != model.LocationNone {
+					a.menuItem(menu, i18n.T("chat.viewVideo"), iconPlay).OnClick(func() { a.openVideo(m) })
+				}
+				if m.Media.Location.Kind != model.LocationNone {
+					a.menuItem(menu, i18n.T("chat.saveAs"), iconDownload).OnClick(func() { a.downloadMedia(m) })
+				}
 				a.menuItem(menu, i18n.T("chat.copy"), iconCopy).Disabled(caption == nil).
 					OnClick(func() { a.copyMessage(caption) })
 				a.menuItem(menu, i18n.T("chat.copyLink"), iconLink).OnClick(func() { a.copyMessageLink(m) })
@@ -112,6 +121,9 @@ func (a *App) albumBubble(row model.ChatRow) {
 					}
 				}
 				a.menuItem(menu, i18n.T("chat.reply"), iconReply).OnClick(func() { a.replyToMessage(m) })
+				if m.ReplyToID > 0 {
+					a.menuItem(menu, i18n.T("chat.goToReply"), iconNext).OnClick(func() { a.goToReply(m) })
+				}
 				if caption != nil && caption.Out && caption.ID > 0 {
 					a.menuItem(menu, i18n.T("chat.edit"), iconEdit).OnClick(func() { a.editMessage(caption) })
 				}
@@ -136,6 +148,11 @@ func (a *App) albumBubble(row model.ChatRow) {
 					a.menuSubmenu(menu, i18n.T("chat.react"), iconEmoji, func(sub *ui.Menu) {
 						a.fillReactionMenu(sub, reactionMsg)
 					})
+				}
+				if m.Pinned {
+					a.menuItem(menu, i18n.T("chat.unpin"), iconPin).OnClick(func() { a.pinMessage(m) })
+				} else {
+					a.menuItem(menu, i18n.T("chat.pin"), iconPin).OnClick(func() { a.pinMessage(m) })
 				}
 				menu.Separator()
 				a.menuItem(menu, i18n.T("chat.delete"), iconDelete).Danger().

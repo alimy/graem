@@ -394,6 +394,28 @@ func TestParsePaidMedia(t *testing.T) {
 	if media.Kind != model.MediaPaidMedia || media.PaidStars != 25 || media.PaidCount != 2 || media.PaidUnlocked {
 		t.Fatalf("paid media = %+v", media)
 	}
+	unlocked := c.parseMedia(&tg.MessageMediaPaidMedia{
+		StarsAmount: 25,
+		ExtendedMedia: []tg.MessageExtendedMediaClass{
+			&tg.MessageExtendedMedia{Media: &tg.MessageMediaPhoto{Photo: &tg.Photo{
+				ID: 1, AccessHash: 2,
+				Sizes: []tg.PhotoSizeClass{&tg.PhotoSize{Type: "m", W: 320, H: 240}},
+			}}},
+		},
+	}, es)
+	if !unlocked.PaidUnlocked || len(unlocked.PaidItems) != 1 ||
+		unlocked.PaidItems[0].Kind != model.MediaPhoto || unlocked.PaidItems[0].Width != 320 {
+		t.Fatalf("unlocked paid media = %+v", unlocked)
+	}
+	items := c.parseExtendedMedia([]tg.MessageExtendedMediaClass{
+		&tg.MessageExtendedMedia{Media: &tg.MessageMediaPhoto{Photo: &tg.Photo{
+			ID: 3, AccessHash: 4,
+			Sizes: []tg.PhotoSizeClass{&tg.PhotoSize{Type: "m", W: 640, H: 480}},
+		}}},
+	}, es)
+	if len(items) != 1 || items[0].Kind != model.MediaPhoto || items[0].Width != 640 {
+		t.Fatalf("extended media = %+v", items)
+	}
 }
 
 func TestParseStoryMention(t *testing.T) {

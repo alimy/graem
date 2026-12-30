@@ -76,7 +76,7 @@ func (a *App) messageBubble(row model.ChatRow) {
 				s.PaddingY(func() float32 { return theme.BubblePadY * a.messageDensityScale() }),
 				s.PaddingX(theme.BubblePadX),
 				s.Radius(bubbleCorners(row.Group, out)),
-			)
+			).Focusable().Role(ui.RoleGroup).Label(a.messageRowLabel(row))
 			if tail := row.Group == model.GroupSingle || row.Group == model.GroupLast; tail {
 				if m.Media.Kind != model.MediaSticker {
 					bubble.Children(func() {
@@ -190,11 +190,17 @@ func (a *App) messageBubble(row model.ChatRow) {
 }
 
 func (a *App) serviceBubble(m *model.Message) {
+	switch m.ServiceAction.Kind {
+	case model.ServiceActionGiftPremium, model.ServiceActionGiftStars, model.ServiceActionGiftTon:
+		a.giftServiceBubble(m)
+		return
+	}
 	ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Padding(8, 16)).Children(func() {
-		ui.Row().Style(
+		pill := ui.Row().Style(
 			s.Padding(theme.DatePillPadY, theme.DatePillPadX), s.Radius(6),
 			s.Background(theme.ServiceBG), s.Align(s.Center), s.Gap(4),
-		).Children(func() {
+		).Focusable().Role(ui.RoleGroup).Label(a.serviceText(m))
+		pill.Children(func() {
 			if icon := serviceActionIcon(m); icon != nil {
 				ui.Icon(icon).Style(s.Width(13), s.Height(13), s.TextColor(theme.ServiceFG))
 			}
@@ -202,7 +208,22 @@ func (a *App) serviceBubble(m *model.Message) {
 				s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(theme.ServiceFG),
 			)
 		})
+		pill.ContextMenu(func(menu *ui.Menu) { a.serviceContextMenu(menu, m) })
 	})
+}
+
+func (a *App) serviceContextMenu(menu *ui.Menu, m *model.Message) {
+	styleMenu(menu)
+	a.menuItem(menu, i18n.T("chat.copy"), iconCopy).
+		OnClick(func() { a.copyMessage(m) })
+	if m.ID > 0 {
+		a.menuItem(menu, i18n.T("chat.copyLink"), iconLink).
+			OnClick(func() { a.copyMessageLink(m) })
+	}
+	menu.Separator()
+	a.menuItem(menu, i18n.T("chat.delete"), iconDelete).Danger().
+		IconColor(s.Palette.Danger).
+		OnClick(func() { a.deleteMessage(m) })
 }
 
 func serviceActionIcon(m *model.Message) *ui.SVG {

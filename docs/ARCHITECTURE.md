@@ -196,7 +196,13 @@ Views are written once and follow signals.
   avatars and ticks update without rebuilding the list. Each message/date/
   unread row gets an accessibility label (sender, time, preview); icon-only
   controls are focusable buttons or menu buttons with localized labels and
-  tooltips, and selection checks are checkboxes. Service messages use
+  tooltips, and selection checks are checkboxes. Message, album, service and
+  gift bubbles are focusable groups with preview/type labels (including media
+  kinds plus captions), so Shift+F10/Context Menu opens their context menus;
+  album menus cover view/save/pin/reply navigation and service messages have
+  copy/link/delete menus. Keyboard shortcuts add Ctrl+Shift+A select-all,
+  Ctrl+Shift+C copy-selected and Alt+Up/Down chat switching alongside the
+  existing Ctrl+F/E/U/Comma/O/Tab/Q and Escape handling. Service messages use
   `model.ServiceAction` plus localized templates; actor, target and community
   names become `ui.Link` runs, and peer targets route through the same chat
   opener as Telegram links. Service-action users/targets resolved from the
@@ -230,21 +236,26 @@ Views are written once and follow signals.
   for four seconds. It writes an `ui thread stalled` error to the app log,
   which tells a blocked RPC, database call or renderer apart from general
   slowness.
-- Gift service messages cover Premium days, Stars and TON amounts with
-  localized actor text and a heart icon.
+- Gift service messages render a centered card with a heart badge, localized
+  actor text and the paid price when present (Premium days, Stars and TON).
 - Call service messages include missed/busy/outgoing/incoming, video calls,
   call duration, group-call ended state and scheduled group-call dates.
-- Paid media shows a locked card with the Stars price and item count, or an
-  unlocked state when extended media is present; purchasing remains outside
-  the renderer.
-- Story-mention media renders an avatar/name card and opens the story author's
-  chat; the story viewer itself remains part of the stories milestone.
+- Paid media shows a locked card with the Stars price, item count and an
+  **Unlock** action, or the unlocked state when extended media is present.
+  Unlocking calls `payments.getPaymentForm` + `payments.sendStarsForm` for
+  `XTR` (Stars) invoices, then refreshes the message; `updateMessageExtendedMedia`
+  is handled through `OnPaidMediaUnlocked` and fills `Media.PaidItems` and
+  `PaidUnlocked` in place. Card/non-Stars payment forms report an unsupported
+  error and payment verification URLs are surfaced as an error.
+- Story-mention media renders an avatar/name card and opens the story viewer
+  (`stories.getStoriesByID`, photo/video viewer reuse).
 - Giveaway media renders quantity/months or Stars, prize description, end
   date and new-subscriber restriction; giveaway-result messages show winners,
   unclaimed prizes and refund state.
 - Invoice media renders a card with title, description, localized currency
-  amount, test-invoice label and receipt state; payment execution itself is
-  still handled outside this view.
+  amount, test-invoice label, receipt state and a **Pay** action; payment uses
+  the same Telegram Stars flow as paid media, while non-Stars invoices remain
+  unsupported in-app.
 - Dice messages render the large dice emoji with the rolled value; game
   messages render a card with title, description, optional photo and bot-game
   label. Both are cached in `message_media`.

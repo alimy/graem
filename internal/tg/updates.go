@@ -41,6 +41,15 @@ func (c *Client) registerUpdates(d *tg.UpdateDispatcher) {
 		c.handler.OnMessageID(u.RandomID, u.ID)
 		return nil
 	})
+	d.OnMessageExtendedMedia(func(ctx context.Context, e tg.Entities, u *tg.UpdateMessageExtendedMedia) error {
+		c.emitEntities(e)
+		es := newEntitySet(0).absorb(e)
+		peer := keyFromPeer(u.Peer)
+		if peer != "" {
+			c.handler.OnPaidMediaUnlocked(peer, u.MsgID, c.parseExtendedMedia(u.ExtendedMedia, es))
+		}
+		return nil
+	})
 	d.OnMessageReactions(func(ctx context.Context, e tg.Entities, u *tg.UpdateMessageReactions) error {
 		c.emitEntities(e)
 		peer := keyFromPeer(u.Peer)
@@ -284,5 +293,9 @@ func (c *Client) applyUpdate(es entitySet, update tg.UpdateClass) {
 		c.handler.OnDeleteMessages(model.ChannelKey(v.ChannelID), v.Messages)
 	case *tg.UpdateMessageID:
 		c.handler.OnMessageID(v.RandomID, v.ID)
+	case *tg.UpdateMessageExtendedMedia:
+		if peer := keyFromPeer(v.Peer); peer != "" {
+			c.handler.OnPaidMediaUnlocked(peer, v.MsgID, c.parseExtendedMedia(v.ExtendedMedia, es))
+		}
 	}
 }
