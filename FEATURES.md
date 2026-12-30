@@ -142,7 +142,7 @@
 | 社区/公告/频道预览与加入 | ✅ | ✅ | 公开预览、邀请预览、加入流程 |
 | Topics/论坛超级群 | ✅ | ✅ | 主题列表、创建、主题内收发与未读 |
 | 频道路由/评论线程完整浏览 | ✅ | 🟡 | 讨论组入口；评论串内嵌浏览简化 |
-| 默认权限 / 慢速模式 / 全局 TTL | ✅ | 🟡 | 全局 TTL 默认设置已实现（Off/1h/1d/1w）；群组默认权限与慢速模式未做 |
+| 默认权限 / 慢速模式 / 全局 TTL | ✅ | ✅ | 群组默认成员权限编辑、超级群慢速模式（10s–1h）、全局 TTL 默认设置均已实现 |
 | 管理员日志（Admin Log） | ✅ | ❌ | 无 admin log 查看/过滤 |
 | 频道统计（消息/订阅/增长图） | ✅ | ❌ | 无频道统计页 |
 | 转让群主 / 选择未来所有者 | ✅ | ❌ | 未实现 |
@@ -232,18 +232,18 @@
 |---|---|---|---|
 | Invoice/Pay 卡片 + Telegram Stars 支付 | ✅ | ✅ | `payments.getPaymentForm` + `sendStarsForm`（XTR） |
 | Paid media 解锁 + 实时解锁更新 | ✅ | ✅ | `OnPaidMediaUnlocked` 更新状态/基础项 |
-| 银行卡/Stripe/SmartGlocal 结账 | ✅ | ❌ | 仅提示不支持非 Stars 支付 |
+| 银行卡/Stripe/SmartGlocal 结账 | ✅ | ⏸ | 支付相关整体暂缓；已实现路径仅支持 Stars XTR |
 | Stars 余额 / 交易历史 / 充值档位展示 | ✅ | ✅ | Stars 设置页 |
-| Stars 充值 / Premium 实际购买执行 | ✅ | ⏸ | 仅展示与跳转 Bot URL |
-| Premium 推广页 / 订阅状态 | ✅ | 🟡 | 仅设置页文本与档位；完整 Premium 页/限制/购买未做 |
-| Giveaway 创建/参与/结果 | ✅ | 🟡 | 卡片展示；创建/参与/抽奖管理未做 |
-| 礼物目录/购买/赠送/转赠/拆分/铸造/拍卖/转售/TON onchain | ✅ | ❌ | 仅礼物服务消息展示；业务页未做 |
-| 付费反应 / Stars 支出明细细化 | ✅ | ❌ | 未做 |
+| Stars 充值 / Premium 实际购买执行 | ✅ | ⏸ | 仅展示与跳转 Bot URL；支付相关开发暂缓 |
+| Premium 推广页 / 订阅状态 | ✅ | 🟡 | 仅设置页文本与档位；完整 Premium 页/限制/购买属支付暂缓范围 |
+| Giveaway 创建/参与/结果 | ✅ | 🟡 | 卡片展示；创建/参与/抽奖管理属支付/商业化暂缓范围 |
+| 礼物目录/购买/赠送/转赠/拆分/铸造/拍卖/转售/TON onchain | ✅ | ⏸ | 仅礼物服务消息展示；支付/商业化开发暂缓 |
+| 付费反应 / Stars 支出明细细化 | ✅ | ⏸ | 未做；支付相关开发暂缓 |
 | TON 余额展示 | ✅ | ✅ | Stars 页 TON balance |
-| TON 充值/提现/转账/链上操作 | ✅ | ❌ | 未做 |
+| TON 充值/提现/转账/链上操作 | ✅ | ⏸ | 未做；支付相关开发暂缓 |
 | Business Chat Links | ✅ | ✅ | 列表/创建/复制/删除 |
 | Business 自动化：Greeting / Away / Working hours / Quick replies / Shortcut messages / Chatbots / Location / Intro | ✅ | ⏸ | 仅 Chat Links；其余未做 |
-| Business 按钮/Webhooks/管理权限 | ✅ | ❌ | 未做 |
+| Business 按钮/Webhooks/管理权限 | ✅ | ⏸ | Business 自动化整体暂缓 |
 | 礼物/收藏/交易市场 | ✅ | ❌ | 未做 |
 
 ## 12. 机器人、Mini Apps 与 Passport
@@ -324,7 +324,7 @@
 8. **媒体编辑器**：图片编辑器（裁剪/滤镜/绘制/文字/贴纸/链接/天气）、视频编辑器（修剪/录音/TGIF/字幕）、Story 编辑器/草稿/视频 Story/隐私规则。
 9. **Stories 完善**：浏览者列表、自定义 emoji/付费回应、举报/导出链接/隐藏、Story 相册/多图、资料页归档。
 10. **Calls 多媒体**：音频采集/播放与 RTP 引擎、视频轨、群组通话/直播/屏幕共享、通话设置/铃声/设备选择/评分/emoji 指纹。
-11. **支付与商业化完整链路**：非 Stars 结账、Stars 充值/Premium 实际购买、礼物目录/发送/铸造/拍卖/转售/TON 链上操作、Giveaway 创建/参与、付费反应。
+11. **支付与商业化完整链路（⏸ 暂缓）**：非 Stars 结账、Stars 充值/Premium 实际购买、礼物目录/发送/铸造/拍卖/转售/TON 链上操作、Giveaway 创建/参与、付费反应。
 12. **Business 自动化**：Greeting/Away/Working hours/Quick replies/Shortcut messages/Chatbots/Location/Intro。
 13. **Mini Apps/Passport**：WebApp initData JS bridge、Bot attach/URL 授权、Passport 加密表单/证件/扫码。
 
@@ -352,7 +352,7 @@
 
 ## 对齐 tdesktop 的开发计划
 
-> 说明：用户已明确暂缓的 6 项（WebApp JS bridge、视频 Story、Business 自动化、Premium/Stars 实际购买、通话音视频媒体引擎、Passkey WebAuthn/恢复邮箱确认）单独列在“暂缓池”，不进入当前执行阶段；其余按优先级推进。
+> 说明：用户已明确暂缓的项目（WebApp JS bridge、视频 Story、Business 自动化、**所有支付/商业化相关开发**、通话音视频媒体引擎、Passkey WebAuthn/恢复邮箱确认）单独列在“暂缓池”，不进入当前执行阶段；其余按优先级推进。已上线的 Stars 发票/Paid Media 解锁/Stars 余额展示保留维护，但不再扩展支付能力。
 
 ### 阶段 1 — 核心聊天与安全（P0，当前优先）
 
@@ -408,13 +408,16 @@
 - 搜索扩展：频道内筛选、共享媒体过滤、离线缓存搜索增强。
 - 验收：Feed/社区无头页面测试；搜索分页/过滤回归。
 
-### 阶段 5 — 支付、Stars、Gifts、TON（P1/P2，实际购买相关按暂缓池后移）
+### 阶段 5 — 支付、Stars、Gifts、TON（⏸ 整阶段暂缓）
+
+按用户要求，支付/商业化相关开发整体暂缓，不进入当前迭代：
 
 - 非 Stars 支付结账流程（Stripe/SmartGlocal）与支付验证 Web 流程。
-- Gifts 目录/发送/铸造/拍卖/转售/TON 链上基础页。
+- Stars 充值 / Premium 实际购买。
+- Gifts 目录/发送/铸造/拍卖/转售/TON 链上操作。
 - Giveaway 创建/参与/结果管理。
-- 付费反应。
-- 验收：支付表单/错误/超时/状态刷新测试；不可用环境使用 mock service。
+- 付费反应与商业化管理页面。
+- 已实现的 Stars 发票/Paid Media 解锁/Stars 余额/TON 余额/Business Chat Links 仅保持现状与必要修复，不扩展。
 
 ### 阶段 6 — 平台与发布（P2）
 
@@ -429,15 +432,15 @@
 1. **Telegram WebApp JS bridge**（initData/theme/events/sendData/close + Bot attach web view/URL 授权）。
 2. **视频 Story 发布/相册/Story 草稿编辑器中的视频能力**。
 3. **更丰富的 Business 自动化**（Greeting/Away/Working hours/Quick replies/Shortcut messages/Chatbots/Location/Intro）。
-4. **Premium/Stars 实际购买执行**（充值/Premium 购买/银行卡结账与验证）。
+4. **所有支付/商业化相关开发**：Stars 充值/Premium 实际购买、银行卡结账与验证、Gifts/TON 链上操作、Giveaway 创建/参与、付费反应及商业化管理页面。现有 Stars 发票/Paid Media 解锁/余额展示仅维护不再扩展。
 5. **通话音视频媒体引擎**（麦克风/扬声器/摄像头 RTP、视频通话、群组通话/直播/屏幕共享）。
 6. **Passkey WebAuthn 注册/登录、恢复邮箱修改与验证码确认**；一并暂缓 trusted-peer 全量缓存对齐。
 
 ### 暂缓以外的直接下一步建议
 
 1. 先做 **Secret Chats 基础** + **输入体验升级（富文本/Bot 命令/静音/特效）** 与 **subtype 菜单/渲染补齐**。
-2. 随后补 **群组管理（默认权限/慢速/全局 TTL/Admin Log）** 与 **资料页/设置页缺失项**。
-3. 每阶段结束运行 `CGO_ENABLED=0 just check` 并做阶段性提交。
+2. 随后补 **群组管理（默认权限/慢速/Admin Log/频道统计）** 与 **资料页/设置页缺失项**；全局 TTL 已先行完成。
+3. 支付/商业化与其余暂缓池项目保持冻结，只有用户解禁后再排期；每阶段结束运行 `CGO_ENABLED=0 just check` 并阶段性提交。
 
 ---
 

@@ -75,6 +75,9 @@ type Service interface {
 	DeleteBusinessLink(link string) error
 	LoadDefaultHistoryTTL() (int, error)
 	SetDefaultHistoryTTL(period int) error
+	LoadGroupSettings(peer *model.Peer) (model.GroupPermissions, int, error)
+	SaveGroupPermissions(peer *model.Peer, perms model.GroupPermissions) error
+	SetSlowMode(peer *model.Peer, seconds int) error
 	DeleteStories(peer *model.Peer, ids []int) error
 	SendStory(peer *model.Peer, path, caption string, pinned bool) error
 	SendStoryReaction(peer *model.Peer, storyID int, emoji string) error
@@ -442,6 +445,10 @@ type App struct {
 	globalTTLLoading   *ui.Signal[bool]
 	globalTTLErr       *ui.Signal[string]
 	globalTTLLoaded    bool
+	groupPermsLoading  *ui.Signal[bool]
+	groupSlowMode      *ui.Signal[int]
+	groupPerm          [11]*ui.Signal[bool]
+	groupSlowOrig      int
 	audioOpen          *ui.Signal[bool]
 	audioMsg           *ui.Signal[*model.Message]
 	audioLoading       *ui.Signal[bool]

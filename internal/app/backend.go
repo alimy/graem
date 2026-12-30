@@ -288,6 +288,27 @@ func (a *App) SendStory(peer *model.Peer, path, caption string, pinned bool) err
 	return errors.New("telegram client is not ready")
 }
 
+func (a *App) LoadGroupSettings(peer *model.Peer) (model.GroupPermissions, int, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadGroupSettings(peer)
+	}
+	return model.DefaultGroupPermissions(), 0, errors.New("telegram client is not ready")
+}
+
+func (a *App) SaveGroupPermissions(peer *model.Peer, perms model.GroupPermissions) error {
+	if c := a.tgClient(); c != nil {
+		return c.SaveGroupPermissions(peer, perms)
+	}
+	return errors.New("telegram client is not ready")
+}
+
+func (a *App) SetSlowMode(peer *model.Peer, seconds int) error {
+	if c := a.tgClient(); c != nil {
+		return c.SetSlowMode(peer, seconds)
+	}
+	return errors.New("telegram client is not ready")
+}
+
 func (a *App) LoadDefaultHistoryTTL() (int, error) {
 	if c := a.tgClient(); c != nil {
 		return c.LoadDefaultHistoryTTL()

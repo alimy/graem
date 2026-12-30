@@ -1,6 +1,7 @@
 # Graem roadmap
 
 > Full tdesktop feature inventory, per-feature status and the aligned gap plan live in [../FEATURES.md](../FEATURES.md).
+> Payment/commercialization development (beyond existing Stars invoice/balance maintenance) is currently deferred by request.
 
 M1 is the usable core client described in the README. The following milestones
 close the gap with tdesktop in layers, without changing the architecture:
@@ -175,8 +176,9 @@ account/platform completeness.
    media unlock updates and gift cards; non-Stars card checkout and
    verification web flows remain.
 4. Expand the context menu/keyboard map and accessibility labels for every
-   supported message subtype. Status: text spoiler reveal and message
-   view/forward counters are implemented; album/service menus now include media
+   supported message subtype. Status: text spoiler reveal, message
+   view/forward counters, group default-permission and slow-mode editing are
+   implemented; album/service menus now include media
    view/save/pin/reply navigation, service copy/delete, select-all/copy-selected
    and Alt+Up/Down chat switching shortcuts, focusable labelled bubbles and
    media-type accessibility labels; further tdesktop menu parity (keyboard

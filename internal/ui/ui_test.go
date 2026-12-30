@@ -107,6 +107,13 @@ type fakeService struct {
 	deletedBusinessLink   string
 	globalTTL             int
 	globalTTLErr          error
+	groupPerms            model.GroupPermissions
+	groupSlow             int
+	groupSettingsErr      error
+	savedGroupPerms       model.GroupPermissions
+	savedGroupPeer        model.PeerKey
+	savedSlowPeer         model.PeerKey
+	savedSlowSeconds      int
 	loadBlockedCalls      int
 	checkedUsername       string
 	usernameTaken         bool

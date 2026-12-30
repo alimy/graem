@@ -137,6 +137,32 @@ func (f *fakeService) SendStory(peer *model.Peer, path, caption string, pinned b
 	return f.storyPostErr
 }
 
+func (f *fakeService) LoadGroupSettings(peer *model.Peer) (model.GroupPermissions, int, error) {
+	perms := f.groupPerms
+	if !perms.SendMessages && !perms.SendMedia && !perms.SendStickers && !perms.SendGifs &&
+		!perms.SendInline && !perms.EmbedLinks && !perms.SendPolls && !perms.ChangeInfo &&
+		!perms.InviteUsers && !perms.PinMessages && !perms.ManageTopics {
+		perms = model.DefaultGroupPermissions()
+	}
+	return perms, f.groupSlow, f.groupSettingsErr
+}
+
+func (f *fakeService) SaveGroupPermissions(peer *model.Peer, perms model.GroupPermissions) error {
+	if peer != nil {
+		f.savedGroupPeer = peer.Key
+	}
+	f.savedGroupPerms = perms
+	return f.groupSettingsErr
+}
+
+func (f *fakeService) SetSlowMode(peer *model.Peer, seconds int) error {
+	if peer != nil {
+		f.savedSlowPeer = peer.Key
+	}
+	f.savedSlowSeconds = seconds
+	return f.groupSettingsErr
+}
+
 func (f *fakeService) LoadDefaultHistoryTTL() (int, error) {
 	return f.globalTTL, f.globalTTLErr
 }

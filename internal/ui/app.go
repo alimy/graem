@@ -178,6 +178,8 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		globalTTL:          ui.NewSignal(0),
 		globalTTLLoading:   ui.NewSignal(false),
 		globalTTLErr:       ui.NewSignal(""),
+		groupPermsLoading:  ui.NewSignal(false),
+		groupSlowMode:      ui.NewSignal(0),
 		audioOpen:          ui.NewSignal(false),
 		audioMsg:           ui.NewSignalFunc[*model.Message](nil, nil),
 		audioLoading:       ui.NewSignal(false),
@@ -408,5 +410,8 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		a.todoItems[i] = ui.NewSignal("")
 	}
 	a.recentSearches.Set(append([]string(nil), cfg.RecentSearches...))
+	for i := range a.groupPerm {
+		a.groupPerm[i] = ui.NewSignal(true)
+	}
 	return a
 }
