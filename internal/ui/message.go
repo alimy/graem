@@ -2,10 +2,10 @@ package appui
 
 import (
 	"math"
-
-	"github.com/egoist/mygo"
 	"sort"
 	"strings"
+
+	"github.com/egoist/mygo"
 
 	"github.com/alimy/graem/internal/i18n"
 	"github.com/alimy/graem/internal/model"
