@@ -356,6 +356,9 @@ type App struct {
 	stickerCache       map[int64][]model.Sticker
 	attachOpen         *ui.Signal[bool]
 	commandOpen        *ui.Signal[bool]
+	emojiSuggestOpen   *ui.Signal[bool]
+	emojiSuggestions   *ui.Signal[[]emojiSuggestion]
+	emojiSuggestStart  int
 	inlineOpen         *ui.Signal[bool]
 	inlineResults      *ui.Signal[*model.InlineResults]
 	inlineLoading      *ui.Signal[bool]

@@ -112,6 +112,8 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		statsLoading:       ui.NewSignal(false),
 		statsErr:           ui.NewSignal(""),
 		commandOpen:        ui.NewSignal(false),
+		emojiSuggestOpen:   ui.NewSignal(false),
+		emojiSuggestions:   ui.NewSignalFunc[[]emojiSuggestion](nil, nil),
 		inlineOpen:         ui.NewSignal(false),
 		inlineResults:      ui.NewSignalFunc[*model.InlineResults](nil, nil),
 		inlineLoading:      ui.NewSignal(false),

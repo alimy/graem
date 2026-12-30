@@ -623,10 +623,20 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 					}
 					a.inlineQueryChanged(text)
 					a.commandQueryChanged(text)
+					a.emojiSuggestChanged(text)
 				}).
 				OnSubmit(a.send)
 			area.Label(i18n.T("chat.messageField"))
 			area.OnTextKey(func(ev ui.TextKey) bool {
+				if ev.Key == ui.KeyTab && a.emojiSuggestOpen.Peek() {
+					if a.applyFirstEmojiSuggestion() {
+						return true
+					}
+				}
+				if ev.Key == ui.KeyEscape && a.emojiSuggestOpen.Peek() {
+					a.closeEmojiSuggest()
+					return true
+				}
 				if ev.Mods&ui.Cmd != 0 {
 					shift := ev.Mods&ui.Shift != 0
 					switch {
@@ -688,6 +698,9 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 			}, ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: 6})
 			ui.Popover(area.Element, a.commandOpen, func(panel ui.Element) {
 				a.commandPanel(panel)
+			}, ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: 6})
+			ui.Popover(area.Element, a.emojiSuggestOpen, func(panel ui.Element) {
+				a.emojiSuggestPanel(panel)
 			}, ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: 6})
 			emoji := a.iconButtonElement(iconEmoji, 40, func() {
 				a.emojiOpen.Update(func(open bool) bool { return !open })
