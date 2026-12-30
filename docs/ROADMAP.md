@@ -219,8 +219,9 @@ account/platform completeness.
     (`stories.getPeerStories`) and story archive listing/view/delete
     (`stories.getStoriesArchive`/`stories.deleteStories`), plus story read/view
     receipts (`stories.readStories`/`incrementStoryViews`) and archive
-    pin/unpin (`stories.togglePinned`) are implemented; video stories/full
-    reactions, mini apps/WebView and Premium/Business/TON pages remain.
+    pin/unpin (`stories.togglePinned`) and emoji reaction menu/own-story delete
+    from the viewer are implemented; video stories, mini apps/WebView and
+    Premium/Business/TON pages remain.
 11. Packaging for Linux/macOS/Windows, signing, auto-update and a full
     tdesktop-style accessibility/keyboard audit.
 

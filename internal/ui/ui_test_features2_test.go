@@ -335,11 +335,15 @@ func TestStoryMentionOpensViewer(t *testing.T) {
 	if err := tt.Click("React to story"); err != nil {
 		t.Fatal(err)
 	}
+	tt.Frame()
+	if err := tt.Click("👍"); err != nil {
+		t.Fatal(err)
+	}
 	for i := 0; i < 200 && svc.storyReactionID == 0; i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
-	if svc.storyReactionPeer != alice.Key || svc.storyReactionID != 7 || svc.storyReactionEmoji != "❤️" {
+	if svc.storyReactionPeer != alice.Key || svc.storyReactionID != 7 || svc.storyReactionEmoji != "👍" {
 		t.Fatalf("story reaction = %q %d %q", svc.storyReactionPeer, svc.storyReactionID, svc.storyReactionEmoji)
 	}
 }

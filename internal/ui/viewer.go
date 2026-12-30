@@ -284,15 +284,29 @@ func (a *App) viewerHeader() {
 			if m == nil || m.StoryID <= 0 {
 				return
 			}
-			a.viewerIconButton(iconHeart, i18n.T("story.react"), func() { a.reactToStory(m) })
+			a.viewerMenuButton(iconEmoji, i18n.T("story.react"), func(menu *ui.Menu) {
+				styleMenu(menu)
+				for _, emoji := range reactionEmojis {
+					emoji := emoji
+					menu.Item(emoji).OnClick(func() { a.reactToStory(m, emoji) })
+				}
+			})
+			if self := a.reg.Self; self != nil && m.Peer == self.Key {
+				a.viewerIconButton(iconDelete, i18n.T("story.delete"), func() {
+					a.confirmAction(i18n.T("story.delete"), i18n.T("story.deleteConfirm"), i18n.T("story.delete"), func() {
+						a.deleteStoryNow(m)
+						a.closePhotoViewer()
+					})
+				})
+			}
 		})
 		a.viewerIconButton(iconDownload, i18n.T("viewer.download"), a.viewerSave)
 		a.viewerIconButton(iconClose, i18n.T("viewer.close"), a.closePhotoViewer)
 	})
 }
 
-func (a *App) reactToStory(m *model.Message) {
-	if m == nil || m.StoryID <= 0 || a.service == nil {
+func (a *App) reactToStory(m *model.Message, emoji string) {
+	if m == nil || m.StoryID <= 0 || emoji == "" || a.service == nil {
 		return
 	}
 	peer := a.reg.Peer(m.Peer)
@@ -300,7 +314,7 @@ func (a *App) reactToStory(m *model.Message) {
 		return
 	}
 	go func() {
-		err := a.service.SendStoryReaction(peer, m.StoryID, "❤️")
+		err := a.service.SendStoryReaction(peer, m.StoryID, emoji)
 		a.postUI(func() {
 			if err != nil {
 				a.toast(i18n.T("story.reactFailed"))
@@ -376,6 +390,19 @@ func (a *App) viewerTextButton(text, label string, onClick func()) {
 	a.viewerButton(label, func() {
 		ui.Text(text).Style(s.FontSize(20), s.FontWeight(s.Medium), s.TextColor(s.RGBA(255, 255, 255, 0.92)))
 	}, onClick)
+}
+
+func (a *App) viewerMenuButton(icon *ui.SVG, label string, build func(*ui.Menu)) {
+	el := ui.Box().Label(label).Tooltip(label).Style(
+		s.Width(34), s.Height(34), s.Radius(17),
+		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+		s.Background(s.Transparent),
+		s.Hover(s.Background(s.RGBA(255, 255, 255, 0.12))),
+	).Focusable().Role(ui.RoleMenuButton)
+	el.Children(func() {
+		ui.Icon(icon).Style(s.Width(19), s.Height(19), s.TextColor(s.RGBA(255, 255, 255, 0.92)))
+	})
+	el.Menu(build)
 }
 
 func (a *App) viewerIconButton(icon *ui.SVG, label string, onClick func()) {
