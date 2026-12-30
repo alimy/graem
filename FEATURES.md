@@ -187,7 +187,7 @@
 | Data & Storage（缓存/媒体清理/数据库压缩/下载路径） | ✅ | 缓存统计、清理、Compact、下载目录 |
 | Language | 🟡 | 仅 en / zh-Hans；无完整语言包与动态切换重启提示完整流 |
 | About | ✅ | 版本/简介/Quit |
-| Passkeys | 🟡 | 列表/删除在 2FA 对话框；独立设置页未做 |
+| Passkeys | ✅ | 独立设置页加载通行密钥列表并删除；Passkey WebAuthn 注册登录属暂缓范围 |
 | Premium / Stars / Credits | 🟡 | Stars 余额/交易/TON/充值档位/Premium 推广展示；实际购买执行未做 |
 | Business | 🟡 | Chat links 列表/创建/删除；Greeting/Away/Working hours/Quick replies/Chatbots/Location/Intro 未做 |
 | News / Hidden channels / Interests | ❌ | 未实现 |

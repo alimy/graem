@@ -55,6 +55,7 @@ func (a *App) settingsView() {
 			a.settingsNavItem("chat", i18n.T("settings.chat"))
 			a.settingsNavItem("stickers", i18n.T("settings.stickers"))
 			a.settingsNavItem("websites", i18n.T("settings.websites"))
+			a.settingsNavItem("passkeys", i18n.T("settings.passkeys"))
 			a.settingsNavItem("data", i18n.T("settings.data"))
 			a.settingsNavItem("advanced", i18n.T("settings.advanced"))
 			a.settingsNavItem("about", i18n.T("settings.about"))
@@ -81,6 +82,8 @@ func (a *App) settingsPages() {
 				a.settingsStickers()
 			case "websites":
 				a.settingsWebsites()
+			case "passkeys":
+				a.settingsPasskeys()
 			case "privacy":
 				a.settingsPrivacy()
 			case "devices":
@@ -118,6 +121,8 @@ func (a *App) settingsWindowView() {
 				a.settingsNavItem("stickers", i18n.T("settings.stickers"))
 				a.settingsNavItem("stickers", i18n.T("settings.stickers"))
 				a.settingsNavItem("websites", i18n.T("settings.websites"))
+				a.settingsNavItem("passkeys", i18n.T("settings.passkeys"))
+				a.settingsNavItem("passkeys", i18n.T("settings.passkeys"))
 				a.settingsNavItem("data", i18n.T("settings.data"))
 				a.settingsNavItem("advanced", i18n.T("settings.advanced"))
 				a.settingsNavItem("about", i18n.T("settings.about"))
