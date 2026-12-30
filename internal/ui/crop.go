@@ -25,6 +25,14 @@ const (
 )
 
 func (a *App) openCropEditor(path string, peer model.PeerKey, profile bool) {
+	a.startCropEditor(path, peer, profile, false)
+}
+
+func (a *App) openStoryCropEditor(path string) {
+	a.startCropEditor(path, "", false, true)
+}
+
+func (a *App) startCropEditor(path string, peer model.PeerKey, profile, story bool) {
 	if path == "" {
 		return
 	}
@@ -32,13 +40,14 @@ func (a *App) openCropEditor(path string, peer model.PeerKey, profile bool) {
 	gen := a.cropGen
 	a.cropPeer = peer
 	a.cropProfile = profile
+	a.cropStory = story
+	a.cropInSettings.Set(profile && a.hooks.OpenWindow != nil)
 	a.cropImage = nil
 	a.cropBitmap.Set(nil)
 	a.cropZoom.Set(1)
 	a.cropPan.Set(ui.Point{})
 	a.cropErr.Set("")
 	a.cropBusy.Set(false)
-	a.cropInSettings.Set(profile && a.hooks.OpenWindow != nil)
 	a.cropLoading.Set(true)
 	a.cropOpen.Set(true)
 	go func() {
@@ -84,20 +93,30 @@ func (a *App) applyCrop() {
 		return
 	}
 	bounds := img.Bounds()
-	rect := cropSourceRect(bounds.Dx(), bounds.Dy(), cropViewport, a.cropZoom.Peek(), a.cropPan.Peek())
+	viewW, viewH := cropViewDims(a.cropStory)
+	rect := cropSourceRectFor(bounds.Dx(), bounds.Dy(), viewW, viewH, a.cropZoom.Peek(), a.cropPan.Peek())
 	if rect.Empty() {
 		return
 	}
 	rect = rect.Add(bounds.Min)
 	peer := a.cropPeer
 	profile := a.cropProfile
+	story := a.cropStory
+	outW, outH := cropOutput, cropOutput
+	if story {
+		outW, outH = 540, 960
+	}
 	a.cropBusy.Set(true)
 	a.cropErr.Set("")
 	go func() {
-		dst := image.NewRGBA(image.Rect(0, 0, cropOutput, cropOutput))
+		dst := image.NewRGBA(image.Rect(0, 0, outW, outH))
 		draw.Draw(dst, dst.Bounds(), &image.Uniform{C: color.White}, image.Point{}, draw.Src)
 		xdraw.CatmullRom.Scale(dst, dst.Bounds(), img, rect, draw.Over, nil)
-		file, err := os.CreateTemp("", "graem-avatar-*.jpg")
+		prefix := "graem-avatar-*.jpg"
+		if story {
+			prefix = "graem-story-*.jpg"
+		}
+		file, err := os.CreateTemp("", prefix)
 		if err == nil {
 			err = jpeg.Encode(file, dst, &jpeg.Options{Quality: 90})
 			if closeErr := file.Close(); err == nil {
@@ -115,6 +134,16 @@ func (a *App) applyCrop() {
 				return
 			}
 			a.closeCropEditor()
+			if story {
+				a.storyPostPath.Set(path)
+				if a.cfg != nil {
+					a.cfg.StoryDraftPath = path
+					if a.hooks.SaveConfig != nil {
+						_ = a.hooks.SaveConfig()
+					}
+				}
+				return
+			}
 			if profile {
 				a.uploadProfilePhoto(path)
 				return
@@ -124,33 +153,50 @@ func (a *App) applyCrop() {
 	}()
 }
 
+func cropViewDims(story bool) (float32, float32) {
+	if story {
+		return 216, 384
+	}
+	return cropViewport, cropViewport
+}
+
 func cropSourceRect(width, height int, viewport, zoom float64, pan ui.Point) image.Rectangle {
-	if width <= 0 || height <= 0 || viewport <= 0 {
+	return cropSourceRectFor(width, height, float32(viewport), float32(viewport), zoom, pan)
+}
+
+func cropSourceRectFor(width, height int, viewW, viewH float32, zoom float64, pan ui.Point) image.Rectangle {
+	if width <= 0 || height <= 0 || viewW <= 0 || viewH <= 0 {
 		return image.Rectangle{}
 	}
 	zoom = math.Max(1, math.Min(zoom, cropMaxZoom))
-	cover := math.Max(viewport/float64(width), viewport/float64(height))
+	vw, vh := float64(viewW), float64(viewH)
+	cover := math.Max(vw/float64(width), vh/float64(height))
 	scale := cover * zoom
-	srcSize := viewport / scale
-	maxX := math.Max((float64(width)*scale-viewport)/2, 0)
-	maxY := math.Max((float64(height)*scale-viewport)/2, 0)
+	srcW := vw / scale
+	srcH := vh / scale
+	maxX := math.Max((float64(width)*scale-vw)/2, 0)
+	maxY := math.Max((float64(height)*scale-vh)/2, 0)
 	panX := math.Max(-maxX, math.Min(float64(pan.X), maxX))
 	panY := math.Max(-maxY, math.Min(float64(pan.Y), maxY))
-	x := (float64(width)-srcSize)/2 - panX/scale
-	y := (float64(height)-srcSize)/2 - panY/scale
-	x = math.Max(0, math.Min(x, float64(width)-srcSize))
-	y = math.Max(0, math.Min(y, float64(height)-srcSize))
+	x := (float64(width)-srcW)/2 - panX/scale
+	y := (float64(height)-srcH)/2 - panY/scale
+	x = math.Max(0, math.Min(x, float64(width)-srcW))
+	y = math.Max(0, math.Min(y, float64(height)-srcH))
 	left := int(math.Round(x))
 	top := int(math.Round(y))
-	size := int(math.Round(srcSize))
-	if size < 1 {
-		size = 1
+	w := int(math.Round(srcW))
+	h := int(math.Round(srcH))
+	if w < 1 {
+		w = 1
 	}
-	if left+size > width {
-		left = width - size
+	if h < 1 {
+		h = 1
 	}
-	if top+size > height {
-		top = height - size
+	if left+w > width {
+		left = width - w
+	}
+	if top+h > height {
+		top = height - h
 	}
 	if left < 0 {
 		left = 0
@@ -158,19 +204,21 @@ func cropSourceRect(width, height int, viewport, zoom float64, pan ui.Point) ima
 	if top < 0 {
 		top = 0
 	}
-	return image.Rect(left, top, left+size, top+size)
+	return image.Rect(left, top, left+w, top+h)
+}
+func cropDisplaySize(width, height int, zoom float64) (float32, float32) {
+	return cropDisplaySizeFor(width, height, cropViewport, cropViewport, zoom)
 }
 
-func cropDisplaySize(width, height int, zoom float64) (float32, float32) {
+func cropDisplaySizeFor(width, height int, viewW, viewH float32, zoom float64) (float32, float32) {
 	if width <= 0 || height <= 0 {
-		return cropViewport, cropViewport
+		return viewW, viewH
 	}
 	zoom = math.Max(1, math.Min(zoom, cropMaxZoom))
-	cover := math.Max(cropViewport/float64(width), cropViewport/float64(height))
+	cover := math.Max(float64(viewW)/float64(width), float64(viewH)/float64(height))
 	scale := cover * zoom
 	return float32(float64(width) * scale), float32(float64(height) * scale)
 }
-
 func (a *App) cropDialog() {
 	ui.Dialog(a.cropOpen, func(panel ui.Element) {
 		panel.Label(i18n.T("crop.title"))
@@ -181,8 +229,9 @@ func (a *App) cropDialog() {
 			)
 			a.iconButton(iconClose, 32, a.closeCropEditor)
 		})
+		viewW, viewH := cropViewDims(a.cropStory)
 		ui.Box().Style(
-			s.Width(cropViewport), s.Height(cropViewport), s.Radius(10), s.Overflow(s.Clip),
+			s.Width(viewW), s.Height(viewH), s.Radius(10), s.Overflow(s.Clip),
 			s.Background(s.RGBA(0, 0, 0, 0.9)), s.AlignSelf(s.Center),
 		).Children(func() {
 			ui.Show(func() bool { return a.cropLoading.Get() }, func() {
@@ -200,11 +249,11 @@ func (a *App) cropDialog() {
 						return
 					}
 					bounds := a.cropImage.Bounds()
-					w, h := cropDisplaySize(bounds.Dx(), bounds.Dy(), a.cropZoom.Get())
-					left := (cropViewport - w) / 2
-					top := (cropViewport - h) / 2
-					maxX := max((w-float32(cropViewport))/2, 0)
-					maxY := max((h-float32(cropViewport))/2, 0)
+					w, h := cropDisplaySizeFor(bounds.Dx(), bounds.Dy(), viewW, viewH, a.cropZoom.Get())
+					left := (viewW - w) / 2
+					top := (viewH - h) / 2
+					maxX := max((w-viewW)/2, 0)
+					maxY := max((h-viewH)/2, 0)
 					view := ui.Image(img).Fit(ui.Cover).Style(
 						s.Width(w), s.Height(h), s.Position(s.Absolute), s.Left(left), s.Top(top),
 						s.Cursor(s.CursorGrab),

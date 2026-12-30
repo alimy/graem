@@ -726,6 +726,7 @@ type App struct {
 	cropGen           int
 	cropPeer          model.PeerKey
 	cropProfile       bool
+	cropStory         bool
 	metered           atomic.Bool
 	autoDownloads     map[string]bool
 	mapPreviewer      *maps.Previewer

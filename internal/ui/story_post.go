@@ -91,7 +91,7 @@ func (a *App) chooseStoryPhoto() {
 			if !a.storyPostOpen.Peek() {
 				return
 			}
-			a.storyPostPath.Set(path)
+			a.openStoryCropEditor(path)
 			a.storyPostErr.Set("")
 		})
 	}()
