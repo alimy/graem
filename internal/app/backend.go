@@ -288,6 +288,20 @@ func (a *App) SendStory(peer *model.Peer, path, caption string, pinned bool) err
 	return errors.New("telegram client is not ready")
 }
 
+func (a *App) LoadDefaultHistoryTTL() (int, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadDefaultHistoryTTL()
+	}
+	return 0, errors.New("telegram client is not ready")
+}
+
+func (a *App) SetDefaultHistoryTTL(period int) error {
+	if c := a.tgClient(); c != nil {
+		return c.SetDefaultHistoryTTL(period)
+	}
+	return errors.New("telegram client is not ready")
+}
+
 func (a *App) LoadBusinessLinks() ([]model.BusinessLink, error) {
 	if c := a.tgClient(); c != nil {
 		return c.LoadBusinessLinks()

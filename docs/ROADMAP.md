@@ -175,7 +175,8 @@ account/platform completeness.
    media unlock updates and gift cards; non-Stars card checkout and
    verification web flows remain.
 4. Expand the context menu/keyboard map and accessibility labels for every
-   supported message subtype. Status: album/service menus now include media
+   supported message subtype. Status: text spoiler reveal and message
+   view/forward counters are implemented; album/service menus now include media
    view/save/pin/reply navigation, service copy/delete, select-all/copy-selected
    and Alt+Up/Down chat switching shortcuts, focusable labelled bubbles and
    media-type accessibility labels; further tdesktop menu parity (keyboard

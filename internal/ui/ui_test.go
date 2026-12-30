@@ -105,6 +105,8 @@ type fakeService struct {
 	createdBusinessTitle  string
 	createdBusinessMsg    string
 	deletedBusinessLink   string
+	globalTTL             int
+	globalTTLErr          error
 	loadBlockedCalls      int
 	checkedUsername       string
 	usernameTaken         bool

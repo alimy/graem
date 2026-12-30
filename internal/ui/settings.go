@@ -155,6 +155,7 @@ func (a *App) settingsNavItem(id, label string) {
 		if id == "privacy" {
 			a.loadPrivacy()
 			a.loadTwoStepState()
+			a.loadGlobalTTL()
 		}
 		if id == "devices" {
 			a.loadAuthorizations()

@@ -73,6 +73,8 @@ type Service interface {
 	LoadBusinessLinks() ([]model.BusinessLink, error)
 	CreateBusinessLink(message, title string) (model.BusinessLink, error)
 	DeleteBusinessLink(link string) error
+	LoadDefaultHistoryTTL() (int, error)
+	SetDefaultHistoryTTL(period int) error
 	DeleteStories(peer *model.Peer, ids []int) error
 	SendStory(peer *model.Peer, path, caption string, pinned bool) error
 	SendStoryReaction(peer *model.Peer, storyID int, emoji string) error
@@ -436,6 +438,10 @@ type App struct {
 	businessMessage    *ui.Signal[string]
 	businessTitle      *ui.Signal[string]
 	businessBusy       *ui.Signal[bool]
+	globalTTL          *ui.Signal[int]
+	globalTTLLoading   *ui.Signal[bool]
+	globalTTLErr       *ui.Signal[string]
+	globalTTLLoaded    bool
 	audioOpen          *ui.Signal[bool]
 	audioMsg           *ui.Signal[*model.Message]
 	audioLoading       *ui.Signal[bool]

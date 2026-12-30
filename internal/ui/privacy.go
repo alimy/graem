@@ -65,6 +65,20 @@ func (a *App) settingsPrivacy() {
 			}
 			return i18n.T("settings.passcodeOff")
 		}, a.openPasscodeDialog)
+		ui.Row().Style(settingsRowStyle).Children(func() {
+			ui.Icon(iconClock).Style(s.Width(20), s.Height(20), s.TextColor(s.Palette.TextMuted))
+			ui.Text(i18n.T("settings.globalTTL")).Style(settingsLabel)
+			ui.Dynamic(func() {
+				ui.MenuButton(a.globalTTLLabel(), func(m *ui.Menu) {
+					styleMenu(m)
+					for _, option := range globalTTLOptions {
+						option := option
+						m.Item(globalTTLLabel(option)).Radio(a.globalTTL.Get() == option).
+							OnClick(func() { a.setGlobalTTL(option) })
+					}
+				})
+			})
+		})
 		a.settingsActionRow(iconLock, i18n.T("settings.twoStep"), func() string {
 			if a.twoStepLoading.Get() {
 				return i18n.T("settings.twoStep.checking")
@@ -391,6 +405,63 @@ func (a *App) savePrivacyExceptions() {
 			a.privacyRev.Update(func(v int) int { return v + 1 })
 			a.closePrivacyExceptions()
 			a.toast(i18n.T("privacy.exceptions.saved"))
+		})
+	}()
+}
+
+var globalTTLOptions = []int{0, 3600, 86400, 604800}
+
+func globalTTLLabel(period int) string {
+	switch period {
+	case 3600:
+		return i18n.T("settings.globalTTL.hour")
+	case 86400:
+		return i18n.T("settings.globalTTL.day")
+	case 604800:
+		return i18n.T("settings.globalTTL.week")
+	default:
+		return i18n.T("settings.globalTTL.off")
+	}
+}
+
+func (a *App) globalTTLLabel() string {
+	a.globalTTL.Get()
+	return globalTTLLabel(a.globalTTL.Get())
+}
+
+func (a *App) loadGlobalTTL() {
+	if a.service == nil || a.globalTTLLoading.Peek() || a.globalTTLLoaded {
+		return
+	}
+	a.globalTTLLoading.Set(true)
+	a.globalTTLErr.Set("")
+	go func() {
+		period, err := a.service.LoadDefaultHistoryTTL()
+		a.postUI(func() {
+			a.globalTTLLoading.Set(false)
+			if err != nil {
+				a.globalTTLErr.Set(err.Error())
+				return
+			}
+			a.globalTTLLoaded = true
+			a.globalTTL.Set(period)
+		})
+	}()
+}
+
+func (a *App) setGlobalTTL(period int) {
+	if a.service == nil {
+		return
+	}
+	go func() {
+		err := a.service.SetDefaultHistoryTTL(period)
+		a.postUI(func() {
+			if err != nil {
+				a.toast(i18n.T("business.failed") + ": " + err.Error())
+				return
+			}
+			a.globalTTL.Set(period)
+			a.toast(i18n.T("settings.globalTTL.saved"))
 		})
 	}()
 }

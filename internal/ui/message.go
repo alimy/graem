@@ -1,6 +1,7 @@
 package appui
 
 import (
+	"fmt"
 	"math"
 	"sort"
 	"strings"
@@ -379,6 +380,20 @@ func (a *App) messageFooter(m *model.Message, date, tick s.Color) {
 			label := i18n.T("chat.ttlBadge")
 			ui.Icon(iconTTL).Label(label).Tooltip(label).Style(s.Width(12), s.Height(12), s.TextColor(date))
 		}
+		if m.Views > 0 {
+			label := i18n.T("chat.views")
+			ui.Row().Style(s.Align(s.Center), s.Gap(2)).Children(func() {
+				ui.Icon(iconEye).Label(label).Tooltip(label).Style(s.Width(13), s.Height(13), s.TextColor(date))
+				ui.Text(compactCount(m.Views)).Style(s.FontSize(11), s.TextColor(date))
+			})
+		}
+		if m.Forwards > 0 {
+			label := i18n.T("chat.forwards")
+			ui.Row().Style(s.Align(s.Center), s.Gap(2)).Children(func() {
+				ui.Icon(iconForward).Label(label).Tooltip(label).Style(s.Width(12), s.Height(12), s.TextColor(date))
+				ui.Text(compactCount(m.Forwards)).Style(s.FontSize(11), s.TextColor(date))
+			})
+		}
 		ui.Text(i18n.ClockLabel(m.Date)).Style(s.FontSize(11), s.TextColor(date))
 		if m.Out {
 			switch m.State {
@@ -516,14 +531,14 @@ func (a *App) messageText(m *model.Message, ink, link s.Color) {
 		highlight = a.highlightQuery.Get()
 	}
 	ui.RichText(func() {
-		a.textRuns(m.Text, m.Entities, ink, link, highlight)
+		a.textRuns(m, m.Text, m.Entities, ink, link, highlight)
 	}).Selectable().Style(
 		s.FontSize(func() float32 { return 13 * float32(a.messageFontScale.Get()) }),
 		s.LineHeight(1.32), s.TextColor(ink),
 	)
 }
 
-func (a *App) textRuns(text string, entities []model.Entity, ink, link s.Color, highlight string) {
+func (a *App) textRuns(m *model.Message, text string, entities []model.Entity, ink, link s.Color, highlight string) {
 	if text == "" {
 		return
 	}
@@ -623,8 +638,9 @@ func (a *App) textRuns(text string, entities []model.Entity, ink, link s.Color, 
 		if code {
 			st = s.Of(st, s.Font("monospace"), s.TextBackground(ink.Alpha(0.07)), s.FontSize(12))
 		}
-		if spoiler {
-			st = s.Of(st, s.TextColor(s.Palette.TextMuted), s.TextBackground(ink.Alpha(0.1)))
+		hiddenSpoiler := spoiler && (m == nil || !m.SpoilersRevealed)
+		if hiddenSpoiler {
+			st = s.Of(st, s.TextColor(s.Palette.TextMuted), s.TextBackground(ink.Alpha(0.1)), s.Cursor(s.CursorPointer))
 		}
 		highlighted := false
 		for j := 0; j+1 < len(matches); j += 2 {
@@ -644,9 +660,17 @@ func (a *App) textRuns(text string, entities []model.Entity, ink, link s.Color, 
 				el.OnClick(func() { a.openTelegramLink(linkURL) })
 			}
 		} else if mention {
-			ui.Text(chunk).Style(st, s.TextColor(link))
+			el := ui.Text(chunk).Style(st, s.TextColor(link))
+			if hiddenSpoiler && m != nil {
+				el.Label(i18n.T("chat.spoilerHint")).Tooltip(i18n.T("chat.spoilerHint")).Role(ui.RoleButton).
+					OnClick(func() { m.SpoilersRevealed = true; m.Touch() })
+			}
 		} else {
-			ui.Text(chunk).Style(st)
+			el := ui.Text(chunk).Style(st)
+			if hiddenSpoiler && m != nil {
+				el.Label(i18n.T("chat.spoilerHint")).Tooltip(i18n.T("chat.spoilerHint")).Role(ui.RoleButton).
+					OnClick(func() { m.SpoilersRevealed = true; m.Touch() })
+			}
 		}
 	}
 }
@@ -777,4 +801,18 @@ func (a *App) openWebApp(raw string) {
 		return
 	}
 	_ = mygo.Shell.OpenExternal(raw)
+}
+
+func compactCount(n int) string {
+	if n < 0 {
+		n = 0
+	}
+	switch {
+	case n >= 1_000_000:
+		return fmt.Sprintf("%.1fM", float64(n)/1_000_000)
+	case n >= 1_000:
+		return fmt.Sprintf("%.1fK", float64(n)/1_000)
+	default:
+		return fmt.Sprint(n)
+	}
 }

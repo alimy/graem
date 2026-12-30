@@ -131,6 +131,8 @@ func (a *App) OnLoggedOut() {
 	a.twoStepNew.Set("")
 	a.twoStepErr.Set("")
 	a.twoStepStateReady = false
+	a.globalTTLLoaded = false
+	a.globalTTL.Set(0)
 	a.previewOpen.Set(false)
 	a.previewTarget = nil
 	a.preview.Set(nil)

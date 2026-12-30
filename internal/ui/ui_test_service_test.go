@@ -137,6 +137,15 @@ func (f *fakeService) SendStory(peer *model.Peer, path, caption string, pinned b
 	return f.storyPostErr
 }
 
+func (f *fakeService) LoadDefaultHistoryTTL() (int, error) {
+	return f.globalTTL, f.globalTTLErr
+}
+
+func (f *fakeService) SetDefaultHistoryTTL(period int) error {
+	f.globalTTL = period
+	return f.globalTTLErr
+}
+
 func (f *fakeService) LoadBusinessLinks() ([]model.BusinessLink, error) {
 	return f.businessLinks, f.businessErr
 }
