@@ -276,3 +276,13 @@ func (c *Client) LoadBlockedPeers() {
 		}
 	}()
 }
+
+func (c *Client) SetCloseFriends(ids []int64) error {
+	if !c.ready.Load() {
+		return errString("telegram client is not ready")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	_, err := c.api.ContactsEditCloseFriends(ctx, ids)
+	return err
+}

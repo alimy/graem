@@ -79,6 +79,8 @@ type fakeService struct {
 	commentsID            int
 	folderRulesID         int
 	folderRules           model.FolderFilters
+	closeFriends          []int64
+	closeFriendsErr       error
 	unbanPeer             model.PeerKey
 	unbanMember           model.PeerKey
 	unbanErr              error

@@ -132,6 +132,11 @@ func (f *fakeService) LoadChannelBoosts(peer *model.Peer) (*model.ChannelBoosts,
 	return f.boosts, f.boostsErr
 }
 
+func (f *fakeService) SetCloseFriends(ids []int64) error {
+	f.closeFriends = append([]int64(nil), ids...)
+	return f.closeFriendsErr
+}
+
 func (f *fakeService) LoadComments(peer *model.Peer, msgID int) (*model.Comments, []*model.Peer, error) {
 	if peer != nil {
 		f.commentsPeer = peer.Key

@@ -121,6 +121,9 @@ func mergePeer(dst, src *Peer) {
 	if src.IsContact {
 		dst.IsContact = true
 	}
+	if src.IsCloseFriend {
+		dst.IsCloseFriend = true
+	}
 	if src.MutualContact {
 		dst.MutualContact = true
 	}

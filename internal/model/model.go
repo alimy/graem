@@ -218,6 +218,7 @@ type Peer struct {
 	IsGroup         bool
 	IsContact       bool
 	MutualContact   bool
+	IsCloseFriend   bool
 	IsForum         bool
 	IsSupport       bool
 	IsPremium       bool

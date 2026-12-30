@@ -591,6 +591,9 @@ func (a *App) infoContent(peer *model.Peer, dialog *model.Dialog, compact bool) 
 			if peer.Members > 0 {
 				a.infoRow(i18n.T("chat.members"), fmt.Sprint(peer.Members))
 			}
+			if peer.IsCloseFriend {
+				a.infoRow(i18n.T("settings.closeFriends"), i18n.T("settings.closeFriendsOn"))
+			}
 			if dialog != nil {
 				dialog.Sig.Get()
 				a.infoRow(i18n.T("chat.messagesCount"), fmt.Sprint(len(a.historyMessages(peer.Key))))

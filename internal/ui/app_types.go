@@ -69,6 +69,7 @@ type Service interface {
 	SetPeerStoriesHidden(peer *model.Peer, hidden bool) error
 	LoadRestrictedMembers(peer *model.Peer) ([]*model.Peer, error)
 	LoadComments(peer *model.Peer, msgID int) (*model.Comments, []*model.Peer, error)
+	SetCloseFriends(ids []int64) error
 	UnbanMember(peer, member *model.Peer) error
 	SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo, topicID, repeat int) int64
 	ReplaceScheduledMedia(peer *model.Peer, id int, path, caption string, when time.Time, repeat int)
@@ -848,6 +849,11 @@ type App struct {
 	commentsPeer          model.PeerKey
 	commentsMsgID         int
 	commentsGen           int
+	closeFriendsOpen      *ui.Signal[bool]
+	closeFriendsQuery     *ui.Signal[string]
+	closeFriendsSel       *ui.Signal[map[model.PeerKey]bool]
+	closeFriendsBusy      *ui.Signal[bool]
+	closeFriendsErr       *ui.Signal[string]
 	composer              ui.Element
 	composerArea          *ui.TextAreaElement
 	msgList               *ui.ListElement[model.ChatRow, string]

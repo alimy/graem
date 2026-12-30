@@ -135,6 +135,7 @@ func peerFromUser(u *tg.User) *model.Peer {
 		IsDeleted:     u.Deleted,
 		IsContact:     u.Contact,
 		MutualContact: u.MutualContact,
+		IsCloseFriend: u.CloseFriend,
 		IsSupport:     u.Support,
 		IsPremium:     u.Premium,
 		IsScam:        u.Scam,

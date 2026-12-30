@@ -97,6 +97,15 @@ func (a *App) settingsPrivacy() {
 				})
 			})
 		})
+		a.settingsActionRow(iconHeart, i18n.T("settings.closeFriends"), func() string {
+			count := 0
+			for _, peer := range a.reg.Peers {
+				if peer != nil && peer.IsCloseFriend {
+					count++
+				}
+			}
+			return i18n.Tf("settings.closeFriendsCount", count)
+		}, a.openCloseFriends)
 		a.settingsActionRow(iconLock, i18n.T("settings.twoStep"), func() string {
 			if a.twoStepLoading.Get() {
 				return i18n.T("settings.twoStep.checking")
