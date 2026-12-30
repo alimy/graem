@@ -132,6 +132,14 @@ func (f *fakeService) LoadChannelBoosts(peer *model.Peer) (*model.ChannelBoosts,
 	return f.boosts, f.boostsErr
 }
 
+func (f *fakeService) LoadComments(peer *model.Peer, msgID int) (*model.Comments, []*model.Peer, error) {
+	if peer != nil {
+		f.commentsPeer = peer.Key
+	}
+	f.commentsID = msgID
+	return f.commentsData, f.commentsPeers, f.commentsErr
+}
+
 func (f *fakeService) LoadRestrictedMembers(peer *model.Peer) ([]*model.Peer, error) {
 	if peer != nil {
 		f.restrictedPeer = peer.Key

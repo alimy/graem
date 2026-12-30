@@ -197,6 +197,13 @@ func (a *App) SetPeerStoriesHidden(peer *model.Peer, hidden bool) error {
 	return nil
 }
 
+func (a *App) LoadComments(peer *model.Peer, msgID int) (*model.Comments, []*model.Peer, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadComments(peer, msgID)
+	}
+	return nil, nil, nil
+}
+
 func (a *App) LoadRestrictedMembers(peer *model.Peer) ([]*model.Peer, error) {
 	if c := a.tgClient(); c != nil {
 		return c.LoadRestrictedMembers(peer)

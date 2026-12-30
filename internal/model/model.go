@@ -856,3 +856,10 @@ type StoryViews struct {
 	ReactionsCount int
 	Viewers        []StoryViewer
 }
+
+type Comments struct {
+	DiscussionPeer *Peer
+	RootID         int
+	Messages       []*Message
+	Total          int
+}

@@ -153,6 +153,9 @@ func (a *App) messageBubble(row model.ChatRow) {
 				if m.ReplyToID > 0 {
 					a.menuItem(menu, i18n.T("chat.goToReply"), iconNext).OnClick(func() { a.goToReply(m) })
 				}
+				if !m.Service && m.ID > 0 && m.Peer.Kind() == model.PeerChannel {
+					a.menuItem(menu, i18n.T("chat.comments"), iconReply).OnClick(func() { a.openComments(m) })
+				}
 				if !m.Service && m.ID > 0 {
 					a.menuItem(menu, i18n.T("chat.forward"), iconForward).OnClick(func() { a.openForward(m) })
 					a.menuItem(menu, i18n.T("chat.saveToSaved"), iconBookmark).

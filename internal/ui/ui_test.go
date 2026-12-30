@@ -72,6 +72,11 @@ type fakeService struct {
 	restricted            []*model.Peer
 	restrictedErr         error
 	restrictedPeer        model.PeerKey
+	commentsData          *model.Comments
+	commentsPeers         []*model.Peer
+	commentsErr           error
+	commentsPeer          model.PeerKey
+	commentsID            int
 	unbanPeer             model.PeerKey
 	unbanMember           model.PeerKey
 	unbanErr              error
