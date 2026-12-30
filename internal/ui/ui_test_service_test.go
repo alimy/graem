@@ -132,6 +132,31 @@ func (f *fakeService) LoadChannelBoosts(peer *model.Peer) (*model.ChannelBoosts,
 	return f.boosts, f.boostsErr
 }
 
+func (f *fakeService) ExportStoryLink(peer *model.Peer, storyID int) (string, error) {
+	if peer != nil {
+		f.storyActionPeer = peer.Key
+	}
+	f.storyActionID = storyID
+	return f.storyLink, f.storyActionErr
+}
+
+func (f *fakeService) ReportStory(peer *model.Peer, storyID int, reason string) error {
+	if peer != nil {
+		f.storyActionPeer = peer.Key
+	}
+	f.storyActionID = storyID
+	f.storyReportReason = reason
+	return f.storyActionErr
+}
+
+func (f *fakeService) SetPeerStoriesHidden(peer *model.Peer, hidden bool) error {
+	if peer != nil {
+		f.storyActionPeer = peer.Key
+	}
+	f.storyHidden = hidden
+	return f.storyActionErr
+}
+
 func (f *fakeService) LoadStoryViews(peer *model.Peer, storyID int) (*model.StoryViews, []*model.Peer, error) {
 	if peer != nil {
 		f.storyViewsPeer = peer.Key

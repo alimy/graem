@@ -291,6 +291,14 @@ func (a *App) viewerHeader() {
 					menu.Item(emoji).OnClick(func() { a.reactToStory(m, emoji) })
 				}
 			})
+			a.viewerMenuButton(iconMore, i18n.T("common.more"), func(menu *ui.Menu) {
+				styleMenu(menu)
+				a.menuItem(menu, i18n.T("story.copyLink"), iconLink).OnClick(func() { a.copyStoryLink(m) })
+				if self := a.reg.Self; self == nil || m.Peer != self.Key {
+					a.menuItem(menu, i18n.T("story.hideStories"), iconEye).OnClick(func() { a.hidePeerStories(m) })
+					a.menuItem(menu, i18n.T("story.report"), iconInfo).OnClick(func() { a.reportStory(m) })
+				}
+			})
 			if self := a.reg.Self; self != nil && m.Peer == self.Key {
 				a.viewerIconButton(iconDelete, i18n.T("story.delete"), func() {
 					a.confirmAction(i18n.T("story.delete"), i18n.T("story.deleteConfirm"), i18n.T("story.delete"), func() {
@@ -302,6 +310,62 @@ func (a *App) viewerHeader() {
 		})
 		a.viewerIconButton(iconDownload, i18n.T("viewer.download"), a.viewerSave)
 		a.viewerIconButton(iconClose, i18n.T("viewer.close"), a.closePhotoViewer)
+	})
+}
+
+func (a *App) copyStoryLink(m *model.Message) {
+	peer := a.reg.Peer(m.Peer)
+	if peer == nil || m.StoryID <= 0 || a.service == nil {
+		return
+	}
+	go func() {
+		link, err := a.service.ExportStoryLink(peer, m.StoryID)
+		a.postUI(func() {
+			if err != nil || link == "" {
+				a.toast(i18n.T("story.linkFailed"))
+				return
+			}
+			if a.ctx != nil {
+				a.ctx.WriteClipboard(link)
+			}
+			a.toast(i18n.T("story.linkCopied"))
+		})
+	}()
+}
+
+func (a *App) hidePeerStories(m *model.Message) {
+	peer := a.reg.Peer(m.Peer)
+	if peer == nil || a.service == nil {
+		return
+	}
+	go func() {
+		err := a.service.SetPeerStoriesHidden(peer, true)
+		a.postUI(func() {
+			if err != nil {
+				a.toast(i18n.T("story.hideFailed"))
+				return
+			}
+			a.toast(i18n.T("story.hidden"))
+		})
+	}()
+}
+
+func (a *App) reportStory(m *model.Message) {
+	peer := a.reg.Peer(m.Peer)
+	if peer == nil || m.StoryID <= 0 || a.service == nil {
+		return
+	}
+	a.confirmAction(i18n.T("story.report"), i18n.T("story.reportConfirm"), i18n.T("story.report"), func() {
+		go func() {
+			err := a.service.ReportStory(peer, m.StoryID, "")
+			a.postUI(func() {
+				if err != nil {
+					a.toast(i18n.T("story.reportFailed"))
+					return
+				}
+				a.toast(i18n.T("story.reported"))
+			})
+		}()
 	})
 }
 

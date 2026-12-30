@@ -63,6 +63,12 @@ type fakeService struct {
 	storyViewsErr         error
 	storyViewsPeer        model.PeerKey
 	storyViewsID          int
+	storyActionPeer       model.PeerKey
+	storyActionID         int
+	storyLink             string
+	storyReportReason     string
+	storyHidden           bool
+	storyActionErr        error
 	audioPeer             model.PeerKey
 	audioPath             string
 	audioCaption          string

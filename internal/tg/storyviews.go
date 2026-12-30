@@ -71,3 +71,56 @@ func (c *Client) LoadStoryViews(peer *model.Peer, storyID int) (*model.StoryView
 	}
 	return views, peers, nil
 }
+
+func (c *Client) ExportStoryLink(peer *model.Peer, storyID int) (string, error) {
+	if !c.ready.Load() || peer == nil || storyID <= 0 {
+		return "", errString("story link is unavailable")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	input, err := inputPeer(peer)
+	if err != nil {
+		return "", err
+	}
+	res, err := c.api.StoriesExportStoryLink(ctx, &tg.StoriesExportStoryLinkRequest{Peer: input, ID: storyID})
+	if err != nil {
+		return "", err
+	}
+	return res.Link, nil
+}
+
+func (c *Client) ReportStory(peer *model.Peer, storyID int, reason string) error {
+	if !c.ready.Load() || peer == nil || storyID <= 0 {
+		return errString("story report is unavailable")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	input, err := inputPeer(peer)
+	if err != nil {
+		return err
+	}
+	_, err = c.api.StoriesReport(ctx, &tg.StoriesReportRequest{
+		Peer:    input,
+		ID:      []int{storyID},
+		Option:  []byte{},
+		Message: reason,
+	})
+	return err
+}
+
+func (c *Client) SetPeerStoriesHidden(peer *model.Peer, hidden bool) error {
+	if !c.ready.Load() || peer == nil {
+		return errString("story visibility is unavailable")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	input, err := inputPeer(peer)
+	if err != nil {
+		return err
+	}
+	_, err = c.api.StoriesTogglePeerStoriesHidden(ctx, &tg.StoriesTogglePeerStoriesHiddenRequest{
+		Peer:   input,
+		Hidden: hidden,
+	})
+	return err
+}

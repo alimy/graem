@@ -169,6 +169,27 @@ func (a *App) SendText(peer *model.Peer, text string, replyTo, topicID int) int6
 	return 0
 }
 
+func (a *App) ExportStoryLink(peer *model.Peer, storyID int) (string, error) {
+	if c := a.tgClient(); c != nil {
+		return c.ExportStoryLink(peer, storyID)
+	}
+	return "", nil
+}
+
+func (a *App) ReportStory(peer *model.Peer, storyID int, reason string) error {
+	if c := a.tgClient(); c != nil {
+		return c.ReportStory(peer, storyID, reason)
+	}
+	return nil
+}
+
+func (a *App) SetPeerStoriesHidden(peer *model.Peer, hidden bool) error {
+	if c := a.tgClient(); c != nil {
+		return c.SetPeerStoriesHidden(peer, hidden)
+	}
+	return nil
+}
+
 func (a *App) LoadStoryViews(peer *model.Peer, storyID int) (*model.StoryViews, []*model.Peer, error) {
 	if c := a.tgClient(); c != nil {
 		return c.LoadStoryViews(peer, storyID)
