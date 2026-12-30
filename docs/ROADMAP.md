@@ -1,5 +1,7 @@
 # Graem roadmap
 
+> Full tdesktop feature inventory, per-feature status and the aligned gap plan live in [../FEATURES.md](../FEATURES.md).
+
 M1 is the usable core client described in the README. The following milestones
 close the gap with tdesktop in layers, without changing the architecture:
 `tg` (network) → `model` (registry) → `ui` (views).
