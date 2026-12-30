@@ -225,8 +225,9 @@ account/platform completeness.
     (`payments.getStarsStatus`/`help.getPremiumPromo`); inline bot keyboards
     render URL/WebApp/callback/copy buttons, callbacks call
     `messages.getBotCallbackAnswer` and WebApp buttons open an untrusted
-    embedded mygo WebView window. Video stories, TON/Business pages and
-    Telegram WebApp JS bridge/Premium purchase execution remain.
+    embedded mygo WebView window; Stars page also lists TON balance, top-up
+    options and Premium bot-URL open actions. Video stories, Business pages
+    and Telegram WebApp JS bridge/real purchase execution remain.
 11. Packaging for Linux/macOS/Windows, signing, auto-update and a full
     tdesktop-style accessibility/keyboard audit.
 

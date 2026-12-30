@@ -13,16 +13,25 @@ type StarsTransaction struct {
 	Failed      bool
 }
 
+type StarsTopup struct {
+	Stars    int64
+	Currency string
+	Amount   int64
+}
+
 type PremiumOption struct {
 	Months   int
 	Currency string
 	Amount   int64
+	BotURL   string
 	Current  bool
 }
 
 type StarsState struct {
 	Balance      int64
+	TonBalance   int64
 	Transactions []StarsTransaction
+	Topup        []StarsTopup
 	PremiumText  string
 	Premium      []PremiumOption
 }

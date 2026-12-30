@@ -25,6 +25,23 @@ func (c *Client) LoadStars() (model.StarsState, error) {
 	if amount, ok := status.Balance.(*tg.StarsAmount); ok && amount != nil {
 		state.Balance = amount.Amount
 	}
+	if tonRes, tonErr := c.api.PaymentsGetStarsStatus(ctx, &tg.PaymentsGetStarsStatusRequest{
+		Peer: &tg.InputPeerSelf{},
+		Ton:  true,
+	}); tonErr == nil && tonRes != nil {
+		if amount, ok := tonRes.Balance.(*tg.StarsTonAmount); ok && amount != nil {
+			state.TonBalance = amount.Amount
+		}
+	}
+	if options, optionErr := c.api.PaymentsGetStarsTopupOptions(ctx); optionErr == nil {
+		for _, opt := range options {
+			state.Topup = append(state.Topup, model.StarsTopup{
+				Stars:    opt.Stars,
+				Currency: opt.Currency,
+				Amount:   opt.Amount,
+			})
+		}
+	}
 	if history, ok := status.GetHistory(); ok {
 		for _, tr := range history {
 			entry := model.StarsTransaction{
@@ -54,6 +71,7 @@ func (c *Client) LoadStars() (model.StarsState, error) {
 				Months:   option.Months,
 				Currency: option.Currency,
 				Amount:   option.Amount,
+				BotURL:   option.BotURL,
 				Current:  option.Current,
 			})
 		}

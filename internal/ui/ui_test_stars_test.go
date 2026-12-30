@@ -17,9 +17,11 @@ func TestSettingsStarsPage(t *testing.T) {
 	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
 	svc := &fakeService{ready: true, self: self, starsState: model.StarsState{
 		Balance:     123,
+		TonBalance:  2500000000,
+		Topup:       []model.StarsTopup{{Stars: 500, Currency: "USD", Amount: 499}},
 		PremiumText: "You are on Telegram Premium",
 		Premium: []model.PremiumOption{
-			{Months: 1, Currency: "USD", Amount: 999},
+			{Months: 1, Currency: "USD", Amount: 999, BotURL: "https://t.me/premium_bot"},
 		},
 		Transactions: []model.StarsTransaction{
 			{ID: "tx1", Amount: -25, Date: time.Now(), Title: "Coffee", Description: "Paid media"},
@@ -40,7 +42,8 @@ func TestSettingsStarsPage(t *testing.T) {
 	}
 	tt.Frame()
 	if !tt.HasText("⭐ 123") || !tt.HasText("Coffee") || !tt.HasText("You are on Telegram Premium") ||
-		!tt.HasText("⭐ -25") || !tt.HasText("9.99 USD") {
+		!tt.HasText("⭐ -25") || !tt.HasText("9.99 USD") || !tt.HasText("2.5000 TON") ||
+		!tt.HasText("⭐ 500") || !tt.HasText("4.99 USD") {
 		t.Fatalf("stars page missing content: %v", tt.Texts())
 	}
 }

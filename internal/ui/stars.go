@@ -1,6 +1,7 @@
 package appui
 
 import (
+	"fmt"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -55,6 +56,25 @@ func (a *App) settingsStars() {
 			ui.Text(i18n.T("stars.balance")).Style(settingsLabel)
 			ui.Text("⭐ "+formatStars(state.Balance)).Style(s.FontSize(16), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text))
 		})
+		if state.TonBalance != 0 {
+			ui.Row().Style(settingsRowStyle).Children(func() {
+				ui.Text(i18n.T("stars.tonBalance")).Style(settingsLabel)
+				ui.Text(fmtTonBalance(state.TonBalance)).Style(s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text))
+			})
+		}
+		ui.Text(i18n.T("stars.topup")).Style(settingsSectionTitle)
+		if len(state.Topup) == 0 {
+			ui.Text(i18n.T("stars.empty")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+		} else {
+			for _, opt := range state.Topup {
+				ui.Row().Style(settingsRowStyle).Children(func() {
+					ui.Text("⭐ " + formatStars(opt.Stars)).Style(settingsLabel)
+					ui.Text(invoiceAmount(opt.Currency, opt.Amount)).Style(
+						s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text),
+					)
+				})
+			}
+		}
 		ui.Text(i18n.T("stars.premium")).Style(settingsSectionTitle)
 		if state.PremiumText == "" && len(state.Premium) == 0 {
 			ui.Text(i18n.T("stars.premiumNone")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
@@ -67,8 +87,12 @@ func (a *App) settingsStars() {
 					label := i18n.Tf("stars.months", option.Months)
 					ui.Text(label).Style(settingsLabel)
 					ui.Text(invoiceAmount(option.Currency, option.Amount)).Style(
-						s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text),
+						s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.Grow(1),
 					)
+					if option.BotURL != "" {
+						botURL := option.BotURL
+						ui.Button(i18n.T("stars.open")).Style(s.Height(28)).OnClick(func() { a.openWebPage(botURL) })
+					}
 				})
 			}
 		}
@@ -112,6 +136,13 @@ func (a *App) starsTransactionRow(tr model.StarsTransaction) {
 			}
 		})
 	})
+}
+
+func fmtTonBalance(nanograms int64) string {
+	if nanograms == 0 {
+		return "0 TON"
+	}
+	return fmt.Sprintf("%.4f TON", float64(nanograms)/1e9)
 }
 
 func formatStars(amount int64) string {
