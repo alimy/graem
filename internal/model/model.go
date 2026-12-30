@@ -169,6 +169,11 @@ func DefaultAdminRights() AdminRights {
 	}
 }
 
+type BotCommand struct {
+	Command     string
+	Description string
+}
+
 type Peer struct {
 	Key           PeerKey
 	Kind          PeerKind
@@ -212,6 +217,7 @@ type Peer struct {
 	Date          int
 	Version       int
 	Usernames     []string
+	BotCommands   []BotCommand
 	Sig           *ui.Signal[int]
 }
 

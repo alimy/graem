@@ -157,6 +157,9 @@ func mergePeer(dst, src *Peer) {
 	if len(src.Usernames) > 0 {
 		dst.Usernames = append([]string(nil), src.Usernames...)
 	}
+	if len(src.BotCommands) > 0 {
+		dst.BotCommands = append([]BotCommand(nil), src.BotCommands...)
+	}
 }
 
 func (r *Registry) Peer(key PeerKey) *Peer {

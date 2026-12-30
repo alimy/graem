@@ -608,6 +608,7 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 						a.hooks.Store.PersistDraft(key, text, nil, reply)
 					}
 					a.inlineQueryChanged(text)
+					a.commandQueryChanged(text)
 				}).
 				OnSubmit(a.send)
 			area.Label(i18n.T("chat.messageField"))
@@ -618,6 +619,10 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 						a.editMessage(last)
 						return true
 					}
+				}
+				if ev.Key == ui.KeyEscape && a.commandOpen.Peek() {
+					a.closeCommands()
+					return true
 				}
 				if ev.Key == ui.KeyEscape && a.inlineOpen.Peek() {
 					a.closeInline()
@@ -640,6 +645,9 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 			area.Ref(&a.composer)
 			ui.Popover(area.Element, a.inlineOpen, func(panel ui.Element) {
 				a.inlinePanel(panel)
+			}, ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: 6})
+			ui.Popover(area.Element, a.commandOpen, func(panel ui.Element) {
+				a.commandPanel(panel)
 			}, ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: 6})
 			emoji := a.iconButtonElement(iconEmoji, 40, func() {
 				a.emojiOpen.Update(func(open bool) bool { return !open })

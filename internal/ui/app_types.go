@@ -342,6 +342,7 @@ type App struct {
 	stickerSearchSeq   int
 	stickerCache       map[int64][]model.Sticker
 	attachOpen         *ui.Signal[bool]
+	commandOpen        *ui.Signal[bool]
 	inlineOpen         *ui.Signal[bool]
 	inlineResults      *ui.Signal[*model.InlineResults]
 	inlineLoading      *ui.Signal[bool]

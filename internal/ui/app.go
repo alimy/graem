@@ -95,6 +95,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		stickerSearchDocs:  ui.NewSignalFunc[[]model.Sticker](nil, nil),
 		stickerCache:       map[int64][]model.Sticker{},
 		attachOpen:         ui.NewSignal(false),
+		commandOpen:        ui.NewSignal(false),
 		inlineOpen:         ui.NewSignal(false),
 		inlineResults:      ui.NewSignalFunc[*model.InlineResults](nil, nil),
 		inlineLoading:      ui.NewSignal(false),

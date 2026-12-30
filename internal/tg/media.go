@@ -140,6 +140,17 @@ func (c *Client) GetFullPeer(peer *model.Peer) {
 			cp.Bio = full.About
 			note, _ := full.GetNote()
 			cp.Note = note.Text
+			if info, ok := full.GetBotInfo(); ok {
+				cp.IsBot = true
+				commands := make([]model.BotCommand, 0, len(info.Commands))
+				for _, cmd := range info.Commands {
+					commands = append(commands, model.BotCommand{
+						Command:     cmd.Command,
+						Description: cmd.Description,
+					})
+				}
+				cp.BotCommands = commands
+			}
 			if id, dc := photoInfo(full.ProfilePhoto); id != 0 {
 				cp.PhotoID, cp.PhotoDCID = id, dc
 			}
