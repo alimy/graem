@@ -80,6 +80,7 @@ func (a *App) View() {
 	a.boostsDialog()
 	a.relatedDialog()
 	a.storyViewsDialog()
+	a.restrictedDialog()
 	a.downloadsDialog()
 	a.filesDialog()
 	a.audioViewer()

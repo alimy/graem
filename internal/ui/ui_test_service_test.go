@@ -132,6 +132,23 @@ func (f *fakeService) LoadChannelBoosts(peer *model.Peer) (*model.ChannelBoosts,
 	return f.boosts, f.boostsErr
 }
 
+func (f *fakeService) LoadRestrictedMembers(peer *model.Peer) ([]*model.Peer, error) {
+	if peer != nil {
+		f.restrictedPeer = peer.Key
+	}
+	return f.restricted, f.restrictedErr
+}
+
+func (f *fakeService) UnbanMember(peer, member *model.Peer) error {
+	if peer != nil {
+		f.unbanPeer = peer.Key
+	}
+	if member != nil {
+		f.unbanMember = member.Key
+	}
+	return f.unbanErr
+}
+
 func (f *fakeService) ExportStoryLink(peer *model.Peer, storyID int) (string, error) {
 	if peer != nil {
 		f.storyActionPeer = peer.Key

@@ -197,6 +197,20 @@ func (a *App) SetPeerStoriesHidden(peer *model.Peer, hidden bool) error {
 	return nil
 }
 
+func (a *App) LoadRestrictedMembers(peer *model.Peer) ([]*model.Peer, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadRestrictedMembers(peer)
+	}
+	return nil, nil
+}
+
+func (a *App) UnbanMember(peer, member *model.Peer) error {
+	if c := a.tgClient(); c != nil {
+		return c.UnbanMember(peer, member)
+	}
+	return nil
+}
+
 func (a *App) LoadStoryViews(peer *model.Peer, storyID int) (*model.StoryViews, []*model.Peer, error) {
 	if c := a.tgClient(); c != nil {
 		return c.LoadStoryViews(peer, storyID)

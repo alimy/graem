@@ -66,6 +66,8 @@ type Service interface {
 	ExportStoryLink(peer *model.Peer, storyID int) (string, error)
 	ReportStory(peer *model.Peer, storyID int, reason string) error
 	SetPeerStoriesHidden(peer *model.Peer, hidden bool) error
+	LoadRestrictedMembers(peer *model.Peer) ([]*model.Peer, error)
+	UnbanMember(peer, member *model.Peer) error
 	SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo, topicID, repeat int) int64
 	ReplaceScheduledMedia(peer *model.Peer, id int, path, caption string, when time.Time, repeat int)
 	EditScheduled(peer *model.Peer, id int, text string, when time.Time, repeat int)
@@ -827,6 +829,11 @@ type App struct {
 	storyViewsPeer        model.PeerKey
 	storyViewsID          int
 	storyViewsGen         int
+	restrictedOpen        *ui.Signal[bool]
+	restrictedPeers       *ui.Signal[[]*model.Peer]
+	restrictedLoading     *ui.Signal[bool]
+	restrictedErr         *ui.Signal[string]
+	restrictedPeer        model.PeerKey
 	composer              ui.Element
 	composerArea          *ui.TextAreaElement
 	msgList               *ui.ListElement[model.ChatRow, string]

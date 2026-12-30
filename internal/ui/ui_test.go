@@ -69,6 +69,12 @@ type fakeService struct {
 	storyReportReason     string
 	storyHidden           bool
 	storyActionErr        error
+	restricted            []*model.Peer
+	restrictedErr         error
+	restrictedPeer        model.PeerKey
+	unbanPeer             model.PeerKey
+	unbanMember           model.PeerKey
+	unbanErr              error
 	audioPeer             model.PeerKey
 	audioPath             string
 	audioCaption          string
