@@ -186,8 +186,9 @@ account/platform completeness.
    administrator permissions, members and discussion/comments links. Status:
    multi-link creation/editing/revocation/deletion, name/limit/expiry fields,
    current-link export/copy, all-admin filtering, approval-required links,
-   join-request handling and linked discussion chats are implemented;
-   permission screens remain.
+   join-request handling, linked discussion chats and a full admin-rights
+   editor (posts/edits, topics, stories, anonymous, add-admins, direct
+   messages, ranks/linked peers/welcome messages) are implemented.
 6. Profile completeness: shared media tabs (media/files/links/voice/audio),
    the square avatar crop editor (zoom, drag, 512px JPEG) and save-time
    `account.checkUsername` availability checks, user block/unblock and

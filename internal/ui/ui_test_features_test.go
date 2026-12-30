@@ -220,6 +220,15 @@ func TestPromoteAndDemoteMember(t *testing.T) {
 	}
 	a.promoteRank.Set("Moderator")
 	a.promoteChange.Set(false)
+	a.promoteAddAdmins.Set(true)
+	a.promoteAnonymous.Set(true)
+	a.promotePostStories.Set(true)
+	a.promoteEditStories.Set(true)
+	a.promoteDelStories.Set(true)
+	a.promoteDirect.Set(true)
+	a.promoteRanks.Set(true)
+	a.promoteLinked.Set(true)
+	a.promoteWelcome.Set(true)
 	a.saveAdminEditor()
 	if a.promoteOpen.Peek() {
 		t.Fatal("promote dialog did not close")
@@ -227,7 +236,11 @@ func TestPromoteAndDemoteMember(t *testing.T) {
 	if svc.promotedPeer != channel.Key || svc.promotedMember != bob.Key || svc.promotedRank != "Moderator" {
 		t.Fatalf("promoted = %q %q %q", svc.promotedPeer, svc.promotedMember, svc.promotedRank)
 	}
-	if svc.promotedRights.ChangeInfo || !svc.promotedRights.BanUsers || !svc.promotedRights.Other {
+	if svc.promotedRights.ChangeInfo || !svc.promotedRights.BanUsers || !svc.promotedRights.Other ||
+		!svc.promotedRights.AddAdmins || !svc.promotedRights.Anonymous ||
+		!svc.promotedRights.PostStories || !svc.promotedRights.EditStories || !svc.promotedRights.DeleteStories ||
+		!svc.promotedRights.ManageDirectMessages || !svc.promotedRights.ManageRanks ||
+		!svc.promotedRights.ManageLinkedPeers || !svc.promotedRights.ManageWelcomeMessages {
 		t.Fatalf("rights = %+v", svc.promotedRights)
 	}
 	a.OnMemberPromoted(channel.Key, bob.Key, svc.promotedRights, "Moderator")

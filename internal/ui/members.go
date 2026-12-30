@@ -265,6 +265,18 @@ func (a *App) openAdminEditor(member *model.Peer) {
 	a.promoteInvite.Set(rights.InviteUsers)
 	a.promotePin.Set(rights.PinMessages)
 	a.promoteCall.Set(rights.ManageCall)
+	a.promotePost.Set(rights.PostMessages)
+	a.promoteEdit.Set(rights.EditMessages)
+	a.promoteAddAdmins.Set(rights.AddAdmins)
+	a.promoteAnonymous.Set(rights.Anonymous)
+	a.promoteTopics.Set(rights.ManageTopics)
+	a.promotePostStories.Set(rights.PostStories)
+	a.promoteEditStories.Set(rights.EditStories)
+	a.promoteDelStories.Set(rights.DeleteStories)
+	a.promoteDirect.Set(rights.ManageDirectMessages)
+	a.promoteRanks.Set(rights.ManageRanks)
+	a.promoteLinked.Set(rights.ManageLinkedPeers)
+	a.promoteWelcome.Set(rights.ManageWelcomeMessages)
 	a.promoteOpen.Set(true)
 }
 
@@ -290,6 +302,18 @@ func (a *App) saveAdminEditor() {
 	rights.InviteUsers = a.promoteInvite.Peek()
 	rights.PinMessages = a.promotePin.Peek()
 	rights.ManageCall = a.promoteCall.Peek()
+	rights.PostMessages = a.promotePost.Peek()
+	rights.EditMessages = a.promoteEdit.Peek()
+	rights.AddAdmins = a.promoteAddAdmins.Peek()
+	rights.Anonymous = a.promoteAnonymous.Peek()
+	rights.ManageTopics = a.promoteTopics.Peek()
+	rights.PostStories = a.promotePostStories.Peek()
+	rights.EditStories = a.promoteEditStories.Peek()
+	rights.DeleteStories = a.promoteDelStories.Peek()
+	rights.ManageDirectMessages = a.promoteDirect.Peek()
+	rights.ManageRanks = a.promoteRanks.Peek()
+	rights.ManageLinkedPeers = a.promoteLinked.Peek()
+	rights.ManageWelcomeMessages = a.promoteWelcome.Peek()
 	rights.Other = true
 	a.service.PromoteMember(peer, member, rights, a.promoteRank.Peek())
 	a.promoteOpen.Set(false)
@@ -370,13 +394,35 @@ func (a *App) promoteDialog() {
 				})
 			})
 		}
-		ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-			ui.Checkbox(a.promoteChange, i18n.T("chat.rightsChangeInfo"))
-			ui.Checkbox(a.promoteDelete, i18n.T("chat.rightsDelete"))
-			ui.Checkbox(a.promoteBan, i18n.T("chat.rightsBanUsers"))
-			ui.Checkbox(a.promoteInvite, i18n.T("chat.rightsInviteUsers"))
-			ui.Checkbox(a.promotePin, i18n.T("chat.rightsPinMessages"))
-			ui.Checkbox(a.promoteCall, i18n.T("chat.rightsManageCall"))
+		peer := a.reg.Peer(a.promotePeer)
+		ui.Text(i18n.T("chat.rightsSection")).Style(profileLabel)
+		ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(330)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(8), s.Padding(0, 4)).Children(func() {
+				ui.Checkbox(a.promoteChange, i18n.T("chat.rightsChangeInfo"))
+				if peer != nil && peer.IsChannel {
+					ui.Checkbox(a.promotePost, i18n.T("chat.rightsPostMessages"))
+					ui.Checkbox(a.promoteEdit, i18n.T("chat.rightsEditMessages"))
+				}
+				ui.Checkbox(a.promoteDelete, i18n.T("chat.rightsDelete"))
+				ui.Checkbox(a.promoteBan, i18n.T("chat.rightsBanUsers"))
+				ui.Checkbox(a.promoteInvite, i18n.T("chat.rightsInviteUsers"))
+				ui.Checkbox(a.promotePin, i18n.T("chat.rightsPinMessages"))
+				if peer != nil && peer.IsForum {
+					ui.Checkbox(a.promoteTopics, i18n.T("chat.rightsTopics"))
+				}
+				ui.Checkbox(a.promoteCall, i18n.T("chat.rightsManageCall"))
+				ui.Checkbox(a.promoteAddAdmins, i18n.T("chat.rightsAddAdmins"))
+				ui.Checkbox(a.promoteAnonymous, i18n.T("chat.rightsAnonymous"))
+				if peer != nil && peer.Kind == model.PeerChannel {
+					ui.Checkbox(a.promotePostStories, i18n.T("chat.rightsPostStories"))
+					ui.Checkbox(a.promoteEditStories, i18n.T("chat.rightsEditStories"))
+					ui.Checkbox(a.promoteDelStories, i18n.T("chat.rightsDeleteStories"))
+					ui.Checkbox(a.promoteDirect, i18n.T("chat.rightsDirectMessages"))
+					ui.Checkbox(a.promoteLinked, i18n.T("chat.rightsLinkedPeers"))
+				}
+				ui.Checkbox(a.promoteRanks, i18n.T("chat.rightsRanks"))
+				ui.Checkbox(a.promoteWelcome, i18n.T("chat.rightsWelcome"))
+			})
 		})
 		ui.Column().Style(s.Width(s.Fill), s.Gap(3)).Children(func() {
 			ui.Text(i18n.T("chat.adminRank")).Style(profileLabel)
