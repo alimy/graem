@@ -50,6 +50,14 @@ func (c *Client) SendReaction(peer *model.Peer, msgID int, emoji string, documen
 }
 
 func (c *Client) SendText(peer *model.Peer, text string, replyTo, topicID int) int64 {
+	return c.sendText(peer, text, replyTo, topicID, false)
+}
+
+func (c *Client) SendTextSilent(peer *model.Peer, text string, replyTo, topicID int) int64 {
+	return c.sendText(peer, text, replyTo, topicID, true)
+}
+
+func (c *Client) sendText(peer *model.Peer, text string, replyTo, topicID int, silent bool) int64 {
 	id := randomID()
 	if peer == nil || strings.TrimSpace(text) == "" {
 		return id
@@ -66,6 +74,9 @@ func (c *Client) SendText(peer *model.Peer, text string, replyTo, topicID int) i
 			Peer:     input,
 			Message:  text,
 			RandomID: id,
+		}
+		if silent {
+			req.SetSilent(true)
 		}
 		if reply := inputReply(replyTo, topicID); reply != nil {
 			req.ReplyTo = reply

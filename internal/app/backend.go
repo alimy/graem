@@ -167,6 +167,13 @@ func (a *App) SendText(peer *model.Peer, text string, replyTo, topicID int) int6
 	return 0
 }
 
+func (a *App) SendTextSilent(peer *model.Peer, text string, replyTo, topicID int) int64 {
+	if c := a.tgClient(); c != nil {
+		return c.SendTextSilent(peer, text, replyTo, topicID)
+	}
+	return 0
+}
+
 func (a *App) SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo, topicID, repeat int) int64 {
 	if c := a.tgClient(); c != nil {
 		return c.SendTextScheduled(peer, text, when, replyTo, topicID, repeat)

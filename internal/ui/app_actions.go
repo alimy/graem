@@ -46,7 +46,13 @@ func (a *App) send() {
 		reply = m.ID
 	}
 	topicID := a.topicIDFor(peer)
-	id := a.service.SendText(peer, text, reply, topicID)
+	silent := a.silent.Peek()
+	var id int64
+	if silent {
+		id = a.service.SendTextSilent(peer, text, reply, topicID)
+	} else {
+		id = a.service.SendText(peer, text, reply, topicID)
+	}
 	pending := model.NewMessage()
 	pending.ID = -int(id)
 	pending.RandomID = id
@@ -64,6 +70,7 @@ func (a *App) send() {
 	a.msgPeer[pending.ID] = peer.Key
 	a.draft.Set("")
 	a.replyTo.Set(nil)
+	a.silent.Set(false)
 	delete(a.drafts, peer.Key)
 	if d := a.reg.Dialog(peer.Key); d != nil {
 		d.Draft = ""
@@ -124,6 +131,7 @@ func (a *App) editMessage(m *model.Message) {
 func (a *App) cancelComposerMode() {
 	a.replyTo.Set(nil)
 	a.editing.Set(nil)
+	a.silent.Set(false)
 }
 
 func (a *App) copyMessage(m *model.Message) {
@@ -209,6 +217,7 @@ func (a *App) attachPanel(panel ui.Element) {
 		a.attachAction(i18n.T("chat.attach.contact"), iconUser, a.openSendContact)
 		a.attachAction(i18n.T("chat.attach.poll"), iconChart, a.openCreatePoll)
 		a.attachAction(i18n.T("chat.attach.todo"), iconCheck, a.openCreateTodo)
+		a.attachAction(i18n.T("chat.silentSend"), iconMute, a.toggleSilentSend)
 	})
 }
 
@@ -784,4 +793,8 @@ func (a *App) removePeer(peer model.PeerKey) {
 	}
 	a.reg.SortDialogs()
 	a.updateBadge()
+}
+
+func (a *App) toggleSilentSend() {
+	a.silent.Update(func(on bool) bool { return !on })
 }

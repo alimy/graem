@@ -36,6 +36,7 @@ type fakeService struct {
 	first                 string
 	last                  string
 	sent                  []string
+	silentSent            []bool
 	files                 []string
 	historyLoads          []model.PeerKey
 	fullPeerLoads         []model.PeerKey

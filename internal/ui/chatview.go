@@ -564,7 +564,7 @@ func (a *App) topLoaderRow(h *model.History) {
 
 func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 	ui.Column().Style(s.Width(s.Fill)).Children(func() {
-		ui.Show(func() bool { return a.replyTo.Get() != nil || a.editing.Get() != nil }, func() {
+		ui.Show(func() bool { return a.replyTo.Get() != nil || a.editing.Get() != nil || a.silent.Get() }, func() {
 			a.composerModeBar()
 		})
 		ui.Show(func() bool { return a.uploading.Get() }, func() {

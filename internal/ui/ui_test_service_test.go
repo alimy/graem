@@ -88,6 +88,14 @@ func searchOptionsPhotos() model.SearchOptions {
 func (f *fakeService) SendText(_ *model.Peer, text string, _ int, topicID int) int64 {
 	f.sent = append(f.sent, text)
 	f.sentTopics = append(f.sentTopics, topicID)
+	f.silentSent = append(f.silentSent, false)
+	return int64(len(f.sent) + 100)
+}
+
+func (f *fakeService) SendTextSilent(_ *model.Peer, text string, _ int, topicID int) int64 {
+	f.sent = append(f.sent, text)
+	f.sentTopics = append(f.sentTopics, topicID)
+	f.silentSent = append(f.silentSent, true)
 	return int64(len(f.sent) + 100)
 }
 

@@ -52,6 +52,7 @@ type Service interface {
 	SearchChat(peer *model.Peer, query string, opts model.SearchOptions)
 	SearchChatMore(peer *model.Peer, query string, opts model.SearchOptions)
 	SendText(peer *model.Peer, text string, replyTo, topicID int) int64
+	SendTextSilent(peer *model.Peer, text string, replyTo, topicID int) int64
 	SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo, topicID, repeat int) int64
 	ReplaceScheduledMedia(peer *model.Peer, id int, path, caption string, when time.Time, repeat int)
 	EditScheduled(peer *model.Peer, id int, text string, when time.Time, repeat int)
@@ -754,6 +755,7 @@ type App struct {
 	inlineAudioData       []byte
 	inlineAudioSync       bool
 	inlineAudioGen        int
+	silent                *ui.Signal[bool]
 	composer              ui.Element
 	composerArea          *ui.TextAreaElement
 	msgList               *ui.ListElement[model.ChatRow, string]
