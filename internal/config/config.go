@@ -39,6 +39,8 @@ type Config struct {
 	NotificationSound    bool           `json:"notification_sound"`
 	SendOnEnter          bool           `json:"send_on_enter"`
 	AutoLockSeconds      int            `json:"auto_lock_seconds"`
+	StoryDraftPath       string         `json:"story_draft_path"`
+	StoryDraftCaption    string         `json:"story_draft_caption"`
 	AutoDownloadPrivate  bool           `json:"auto_download_private"`
 	AutoDownloadGroups   bool           `json:"auto_download_groups"`
 	AutoDownloadChannels bool           `json:"auto_download_channels"`

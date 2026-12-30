@@ -19,8 +19,13 @@ func (a *App) openStoryPostDialog() {
 	if self := a.reg.Self; self == nil {
 		return
 	}
-	a.storyPostPath.Set("")
-	a.storyPostCaption.Set("")
+	if a.cfg != nil && strings.TrimSpace(a.cfg.StoryDraftPath) != "" {
+		a.storyPostPath.Set(a.cfg.StoryDraftPath)
+		a.storyPostCaption.Set(a.cfg.StoryDraftCaption)
+	} else {
+		a.storyPostPath.Set("")
+		a.storyPostCaption.Set("")
+	}
 	a.storyPostPinned.Set(false)
 	a.storyPostPrivacy.Set("all")
 	a.storyPostBusy.Set(false)
@@ -29,9 +34,40 @@ func (a *App) openStoryPostDialog() {
 }
 
 func (a *App) closeStoryPostDialog() {
+	a.saveStoryDraft()
 	a.storyPostOpen.Set(false)
 	a.storyPostBusy.Set(false)
 	a.storyPostErr.Set("")
+}
+
+func (a *App) saveStoryDraft() {
+	if a.cfg == nil {
+		return
+	}
+	path := strings.TrimSpace(a.storyPostPath.Peek())
+	caption := a.storyPostCaption.Peek()
+	if a.cfg.StoryDraftPath == path && a.cfg.StoryDraftCaption == caption {
+		return
+	}
+	a.cfg.StoryDraftPath = path
+	a.cfg.StoryDraftCaption = caption
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+}
+
+func (a *App) clearStoryDraft() {
+	if a.cfg == nil {
+		return
+	}
+	if a.cfg.StoryDraftPath == "" && a.cfg.StoryDraftCaption == "" {
+		return
+	}
+	a.cfg.StoryDraftPath = ""
+	a.cfg.StoryDraftCaption = ""
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
 }
 
 func (a *App) chooseStoryPhoto() {
@@ -87,6 +123,7 @@ func (a *App) saveStoryPost() {
 				a.storyPostErr.Set(i18n.T("story.failed") + ": " + err.Error())
 				return
 			}
+			a.clearStoryDraft()
 			a.closeStoryPostDialog()
 			a.toast(i18n.T("story.posted"))
 		})
