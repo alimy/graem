@@ -77,6 +77,9 @@ type fakeService struct {
 	storyPostedCaption    string
 	storyPostedPinned     bool
 	storyPostErr          error
+	peerStories           []*model.Message
+	peerStoriesErr        error
+	peerStoriesPeer       model.PeerKey
 	loadBlockedCalls      int
 	checkedUsername       string
 	usernameTaken         bool

@@ -32,3 +32,36 @@ func (a *App) openStory(peer *model.Peer, storyID int) {
 		})
 	}()
 }
+
+func (a *App) openPeerStories(peer *model.Peer) {
+	if peer == nil || a.service == nil {
+		return
+	}
+	go func() {
+		msgs, err := a.service.LoadPeerStories(peer)
+		a.postUI(func() {
+			if err != nil {
+				a.toast(i18n.T("story.unavailable"))
+				return
+			}
+			var photos []*model.Message
+			for _, msg := range msgs {
+				if msg == nil {
+					continue
+				}
+				if msg.Media.Kind == model.MediaVideo {
+					a.openVideo(msg)
+					return
+				}
+				if msg.Media.Kind == model.MediaPhoto {
+					photos = append(photos, msg)
+				}
+			}
+			if len(photos) == 0 {
+				a.toast(i18n.T("story.unavailable"))
+				return
+			}
+			a.showPhotoViewer(photos, 0)
+		})
+	}()
+}

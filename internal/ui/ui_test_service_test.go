@@ -542,6 +542,13 @@ func (f *fakeService) PayMessage(peer *model.Peer, msgID int) error {
 	return f.payErr
 }
 
+func (f *fakeService) LoadPeerStories(peer *model.Peer) ([]*model.Message, error) {
+	if peer != nil {
+		f.peerStoriesPeer = peer.Key
+	}
+	return f.peerStories, f.peerStoriesErr
+}
+
 func (f *fakeService) LoadStory(peer *model.Peer, storyID int) (*model.Message, error) {
 	if peer != nil {
 		f.storyPeer = peer.Key

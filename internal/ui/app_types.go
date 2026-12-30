@@ -66,6 +66,7 @@ type Service interface {
 	DeletePasskey(id string) error
 	LoadPeerPreview(peer *model.Peer) (*model.PeerPreview, error)
 	LoadStory(peer *model.Peer, storyID int) (*model.Message, error)
+	LoadPeerStories(peer *model.Peer) ([]*model.Message, error)
 	SendStory(peer *model.Peer, path, caption string, pinned bool) error
 	SendStoryReaction(peer *model.Peer, storyID int, emoji string) error
 	PayMessage(peer *model.Peer, msgID int) error

@@ -104,6 +104,37 @@ func (c *Client) LoadStory(peer *model.Peer, storyID int) (*model.Message, error
 	return nil, errString("story is unavailable")
 }
 
+func (c *Client) LoadPeerStories(peer *model.Peer) ([]*model.Message, error) {
+	if !c.ready.Load() || peer == nil {
+		return nil, errString("stories are unavailable")
+	}
+	input, err := inputPeer(peer)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	res, err := c.api.StoriesGetPeerStories(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if res == nil {
+		return nil, nil
+	}
+	es := newEntitySet(0).absorb(res.Users, res.Chats)
+	out := make([]*model.Message, 0, len(res.Stories.Stories))
+	for _, raw := range res.Stories.Stories {
+		item, ok := raw.(*tg.StoryItem)
+		if !ok {
+			continue
+		}
+		if msg := c.parseStoryItem(item, peer, es); msg != nil {
+			out = append(out, msg)
+		}
+	}
+	return out, nil
+}
+
 func (c *Client) SendStoryReaction(peer *model.Peer, storyID int, emoji string) error {
 	if !c.ready.Load() || peer == nil || storyID <= 0 || emoji == "" {
 		return errString("story reaction is unavailable")

@@ -510,6 +510,7 @@ func (a *App) infoContent(peer *model.Peer, dialog *model.Dialog, compact bool) 
 			}
 			ui.Button(i18n.T("chat.sendMessage")).OnClick(func() { a.openLinkedPeer(peer, 0) })
 			ui.Button(i18n.T("chat.call")).OnClick(func() { a.startCall(peer) })
+			ui.Button(i18n.T("story.add")).OnClick(func() { a.openPeerStories(peer) })
 			if peer.Username != "" {
 				ui.Button(i18n.T("contacts.copyUsername")).OnClick(func() { a.copyContactValue("@" + peer.Username) })
 				ui.Button(i18n.T("contacts.copyLink")).OnClick(func() { a.copyContactLink(peer) })
