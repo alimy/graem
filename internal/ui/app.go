@@ -238,6 +238,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		adminLogLoading:    ui.NewSignal(false),
 		adminLogErr:        ui.NewSignal(""),
 		adminLogQuery:      ui.NewSignal(""),
+		adminLogFilter:     ui.NewSignal("all"),
 		audioOpen:          ui.NewSignal(false),
 		audioMsg:           ui.NewSignalFunc[*model.Message](nil, nil),
 		audioLoading:       ui.NewSignal(false),

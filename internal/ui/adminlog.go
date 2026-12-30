@@ -17,6 +17,7 @@ func (a *App) openAdminLog(peer *model.Peer) {
 	}
 	a.adminLogPeer = peer.Key
 	a.adminLogQuery.Set("")
+	a.adminLogFilter.Set("all")
 	a.adminLogItems.Set(nil)
 	a.adminLogErr.Set("")
 	a.adminLogOpen.Set(true)
@@ -76,6 +77,16 @@ func (a *App) adminLogDialog() {
 				OnSubmit(a.loadAdminLog).
 				Style(profileField).
 				Label(i18n.T("adminLog.search"))
+			ui.Dynamic(func() {
+				ui.MenuButton(i18n.T("adminLog.filter."+a.adminLogFilter.Get()), func(m *ui.Menu) {
+					styleMenu(m)
+					for _, key := range adminLogFilters {
+						key := key
+						m.Item(i18n.T("adminLog.filter." + key)).Radio(a.adminLogFilter.Get() == key).
+							OnClick(func() { a.adminLogFilter.Set(key) })
+					}
+				})
+			})
 			ui.Button(i18n.T("adminLog.refresh")).Style(s.Height(32)).OnClick(a.loadAdminLog)
 		})
 		ui.Dynamic(func() {
@@ -97,7 +108,7 @@ func (a *App) adminLogDialog() {
 				})
 				return
 			}
-			events := a.adminLogItems.Get()
+			events := a.filteredAdminLogEvents()
 			if len(events) == 0 {
 				ui.Column().Style(s.Width(s.Fill), s.Height(140), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 					ui.Text(i18n.T("adminLog.empty")).Style(searchHintText)
@@ -229,4 +240,39 @@ func (a *App) adminLogEventText(event model.AdminLogEvent) string {
 	default:
 		return i18n.T(key)
 	}
+}
+
+var adminLogFilters = []string{"all", "info", "messages", "members", "settings"}
+
+func adminLogMatchesFilter(kind, filter string) bool {
+	if filter == "" || filter == "all" {
+		return true
+	}
+	switch filter {
+	case "info":
+		return kind == "change_title" || kind == "change_about" || kind == "change_username" || kind == "change_photo"
+	case "messages":
+		return kind == "pin_message" || kind == "edit_message" || kind == "delete_message"
+	case "members":
+		return kind == "join" || kind == "leave" || kind == "invite" || kind == "toggle_ban" || kind == "toggle_admin"
+	case "settings":
+		return kind == "toggle_invites" || kind == "toggle_signatures" || kind == "slow_mode" || kind == "change_ttl" || kind == "default_rights" || kind == "other"
+	default:
+		return true
+	}
+}
+
+func (a *App) filteredAdminLogEvents() []model.AdminLogEvent {
+	events := a.adminLogItems.Get()
+	filter := a.adminLogFilter.Get()
+	if filter == "all" {
+		return events
+	}
+	out := make([]model.AdminLogEvent, 0, len(events))
+	for _, event := range events {
+		if adminLogMatchesFilter(event.Kind, filter) {
+			out = append(out, event)
+		}
+	}
+	return out
 }

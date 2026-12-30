@@ -492,6 +492,7 @@ type App struct {
 	adminLogErr        *ui.Signal[string]
 	adminLogQuery      *ui.Signal[string]
 	adminLogGen        int
+	adminLogFilter     *ui.Signal[string]
 	audioOpen          *ui.Signal[bool]
 	audioMsg           *ui.Signal[*model.Message]
 	audioLoading       *ui.Signal[bool]

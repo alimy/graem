@@ -50,3 +50,22 @@ func TestAdminLogDialogLoadsAndSearches(t *testing.T) {
 		t.Fatalf("admin log query = %q", svc.adminLogQuery)
 	}
 }
+
+func TestAdminLogEventFilters(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	a := newTestApp(&cfg, &fakeService{ready: true}, Hooks{})
+	a.adminLogItems.Set([]model.AdminLogEvent{
+		{ID: 1, Kind: "change_title"},
+		{ID: 2, Kind: "delete_message"},
+		{ID: 3, Kind: "invite"},
+		{ID: 4, Kind: "slow_mode"},
+	})
+	for filter, want := range map[string]int{"all": 4, "info": 1, "messages": 1, "members": 1, "settings": 1} {
+		a.adminLogFilter.Set(filter)
+		if got := len(a.filteredAdminLogEvents()); got != want {
+			t.Fatalf("filter %q = %d, want %d", filter, got, want)
+		}
+	}
+}
