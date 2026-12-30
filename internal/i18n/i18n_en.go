@@ -310,6 +310,7 @@ var en = map[string]string{
 	"contact.send.search":            "Search contacts",
 	"contact.send.empty":             "No contacts with a phone number.",
 	"chat.emoji":                     "Emoji",
+	"chat.openProfile":               "Open profile",
 	"selection.saveMedia":            "Save media",
 	"selection.noMedia":              "No media selected.",
 	"selection.mediaSaved":           "%d media files saved.",

@@ -150,6 +150,9 @@ func (a *App) messageBubble(row model.ChatRow) {
 							OnClick(func() { a.copyTranslation(m) })
 					}
 				}
+				if m.From != "" && (a.reg.Self == nil || m.From != a.reg.Self.Key) {
+					a.menuItem(menu, i18n.T("chat.openProfile"), iconUser).OnClick(func() { a.openServicePeer(m.From) })
+				}
 				a.menuItem(menu, i18n.T("chat.reply"), iconReply).OnClick(func() { a.replyToMessage(m) })
 				if m.ReplyToID > 0 {
 					a.menuItem(menu, i18n.T("chat.goToReply"), iconNext).OnClick(func() { a.goToReply(m) })

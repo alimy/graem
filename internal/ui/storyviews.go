@@ -129,7 +129,7 @@ func (a *App) storyViewerRow(viewer model.StoryViewer) {
 	}
 	ui.Row().Style(
 		s.Width(s.Fill), s.Align(s.Center), s.Gap(10), s.Padding(6, 8), s.Radius(8),
-		s.Hover(s.Background(s.Palette.SurfaceHover)),
+		s.Hover(s.Background(s.Palette.SurfaceHover)), s.Cursor(s.CursorPointer),
 	).Children(func() {
 		if peer != nil {
 			a.avatarView(peer, 34)
@@ -143,5 +143,8 @@ func (a *App) storyViewerRow(viewer model.StoryViewer) {
 		if viewer.Emoji != "" {
 			ui.Text(viewer.Emoji).Style(s.FontSize(17))
 		}
+	}).OnClick(func() {
+		a.closeStoryViews()
+		a.openServicePeer(viewer.Peer)
 	})
 }

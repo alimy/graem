@@ -195,7 +195,10 @@ func (a *App) commentRow(comment *model.Message) {
 		peer.Sig.Get()
 		name = peer.DisplayName()
 	}
-	ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Padding(6, 8)).Children(func() {
+	ui.Row().Style(
+		s.Width(s.Fill), s.Gap(8), s.Padding(6, 8), s.Radius(8),
+		s.Hover(s.Background(s.Palette.SurfaceHover)), s.Cursor(s.CursorPointer),
+	).Children(func() {
 		if peer != nil {
 			a.avatarView(peer, 30)
 		}
@@ -209,5 +212,10 @@ func (a *App) commentRow(comment *model.Message) {
 			})
 			ui.Text(comment.Text).Style(s.FontSize(13), s.TextColor(s.Palette.Text), s.MaxLines(4))
 		})
+	}).OnClick(func() {
+		if comment.From != "" && (a.reg.Self == nil || comment.From != a.reg.Self.Key) {
+			a.closeComments()
+			a.openServicePeer(comment.From)
+		}
 	})
 }
