@@ -123,6 +123,8 @@ func (a *App) saveStoryPost() {
 				a.storyPostErr.Set(i18n.T("story.failed") + ": " + err.Error())
 				return
 			}
+			a.storyPostPath.Set("")
+			a.storyPostCaption.Set("")
 			a.clearStoryDraft()
 			a.closeStoryPostDialog()
 			a.toast(i18n.T("story.posted"))
