@@ -481,7 +481,7 @@ func (a *App) folderChip(id int, label string, color int, hasColor bool) {
 			a.menuItem(menu, i18n.T("chats.renameFolder"), iconEdit).OnClick(func() {
 				if index >= 0 {
 					a.openFolderEditor(id, folders[index].Title, folders[index].Emoticon)
-					a.folderEditRules.Set(folders[index].Filters)
+					a.setFolderEditRules(folders[index].Filters)
 				}
 			})
 			a.menuItem(menu, i18n.T("chats.moveFolderLeft"), iconBack).

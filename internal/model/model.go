@@ -57,6 +57,8 @@ type FolderFilters struct {
 	ExcludeMuted    bool
 	ExcludeRead     bool
 	ExcludeArchived bool
+	IncludePeers    []PeerKey
+	ExcludePeers    []PeerKey
 }
 
 type Folder struct {

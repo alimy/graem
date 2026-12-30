@@ -64,7 +64,7 @@ func TestRenameCustomFolder(t *testing.T) {
 	tt.Advance(60 * time.Millisecond)
 	a.folderEditTitle.Set("Projects")
 	a.folderEditEmoji.Set("🚀")
-	a.folderEditRules.Set(model.FolderFilters{Groups: true, ExcludeMuted: true})
+	a.setFolderEditRules(model.FolderFilters{Groups: true, ExcludeMuted: true})
 	a.saveFolderEdit()
 	tt.Frame()
 	if svc.renamedFolderID != 2 || svc.renamedTitle != "Projects" || svc.renamedEmoji != "🚀" {

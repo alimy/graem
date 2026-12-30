@@ -108,6 +108,7 @@ func (a *App) View() {
 	a.promoteDialog()
 	a.joinDialog()
 	a.folderEditDialog()
+	a.folderPeersDialog()
 	a.folderCreateDialog()
 	a.notifyDialog()
 	a.topicCreateDialog()

@@ -21,6 +21,25 @@ func (c *Client) LoadFolders() {
 	}()
 }
 
+func keyFromInputPeer(p tg.InputPeerClass) model.PeerKey {
+	switch v := p.(type) {
+	case *tg.InputPeerUser:
+		return model.UserKey(v.UserID)
+	case *tg.InputPeerChat:
+		return model.ChatKey(v.ChatID)
+	case *tg.InputPeerChannel:
+		return model.ChannelKey(v.ChannelID)
+	case *tg.InputPeerSelf:
+		return model.SelfKey()
+	case *tg.InputPeerUserFromMessage:
+		return model.UserKey(v.UserID)
+	case *tg.InputPeerChannelFromMessage:
+		return model.ChannelKey(v.ChannelID)
+	default:
+		return ""
+	}
+}
+
 func (c *Client) loadFolders(ctx context.Context) {
 	res, err := c.api.MessagesGetDialogFilters(ctx)
 	if err != nil {
@@ -35,22 +54,33 @@ func (c *Client) loadFolders(ctx context.Context) {
 		}
 		emoticon, _ := f.GetEmoticon()
 		color, hasColor := f.GetColor()
+		filters := model.FolderFilters{
+			Contacts:        f.Contacts,
+			NonContacts:     f.NonContacts,
+			Groups:          f.Groups,
+			Broadcasts:      f.Broadcasts,
+			Bots:            f.Bots,
+			ExcludeMuted:    f.ExcludeMuted,
+			ExcludeRead:     f.ExcludeRead,
+			ExcludeArchived: f.ExcludeArchived,
+		}
+		for _, peer := range f.IncludePeers {
+			if key := keyFromInputPeer(peer); key != "" {
+				filters.IncludePeers = append(filters.IncludePeers, key)
+			}
+		}
+		for _, peer := range f.ExcludePeers {
+			if key := keyFromInputPeer(peer); key != "" {
+				filters.ExcludePeers = append(filters.ExcludePeers, key)
+			}
+		}
 		folders = append(folders, model.Folder{
 			ID:       f.ID,
 			Title:    f.Title.Text,
 			Emoticon: emoticon,
 			Color:    color,
 			HasColor: hasColor,
-			Filters: model.FolderFilters{
-				Contacts:        f.Contacts,
-				NonContacts:     f.NonContacts,
-				Groups:          f.Groups,
-				Broadcasts:      f.Broadcasts,
-				Bots:            f.Bots,
-				ExcludeMuted:    f.ExcludeMuted,
-				ExcludeRead:     f.ExcludeRead,
-				ExcludeArchived: f.ExcludeArchived,
-			},
+			Filters:  filters,
 		})
 	}
 	c.handler.OnFolders(folders)
@@ -161,6 +191,8 @@ func (c *Client) UpdateFolderRules(folderID int, rules model.FolderFilters) {
 		filter.SetExcludeMuted(rules.ExcludeMuted)
 		filter.SetExcludeRead(rules.ExcludeRead)
 		filter.SetExcludeArchived(rules.ExcludeArchived)
+		filter.IncludePeers = c.folderPeerInputs(filter.IncludePeers, rules.IncludePeers)
+		filter.ExcludePeers = c.folderPeerInputs(filter.ExcludePeers, rules.ExcludePeers)
 		filter.SetFlags()
 		req := &tg.MessagesUpdateDialogFilterRequest{ID: folderID}
 		req.SetFilter(filter)
@@ -171,6 +203,41 @@ func (c *Client) UpdateFolderRules(folderID int, rules model.FolderFilters) {
 		}
 		c.loadFolders(ctx)
 	}()
+}
+
+func (c *Client) folderPeerInputs(existing []tg.InputPeerClass, keys []model.PeerKey) []tg.InputPeerClass {
+	want := map[model.PeerKey]bool{}
+	for _, key := range keys {
+		if key != "" {
+			want[key] = true
+		}
+	}
+	seen := map[model.PeerKey]bool{}
+	out := make([]tg.InputPeerClass, 0, len(keys))
+	for _, input := range existing {
+		key := keyFromInputPeer(input)
+		if key == "" || !want[key] || seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, input)
+	}
+	for _, key := range keys {
+		if key == "" || seen[key] {
+			continue
+		}
+		peer := c.cachedPeer(key)
+		if peer == nil {
+			continue
+		}
+		input, err := inputPeer(peer)
+		if err != nil {
+			continue
+		}
+		seen[key] = true
+		out = append(out, input)
+	}
+	return out
 }
 
 func (c *Client) CreateFolder(title, emoticon string, peers []*model.Peer) {
