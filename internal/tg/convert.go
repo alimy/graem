@@ -409,7 +409,44 @@ func (c *Client) parseUserMessage(m *tg.Message, es entitySet) *model.Message {
 	if m.Media != nil {
 		msg.Media = c.parseMedia(m.Media, es)
 	}
+	if m.ReplyMarkup != nil {
+		msg.Buttons = parseMessageButtons(m.ReplyMarkup)
+	}
 	return msg
+}
+
+func parseMessageButtons(markup tg.ReplyMarkupClass) [][]model.MessageButton {
+	inline, ok := markup.(*tg.ReplyInlineMarkup)
+	if !ok {
+		return nil
+	}
+	out := make([][]model.MessageButton, 0, len(inline.Rows))
+	for _, row := range inline.Rows {
+		buttons := make([]model.MessageButton, 0, len(row.Buttons))
+		for _, raw := range row.Buttons {
+			button := model.MessageButton{Text: raw.Text}
+			switch value := raw.Type.(type) {
+			case *tg.InlineButtonTypeURL:
+				button.URL = value.URL
+			case *tg.InlineButtonTypeWebView:
+				button.URL = value.URL
+				button.WebApp = true
+			case *tg.InlineButtonTypeURLAuth:
+				button.URL = value.URL
+			case *tg.InlineButtonTypeCallback:
+				button.Callback = append([]byte(nil), value.Data...)
+			case *tg.InlineButtonTypeCopy:
+				button.CopyText = value.CopyText
+			default:
+				continue
+			}
+			buttons = append(buttons, button)
+		}
+		if len(buttons) > 0 {
+			out = append(out, buttons)
+		}
+	}
+	return out
 }
 
 func parseReactions(reactions tg.MessageReactions) []model.MessageReaction {

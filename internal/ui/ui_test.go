@@ -94,6 +94,12 @@ type fakeService struct {
 	pinnedStoryValue      bool
 	starsState            model.StarsState
 	starsErr              error
+	botButtonPeer         model.PeerKey
+	botButtonMsgID        int
+	botButtonData         []byte
+	botButtonMessage      string
+	botButtonURL          string
+	botButtonErr          error
 	loadBlockedCalls      int
 	checkedUsername       string
 	usernameTaken         bool

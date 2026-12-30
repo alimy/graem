@@ -345,6 +345,14 @@ const (
 	CallEnded      CallState = "ended"
 )
 
+type MessageButton struct {
+	Text     string
+	URL      string
+	WebApp   bool
+	Callback []byte
+	CopyText string
+}
+
 type MessageState uint8
 
 const (
@@ -689,6 +697,7 @@ type Message struct {
 	TranslationLoading bool
 	ShowTranslation    bool
 	MediaRevealed      bool
+	Buttons            [][]MessageButton
 	Rev                *ui.Signal[int]
 }
 

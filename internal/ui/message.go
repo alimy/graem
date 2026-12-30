@@ -2,6 +2,8 @@ package appui
 
 import (
 	"math"
+
+	"github.com/egoist/mygo"
 	"sort"
 	"strings"
 
@@ -288,6 +290,9 @@ func (a *App) messageBody(m *model.Message, row model.ChatRow, ink, link, date, 
 	}
 	if m.Media.Kind == model.MediaWebPage {
 		a.webPageCard(m, ink, link, date)
+	}
+	if len(m.Buttons) > 0 {
+		a.messageButtons(m, ink, link)
 	}
 	a.messageFooter(m, date, tick)
 }
@@ -675,4 +680,93 @@ func utf16ToByte(s string, u16 int) int {
 		}
 	}
 	return len(s)
+}
+
+func (a *App) messageButtons(m *model.Message, ink, link s.Color) {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(4), s.PaddingTop(4)).Children(func() {
+		for _, row := range m.Buttons {
+			row := row
+			ui.Row().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+				for _, button := range row {
+					button := button
+					el := ui.Button(button.Text).Style(
+						s.Grow(1), s.Height(28), s.MinWidth(0), s.Radius(6),
+						s.FontSize(12),
+					)
+					el.OnClick(func() { a.pressMessageButton(m, button) })
+				}
+			})
+		}
+	})
+}
+
+func (a *App) pressMessageButton(m *model.Message, button model.MessageButton) {
+	if button.CopyText != "" {
+		a.ctx.WriteClipboard(button.CopyText)
+		a.toast(i18n.T("contacts.copied"))
+		return
+	}
+	if button.WebApp && button.URL != "" {
+		a.openWebApp(button.URL)
+		return
+	}
+	if button.URL != "" {
+		if _, _, _, ok := parseTelegramLink(button.URL); ok {
+			a.openTelegramLink(button.URL)
+		} else {
+			a.openWebPage(button.URL)
+		}
+		return
+	}
+	if len(button.Callback) == 0 || m.ID <= 0 || a.service == nil {
+		return
+	}
+	peer := a.reg.Peer(m.Peer)
+	if peer == nil {
+		return
+	}
+	msgID := m.ID
+	data := append([]byte(nil), button.Callback...)
+	go func() {
+		message, url, err := a.service.PressBotButton(peer, msgID, data)
+		a.postUI(func() {
+			if err != nil {
+				a.toast(i18n.T("contacts.reportFailed"))
+				return
+			}
+			if url != "" {
+				a.openWebApp(url)
+				return
+			}
+			if message != "" {
+				a.toast(message)
+			}
+		})
+	}()
+}
+
+func (a *App) openWebApp(raw string) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return
+	}
+	if !ui.SafeToOpen(raw) {
+		a.toast(i18n.T("chat.linkUnsupported"))
+		return
+	}
+	if a.webWin != nil {
+		a.webWin.Focus()
+		return
+	}
+	if a.hooks.OpenWebWindow != nil {
+		a.webWin = a.hooks.OpenWebWindow(WebWindowSpec{
+			Title:    i18n.T("webapp.title"),
+			URL:      raw,
+			Width:    900,
+			Height:   650,
+			OnClosed: func() { a.webWin = nil },
+		})
+		return
+	}
+	_ = mygo.Shell.OpenExternal(raw)
 }

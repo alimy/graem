@@ -69,6 +69,7 @@ type Service interface {
 	LoadPeerStories(peer *model.Peer) ([]*model.Message, error)
 	LoadStoriesArchive(peer *model.Peer, offsetID, limit int) ([]*model.Message, bool, error)
 	LoadStars() (model.StarsState, error)
+	PressBotButton(peer *model.Peer, msgID int, data []byte) (string, string, error)
 	DeleteStories(peer *model.Peer, ids []int) error
 	SendStory(peer *model.Peer, path, caption string, pinned bool) error
 	SendStoryReaction(peer *model.Peer, storyID int, emoji string) error
@@ -202,6 +203,14 @@ type WindowHandle interface {
 	Focus()
 }
 
+type WebWindowSpec struct {
+	Title    string
+	URL      string
+	Width    int
+	Height   int
+	OnClosed func()
+}
+
 type WindowSpec struct {
 	Title    string
 	Width    int
@@ -211,16 +220,17 @@ type WindowSpec struct {
 }
 
 type Hooks struct {
-	Notify       func(peer *model.Peer, text string, opts NotifyOptions)
-	OpenWindow   func(opts WindowSpec, view func()) WindowHandle
-	SaveFile     func(title, name string) (string, error)
-	ResizeMain   func(deltaWidth int)
-	Badge        func(unread int)
-	ReloadConfig func() error
-	SaveConfig   func() error
-	IsActive     func() bool
-	Heartbeat    func()
-	Store        Store
+	Notify        func(peer *model.Peer, text string, opts NotifyOptions)
+	OpenWindow    func(opts WindowSpec, view func()) WindowHandle
+	OpenWebWindow func(opts WebWindowSpec) WindowHandle
+	SaveFile      func(title, name string) (string, error)
+	ResizeMain    func(deltaWidth int)
+	Badge         func(unread int)
+	ReloadConfig  func() error
+	SaveConfig    func() error
+	IsActive      func() bool
+	Heartbeat     func()
+	Store         Store
 }
 
 type App struct {
@@ -416,6 +426,7 @@ type App struct {
 	starsLoading       *ui.Signal[bool]
 	starsErr           *ui.Signal[string]
 	starsState         *ui.Signal[model.StarsState]
+	webWin             WindowHandle
 	audioOpen          *ui.Signal[bool]
 	audioMsg           *ui.Signal[*model.Message]
 	audioLoading       *ui.Signal[bool]

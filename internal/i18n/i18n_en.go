@@ -268,6 +268,7 @@ var en = map[string]string{
 	"story.view":                  "View",
 	"story.pinnedToast":           "Story pinned",
 	"story.unpinnedToast":         "Story unpinned",
+	"webapp.title":                "Mini App",
 	"story.add":                   "Stories",
 	"story.addAction":             "Add to story",
 	"story.choosePhoto":           "Choose photo",

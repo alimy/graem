@@ -137,6 +137,15 @@ func (f *fakeService) SendStory(peer *model.Peer, path, caption string, pinned b
 	return f.storyPostErr
 }
 
+func (f *fakeService) PressBotButton(peer *model.Peer, msgID int, data []byte) (string, string, error) {
+	if peer != nil {
+		f.botButtonPeer = peer.Key
+	}
+	f.botButtonMsgID = msgID
+	f.botButtonData = append([]byte(nil), data...)
+	return f.botButtonMessage, f.botButtonURL, f.botButtonErr
+}
+
 func (f *fakeService) LoadStars() (model.StarsState, error) {
 	return f.starsState, f.starsErr
 }

@@ -95,13 +95,14 @@ func (a *App) start() {
 	a.sessionStore = secure.New(a.paths.SessionFile)
 	a.sessionLocked = a.sessionStore.Encrypted()
 	a.ui = appui.New(a.cfg, a.paths, a, appui.Hooks{
-		Notify:       a.notify,
-		OpenWindow:   a.openWindowHandle,
-		SaveFile:     a.saveFile,
-		ResizeMain:   a.resizeMainWindow,
-		Badge:        func(n int) { mygo.App.SetBadgeCount(n) },
-		ReloadConfig: a.reloadConfig,
-		SaveConfig:   a.saveConfig,
+		Notify:        a.notify,
+		OpenWindow:    a.openWindowHandle,
+		OpenWebWindow: a.openWebWindowHandle,
+		SaveFile:      a.saveFile,
+		ResizeMain:    a.resizeMainWindow,
+		Badge:         func(n int) { mygo.App.SetBadgeCount(n) },
+		ReloadConfig:  a.reloadConfig,
+		SaveConfig:    a.saveConfig,
 		IsActive: func() bool {
 			return a.win != nil && a.win.IsFocused()
 		},
@@ -407,6 +408,32 @@ func (a *App) showAbout() {
 			Buttons: []string{"OK"},
 		})
 	}()
+}
+
+func (a *App) openWebWindowHandle(opts appui.WebWindowSpec) appui.WindowHandle {
+	width, height := opts.Width, opts.Height
+	if width <= 0 {
+		width = 900
+	}
+	if height <= 0 {
+		height = 650
+	}
+	w := mygo.NewWindow(mygo.WindowOptions{
+		Title:           opts.Title,
+		URL:             opts.URL,
+		Width:           width,
+		Height:          height,
+		MinWidth:        480,
+		MinHeight:       360,
+		UseContentSize:  true,
+		Parent:          a.win,
+		Page:            mygo.PageOptions{Untrusted: true},
+		BackgroundColor: theme.BackgroundColorCSS(a.cfg.Theme),
+	})
+	if opts.OnClosed != nil {
+		w.OnClosed(opts.OnClosed)
+	}
+	return w
 }
 
 func (a *App) openWindowHandle(opts appui.WindowSpec, view func()) appui.WindowHandle {

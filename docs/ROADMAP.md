@@ -222,8 +222,11 @@ account/platform completeness.
     pin/unpin (`stories.togglePinned`) and emoji reaction menu/own-story delete
     from the viewer are implemented; a Stars/Premium settings page shows live
     balance, transaction history and Premium promo periods
-    (`payments.getStarsStatus`/`help.getPremiumPromo`). Video stories, TON/
-    Business pages, mini apps/WebView and Premium purchase execution remain.
+    (`payments.getStarsStatus`/`help.getPremiumPromo`); inline bot keyboards
+    render URL/WebApp/callback/copy buttons, callbacks call
+    `messages.getBotCallbackAnswer` and WebApp buttons open an untrusted
+    embedded mygo WebView window. Video stories, TON/Business pages and
+    Telegram WebApp JS bridge/Premium purchase execution remain.
 11. Packaging for Linux/macOS/Windows, signing, auto-update and a full
     tdesktop-style accessibility/keyboard audit.
 

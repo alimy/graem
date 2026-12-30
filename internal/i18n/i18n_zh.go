@@ -243,6 +243,7 @@ var zh = map[string]string{
 	"story.view":                  "查看",
 	"story.pinnedToast":           "故事已置顶",
 	"story.unpinnedToast":         "已取消置顶",
+	"webapp.title":                "小程序",
 	"story.add":                   "故事",
 	"story.addAction":             "添加到故事",
 	"story.choosePhoto":           "选择图片",

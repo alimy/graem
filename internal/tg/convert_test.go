@@ -116,6 +116,39 @@ func TestEmitServiceActionPeers(t *testing.T) {
 	}
 }
 
+func TestParseInlineButtonMarkup(t *testing.T) {
+	c := testClient()
+	msg := &tg.Message{
+		ID:      5,
+		PeerID:  &tg.PeerUser{UserID: 7},
+		FromID:  &tg.PeerUser{UserID: 8},
+		Date:    1700000000,
+		Message: "choose",
+		ReplyMarkup: &tg.ReplyInlineMarkup{
+			Rows: []tg.KeyboardInlineButtonRow{
+				{Buttons: []tg.KeyboardInlineButton{
+					{Text: "Site", Type: &tg.InlineButtonTypeURL{URL: "https://example.com"}},
+					{Text: "App", Type: &tg.InlineButtonTypeWebView{URL: "https://t.me/app"}},
+				}},
+				{Buttons: []tg.KeyboardInlineButton{
+					{Text: "Act", Type: &tg.InlineButtonTypeCallback{Data: []byte{1, 2}}},
+					{Text: "Copy", Type: &tg.InlineButtonTypeCopy{CopyText: "hello"}},
+				}},
+			},
+		},
+	}
+	got := c.parseUserMessage(msg, newEntitySet(0))
+	if got == nil || len(got.Buttons) != 2 || len(got.Buttons[0]) != 2 || len(got.Buttons[1]) != 2 {
+		t.Fatalf("buttons = %+v", got)
+	}
+	if got.Buttons[0][0].URL != "https://example.com" || got.Buttons[0][1].URL != "https://t.me/app" || !got.Buttons[0][1].WebApp {
+		t.Fatalf("url buttons = %+v", got.Buttons[0])
+	}
+	if string(got.Buttons[1][0].Callback) != string([]byte{1, 2}) || got.Buttons[1][1].CopyText != "hello" {
+		t.Fatalf("action buttons = %+v", got.Buttons[1])
+	}
+}
+
 func TestParseStoryItem(t *testing.T) {
 	c := testClient()
 	peer := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
