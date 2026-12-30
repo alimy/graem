@@ -179,6 +179,7 @@ func (a *App) storyArchiveRow(m *model.Message) {
 			pinLabel = i18n.T("chat.unpin")
 		}
 		ui.Button(pinLabel).Style(s.Height(28)).OnClick(func() { a.toggleStoryPin(m) })
+		ui.Button(i18n.T("story.viewers")).Style(s.Height(28)).OnClick(func() { a.openStoryViews(m) })
 		ui.Button(i18n.T("story.view")).Style(s.Height(28)).OnClick(func() { a.viewStoryArchiveItem(m) })
 		ui.Button(i18n.T("story.delete")).Style(s.Height(28)).OnClick(func() { a.deleteStoryArchiveItem(m) })
 	})

@@ -836,3 +836,16 @@ type ChannelBoosts struct {
 	GiftBoosts         int
 	BoostURL           string
 }
+
+type StoryViewer struct {
+	Peer  PeerKey
+	Date  time.Time
+	Emoji string
+}
+
+type StoryViews struct {
+	ViewsCount     int
+	ForwardsCount  int
+	ReactionsCount int
+	Viewers        []StoryViewer
+}

@@ -210,7 +210,7 @@
 | Story 草稿 / 发布前编辑器（裁剪/文字/贴纸/天气/音乐/区域） | ✅ | ❌ | 无 Story 编辑器与草稿 |
 | Story 隐私规则 / Close Friends / 选择联系人 | ✅ | ❌ | 当前固定 AllowAll |
 | Story 归档列表/删除/置顶 | ✅ | ✅ | `getStoriesArchive`/`deleteStories`/`togglePinned` |
-| Story 浏览者列表/统计 | ✅ | ❌ | `getStoryViewsList` 未展示 |
+| Story 浏览者列表/统计 | ✅ | ✅ | 归档 Story 可打开浏览者列表，显示浏览/转发/回应计数、用户、时间与回应 emoji |
 | Story 链接/举报/隐藏/归档状态细分 | ✅ | 🟡 | 举报/导出链接/隐藏整个 peer stories 未做 |
 | Story 发布的视频 TDM/转码 | ✅ | ❌ | 依赖视频元数据与上传/编码 |
 

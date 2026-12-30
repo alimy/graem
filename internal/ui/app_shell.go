@@ -79,6 +79,7 @@ func (a *App) View() {
 	a.contactQRDialog()
 	a.boostsDialog()
 	a.relatedDialog()
+	a.storyViewsDialog()
 	a.downloadsDialog()
 	a.filesDialog()
 	a.audioViewer()

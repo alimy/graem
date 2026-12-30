@@ -58,6 +58,11 @@ type fakeService struct {
 	relatedErr            error
 	relatedPeer           model.PeerKey
 	relatedKind           string
+	storyViews            *model.StoryViews
+	storyViewsPeers       []*model.Peer
+	storyViewsErr         error
+	storyViewsPeer        model.PeerKey
+	storyViewsID          int
 	audioPeer             model.PeerKey
 	audioPath             string
 	audioCaption          string

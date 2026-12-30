@@ -132,6 +132,14 @@ func (f *fakeService) LoadChannelBoosts(peer *model.Peer) (*model.ChannelBoosts,
 	return f.boosts, f.boostsErr
 }
 
+func (f *fakeService) LoadStoryViews(peer *model.Peer, storyID int) (*model.StoryViews, []*model.Peer, error) {
+	if peer != nil {
+		f.storyViewsPeer = peer.Key
+	}
+	f.storyViewsID = storyID
+	return f.storyViews, f.storyViewsPeers, f.storyViewsErr
+}
+
 func (f *fakeService) LoadCommonChats(peer *model.Peer) ([]*model.Peer, error) {
 	if peer != nil {
 		f.relatedPeer = peer.Key

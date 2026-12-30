@@ -169,6 +169,13 @@ func (a *App) SendText(peer *model.Peer, text string, replyTo, topicID int) int6
 	return 0
 }
 
+func (a *App) LoadStoryViews(peer *model.Peer, storyID int) (*model.StoryViews, []*model.Peer, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadStoryViews(peer, storyID)
+	}
+	return nil, nil, nil
+}
+
 func (a *App) LoadCommonChats(peer *model.Peer) ([]*model.Peer, error) {
 	if c := a.tgClient(); c != nil {
 		return c.LoadCommonChats(peer)
