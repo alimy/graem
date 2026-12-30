@@ -50,14 +50,59 @@ func (c *Client) SendReaction(peer *model.Peer, msgID int, emoji string, documen
 }
 
 func (c *Client) SendText(peer *model.Peer, text string, replyTo, topicID int) int64 {
-	return c.sendText(peer, text, replyTo, topicID, false)
+	return c.sendText(peer, text, nil, replyTo, topicID, false)
 }
 
 func (c *Client) SendTextSilent(peer *model.Peer, text string, replyTo, topicID int) int64 {
-	return c.sendText(peer, text, replyTo, topicID, true)
+	return c.sendText(peer, text, nil, replyTo, topicID, true)
 }
 
-func (c *Client) sendText(peer *model.Peer, text string, replyTo, topicID int, silent bool) int64 {
+func (c *Client) SendTextStyled(peer *model.Peer, text string, entities []model.Entity, replyTo, topicID int, silent bool) int64 {
+	return c.sendText(peer, text, entities, replyTo, topicID, silent)
+}
+
+func entityClassFromModel(e model.Entity) tg.MessageEntityClass {
+	switch e.Kind {
+	case model.EntityBold:
+		return &tg.MessageEntityBold{Offset: e.Offset, Length: e.Length}
+	case model.EntityItalic:
+		return &tg.MessageEntityItalic{Offset: e.Offset, Length: e.Length}
+	case model.EntityUnderline:
+		return &tg.MessageEntityUnderline{Offset: e.Offset, Length: e.Length}
+	case model.EntityStrike:
+		return &tg.MessageEntityStrike{Offset: e.Offset, Length: e.Length}
+	case model.EntityCode:
+		return &tg.MessageEntityCode{Offset: e.Offset, Length: e.Length}
+	case model.EntityPre:
+		return &tg.MessageEntityPre{Offset: e.Offset, Length: e.Length}
+	case model.EntityBlockquote:
+		return &tg.MessageEntityBlockquote{Offset: e.Offset, Length: e.Length}
+	case model.EntitySpoiler:
+		return &tg.MessageEntitySpoiler{Offset: e.Offset, Length: e.Length}
+	case model.EntityLink:
+		if e.URL != "" {
+			return &tg.MessageEntityTextURL{Offset: e.Offset, Length: e.Length, URL: e.URL}
+		}
+		return &tg.MessageEntityURL{Offset: e.Offset, Length: e.Length}
+	default:
+		return nil
+	}
+}
+
+func messageEntitiesFromModel(entities []model.Entity) []tg.MessageEntityClass {
+	if len(entities) == 0 {
+		return nil
+	}
+	out := make([]tg.MessageEntityClass, 0, len(entities))
+	for _, e := range entities {
+		if ec := entityClassFromModel(e); ec != nil {
+			out = append(out, ec)
+		}
+	}
+	return out
+}
+
+func (c *Client) sendText(peer *model.Peer, text string, entities []model.Entity, replyTo, topicID int, silent bool) int64 {
 	id := randomID()
 	if peer == nil || strings.TrimSpace(text) == "" {
 		return id
@@ -77,6 +122,9 @@ func (c *Client) sendText(peer *model.Peer, text string, replyTo, topicID int, s
 		}
 		if silent {
 			req.SetSilent(true)
+		}
+		if tgEntities := messageEntitiesFromModel(entities); len(tgEntities) > 0 {
+			req.SetEntities(tgEntities)
 		}
 		if reply := inputReply(replyTo, topicID); reply != nil {
 			req.ReplyTo = reply

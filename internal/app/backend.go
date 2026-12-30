@@ -167,6 +167,13 @@ func (a *App) SendText(peer *model.Peer, text string, replyTo, topicID int) int6
 	return 0
 }
 
+func (a *App) SendTextStyled(peer *model.Peer, text string, entities []model.Entity, replyTo, topicID int, silent bool) int64 {
+	if c := a.tgClient(); c != nil {
+		return c.SendTextStyled(peer, text, entities, replyTo, topicID, silent)
+	}
+	return 0
+}
+
 func (a *App) SendTextSilent(peer *model.Peer, text string, replyTo, topicID int) int64 {
 	if c := a.tgClient(); c != nil {
 		return c.SendTextSilent(peer, text, replyTo, topicID)

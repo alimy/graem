@@ -47,11 +47,18 @@ func (a *App) send() {
 	}
 	topicID := a.topicIDFor(peer)
 	silent := a.silent.Peek()
+	plain, entities := model.ParseMarkdown(text)
+	if plain == "" {
+		plain = text
+	}
 	var id int64
-	if silent {
-		id = a.service.SendTextSilent(peer, text, reply, topicID)
-	} else {
-		id = a.service.SendText(peer, text, reply, topicID)
+	switch {
+	case len(entities) > 0:
+		id = a.service.SendTextStyled(peer, plain, entities, reply, topicID, silent)
+	case silent:
+		id = a.service.SendTextSilent(peer, plain, reply, topicID)
+	default:
+		id = a.service.SendText(peer, plain, reply, topicID)
 	}
 	pending := model.NewMessage()
 	pending.ID = -int(id)
@@ -62,7 +69,8 @@ func (a *App) send() {
 		pending.From = self.Key
 	}
 	pending.Date = time.Now()
-	pending.Text = text
+	pending.Text = plain
+	pending.Entities = entities
 	pending.Out = true
 	pending.ReplyToID = reply
 	pending.State = model.StatePending
@@ -798,3 +806,42 @@ func (a *App) removePeer(peer model.PeerKey) {
 func (a *App) toggleSilentSend() {
 	a.silent.Update(func(on bool) bool { return !on })
 }
+
+func (a *App) wrapComposerSelection(prefix, suffix string) {
+	text := a.draft.Peek()
+	runes := []rune(text)
+	start, end := 0, len(runes)
+	if a.composerArea != nil && a.composerArea.Valid() {
+		start, end = a.composerArea.TextSelection()
+	}
+	if start < 0 {
+		start = 0
+	}
+	if end < start {
+		end = start
+	}
+	if start > len(runes) {
+		start = len(runes)
+	}
+	if end > len(runes) {
+		end = len(runes)
+	}
+	selected := string(runes[start:end])
+	replacement := prefix + selected + suffix
+	if a.composerArea != nil && a.composerArea.Valid() {
+		a.composerArea.ReplaceText(start, end, replacement)
+		before := start + len([]rune(prefix))
+		a.composerArea.SetTextSelection(before, before+len([]rune(selected)))
+	} else {
+		a.draft.Set(string(runes[:start]) + replacement + string(runes[end:]))
+	}
+	a.focusComposer()
+}
+
+func (a *App) boldSelection()      { a.wrapComposerSelection("**", "**") }
+func (a *App) italicSelection()    { a.wrapComposerSelection("_", "_") }
+func (a *App) underlineSelection() { a.wrapComposerSelection("__", "__") }
+func (a *App) strikeSelection()    { a.wrapComposerSelection("~~", "~~") }
+func (a *App) spoilerSelection()   { a.wrapComposerSelection("||", "||") }
+func (a *App) codeSelection()      { a.wrapComposerSelection("`", "`") }
+func (a *App) linkSelection()      { a.wrapComposerSelection("[", "](https://)") }

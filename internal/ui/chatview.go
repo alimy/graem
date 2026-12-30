@@ -613,6 +613,32 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 				OnSubmit(a.send)
 			area.Label(i18n.T("chat.messageField"))
 			area.OnTextKey(func(ev ui.TextKey) bool {
+				if ev.Mods&ui.Cmd != 0 {
+					shift := ev.Mods&ui.Shift != 0
+					switch {
+					case !shift && ev.Key == ui.KeyB:
+						a.boldSelection()
+						return true
+					case !shift && ev.Key == ui.KeyI:
+						a.italicSelection()
+						return true
+					case !shift && ev.Key == ui.KeyU:
+						a.underlineSelection()
+						return true
+					case !shift && ev.Key == ui.KeyK:
+						a.linkSelection()
+						return true
+					case shift && ev.Key == ui.KeyS:
+						a.strikeSelection()
+						return true
+					case shift && ev.Key == ui.KeyP:
+						a.spoilerSelection()
+						return true
+					case shift && ev.Key == ui.KeyM:
+						a.codeSelection()
+						return true
+					}
+				}
 				if ev.Key == ui.KeyUp && ev.Mods == 0 && strings.TrimSpace(a.draft.Peek()) == "" &&
 					a.editing.Peek() == nil && a.replyTo.Peek() == nil {
 					if last := a.lastEditableOutgoing(); last != nil {
