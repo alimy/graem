@@ -808,6 +808,8 @@ type Message struct {
 	SummaryLoading     bool
 	SummaryErr         string
 	ShowSummary        bool
+	Sponsored          bool
+	SponsoredData      *SponsoredMessage
 	Buttons            [][]MessageButton
 	Rev                *ui.Signal[int]
 }

@@ -55,6 +55,7 @@ type History struct {
 	TopID          int
 	Selecting      bool
 	Selected       map[int]bool
+	Sponsored      *Message
 }
 
 func NewHistory(p *Peer) *History {

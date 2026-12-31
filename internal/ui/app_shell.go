@@ -384,6 +384,16 @@ func (a *App) openChat(key model.PeerKey) {
 		a.drafts[model.PeerKey(prev)] = a.draft.Peek()
 		a.clearSelection(model.PeerKey(prev))
 	}
+	if prev != "" && prev != string(key) {
+		if oldHistory := a.reg.Histories[model.PeerKey(prev)]; oldHistory != nil && oldHistory.Sponsored != nil {
+			oldHistory.Sponsored = nil
+			oldHistory.Rebuild()
+		}
+	}
+	if currentHistory := a.reg.Histories[key]; currentHistory != nil && currentHistory.Sponsored != nil {
+		currentHistory.Sponsored = nil
+		currentHistory.Rebuild()
+	}
 	a.selected.Set(string(key))
 	a.narrowChat.Set(true)
 	a.sponsored.Set(nil)

@@ -156,7 +156,6 @@ func (a *App) chatWithPeer(key model.PeerKey) {
 				})
 			})
 		})
-		a.sponsoredView()
 		a.composerView(key, peer)
 	})
 }
@@ -471,6 +470,17 @@ func (a *App) messageRowLabel(row model.ChatRow) string {
 		}
 		if m.Service {
 			return a.serviceText(m)
+		}
+		if m.Sponsored && m.SponsoredData != nil {
+			label := i18n.T("chat.sponsored")
+			if m.SponsoredData.Recommended {
+				label = i18n.T("chat.recommended")
+			}
+			preview := model.FirstLine(a.messagePreview(m), 120)
+			if preview != "" {
+				return label + ", " + preview
+			}
+			return label
 		}
 		sender := ""
 		if m.Out {

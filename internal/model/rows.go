@@ -119,6 +119,16 @@ func BuildRows(h *History) []ChatRow {
 			Peer:       h.Peer,
 		})
 	}
+	if h.Sponsored != nil {
+		rows = append(rows, ChatRow{
+			Kind:       RowMessage,
+			Key:        "sponsored",
+			Msg:        h.Sponsored,
+			Group:      GroupSingle,
+			ShowAvatar: true,
+			Peer:       h.Peer,
+		})
+	}
 	return rows
 }
 

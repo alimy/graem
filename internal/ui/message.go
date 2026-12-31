@@ -109,12 +109,21 @@ func (a *App) messageBubble(row model.ChatRow) {
 				}
 			})
 			bubble.OnClick(func() {
+				if m.Sponsored {
+					a.openSponsoredMessage(m)
+					return
+				}
 				if row.Selecting {
 					a.toggleSelection(m.Peer, m.ID)
 				}
 			})
 			bubble.ContextMenu(func(menu *ui.Menu) {
 				styleMenu(menu)
+				if m.Sponsored {
+					a.menuItem(menu, i18n.T("chat.sponsoredOpen"), iconNext).OnClick(func() { a.openSponsoredMessage(m) })
+					a.menuItem(menu, i18n.T("chat.sponsoredHide"), iconClose).OnClick(func() { a.hideSponsoredMessage(m) })
+					return
+				}
 				if m.Media.Kind == model.MediaPhoto && m.Media.Location.Kind != model.LocationNone {
 					a.menuItem(menu, i18n.T("chat.viewPhoto"), iconPhoto).OnClick(func() { a.openPhoto(m) })
 				}
@@ -287,6 +296,10 @@ func serviceActionIcon(m *model.Message) *ui.SVG {
 }
 
 func (a *App) messageBody(m *model.Message, row model.ChatRow, ink, link, date, tick s.Color) {
+	if m.Sponsored && m.SponsoredData != nil {
+		a.sponsoredMessageBody(m, ink, link, date, tick)
+		return
+	}
 	if row.ShowSender && !m.Out {
 		from := a.reg.Peer(m.From)
 		name := ""
