@@ -240,7 +240,7 @@ func (c *Client) folderPeerInputs(existing []tg.InputPeerClass, keys []model.Pee
 	return out
 }
 
-func (c *Client) CreateFolder(title, emoticon string, peers []*model.Peer) {
+func (c *Client) CreateFolder(title, emoticon string, peers []*model.Peer, filters model.FolderFilters) {
 	title = strings.TrimSpace(title)
 	if title == "" || !c.ready.Load() {
 		return
@@ -277,6 +277,15 @@ func (c *Client) CreateFolder(title, emoticon string, peers []*model.Peer) {
 			ID:    id,
 			Title: tg.TextWithEntities{Text: title},
 		}
+		filter.SetContacts(filters.Contacts)
+		filter.SetNonContacts(filters.NonContacts)
+		filter.SetGroups(filters.Groups)
+		filter.SetBroadcasts(filters.Broadcasts)
+		filter.SetBots(filters.Bots)
+		filter.SetExcludeMuted(filters.ExcludeMuted)
+		filter.SetExcludeRead(filters.ExcludeRead)
+		filter.SetExcludeArchived(filters.ExcludeArchived)
+		filter.SetFlags()
 		if emoticon = strings.TrimSpace(emoticon); emoticon != "" {
 			filter.SetEmoticon(emoticon)
 		}

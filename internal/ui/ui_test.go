@@ -409,6 +409,7 @@ type fakeService struct {
 	uninstalledSet        model.StickerSet
 	uninstallSetErr       error
 	installedPack         string
+	createdFolderFilters  model.FolderFilters
 	installPackErr        error
 	replacedMedia         *scheduledMediaReplacement
 	translatedPeer        *model.Peer

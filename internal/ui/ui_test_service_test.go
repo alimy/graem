@@ -580,7 +580,7 @@ func (f *fakeService) ReorderFolders(ids []int) {
 	f.folderOrder = append([]int(nil), ids...)
 }
 
-func (f *fakeService) CreateFolder(title, emoticon string, peers []*model.Peer) {
+func (f *fakeService) CreateFolder(title, emoticon string, peers []*model.Peer, filters model.FolderFilters) {
 	f.createdFolderTitle, f.createdFolderEmoji = title, emoticon
 	f.createdFolderPeers = nil
 	for _, peer := range peers {
@@ -588,6 +588,7 @@ func (f *fakeService) CreateFolder(title, emoticon string, peers []*model.Peer) 
 			f.createdFolderPeers = append(f.createdFolderPeers, peer.Key)
 		}
 	}
+	f.createdFolderFilters = filters
 }
 
 func (f *fakeService) ForwardMessages(to, from *model.Peer, ids []int) {

@@ -17,6 +17,7 @@ func (a *App) openFolderCreate() {
 	a.folderCreateQuery.Set("")
 	a.folderCreateSel.Set(map[model.PeerKey]bool{})
 	a.folderCreateErr.Set("")
+	a.setFolderCreateFilters(model.FolderFilters{})
 	a.folderCreateOpen.Set(true)
 	if a.ctx != nil {
 		a.ctx.After(50*time.Millisecond, func() {
@@ -78,11 +79,12 @@ func (a *App) saveFolderCreate() {
 			peers = append(peers, peer)
 		}
 	}
-	if len(peers) == 0 {
+	filters := a.currentFolderCreateFilters()
+	if len(peers) == 0 && !folderFiltersHasAny(filters) {
 		a.folderCreateErr.Set(i18n.T("chats.folderSelectRequired"))
 		return
 	}
-	a.service.CreateFolder(title, a.folderCreateEmoji.Peek(), peers)
+	a.service.CreateFolder(title, a.folderCreateEmoji.Peek(), peers, filters)
 	a.folderCreateOpen.Set(false)
 }
 
@@ -115,6 +117,23 @@ func (a *App) folderCreateDialog() {
 					Style(profileField).
 					Label(i18n.T("chats.folderName")).
 					Ref(&a.folderCreateEl)
+			})
+		})
+		ui.Text(i18n.T("chats.folderRules")).Style(profileLabel)
+		ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+				a.folderCreateRuleToggle(i18n.T("chats.folderRule.contacts"), "contacts")
+				a.folderCreateRuleToggle(i18n.T("chats.folderRule.nonContacts"), "non_contacts")
+				a.folderCreateRuleToggle(i18n.T("chats.folderRule.groups"), "groups")
+			})
+			ui.Row().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+				a.folderCreateRuleToggle(i18n.T("chats.folderRule.channels"), "broadcasts")
+				a.folderCreateRuleToggle(i18n.T("chats.folderRule.bots"), "bots")
+				a.folderCreateRuleToggle(i18n.T("chats.folderRule.muted"), "mute")
+			})
+			ui.Row().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+				a.folderCreateRuleToggle(i18n.T("chats.folderRule.read"), "read")
+				a.folderCreateRuleToggle(i18n.T("chats.folderRule.archived"), "archived")
 			})
 		})
 		ui.TextInput(a.folderCreateQuery).
@@ -179,4 +198,47 @@ func (a *App) folderCreateRow(d *model.Dialog) {
 			})
 		})
 	}).OnClick(func() { a.toggleFolderCreate(peer.Key) })
+}
+
+func folderFiltersHasAny(filters model.FolderFilters) bool {
+	return filters.Contacts || filters.NonContacts || filters.Groups || filters.Broadcasts || filters.Bots ||
+		filters.ExcludeMuted || filters.ExcludeRead || filters.ExcludeArchived ||
+		len(filters.IncludePeers) > 0 || len(filters.ExcludePeers) > 0
+}
+
+func (a *App) setFolderCreateFilters(filters model.FolderFilters) {
+	a.folderCreateFilter = filters
+	a.folderCreateRules.Set(a.folderCreateRules.Peek() + 1)
+}
+
+func (a *App) currentFolderCreateFilters() model.FolderFilters {
+	a.folderCreateRules.Get()
+	return a.folderCreateFilter
+}
+
+func (a *App) folderCreateRuleToggle(label, key string) {
+	ui.Row().Style(
+		s.Grow(1), s.Height(30), s.Padding(4, 8), s.Radius(6), s.Gap(6),
+		s.Align(s.Center), s.Cursor(s.CursorPointer),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	).Children(func() {
+		ui.Dynamic(func() {
+			on := folderRuleEnabled(a.currentFolderCreateFilters(), key)
+			bg := s.Transparent
+			if on {
+				bg = s.Palette.Accent
+			}
+			ui.Box().Style(
+				s.Width(16), s.Height(16), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
+				s.BorderWidth(1.5), s.BorderColor(s.Palette.Accent), s.Background(bg),
+			).Children(func() {
+				if on {
+					ui.Icon(iconCheck).Style(s.Width(11), s.Height(11), s.TextColor(s.Palette.AccentText))
+				}
+			})
+		})
+		ui.Text(label).Style(s.FontSize(12), s.TextColor(s.Palette.Text), s.SingleLine(true))
+	}).OnClick(func() {
+		a.setFolderCreateFilters(setFolderRule(a.currentFolderCreateFilters(), key))
+	})
 }

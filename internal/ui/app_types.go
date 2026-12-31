@@ -38,7 +38,7 @@ type Service interface {
 	DeleteFolder(folderID int)
 	RenameFolder(folderID int, title, emoticon string)
 	UpdateFolderRules(folderID int, rules model.FolderFilters)
-	CreateFolder(title, emoticon string, peers []*model.Peer)
+	CreateFolder(title, emoticon string, peers []*model.Peer, filters model.FolderFilters)
 	ReorderFolders(ids []int)
 	SetFolderColor(folderID, color int)
 	LoadHistory(peer *model.Peer, topicID, offsetID, limit int)
@@ -635,6 +635,8 @@ type App struct {
 	folderCreateQuery    *ui.Signal[string]
 	folderCreateSel      *ui.Signal[map[model.PeerKey]bool]
 	folderCreateErr      *ui.Signal[string]
+	folderCreateRules    *ui.Signal[int]
+	folderCreateFilter   model.FolderFilters
 	contactOpen          *ui.Signal[bool]
 	contactPhone         *ui.Signal[string]
 	contactFirst         *ui.Signal[string]

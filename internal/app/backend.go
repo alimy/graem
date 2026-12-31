@@ -84,9 +84,9 @@ func (a *App) UpdateFolderRules(folderID int, rules model.FolderFilters) {
 	}
 }
 
-func (a *App) CreateFolder(title, emoticon string, peers []*model.Peer) {
+func (a *App) CreateFolder(title, emoticon string, peers []*model.Peer, filters model.FolderFilters) {
 	if c := a.tgClient(); c != nil {
-		c.CreateFolder(title, emoticon, peers)
+		c.CreateFolder(title, emoticon, peers, filters)
 	}
 }
 

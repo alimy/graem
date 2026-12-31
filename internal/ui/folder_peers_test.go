@@ -41,3 +41,18 @@ func TestFolderPeerIncludeExcludePicker(t *testing.T) {
 		t.Fatalf("saved rules = %+v", svc.folderRules)
 	}
 }
+
+func TestCreateFolderWithCategoryRules(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.openFolderCreate()
+	a.folderCreateTitle.Set("Groups")
+	a.setFolderCreateFilters(model.FolderFilters{Groups: true, ExcludeMuted: true})
+	a.saveFolderCreate()
+	if a.folderCreateOpen.Peek() || !svc.createdFolderFilters.Groups || !svc.createdFolderFilters.ExcludeMuted || len(svc.createdFolderPeers) != 0 {
+		t.Fatalf("create folder = open=%v filters=%+v peers=%v err=%q", a.folderCreateOpen.Peek(), svc.createdFolderFilters, svc.createdFolderPeers, a.folderCreateErr.Peek())
+	}
+}
