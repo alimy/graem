@@ -9,7 +9,10 @@ import (
 
 func (a *App) settingsStickers() {
 	ui.Text(i18n.T("settings.stickers")).Style(settingsSectionTitle)
-	ui.Text(i18n.T("settings.stickersHint")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Padding(0, 0, 8, 0)).Children(func() {
+		ui.Text(i18n.T("settings.stickersHint")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1))
+		ui.Button(i18n.T("settings.stickersAdd")).Style(s.Height(30)).OnClick(a.openStickerAdd)
+	})
 	ui.Dynamic(func() {
 		a.stickerSetsLoading.Get()
 		a.stickerErr.Get()

@@ -408,6 +408,8 @@ type fakeService struct {
 	inviteDeleteErr       error
 	uninstalledSet        model.StickerSet
 	uninstallSetErr       error
+	installedPack         string
+	installPackErr        error
 	replacedMedia         *scheduledMediaReplacement
 	translatedPeer        *model.Peer
 	translatedMsgID       int

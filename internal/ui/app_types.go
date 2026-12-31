@@ -78,6 +78,7 @@ type Service interface {
 	TranscribeVoice(peer *model.Peer, msgID int) (string, error)
 	ComposeWithAI(text string, proofread, emojify bool, translateTo string) (string, error)
 	SummarizeMessage(peer *model.Peer, msgID int) (string, error)
+	InstallStickerPack(shortName string) error
 	UnbanMember(peer, member *model.Peer) error
 	SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo, topicID, repeat int) int64
 	ReplaceScheduledMedia(peer *model.Peer, id int, path, caption string, when time.Time, repeat int)
@@ -476,6 +477,10 @@ type App struct {
 	storyPrivacyOpen     *ui.Signal[bool]
 	storyPrivacyQuery    *ui.Signal[string]
 	storyPrivacySel      *ui.Signal[map[model.PeerKey]bool]
+	stickerAddOpen       *ui.Signal[bool]
+	stickerAddName       *ui.Signal[string]
+	stickerAddBusy       *ui.Signal[bool]
+	stickerAddErr        *ui.Signal[string]
 	storyPostBusy        *ui.Signal[bool]
 	storyPostErr         *ui.Signal[string]
 	storyArchiveOpen     *ui.Signal[bool]

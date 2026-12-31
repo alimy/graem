@@ -333,3 +333,16 @@ func stickerEmoji(sticker model.Sticker) string {
 	}
 	return "🙂"
 }
+
+func (c *Client) InstallStickerPack(shortName string) error {
+	shortName = strings.TrimSpace(shortName)
+	if shortName == "" || !c.ready.Load() {
+		return errString("sticker pack is unavailable")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	_, err := c.api.MessagesInstallStickerSet(ctx, &tg.MessagesInstallStickerSetRequest{
+		Stickerset: &tg.InputStickerSetShortName{ShortName: shortName},
+	})
+	return err
+}

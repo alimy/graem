@@ -906,6 +906,11 @@ func (f *fakeService) DeleteInviteLink(_ *model.Peer, link string) error {
 	return f.inviteDeleteErr
 }
 
+func (f *fakeService) InstallStickerPack(shortName string) error {
+	f.installedPack = shortName
+	return f.installPackErr
+}
+
 func (f *fakeService) UninstallStickerSet(set model.StickerSet) error {
 	f.uninstalledSet = set
 	return f.uninstallSetErr

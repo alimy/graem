@@ -203,6 +203,13 @@ func (a *App) SetPeerStoriesHidden(peer *model.Peer, hidden bool) error {
 	return nil
 }
 
+func (a *App) InstallStickerPack(shortName string) error {
+	if c := a.tgClient(); c != nil {
+		return c.InstallStickerPack(shortName)
+	}
+	return nil
+}
+
 func (a *App) SummarizeMessage(peer *model.Peer, msgID int) (string, error) {
 	if c := a.tgClient(); c != nil {
 		return c.SummarizeMessage(peer, msgID)
