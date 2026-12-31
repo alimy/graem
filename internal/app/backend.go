@@ -252,6 +252,20 @@ func (a *App) ComposeWithAITone(text string, tone model.AIComposeTone) (string, 
 	return "", errors.New("AI compose is unavailable")
 }
 
+func (a *App) CreateAIComposeTone(title, prompt string) (model.AIComposeTone, error) {
+	if c := a.tgClient(); c != nil {
+		return c.CreateAIComposeTone(title, prompt)
+	}
+	return model.AIComposeTone{}, errors.New("AI compose tones are unavailable")
+}
+
+func (a *App) DeleteAIComposeTone(tone model.AIComposeTone) error {
+	if c := a.tgClient(); c != nil {
+		return c.DeleteAIComposeTone(tone)
+	}
+	return nil
+}
+
 func (a *App) ComposeWithAIStyle(text string, style model.AIComposeStyle) (string, error) {
 	if c := a.tgClient(); c != nil {
 		return c.ComposeWithAIStyle(text, style)

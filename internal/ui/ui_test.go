@@ -123,6 +123,12 @@ type fakeService struct {
 	aiChatStylePeer       model.PeerKey
 	aiChatStyle           *model.AIComposeStyle
 	aiChatStyleErr        error
+	aiToneCreated         model.AIComposeTone
+	aiToneCreateErr       error
+	aiToneCreateTitle     string
+	aiToneCreatePrompt    string
+	aiToneDeleted         model.AIComposeTone
+	aiToneDeleteErr       error
 	aiTranslate           string
 	aiResult              string
 	aiErr                 error

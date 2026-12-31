@@ -87,6 +87,8 @@ type Service interface {
 	ComposeWithAITone(text string, tone model.AIComposeTone) (string, error)
 	ComposeWithAIStyle(text string, style model.AIComposeStyle) (string, error)
 	SetAIChatStyle(peer *model.Peer, style *model.AIComposeStyle) error
+	CreateAIComposeTone(title, prompt string) (model.AIComposeTone, error)
+	DeleteAIComposeTone(tone model.AIComposeTone) error
 	SummarizeMessage(peer *model.Peer, msgID int) (string, error)
 	InstallStickerPack(shortName string) error
 	UnbanMember(peer, member *model.Peer) error
@@ -819,6 +821,11 @@ type App struct {
 	aiComposeTonesLoading *ui.Signal[bool]
 	aiComposeTonesErr     *ui.Signal[string]
 	aiComposeUseChatStyle *ui.Signal[bool]
+	aiToneCreateOpen      *ui.Signal[bool]
+	aiToneCreateTitle     *ui.Signal[string]
+	aiToneCreatePrompt    *ui.Signal[string]
+	aiToneCreateErr       *ui.Signal[string]
+	aiToneCreateBusy      *ui.Signal[bool]
 
 	lockEl                ui.Element
 	passcodeEl            ui.Element

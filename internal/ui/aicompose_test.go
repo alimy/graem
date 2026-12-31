@@ -98,3 +98,36 @@ func TestAIComposeChatStyle(t *testing.T) {
 		t.Fatalf("style saved = %+v", svc.aiStyleSaved)
 	}
 }
+
+func TestAIToneCreateAndDelete(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	svc := &fakeService{
+		ready:         true,
+		aiTones:       []model.AIComposeTone{{Kind: "default", Tone: "formal", Title: "Formal"}},
+		aiToneCreated: model.AIComposeTone{Kind: "custom", ID: 9, AccessHash: 10, Slug: "poet", Title: "Poet"},
+	}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(alice)
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.ready.Set(true)
+	a.selected.Set(string(alice.Key))
+	a.draft.Set("hello")
+	a.openAICompose()
+	waitFor(t, func() bool { return len(a.aiComposeTones.Peek()) == 1 })
+	a.openAIToneCreate()
+	a.aiToneCreateTitle.Set("Poet")
+	a.aiToneCreatePrompt.Set("Write like a poet")
+	a.saveAIToneCreate()
+	waitFor(t, func() bool { return !a.aiToneCreateBusy.Peek() && len(a.aiComposeTones.Peek()) == 2 })
+	if svc.aiToneCreateTitle != "Poet" || svc.aiToneCreatePrompt != "Write like a poet" {
+		t.Fatalf("tone create = %q %q", svc.aiToneCreateTitle, svc.aiToneCreatePrompt)
+	}
+	if a.aiToneCreateOpen.Peek() || a.aiComposeTones.Peek()[1].Slug != "poet" {
+		t.Fatalf("tone state = open %v tones %+v", a.aiToneCreateOpen.Peek(), a.aiComposeTones.Peek())
+	}
+	a.deleteAITone(a.aiComposeTones.Peek()[1])
+	waitFor(t, func() bool { return len(a.aiComposeTones.Peek()) == 1 && svc.aiToneDeleted.Slug == "poet" })
+}

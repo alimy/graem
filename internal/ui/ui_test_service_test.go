@@ -205,6 +205,16 @@ func (f *fakeService) LoadAIComposeTones() ([]model.AIComposeTone, error) {
 	return f.aiTones, f.aiTonesErr
 }
 
+func (f *fakeService) CreateAIComposeTone(title, prompt string) (model.AIComposeTone, error) {
+	f.aiToneCreateTitle, f.aiToneCreatePrompt = title, prompt
+	return f.aiToneCreated, f.aiToneCreateErr
+}
+
+func (f *fakeService) DeleteAIComposeTone(tone model.AIComposeTone) error {
+	f.aiToneDeleted = tone
+	return f.aiToneDeleteErr
+}
+
 func (f *fakeService) ComposeWithAIStyle(text string, style model.AIComposeStyle) (string, error) {
 	f.aiStyleSaved = append(f.aiStyleSaved, style)
 	return f.aiStyleText, f.aiStyleErr

@@ -183,3 +183,40 @@ func (c *Client) ComposeWithAIStyle(text string, style model.AIComposeStyle) (st
 	}
 	return res.ResultText.Text, nil
 }
+
+func (c *Client) CreateAIComposeTone(title, prompt string) (model.AIComposeTone, error) {
+	title = strings.TrimSpace(title)
+	prompt = strings.TrimSpace(prompt)
+	if !c.ready.Load() || title == "" || prompt == "" {
+		return model.AIComposeTone{}, errString("AI compose tone is invalid")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	req := &tg.AicomposeCreateToneRequest{Title: title, Prompt: prompt}
+	req.SetFlags()
+	res, err := c.api.AicomposeCreateTone(ctx, req)
+	if err != nil {
+		return model.AIComposeTone{}, err
+	}
+	tones := parseAIComposeTones([]tg.AiComposeToneClass{res})
+	if len(tones) == 0 {
+		return model.AIComposeTone{}, errString("AI compose tone was not created")
+	}
+	return tones[0], nil
+}
+
+func (c *Client) DeleteAIComposeTone(tone model.AIComposeTone) error {
+	if !c.ready.Load() || tone.Kind != "custom" {
+		return errString("AI compose tone is unavailable")
+	}
+	input := inputAIComposeTone(tone)
+	if input == nil {
+		return errString("AI compose tone is unavailable")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if _, err := c.api.AicomposeDeleteTone(ctx, input); err != nil {
+		return err
+	}
+	return nil
+}

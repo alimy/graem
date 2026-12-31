@@ -254,7 +254,10 @@ func (a *App) aiComposeDialog() {
 			if len(tones) == 0 {
 				return
 			}
-			ui.Text(i18n.T("aiCompose.tones")).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted))
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+				ui.Text(i18n.T("aiCompose.tones")).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted), s.Grow(1))
+				ui.Button(i18n.T("aiCompose.newTone")).Style(s.Height(26), s.FontSize(11)).OnClick(a.openAIToneCreate)
+			})
 			for i := 0; i < len(tones); i += 2 {
 				end := i + 2
 				if end > len(tones) {
@@ -263,9 +266,16 @@ func (a *App) aiComposeDialog() {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
 					for _, tone := range tones[i:end] {
 						tone := tone
-						ui.Button(tone.Title).Style(s.Grow(1), s.Height(32), s.FontSize(12)).
-							Disabled(func() bool { return a.aiComposeBusy.Get() }).
-							OnClick(func() { a.runAIComposeTone(tone) })
+						ui.Row().Style(s.Grow(1), s.Gap(4), s.Align(s.Center)).Children(func() {
+							ui.Button(tone.Title).Style(s.Grow(1), s.Height(32), s.FontSize(12)).
+								Disabled(func() bool { return a.aiComposeBusy.Get() }).
+								OnClick(func() { a.runAIComposeTone(tone) })
+							if tone.Kind == "custom" {
+								ui.Button("×").Label(i18n.T("aiCompose.deleteTone")).Tooltip(i18n.T("aiCompose.deleteTone")).
+									Style(s.Width(28), s.Height(32), s.Padding(0), s.FontSize(13)).
+									OnClick(func() { a.deleteAITone(tone) })
+							}
+						})
 					}
 				})
 			}
@@ -275,6 +285,113 @@ func (a *App) aiComposeDialog() {
 				ui.Spinner().Style(s.Width(14), s.Height(14))
 				ui.Text(i18n.T("aiCompose.busy")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 			})
+		})
+	})
+}
+
+func (a *App) openAIToneCreate() {
+	a.aiToneCreateTitle.Set("")
+	a.aiToneCreatePrompt.Set("")
+	a.aiToneCreateErr.Set("")
+	a.aiToneCreateBusy.Set(false)
+	a.aiToneCreateOpen.Set(true)
+}
+
+func (a *App) closeAIToneCreate() {
+	if a.aiToneCreateBusy.Peek() {
+		return
+	}
+	a.aiToneCreateOpen.Set(false)
+}
+
+func (a *App) saveAIToneCreate() {
+	if a.aiToneCreateBusy.Peek() || a.service == nil {
+		return
+	}
+	title := strings.TrimSpace(a.aiToneCreateTitle.Peek())
+	prompt := strings.TrimSpace(a.aiToneCreatePrompt.Peek())
+	if title == "" || prompt == "" {
+		a.aiToneCreateErr.Set(i18n.T("aiCompose.toneFailed"))
+		return
+	}
+	a.aiToneCreateBusy.Set(true)
+	a.aiToneCreateErr.Set("")
+	go func() {
+		tone, err := a.service.CreateAIComposeTone(title, prompt)
+		a.postUI(func() {
+			a.aiToneCreateBusy.Set(false)
+			if err != nil {
+				a.aiToneCreateErr.Set(err.Error())
+				return
+			}
+			current := append([]model.AIComposeTone(nil), a.aiComposeTones.Peek()...)
+			a.aiComposeTones.Set(append(current, tone))
+			a.aiToneCreateOpen.Set(false)
+			a.toast(i18n.T("aiCompose.toneCreated"))
+		})
+	}()
+}
+
+func (a *App) deleteAITone(tone model.AIComposeTone) {
+	if tone.Kind != "custom" || a.service == nil {
+		return
+	}
+	go func() {
+		err := a.service.DeleteAIComposeTone(tone)
+		a.postUI(func() {
+			if err != nil {
+				a.toast(i18n.T("aiCompose.toneFailed"))
+				return
+			}
+			current := a.aiComposeTones.Peek()
+			out := make([]model.AIComposeTone, 0, len(current))
+			for _, item := range current {
+				if item.Kind == "custom" && item.ID == tone.ID && item.Slug == tone.Slug {
+					continue
+				}
+				out = append(out, item)
+			}
+			a.aiComposeTones.Set(out)
+			a.toast(i18n.T("aiCompose.toneDeleted"))
+		})
+	}()
+}
+
+func (a *App) aiToneCreateDialog() {
+	ui.Dialog(a.aiToneCreateOpen, func(panel ui.Element) {
+		panel.Label(i18n.T("aiCompose.newTone"))
+		panel.Style(s.Width(440), s.MaxWidth(s.Percent(92)), s.Padding(20), s.Gap(10))
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+			ui.Text(i18n.T("aiCompose.newTone")).Style(
+				s.FontSize(19), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.Grow(1),
+			)
+			a.iconButton(iconClose, 32, a.closeAIToneCreate)
+		})
+		ui.Column().Style(s.Width(s.Fill), s.Gap(3)).Children(func() {
+			ui.Text(i18n.T("aiCompose.toneTitle")).Style(profileLabel)
+			ui.TextInput(a.aiToneCreateTitle).
+				Placeholder(i18n.T("aiCompose.toneTitle")).
+				MaxLength(64).
+				Style(profileField).
+				Label(i18n.T("aiCompose.toneTitle"))
+		})
+		ui.Column().Style(s.Width(s.Fill), s.Gap(3)).Children(func() {
+			ui.Text(i18n.T("aiCompose.tonePrompt")).Style(profileLabel)
+			ui.TextArea(a.aiToneCreatePrompt).
+				Placeholder(i18n.T("aiCompose.tonePrompt")).
+				MaxLength(512).
+				Lines(3, 6).
+				Style(contactNoteField).
+				Label(i18n.T("aiCompose.tonePrompt"))
+		})
+		ui.Show(func() bool { return a.aiToneCreateErr.Get() != "" }, func() {
+			ui.Text(func() string { return a.aiToneCreateErr.Get() }).Style(profileError)
+		})
+		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8)).Children(func() {
+			ui.Button(i18n.T("common.cancel")).OnClick(a.closeAIToneCreate)
+			ui.PrimaryButton(i18n.T("aiCompose.toneCreate")).
+				Disabled(func() bool { return a.aiToneCreateBusy.Get() }).
+				OnClick(a.saveAIToneCreate)
 		})
 	})
 }
