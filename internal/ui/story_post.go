@@ -350,12 +350,19 @@ func (a *App) storyPostDialog() {
 		})
 		ui.Column().Style(s.Width(s.Fill), s.Gap(3)).Children(func() {
 			ui.Text(i18n.T("story.caption")).Style(profileLabel)
-			ui.TextArea(a.storyPostCaption).
+			area := ui.TextArea(a.storyPostCaption).
 				Placeholder(i18n.T("story.captionPlaceholder")).
 				MaxLength(2048).
-				Lines(3, 6).
-				Style(contactNoteField).
-				Label(i18n.T("story.caption"))
+				Lines(3, 6)
+			a.storyCaptionArea = area
+			area.Style(contactNoteField).Label(i18n.T("story.caption"))
+			ui.DynamicOn(func() bool {
+				return strings.TrimSpace(a.storyPostCaption.Get()) != ""
+			}, func(show bool) {
+				if show {
+					a.storyCaptionFormatBar()
+				}
+			})
 		})
 		a.storyAreasEditor()
 		ui.Checkbox(a.storyPostPinned, i18n.T("story.pin"))
@@ -412,4 +419,63 @@ func (a *App) activateStoryArea(m *model.Message, area model.StoryArea) {
 		return
 	}
 	a.openStoryArea(area)
+}
+
+func (a *App) wrapStoryCaptionSelection(prefix, suffix string) {
+	text := a.storyPostCaption.Peek()
+	runes := []rune(text)
+	start, end := 0, len(runes)
+	if a.storyCaptionArea != nil && a.storyCaptionArea.Valid() {
+		start, end = a.storyCaptionArea.TextSelection()
+	}
+	if start < 0 {
+		start = 0
+	}
+	if end < start {
+		end = start
+	}
+	if start > len(runes) {
+		start = len(runes)
+	}
+	if end > len(runes) {
+		end = len(runes)
+	}
+	selected := string(runes[start:end])
+	replacement := prefix + selected + suffix
+	if a.storyCaptionArea != nil && a.storyCaptionArea.Valid() {
+		a.storyCaptionArea.ReplaceText(start, end, replacement)
+		before := start + len([]rune(prefix))
+		a.storyCaptionArea.SetTextSelection(before, before+len([]rune(selected)))
+	} else {
+		a.storyPostCaption.Set(string(runes[:start]) + replacement + string(runes[end:]))
+	}
+}
+
+func (a *App) storyCaptionFormatBar() {
+	ui.Row().Style(composerFormatBar, s.Height(32), s.BorderWidth(0)).Children(func() {
+		formats := []struct {
+			label   string
+			tooltip string
+			prefix  string
+			suffix  string
+		}{
+			{"B", i18n.T("chat.formatBold"), "**", "**"},
+			{"I", i18n.T("chat.formatItalic"), "_", "_"},
+			{"U", i18n.T("chat.formatUnderline"), "__", "__"},
+			{"S", i18n.T("chat.formatStrike"), "~~", "~~"},
+			{"||", i18n.T("chat.formatSpoiler"), "||", "||"},
+			{"</>", i18n.T("chat.formatCode"), "`", "`"},
+			{"Link", i18n.T("chat.formatLink"), "[", "](https://)"},
+		}
+		for _, format := range formats {
+			format := format
+			ui.Box().Style(composerFormatButton).
+				Label(format.tooltip).Tooltip(format.tooltip).
+				Focusable().Role(ui.RoleButton).Children(func() {
+				ui.Text(format.label).Style(
+					s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted),
+				)
+			}).OnClick(func() { a.wrapStoryCaptionSelection(format.prefix, format.suffix) })
+		}
+	})
 }
