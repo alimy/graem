@@ -48,7 +48,18 @@ var (
 		ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 90 * time.Millisecond}, Colors: true}),
 	)
 	composerActionButton = s.Of(s.Height(36), s.PaddingX(20))
-	replyBar             = s.Of(
+	composerFormatBar    = s.Of(
+		s.Width(s.Fill), s.Height(36), s.PaddingX(12), s.Gap(4),
+		s.Direction(s.Horizontal), s.Align(s.Center),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(1, 0, 0, 0), s.BorderColor(s.Palette.Border),
+	)
+	composerFormatButton = s.Of(
+		s.MinWidth(28), s.Height(24), s.PaddingX(6), s.Radius(5),
+		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+		s.Background(s.Transparent), s.Hover(s.Background(s.Palette.SurfaceHover)),
+	)
+	replyBar = s.Of(
 		s.Width(s.Fill), s.Height(49), s.Padding(6, 10),
 		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8),
 		s.Background(s.Palette.Surface),
@@ -606,6 +617,35 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 	})
 }
 
+func (a *App) composerFormatBarView() {
+	ui.Row().Style(composerFormatBar).Children(func() {
+		formats := []struct {
+			label   string
+			tooltip string
+			action  func()
+		}{
+			{"B", i18n.T("chat.formatBold"), a.boldSelection},
+			{"I", i18n.T("chat.formatItalic"), a.italicSelection},
+			{"U", i18n.T("chat.formatUnderline"), a.underlineSelection},
+			{"S", i18n.T("chat.formatStrike"), a.strikeSelection},
+			{"||", i18n.T("chat.formatSpoiler"), a.spoilerSelection},
+			{"</>", i18n.T("chat.formatCode"), a.codeSelection},
+			{"Link", i18n.T("chat.formatLink"), a.linkSelection},
+		}
+		for _, format := range formats {
+			format := format
+			weight := s.Semibold
+			ui.Box().Style(composerFormatButton).
+				Label(format.tooltip).Tooltip(format.tooltip).
+				Focusable().Role(ui.RoleButton).Children(func() {
+				ui.Text(format.label).Style(
+					s.FontSize(12), s.FontWeight(weight), s.TextColor(s.Palette.TextMuted),
+				)
+			}).OnClick(format.action)
+		}
+	})
+}
+
 func (a *App) composerInputView(key model.PeerKey, peer *model.Peer) {
 	ui.Column().Style(s.Width(s.Fill)).Children(func() {
 		ui.Show(func() bool {
@@ -624,6 +664,13 @@ func (a *App) composerInputView(key model.PeerKey, peer *model.Peer) {
 					return i18n.Tf("chat.slowModeHint", model.DurationLabel(peer.SlowModeSeconds))
 				}).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 			})
+		})
+		ui.DynamicOn(func() bool {
+			return strings.TrimSpace(a.draft.Get()) != "" || a.editing.Get() != nil
+		}, func(show bool) {
+			if show {
+				a.composerFormatBarView()
+			}
 		})
 		ui.Show(func() bool { return a.uploading.Get() }, func() {
 			ui.Row().Style(s.Padding(2, 14), s.Gap(8), s.Align(s.Center)).Children(func() {
