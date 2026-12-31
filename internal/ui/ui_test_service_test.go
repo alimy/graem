@@ -843,6 +843,17 @@ func (f *fakeService) SendInlineResult(peer *model.Peer, queryID int64, resultID
 	return 1
 }
 
+func (f *fakeService) RestrictMember(peer, member *model.Peer, until time.Time) error {
+	if peer != nil {
+		f.restrictedMemberPeer = peer.Key
+	}
+	if member != nil {
+		f.restrictedMemberKey = member.Key
+	}
+	f.restrictUntil = until
+	return f.restrictMemberErr
+}
+
 func (f *fakeService) InviteMemberByUsername(peer *model.Peer, username string) error {
 	if peer != nil {
 		f.invitedMemberPeer = peer.Key

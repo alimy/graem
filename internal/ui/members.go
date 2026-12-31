@@ -253,6 +253,21 @@ func (a *App) memberRow(member *model.Peer) {
 					OnClick(func() { a.dismissAdmin(member) })
 			} else {
 				a.menuItem(menu, i18n.T("chat.promote"), iconUser).OnClick(func() { a.openAdminEditor(member) })
+				a.menuSubmenu(menu, i18n.T("chat.restrictMember"), iconLock, func(sub *ui.Menu) {
+					for _, option := range []struct {
+						label    string
+						duration time.Duration
+					}{
+						{i18n.T("chat.restrict10m"), 10 * time.Minute},
+						{i18n.T("chat.restrict1h"), time.Hour},
+						{i18n.T("chat.restrict1d"), 24 * time.Hour},
+						{i18n.T("chat.restrict1w"), 7 * 24 * time.Hour},
+						{i18n.T("chat.restrictForever"), 0},
+					} {
+						opt := option
+						sub.Item(opt.label).OnClick(func() { a.restrictMember(member, opt.duration) })
+					}
+				})
 			}
 			menu.Separator()
 		}
@@ -496,6 +511,33 @@ func (a *App) inviteMemberByUsername() {
 			a.toast(i18n.T("chat.memberInvited"))
 			a.membersLoading.Set(true)
 			a.service.LoadMembers(peer)
+		})
+	}()
+}
+
+func (a *App) restrictMember(member *model.Peer, duration time.Duration) {
+	peer := a.reg.Peer(a.membersPeer)
+	if peer == nil || member == nil || member.IsCreator || !a.membersCanManage.Peek() {
+		return
+	}
+	if !a.service.IsReady() {
+		a.toast(i18n.T("auth.connecting"))
+		return
+	}
+	var until time.Time
+	if duration > 0 {
+		until = time.Now().Add(duration)
+	}
+	go func() {
+		err := a.service.RestrictMember(peer, member, until)
+		a.postUI(func() {
+			if err != nil {
+				a.toast(i18n.T("chat.restrictMemberFailed") + ": " + err.Error())
+				return
+			}
+			member.Blocked = true
+			member.Touch()
+			a.toast(i18n.T("chat.memberRestricted"))
 		})
 	}()
 }

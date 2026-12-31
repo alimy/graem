@@ -81,3 +81,41 @@ func (c *Client) UnbanMember(peer, member *model.Peer) error {
 	c.consumeUpdates(res)
 	return nil
 }
+
+func (c *Client) RestrictMember(peer, member *model.Peer, until time.Time) error {
+	if !c.ready.Load() || peer == nil || member == nil || peer.Kind != model.PeerChannel {
+		return errString("member restriction is unavailable")
+	}
+	channelInput, err := inputChannel(peer)
+	if err != nil {
+		return err
+	}
+	participantInput, err := inputPeer(member)
+	if err != nil {
+		return err
+	}
+	rights := tg.ChatBannedRights{
+		SendMessages: true,
+		SendMedia:    true,
+		SendStickers: true,
+		SendGifs:     true,
+		SendInline:   true,
+		SendPolls:    true,
+	}
+	if !until.IsZero() {
+		rights.UntilDate = int(until.Unix())
+	}
+	rights.SetFlags()
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	res, err := c.api.ChannelsEditBanned(ctx, &tg.ChannelsEditBannedRequest{
+		Channel:      channelInput,
+		Participant:  participantInput,
+		BannedRights: rights,
+	})
+	if err != nil {
+		return err
+	}
+	c.consumeUpdates(res)
+	return nil
+}

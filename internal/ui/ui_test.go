@@ -201,6 +201,10 @@ type fakeService struct {
 	invitedMemberPeer     model.PeerKey
 	invitedMemberUsername string
 	inviteMemberErr       error
+	restrictedMemberPeer  model.PeerKey
+	restrictedMemberKey   model.PeerKey
+	restrictUntil         time.Time
+	restrictMemberErr     error
 	storyPostErr          error
 	peerStories           []*model.Message
 	peerStoriesErr        error

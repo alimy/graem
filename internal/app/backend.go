@@ -357,6 +357,13 @@ func (a *App) InviteMemberByUsername(peer *model.Peer, username string) error {
 	return nil
 }
 
+func (a *App) RestrictMember(peer, member *model.Peer, until time.Time) error {
+	if c := a.tgClient(); c != nil {
+		return c.RestrictMember(peer, member, until)
+	}
+	return nil
+}
+
 func (a *App) UnbanMember(peer, member *model.Peer) error {
 	if c := a.tgClient(); c != nil {
 		return c.UnbanMember(peer, member)
