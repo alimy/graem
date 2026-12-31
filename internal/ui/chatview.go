@@ -145,6 +145,7 @@ func (a *App) chatWithPeer(key model.PeerKey) {
 				})
 			})
 		})
+		a.sponsoredView()
 		a.composerView(key, peer)
 	})
 }

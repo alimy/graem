@@ -322,6 +322,25 @@ func (a *App) LoadChannelBoosts(peer *model.Peer) (*model.ChannelBoosts, error) 
 	return nil, nil
 }
 
+func (a *App) LoadSponsoredMessages(peer *model.Peer) (*model.SponsoredMessages, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadSponsoredMessages(peer)
+	}
+	return nil, nil
+}
+
+func (a *App) ViewSponsoredMessage(randomID []byte) {
+	if c := a.tgClient(); c != nil {
+		c.ViewSponsoredMessage(randomID)
+	}
+}
+
+func (a *App) ClickSponsoredMessage(randomID []byte) {
+	if c := a.tgClient(); c != nil {
+		c.ClickSponsoredMessage(randomID)
+	}
+}
+
 func (a *App) QRCodeImage(text string) (image.Image, error) {
 	return graemtg.QRCodeImage(text)
 }

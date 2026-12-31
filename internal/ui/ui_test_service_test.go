@@ -132,6 +132,21 @@ func (f *fakeService) LoadChannelBoosts(peer *model.Peer) (*model.ChannelBoosts,
 	return f.boosts, f.boostsErr
 }
 
+func (f *fakeService) LoadSponsoredMessages(peer *model.Peer) (*model.SponsoredMessages, error) {
+	if peer != nil {
+		f.sponsoredPeer = peer.Key
+	}
+	return f.sponsored, f.sponsoredErr
+}
+
+func (f *fakeService) ViewSponsoredMessage(randomID []byte) {
+	f.sponsoredViewed = append(f.sponsoredViewed, append([]byte(nil), randomID...))
+}
+
+func (f *fakeService) ClickSponsoredMessage(randomID []byte) {
+	f.sponsoredClicked = append(f.sponsoredClicked, append([]byte(nil), randomID...))
+}
+
 func (f *fakeService) SummarizeMessage(peer *model.Peer, msgID int) (string, error) {
 	if peer != nil {
 		f.summaryPeer = peer.Key

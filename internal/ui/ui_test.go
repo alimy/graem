@@ -54,6 +54,11 @@ type fakeService struct {
 	boosts                *model.ChannelBoosts
 	boostsErr             error
 	boostsPeer            model.PeerKey
+	sponsored             *model.SponsoredMessages
+	sponsoredErr          error
+	sponsoredPeer         model.PeerKey
+	sponsoredViewed       [][]byte
+	sponsoredClicked      [][]byte
 	related               []*model.Peer
 	relatedErr            error
 	relatedPeer           model.PeerKey

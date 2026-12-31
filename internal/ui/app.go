@@ -117,6 +117,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		contactQROpen:      ui.NewSignal(false),
 		contactQRImage:     ui.NewSignalFunc[*ui.Bitmap](nil, nil),
 		contactQRErr:       ui.NewSignal(""),
+		sponsored:          ui.NewSignalFunc[*model.SponsoredMessage](nil, nil),
 		boostsOpen:         ui.NewSignal(false),
 		boostsData:         ui.NewSignalFunc[*model.ChannelBoosts](nil, nil),
 		boostsLoading:      ui.NewSignal(false),

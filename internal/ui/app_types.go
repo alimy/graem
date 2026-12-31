@@ -61,6 +61,9 @@ type Service interface {
 	LoadChannelStats(peer *model.Peer) (*model.ChannelStats, []*model.Peer, error)
 	QRCodeImage(text string) (image.Image, error)
 	LoadChannelBoosts(peer *model.Peer) (*model.ChannelBoosts, error)
+	LoadSponsoredMessages(peer *model.Peer) (*model.SponsoredMessages, error)
+	ViewSponsoredMessage(randomID []byte)
+	ClickSponsoredMessage(randomID []byte)
 	LoadCommonChats(peer *model.Peer) ([]*model.Peer, error)
 	LoadSimilarChannels(peer *model.Peer) ([]*model.Peer, error)
 	LoadStoryViews(peer *model.Peer, storyID int) (*model.StoryViews, []*model.Peer, error)
@@ -854,6 +857,11 @@ type App struct {
 	contactQRPeer         model.PeerKey
 	contactQRText         string
 	contactQRErr          *ui.Signal[string]
+	sponsored             *ui.Signal[*model.SponsoredMessage]
+	sponsoredList         []model.SponsoredMessage
+	sponsoredListPeer     model.PeerKey
+	sponsoredHidden       map[model.PeerKey]map[string]bool
+	sponsoredViewed       map[string]bool
 	boostsOpen            *ui.Signal[bool]
 	boostsData            *ui.Signal[*model.ChannelBoosts]
 	boostsLoading         *ui.Signal[bool]

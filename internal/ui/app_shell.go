@@ -385,6 +385,12 @@ func (a *App) openChat(key model.PeerKey) {
 	}
 	a.selected.Set(string(key))
 	a.narrowChat.Set(true)
+	a.sponsored.Set(nil)
+	a.sponsoredList = nil
+	a.sponsoredListPeer = key
+	if a.service != nil && a.service.IsReady() && (peer.Kind == model.PeerChannel || (peer.Kind == model.PeerUser && peer.IsBot)) {
+		a.loadSponsoredMessages(peer)
+	}
 	a.closeInline()
 	a.replyTo.Set(nil)
 	a.editing.Set(nil)
