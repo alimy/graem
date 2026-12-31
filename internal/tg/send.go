@@ -181,6 +181,32 @@ func (c *Client) SendTextScheduled(peer *model.Peer, text string, when time.Time
 	return id
 }
 
+func (c *Client) ComposeWithAI(text string, proofread, emojify bool, translateTo string) (string, error) {
+	if !c.ready.Load() || strings.TrimSpace(text) == "" {
+		return "", errString("AI compose is unavailable")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	req := &tg.MessagesComposeMessageWithAIRequest{
+		Text: tg.TextWithEntities{Text: text},
+	}
+	if proofread {
+		req.SetProofread(true)
+	}
+	if emojify {
+		req.SetEmojify(true)
+	}
+	if translateTo != "" {
+		req.SetTranslateToLang(translateTo)
+	}
+	req.SetFlags()
+	res, err := c.api.MessagesComposeMessageWithAI(ctx, req)
+	if err != nil {
+		return "", err
+	}
+	return res.ResultText.Text, nil
+}
+
 func (c *Client) TranscribeVoice(peer *model.Peer, msgID int) (string, error) {
 	if !c.ready.Load() || peer == nil || msgID <= 0 {
 		return "", errString("voice transcription is unavailable")

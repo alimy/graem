@@ -95,6 +95,12 @@ type fakeService struct {
 	transcribeMsgID       int
 	transcribeText        string
 	transcribeErr         error
+	aiText                string
+	aiProofread           bool
+	aiEmojify             bool
+	aiTranslate           string
+	aiResult              string
+	aiErr                 error
 	unbanPeer             model.PeerKey
 	unbanMember           model.PeerKey
 	unbanErr              error

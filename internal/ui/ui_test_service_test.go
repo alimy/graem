@@ -132,6 +132,11 @@ func (f *fakeService) LoadChannelBoosts(peer *model.Peer) (*model.ChannelBoosts,
 	return f.boosts, f.boostsErr
 }
 
+func (f *fakeService) ComposeWithAI(text string, proofread, emojify bool, translateTo string) (string, error) {
+	f.aiText, f.aiProofread, f.aiEmojify, f.aiTranslate = text, proofread, emojify, translateTo
+	return f.aiResult, f.aiErr
+}
+
 func (f *fakeService) TranscribeVoice(peer *model.Peer, msgID int) (string, error) {
 	if peer != nil {
 		f.transcribePeer = peer.Key

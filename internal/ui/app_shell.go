@@ -111,6 +111,7 @@ func (a *App) View() {
 	a.folderEditDialog()
 	a.folderPeersDialog()
 	a.storyPrivacyDialog()
+	a.aiComposeDialog()
 	a.folderCreateDialog()
 	a.notifyDialog()
 	a.topicCreateDialog()
