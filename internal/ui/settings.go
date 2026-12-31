@@ -382,6 +382,54 @@ func (a *App) settingsNotifications() {
 		ui.Switch(a.notificationSound, "")
 	})
 	ui.Text(i18n.T("settings.notifications.hint")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(8))
+
+	a.ensureReactionsNotifyLoaded()
+	ui.Text(i18n.T("settings.notifications.reactions")).Style(settingsSectionTitle)
+	ui.Text(i18n.T("settings.notifications.reactionsHint")).Style(settingsPageNote)
+	ui.Watch(func() bool { return a.reactionPreviews.Get() }, func(v, prev bool) {
+		if v != prev && !a.reactionApplying && a.reactionNotifyLoaded && a.reactionNotify.Peek().ShowPreviews != v {
+			a.setReactionNotifyPreviews(v)
+		}
+	})
+	ui.Dynamic(func() {
+		a.reactionNotifyLoading.Get()
+		a.reactionNotifyErr.Get()
+		a.reactionNotify.Get()
+		if a.reactionNotifyLoading.Peek() {
+			ui.Row().Style(s.Width(s.Fill), s.Height(64), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
+				ui.Spinner()
+				ui.Text(i18n.T("chats.loading")).Style(searchHintText)
+			})
+			return
+		}
+		if errText := a.reactionNotifyErr.Get(); errText != "" {
+			ui.Row().Style(s.Width(s.Fill), s.Padding(8, 12), s.Align(s.Center), s.Gap(8)).Children(func() {
+				ui.Text(i18n.T("settings.notifications.reactionFailed")).Style(s.FontSize(12), s.TextColor(s.Palette.Danger), s.Grow(1))
+				ui.Button(i18n.T("common.retry")).Style(s.Height(28)).OnClick(a.retryReactionsNotify)
+			})
+			return
+		}
+		data := a.reactionNotify.Get()
+		options := a.reactionNotifyOptions()
+		a.settingsOptionRow(i18n.T("settings.notifications.reactionMessages"), "", func() {
+			a.settingsSegmented(options, func() string { return data.MessagesFrom.String() }, func(value string) {
+				a.setReactionNotifyFrom("messages", value)
+			})
+		})
+		a.settingsOptionRow(i18n.T("settings.notifications.reactionStories"), "", func() {
+			a.settingsSegmented(options, func() string { return data.StoriesFrom.String() }, func(value string) {
+				a.setReactionNotifyFrom("stories", value)
+			})
+		})
+		a.settingsOptionRow(i18n.T("settings.notifications.reactionPolls"), "", func() {
+			a.settingsSegmented(options, func() string { return data.PollVotesFrom.String() }, func(value string) {
+				a.setReactionNotifyFrom("polls", value)
+			})
+		})
+		a.settingsOptionRow(i18n.T("settings.notifications.reactionPreviews"), i18n.T("settings.notifications.reactionPreviewsHint"), func() {
+			ui.Switch(a.reactionPreviews, "")
+		})
+	})
 }
 
 func (a *App) settingsChat() {

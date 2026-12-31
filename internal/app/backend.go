@@ -322,6 +322,19 @@ func (a *App) LoadChannelBoosts(peer *model.Peer) (*model.ChannelBoosts, error) 
 	return nil, nil
 }
 
+func (a *App) LoadReactionsNotifySettings() (model.ReactionNotifySettings, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadReactionsNotifySettings()
+	}
+	return model.ReactionNotifySettings{}, nil
+}
+
+func (a *App) SetReactionsNotifySettings(settings model.ReactionNotifySettings) {
+	if c := a.tgClient(); c != nil {
+		c.SetReactionsNotifySettings(settings)
+	}
+}
+
 func (a *App) LoadSponsoredMessages(peer *model.Peer) (*model.SponsoredMessages, error) {
 	if c := a.tgClient(); c != nil {
 		return c.LoadSponsoredMessages(peer)

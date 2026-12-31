@@ -56,6 +56,9 @@ type fakeService struct {
 	boostsPeer            model.PeerKey
 	sponsored             *model.SponsoredMessages
 	sponsoredErr          error
+	reactionNotify        model.ReactionNotifySettings
+	reactionNotifyErr     error
+	reactionNotifySaves   []model.ReactionNotifySettings
 	sponsoredPeer         model.PeerKey
 	sponsoredViewed       [][]byte
 	sponsoredClicked      [][]byte

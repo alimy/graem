@@ -132,6 +132,14 @@ func (f *fakeService) LoadChannelBoosts(peer *model.Peer) (*model.ChannelBoosts,
 	return f.boosts, f.boostsErr
 }
 
+func (f *fakeService) LoadReactionsNotifySettings() (model.ReactionNotifySettings, error) {
+	return f.reactionNotify, f.reactionNotifyErr
+}
+
+func (f *fakeService) SetReactionsNotifySettings(settings model.ReactionNotifySettings) {
+	f.reactionNotifySaves = append(f.reactionNotifySaves, settings)
+}
+
 func (f *fakeService) LoadSponsoredMessages(peer *model.Peer) (*model.SponsoredMessages, error) {
 	if peer != nil {
 		f.sponsoredPeer = peer.Key
