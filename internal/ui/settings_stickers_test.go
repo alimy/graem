@@ -34,3 +34,32 @@ func TestSettingsStickersPage(t *testing.T) {
 		t.Fatalf("sticker sets = %+v", a.stickerSets.Peek())
 	}
 }
+
+func TestReorderStickerSets(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.stickerSetsFetched = true
+	a.stickerSets.Set([]model.StickerSet{
+		{ID: 5, Title: "Cats", Count: 12},
+		{ID: 9, Title: "Dogs", Count: 8},
+	})
+	a.screen.Set(ScreenMain)
+	a.ready.Set(true)
+	a.OpenSettings()
+	a.settingsPage.Set("stickers")
+	tt := ui.NewTester(a.View, 1000, 700)
+	tt.Frame()
+	if err := tt.Click("Move down"); err != nil {
+		t.Fatalf("move down: %v", err)
+	}
+	waitFor(t, func() bool { return len(svc.reorderedStickerIDs) == 2 })
+	if svc.reorderedStickerIDs[0] != 9 || svc.reorderedStickerIDs[1] != 5 {
+		t.Fatalf("reordered = %v", svc.reorderedStickerIDs)
+	}
+	if sets := a.stickerSets.Peek(); len(sets) != 2 || sets[0].ID != 9 || sets[1].ID != 5 {
+		t.Fatalf("local sets = %+v", sets)
+	}
+}

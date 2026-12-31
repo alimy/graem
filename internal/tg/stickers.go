@@ -346,3 +346,13 @@ func (c *Client) InstallStickerPack(shortName string) error {
 	})
 	return err
 }
+
+func (c *Client) ReorderStickerSets(ids []int64) error {
+	if !c.ready.Load() || len(ids) == 0 {
+		return errString("telegram client is not ready")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	_, err := c.api.MessagesReorderStickerSets(ctx, &tg.MessagesReorderStickerSetsRequest{Order: ids})
+	return err
+}

@@ -171,6 +171,8 @@ type fakeService struct {
 	storyPostedPrivacy    string
 	storyPostedSelected   []*model.Peer
 	storyPostedAreas      []model.StoryArea
+	reorderedStickerIDs   []int64
+	reorderStickerErr     error
 	storyPostErr          error
 	peerStories           []*model.Message
 	peerStoriesErr        error

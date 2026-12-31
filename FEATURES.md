@@ -197,7 +197,7 @@
 | Global TTL / Self-destruction defaults | ✅ | 隐私与安全页可读取/设置新聊天默认自动删除时长 |
 | Power Saving / Experimental / FAQ / Support | 🟡 | Power Saving 设置页（禁用自动下载/通知声音/减少动画）；Experimental/FAQ/Support 未做 |
 | Auto-lock 定时 / 应用锁 | ✅ | 手动 passcode 锁 + 应用窗口无活动自动锁定（Off/1/5/15 分钟/1 小时，本地配置持久化） |
-| 表情/贴纸/主题高级管理 | 🟡 | 基础主题/云主题/贴纸包；主题编辑器/分享缺 |
+| 表情/贴纸/主题高级管理 | 🟡 | 基础主题/云主题/贴纸包管理与上下调整顺序；主题编辑器/分享缺 |
 
 ## 9. Stories
 

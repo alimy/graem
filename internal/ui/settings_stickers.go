@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/alimy/graem/internal/i18n"
+	"github.com/alimy/graem/internal/model"
 )
 
 func (a *App) settingsStickers() {
@@ -47,6 +48,16 @@ func (a *App) settingsStickers() {
 							ui.Text(item.Title).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.SingleLine(true))
 							ui.Text(i18n.Tf("settings.stickersCount", item.Count)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 						})
+						if index > 0 {
+							ui.Button("↑").Label(i18n.T("settings.stickersMoveUp")).Tooltip(i18n.T("settings.stickersMoveUp")).
+								Style(s.Width(28), s.Height(28), s.Padding(0), s.FontSize(13)).
+								OnClick(func() { a.moveStickerSet(index, -1) })
+						}
+						if index < len(sets)-1 {
+							ui.Button("↓").Label(i18n.T("settings.stickersMoveDown")).Tooltip(i18n.T("settings.stickersMoveDown")).
+								Style(s.Width(28), s.Height(28), s.Padding(0), s.FontSize(13)).
+								OnClick(func() { a.moveStickerSet(index, 1) })
+						}
 						ui.Button(i18n.T("settings.stickersRemove")).Style(s.Height(28)).
 							OnClick(func() { a.uninstallStickerSet(item, index) })
 					})
@@ -54,4 +65,32 @@ func (a *App) settingsStickers() {
 			})
 		}
 	})
+}
+
+func (a *App) moveStickerSet(index, delta int) {
+	sets := append([]model.StickerSet(nil), a.stickerSets.Peek()...)
+	target := index + delta
+	if index < 0 || index >= len(sets) || target < 0 || target >= len(sets) {
+		return
+	}
+	old := append([]model.StickerSet(nil), sets...)
+	sets[index], sets[target] = sets[target], sets[index]
+	a.stickerSets.Set(sets)
+	if a.service == nil {
+		return
+	}
+	ids := make([]int64, len(sets))
+	for i, set := range sets {
+		ids[i] = set.ID
+	}
+	go func() {
+		err := a.service.ReorderStickerSets(ids)
+		if err == nil {
+			return
+		}
+		a.postUI(func() {
+			a.stickerSets.Set(old)
+			a.toast(i18n.T("settings.stickersReorderFailed"))
+		})
+	}()
 }
