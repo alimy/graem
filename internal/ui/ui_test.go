@@ -59,6 +59,9 @@ type fakeService struct {
 	reactionNotify        model.ReactionNotifySettings
 	reactionNotifyErr     error
 	reactionNotifySaves   []model.ReactionNotifySettings
+	notifyDefaults        model.NotifyDefaults
+	notifyDefaultsErr     error
+	notifyDefaultsSaved   []model.NotifyDefaultSave
 	sponsoredPeer         model.PeerKey
 	sponsoredViewed       [][]byte
 	sponsoredClicked      [][]byte

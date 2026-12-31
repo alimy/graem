@@ -132,6 +132,14 @@ func (f *fakeService) LoadChannelBoosts(peer *model.Peer) (*model.ChannelBoosts,
 	return f.boosts, f.boostsErr
 }
 
+func (f *fakeService) LoadNotifyDefaults() (model.NotifyDefaults, error) {
+	return f.notifyDefaults, f.notifyDefaultsErr
+}
+
+func (f *fakeService) SetNotifyDefault(kind string, settings model.NotifySettings) {
+	f.notifyDefaultsSaved = append(f.notifyDefaultsSaved, model.NotifyDefaultSave{Kind: kind, Settings: settings})
+}
+
 func (f *fakeService) LoadReactionsNotifySettings() (model.ReactionNotifySettings, error) {
 	return f.reactionNotify, f.reactionNotifyErr
 }

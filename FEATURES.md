@@ -177,7 +177,7 @@
 | tdesktop 设置分类 | Graem 状态 | 备注 |
 |---|---|---|
 | Main / Account（资料/用户名/电话/Bio/头像） | ✅ | 含 Add to story/Stories archive；设置页整体参照 bowel 重设计（分组侧栏/搜索/统一行样式） |
-| Notifications（总开关/声音/预览/按聊天规则/反应通知） | 🟡 | 全局 + 按聊天 mute/preview/sound/story mute；新增账号级反应通知设置（消息回应/Story 回应/投票结果的通知范围与预览，`account.get/setReactionsNotifySettings`）；账号级按聊天类型默认通知较简 |
+| Notifications（总开关/声音/预览/按聊天规则/反应通知） | 🟡 | 全局 + 按聊天 mute/preview/sound/story mute；新增账号级反应通知设置（消息回应/Story 回应/投票结果的通知范围与预览，`account.get/setReactionsNotifySettings`）与按聊天类型默认通知（私聊/群组/频道静音、预览、提示音，`account.get/updateNotifySettings`） |
 | Privacy & Security（隐私/拉黑/两步验证/设备/Passcode/Passkeys） | 🟡 | 隐私/2FA/设备/Passcode/自动锁定/Passkey 列表；恢复邮箱修改、高级例外缺 |
 | Devices/Active Sessions | ✅ | 列表、终止单个/其他 |
 | Chat Settings（背景/字体/密度/输入/翻译/自动下载） | ✅ | 新增独立 Appearance 页：深浅色分段、bowel 主题色预设色板、缩放/字号/密度/背景/本地壁纸/动效/高对比度；Chat 页保留语言/翻译/发送方式 |

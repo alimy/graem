@@ -116,6 +116,7 @@ func (a *App) View() {
 	a.stickerAddDialog()
 	a.folderCreateDialog()
 	a.notifyDialog()
+	a.defaultNotifyDialog()
 	a.topicCreateDialog()
 	a.contactDialog()
 	a.chatInfoDialog()

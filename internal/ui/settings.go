@@ -383,6 +383,7 @@ func (a *App) settingsNotifications() {
 	})
 	ui.Text(i18n.T("settings.notifications.hint")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(8))
 
+	a.notifyDefaultsSection()
 	a.ensureReactionsNotifyLoaded()
 	ui.Text(i18n.T("settings.notifications.reactions")).Style(settingsSectionTitle)
 	ui.Text(i18n.T("settings.notifications.reactionsHint")).Style(settingsPageNote)

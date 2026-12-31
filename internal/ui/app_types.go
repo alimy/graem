@@ -169,6 +169,8 @@ type Service interface {
 	MarkDialogUnread(peer *model.Peer, unread bool)
 	SetTyping(peer *model.Peer, topicID int)
 	SetNotifySettings(peer *model.Peer, settings model.NotifySettings)
+	LoadNotifyDefaults() (model.NotifyDefaults, error)
+	SetNotifyDefault(kind string, settings model.NotifySettings)
 	LoadReactionsNotifySettings() (model.ReactionNotifySettings, error)
 	SetReactionsNotifySettings(settings model.ReactionNotifySettings)
 	PinDialog(peer *model.Peer, pinned bool)
@@ -681,6 +683,12 @@ type App struct {
 	reactionPreviews      *ui.Signal[bool]
 	reactionNotifyLoading *ui.Signal[bool]
 	reactionNotifyErr     *ui.Signal[string]
+	defaultNotifyOpen     *ui.Signal[bool]
+	defaultNotifyData     *ui.Signal[*model.NotifyDefaults]
+	defaultNotifyPreviews *ui.Signal[bool]
+	defaultNotifySound    *ui.Signal[bool]
+	defaultNotifyLoading  *ui.Signal[bool]
+	defaultNotifyErr      *ui.Signal[string]
 	accent                *ui.Signal[string]
 	settingsQuery         *ui.Signal[string]
 	autoPrivate           *ui.Signal[bool]
@@ -807,6 +815,9 @@ type App struct {
 	promoteEditing        bool
 	joinPeer              model.PeerKey
 	notifyPeer            model.PeerKey
+	defaultNotifyKind     string
+	defaultNotifyLoaded   bool
+	defaultNotifyApplying bool
 	notifyApplying        bool
 	reactionNotifyLoaded  bool
 	reactionApplying      bool
