@@ -27,6 +27,11 @@ var privacyRows = []privacyEntry{
 	{"groups", "settings.privacy.groups", "settings.privacy.groupsHint", iconNetwork},
 	{"voice_messages", "settings.privacy.voice", "settings.privacy.voiceHint", iconVolume},
 	{"forwards", "settings.privacy.forwards", "settings.privacy.forwardsHint", iconForward},
+	{"p2p_calls", "settings.privacy.p2p", "settings.privacy.p2pHint", iconPhone},
+	{"added_by_phone", "settings.privacy.addedByPhone", "settings.privacy.addedByPhoneHint", iconInfo},
+	{"bio", "settings.privacy.bio", "settings.privacy.bioHint", iconUser},
+	{"birthday", "settings.privacy.birthday", "settings.privacy.birthdayHint", iconChart},
+	{"saved_music", "settings.privacy.savedMusic", "settings.privacy.savedMusicHint", iconVolume},
 }
 
 var privacyModes = []string{"everybody", "contacts", "nobody"}

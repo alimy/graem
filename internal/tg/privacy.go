@@ -22,6 +22,11 @@ var privacyKeys = []privacyKey{
 	{"groups", &tg.InputPrivacyKeyChatInvite{}},
 	{"voice_messages", &tg.InputPrivacyKeyVoiceMessages{}},
 	{"forwards", &tg.InputPrivacyKeyForwards{}},
+	{"p2p_calls", &tg.InputPrivacyKeyPhoneP2P{}},
+	{"added_by_phone", &tg.InputPrivacyKeyAddedByPhone{}},
+	{"bio", &tg.InputPrivacyKeyAbout{}},
+	{"birthday", &tg.InputPrivacyKeyBirthday{}},
+	{"saved_music", &tg.InputPrivacyKeySavedMusic{}},
 }
 
 func (c *Client) LoadPrivacy() ([]model.PrivacySetting, error) {
