@@ -44,6 +44,7 @@ type Config struct {
 	StoryDraftPath       string         `json:"story_draft_path"`
 	StoryDraftCaption    string         `json:"story_draft_caption"`
 	ReduceAnimations     bool           `json:"reduce_animations"`
+	HighContrast         bool           `json:"high_contrast"`
 	PowerSaving          bool           `json:"power_saving"`
 	AutoDownloadPrivate  bool           `json:"auto_download_private"`
 	AutoDownloadGroups   bool           `json:"auto_download_groups"`

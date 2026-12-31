@@ -37,9 +37,9 @@ func accentPresetKey(hex string) string {
 func (a *App) settingsOptionRow(title, desc string, control func()) {
 	ui.Row().Style(settingsRowStyle).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-			ui.Text(title).Style(s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(theme.Ink), s.SingleLine(true))
+			ui.Text(title).Style(s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.SingleLine(true))
 			if desc != "" {
-				ui.Text(desc).Style(s.FontSize(12), s.TextColor(theme.Mute), s.LineHeight(1.4), s.MaxLines(2))
+				ui.Text(desc).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.4), s.MaxLines(2))
 			}
 		})
 		ui.Row().Style(s.NoShrink(true), s.Align(s.Center)).Children(control)
@@ -50,19 +50,19 @@ func (a *App) settingsSegmented(options []settingsChoice, current func() string,
 	ui.Dynamic(func() {
 		active := current()
 		ui.Row().Style(
-			s.Padding(3), s.Gap(2), s.Radius(8), s.Background(theme.Hair2), s.Align(s.Center),
+			s.Padding(3), s.Gap(2), s.Radius(8), s.Background(s.Palette.Border), s.Align(s.Center),
 		).Children(func() {
 			for _, option := range options {
 				opt := option
 				on := active == opt.value
 				bg := s.Transparent
 				hover := theme.Hover
-				text := theme.Ink2
+				text := s.Palette.TextMuted
 				weight := s.Regular
 				if on {
 					bg = theme.Raised
 					hover = theme.Raised
-					text = theme.Ink
+					text = s.Palette.Text
 					weight = s.Semibold
 				}
 				ui.Box().Style(
@@ -162,7 +162,7 @@ func (a *App) settingsAppearance() {
 	ui.Row().Style(settingsRowStyle).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			ui.Text(i18n.T("settings.localWallpaper")).Style(settingsLabel)
-			ui.Text(i18n.T("settings.localWallpaperHint")).Style(s.FontSize(12), s.TextColor(theme.Mute))
+			ui.Text(i18n.T("settings.localWallpaperHint")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 		})
 		ui.Dynamic(func() {
 			if a.localWallpaper.Get() {
@@ -187,17 +187,25 @@ func (a *App) settingsAppearance() {
 	ui.Row().Style(settingsRowStyle).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			ui.Text(i18n.T("settings.reduceAnimations")).Style(settingsLabel)
-			ui.Text(i18n.T("settings.reduceAnimationsHint")).Style(s.FontSize(12), s.TextColor(theme.Mute))
+			ui.Text(i18n.T("settings.reduceAnimationsHint")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 		})
 		ui.Switch(a.reduceAnimations, "")
+	})
+	a.settingsOptionRow(i18n.T("settings.highContrast"), i18n.T("settings.highContrastHint"), func() {
+		ui.Watch(func() bool { return a.highContrast.Get() }, func(v, prev bool) {
+			if v != prev {
+				a.setHighContrast(v)
+			}
+		})
+		ui.Switch(a.highContrast, "")
 	})
 }
 
 func (a *App) settingsAccentRow() {
 	ui.Row().Style(settingsRowStyle).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-			ui.Text(i18n.T("settings.themeColor")).Style(s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(theme.Ink), s.SingleLine(true))
-			ui.Text(i18n.T("settings.themeColorHint")).Style(s.FontSize(12), s.TextColor(theme.Mute), s.LineHeight(1.4), s.MaxLines(2))
+			ui.Text(i18n.T("settings.themeColor")).Style(s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.SingleLine(true))
+			ui.Text(i18n.T("settings.themeColorHint")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.4), s.MaxLines(2))
 		})
 		ui.Dynamic(func() {
 			current := a.accent.Get()
@@ -209,9 +217,9 @@ func (a *App) settingsAccentRow() {
 					preset := preset
 					on := strings.EqualFold(current, preset.Hex)
 					label := i18n.T("settings.accent." + accentPresetKey(preset.Hex))
-					ring := theme.Hair
+					ring := s.Palette.Border
 					if on {
-						ring = theme.Ink
+						ring = s.Palette.Text
 					}
 					ui.Box().Style(
 						s.Width(28), s.Height(28), s.Radius(14), s.Align(s.Center), s.Justify(s.Center),

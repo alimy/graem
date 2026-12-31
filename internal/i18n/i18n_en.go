@@ -394,6 +394,8 @@ var en = map[string]string{
 	"selection.mediaSaved":              "%d media files saved.",
 	"selection.saveFailed":              "Could not save media.",
 	"settings.reduceAnimations":         "Reduce animations",
+	"settings.highContrast":             "High contrast",
+	"settings.highContrastHint":         "Stronger borders, secondary text and focus rings.",
 	"story.privacySelected":             "Selected people",
 	"story.privacyChoose":               "Choose people (%d)",
 	"story.privacyChooseTitle":          "Select people",

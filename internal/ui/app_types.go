@@ -763,6 +763,7 @@ type App struct {
 	mapRev            *ui.Signal[int]
 	sendOnEnter       *ui.Signal[bool]
 	reduceAnimations  *ui.Signal[bool]
+	highContrast      *ui.Signal[bool]
 	powerSaving       *ui.Signal[bool]
 	aiComposeOpen     *ui.Signal[bool]
 	aiComposeBusy     *ui.Signal[bool]

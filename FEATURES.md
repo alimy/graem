@@ -180,7 +180,7 @@
 | Notifications（总开关/声音/预览/按聊天规则/反应通知） | 🟡 | 全局 + 按聊天 mute/preview/sound/story mute；反应通知/账号级通知设置较简 |
 | Privacy & Security（隐私/拉黑/两步验证/设备/Passcode/Passkeys） | 🟡 | 隐私/2FA/设备/Passcode/自动锁定/Passkey 列表；恢复邮箱修改、高级例外缺 |
 | Devices/Active Sessions | ✅ | 列表、终止单个/其他 |
-| Chat Settings（背景/字体/密度/输入/翻译/自动下载） | ✅ | 新增独立 Appearance 页：深浅色分段、bowel 主题色预设色板、缩放/字号/密度/背景/本地壁纸/动效；Chat 页保留语言/翻译/发送方式 |
+| Chat Settings（背景/字体/密度/输入/翻译/自动下载） | ✅ | 新增独立 Appearance 页：深浅色分段、bowel 主题色预设色板、缩放/字号/密度/背景/本地壁纸/动效/高对比度；Chat 页保留语言/翻译/发送方式 |
 | Folders | ✅ | 创建/重命名/删除/颜色/排序；过滤规则含类型（联系人/非联系人/群组/频道/Bot）、排除（静音/已读/归档）与按会话 Include/Exclude |
 | Stickers & Emoji | ✅ | 设置页贴纸包管理/移除/通过链接或短名添加；表情面板搜索/卸载；emoji 分类与自定义 emoji 基础 |
 | Calls | ❌ | 无通话设置页（铃声/输入输出设备/麦克风/摄像头选择） |
@@ -271,7 +271,7 @@
 | 主题编辑器 / 主题分享 | ✅ | ❌ | 未做 |
 | 界面缩放 / 消息字体/密度 | ✅ | ✅ | 设置页滑块/选项 |
 | 多语言完整包 / 动态切换 | ✅ | 🟡 | 仅 en/zh-Hans |
-| 高对比度/减少动画/无障碍主题 | ✅ | 🟡 | 设置项支持减少动画（`Context.SetMotion(MotionReduced)`）；高对比度主题未做 |
+| 高对比度/减少动画/无障碍主题 | ✅ | 🟡 | 设置项支持减少动画（`Context.SetMotion(MotionReduced)`）与高对比度模式（Appearance 开关，增强边框/次级文字/焦点环/滚动条对比度）；其他无障碍主题未做 |
 | 字体/标注/表情外观精细设置 | ✅ | ❌ | 未做 |
 
 ## 14. 搜索、导出与数据管理

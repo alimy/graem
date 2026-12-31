@@ -340,8 +340,23 @@ func accentTextColor(fill s.Color) s.Color {
 	return s.RGB(21, 20, 19)
 }
 
+var highContrast bool
+
+func SetHighContrast(on bool) {
+	highContrast = on
+}
+
+func HighContrast() bool {
+	return highContrast
+}
+
 func applyAccentTheme(t *ui.Theme, accent s.Color) *ui.Theme {
-	u := t.WithAccent(accent)
+	var u *ui.Theme
+	if highContrast {
+		u = t.WithPreferences(ui.Preferences{HighContrast: true, Accent: accent})
+	} else {
+		u = t.WithAccent(accent)
+	}
 	if accent.IsSet() {
 		u.AccentText = accentTextColor(t.Resolve(accent))
 	}

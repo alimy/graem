@@ -440,6 +440,7 @@ func (a *App) setTheme(mode string) {
 }
 
 func (a *App) applyThemeToWindows() {
+	theme.SetHighContrast(a.cfg != nil && a.cfg.HighContrast)
 	for _, c := range []*ui.Context{a.ctx, a.settingsCtx, a.viewerCtx, a.videoCtx} {
 		if c != nil {
 			theme.ApplyAccent(c, a.cfg.Theme, a.cloudAccent())
@@ -992,6 +993,18 @@ func (a *App) setReduceAnimations(on bool) {
 	}
 	a.cfg.ReduceAnimations = on
 	a.reduceAnimations.Set(on)
+	a.applyThemeToWindows()
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+}
+
+func (a *App) setHighContrast(on bool) {
+	if a.cfg == nil {
+		return
+	}
+	a.cfg.HighContrast = on
+	a.highContrast.Set(on)
 	a.applyThemeToWindows()
 	if a.hooks.SaveConfig != nil {
 		_ = a.hooks.SaveConfig()

@@ -52,3 +52,21 @@ func TestAccentPresetsAndTextContrast(t *testing.T) {
 		t.Fatalf("dark accent text on lime = %v", dark.AccentText)
 	}
 }
+
+func TestHighContrastTheme(t *testing.T) {
+	SetHighContrast(false)
+	normal := applyAccentTheme(Light(), s.Color{})
+	SetHighContrast(true)
+	defer SetHighContrast(false)
+	contrast := applyAccentTheme(Light(), s.Color{})
+	nb, cb := normal.Resolve(normal.Border), contrast.Resolve(contrast.Border)
+	nm, cm := normal.Resolve(normal.TextMuted), contrast.Resolve(contrast.TextMuted)
+	if sameColor(nb, cb) || sameColor(nm, cm) {
+		t.Fatalf("high contrast unchanged: border %v/%v mute %v/%v", nb, cb, nm, cm)
+	}
+	nf, cf := normal.Resolve(normal.Focus), contrast.Resolve(contrast.Focus)
+	ns, cs := normal.Resolve(normal.Scrollbar), contrast.Resolve(contrast.Scrollbar)
+	if cf.A != 255 || cs.A <= ns.A {
+		t.Fatalf("high contrast focus/scrollbar = %v/%v normal %v/%v", cf, cs, nf, ns)
+	}
+}

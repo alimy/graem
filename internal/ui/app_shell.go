@@ -24,6 +24,7 @@ func (a *App) View() {
 	c := ui.Current()
 	a.ctx = c
 	i18n.SetLang(i18n.Resolve(a.cfg.Language))
+	theme.SetHighContrast(a.cfg != nil && a.cfg.HighContrast)
 	theme.ApplyAccent(c, a.cfg.Theme, a.cloudAccent())
 	a.applyMotion(c)
 	c.SetZoom(float32(a.cfg.UIScale))

@@ -369,6 +369,8 @@ var zh = map[string]string{
 	"selection.mediaSaved":              "已保存 %d 个媒体文件。",
 	"selection.saveFailed":              "无法保存媒体。",
 	"settings.reduceAnimations":         "减少动画",
+	"settings.highContrast":             "高对比度",
+	"settings.highContrastHint":         "加强边框、次级文字与焦点环对比度。",
 	"story.privacySelected":             "指定的人",
 	"story.privacyChoose":               "选择联系人（%d）",
 	"story.privacyChooseTitle":          "选择联系人",

@@ -39,7 +39,7 @@ var (
 	searchStyle = s.Of(
 		s.Width(s.Fill), s.Height(theme.SearchHeight),
 		s.PaddingX(12), s.FontSize(13), s.Radius(7),
-		s.Background(theme.Card), s.BorderWidth(1), s.BorderColor(theme.Hair),
+		s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 	)
 	dialogRowStyle = s.Of(
 		s.Width(s.Fill), s.Height(theme.DialogRowHeight),
@@ -174,7 +174,7 @@ func (a *App) dialogRow(d *model.Dialog, r ui.ListRow) {
 	ink := func(normal s.Color) func() s.Color {
 		return func() s.Color {
 			if r.Selected() {
-				return theme.Ink
+				return s.Palette.Text
 			}
 			return normal
 		}
@@ -233,7 +233,7 @@ func (a *App) dialogRow(d *model.Dialog, r ui.ListRow) {
 				}, func() {
 					ui.Row().Style(reactionPill, s.Background(func() s.Color {
 						if r.Selected() {
-							return theme.Ink.Alpha(0.12)
+							return s.Palette.Text.Alpha(0.12)
 						}
 						if d.Muted {
 							return theme.UnreadMutedBG
@@ -465,9 +465,9 @@ func (a *App) folderChip(id int, label string, color int, hasColor bool) {
 						return theme.OnAccent
 					}
 					if active() {
-						return theme.Ink
+						return s.Palette.Text
 					}
-					return theme.Ink2
+					return s.Palette.TextMuted
 				}),
 			)
 		})

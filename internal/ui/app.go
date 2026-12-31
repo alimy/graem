@@ -485,6 +485,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		mapRev:             ui.NewSignal(0),
 		sendOnEnter:        ui.NewSignal(cfg.SendOnEnter),
 		reduceAnimations:   ui.NewSignal(cfg.ReduceAnimations),
+		highContrast:       ui.NewSignal(cfg.HighContrast),
 		powerSaving:        ui.NewSignal(cfg.PowerSaving),
 		aiComposeOpen:      ui.NewSignal(false),
 		aiComposeBusy:      ui.NewSignal(false),

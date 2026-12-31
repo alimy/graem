@@ -15,27 +15,27 @@ import (
 )
 
 var (
-	settingsPageStyle = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Paper))
+	settingsPageStyle = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background))
 	settingsNavStyle  = s.Of(
 		s.Width(theme.SettingsNavWidth), s.Height(s.Fill), s.NoShrink(true),
 		s.Background(theme.Paper2),
-		s.BorderWidth(0, 0, 0, 1), s.BorderColor(theme.Hair2),
+		s.BorderWidth(0, 0, 0, 1), s.BorderColor(s.Palette.Border),
 	)
 	settingsHeader   = s.Of(s.Height(theme.HeaderHeight), s.PaddingX(10), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8))
 	settingsContent  = s.Of(s.Grow(1), s.Width(s.Fill), s.Padding(18, 26, 24, 26), s.Gap(0))
-	settingsTitle    = s.Of(s.FontSize(22), s.FontWeight(s.Semibold), s.TextColor(theme.Ink), s.PaddingBottom(6))
-	settingsPageNote = s.Of(s.FontSize(12.5), s.TextColor(theme.Mute), s.LineHeight(1.45), s.PaddingBottom(10))
+	settingsTitle    = s.Of(s.FontSize(22), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.PaddingBottom(6))
+	settingsPageNote = s.Of(s.FontSize(12.5), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.45), s.PaddingBottom(10))
 	settingsRowStyle = s.Of(
 		s.Width(s.Fill), s.MinHeight(52), s.Padding(11, 0),
 		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(14),
-		s.BorderWidth(0, 0, 1, 0), s.BorderColor(theme.Hair2),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
 	)
-	settingsLabel        = s.Of(s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(theme.Ink), s.SingleLine(true), s.Grow(1))
-	settingsValue        = s.Of(s.FontSize(12), s.TextColor(theme.Mute), s.MaxLines(2))
-	settingsSectionTitle = s.Of(s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(theme.Mute), s.Padding(24, 0, 6, 0))
+	settingsLabel        = s.Of(s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1))
+	settingsValue        = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))
+	settingsSectionTitle = s.Of(s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted), s.Padding(24, 0, 6, 0))
 	settingsSearchStyle  = s.Of(
 		s.Width(s.Fill), s.Height(32), s.PaddingX(10), s.FontSize(12), s.Radius(7),
-		s.Background(theme.Card), s.BorderWidth(1), s.BorderColor(theme.Hair),
+		s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 	)
 	navRowStyle = s.Of(
 		s.Width(s.Fill), s.Height(34), s.PaddingX(8), s.Margin(1, 0),
@@ -43,7 +43,7 @@ var (
 		s.BorderWidth(0), s.Radius(6), s.Cursor(s.CursorPointer),
 		s.Hover(s.Background(theme.Hover)),
 	)
-	navGroupStyle = s.Of(s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(theme.Mute), s.Padding(16, 8, 4, 8))
+	navGroupStyle = s.Of(s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted), s.Padding(16, 8, 4, 8))
 )
 
 type settingsSectionDef struct {
@@ -174,7 +174,7 @@ func (a *App) settingsSidebar(showBack bool) {
 		if showBack {
 			ui.Row().Style(settingsHeader).Children(func() {
 				a.iconButton(iconBack, 32, a.closeSettings)
-				ui.Text(i18n.T("settings.title")).Style(s.FontSize(16), s.FontWeight(s.Semibold), s.TextColor(theme.Ink), s.Grow(1))
+				ui.Text(i18n.T("settings.title")).Style(s.FontSize(16), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.Grow(1))
 			})
 		} else {
 			ui.Box().Style(s.Height(10))
@@ -218,13 +218,13 @@ func (a *App) settingsSidebar(showBack bool) {
 					})
 				}
 				if found == 0 {
-					ui.Text(i18n.T("settings.noResults")).Style(s.FontSize(12), s.TextColor(theme.Mute), s.Padding(12, 10))
+					ui.Text(i18n.T("settings.noResults")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(12, 10))
 				}
 			})
 		})
 		ui.Row().Style(s.Padding(10, 10, 12, 12), s.Gap(7), s.Align(s.Center)).Children(func() {
 			ui.Box().Style(s.Width(6), s.Height(6), s.Radius(3), s.Background(theme.Good))
-			ui.Text("Graem "+config.Version).Style(s.FontSize(11), s.TextColor(theme.Mute), s.NoWrap(true), s.Shrink(1), s.MinWidth(0))
+			ui.Text("Graem "+config.Version).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoWrap(true), s.Shrink(1), s.MinWidth(0))
 		})
 	})
 }
@@ -235,23 +235,23 @@ func (a *App) settingsNavItem(def settingsSectionDef) {
 	el := ui.Row().Style(navRowStyle,
 		s.Background(func() s.Color {
 			if active() {
-				return theme.Ink.Alpha(0.06)
+				return s.Palette.Text.Alpha(0.06)
 			}
 			return s.Transparent
 		}),
 	).Children(func() {
 		ui.Icon(def.icon).Style(s.Width(15), s.Height(15), s.TextColor(func() s.Color {
 			if active() {
-				return theme.Ink
+				return s.Palette.Text
 			}
-			return theme.Mute
+			return s.Palette.TextMuted
 		}))
 		ui.Text(label).Style(
 			s.FontSize(13), s.TextColor(func() s.Color {
 				if active() {
-					return theme.Ink
+					return s.Palette.Text
 				}
-				return theme.Ink2
+				return s.Palette.TextMuted
 			}),
 			s.FontWeight(func() s.Weight {
 				if active() {
@@ -405,7 +405,7 @@ func (a *App) settingsChat() {
 	ui.Row().Style(settingsRowStyle).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			ui.Text(i18n.T("settings.sendOnEnter")).Style(settingsLabel)
-			ui.Text(i18n.T("settings.sendOnEnterHint")).Style(s.FontSize(12), s.TextColor(theme.Mute))
+			ui.Text(i18n.T("settings.sendOnEnterHint")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 		})
 		ui.Switch(a.sendOnEnter, "")
 	})
