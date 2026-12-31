@@ -88,6 +88,7 @@ var (
 	AccentHover = LD(lightAccentHover, darkAccentHover)
 	AccentLine  = Accent
 	Raised      = LD(lightCard, darkRaised)
+	SelectedBG  = s.LightDark(s.RGBA(21, 20, 19, 0.06), s.RGBA(244, 243, 238, 0.08))
 )
 
 // AccentPresets are the theme colors Bowel offers as swatches: the hex kept,
@@ -179,21 +180,23 @@ var (
 
 var (
 	WindowBG      = Paper
-	DialogBG      = Paper
+	DialogBG      = Paper2
 	DialogHover   = Hover
-	DialogActive  = Accent
-	DialogBorder  = Hair
+	DialogActive  = SelectedBG
+	DialogBorder  = Hair2
 	NameText      = Ink
 	PreviewText   = Mute
 	DateText      = Mute
 	UnreadBG      = Accent
+	UnreadFG      = OnAccent
 	UnreadMutedBG = Faint
+	UnreadMutedFG = Ink
 	Online        = Good
 	AccentPressed = LD(lightAccentPressed, darkAccentPressed)
 	Text          = Ink
 	TextMuted     = Mute
 	Divider       = Hair
-	SelectedText  = OnAccent
+	SelectedText  = Ink
 
 	InBubble   = Card
 	OutBubble  = LD(lightOutBubble, darkOutBubble)
@@ -222,11 +225,11 @@ var (
 	CloudDarkDate  = s.RGBA(243, 241, 236, 0.62)
 	CloudDarkTick  = s.RGB(63, 192, 122)
 
-	ChatTop    = LD(lightPaper2, darkPaper2)
-	ChatBottom = LD(lightPaper, darkPaper)
+	ChatTop    = Paper
+	ChatBottom = Paper
 
-	SidebarBG     = Paper
-	SidebarActive = Accent
+	SidebarBG     = Paper2
+	SidebarActive = SelectedBG
 	InfoBG        = Paper
 	Error         = Signal
 
@@ -274,7 +277,9 @@ func Light() *ui.Theme {
 	t.Success = s.Hex(lightGood)
 	t.Selection = s.RGBA(122, 158, 0, 0.25)
 	t.Focus = s.RGBA(122, 158, 0, 0.55)
-	t.Scrollbar = s.RGBA(0, 0, 0, 0.22)
+	t.Scrollbar = s.LightDark(s.RGBA(21, 20, 19, 0.22), s.RGBA(244, 243, 238, 0.26))
+	t.ScrollbarWidth = 4
+	t.ScrollbarStyle = ui.ScrollbarStyle{TrackWidth: 10, ThumbWidth: 4, MinLength: 20}
 	t.FocusRingWidth = 2
 	t.FocusRingOffset = 1
 	t.Radius = 6
@@ -303,7 +308,8 @@ func Dark() *ui.Theme {
 	t.Success = s.Hex(darkGood)
 	t.Selection = s.RGBA(221, 251, 76, 0.25)
 	t.Focus = s.RGBA(221, 251, 76, 0.55)
-	t.Scrollbar = s.RGBA(255, 255, 255, 0.25)
+	t.ScrollbarWidth = 4
+	t.ScrollbarStyle = ui.ScrollbarStyle{TrackWidth: 10, ThumbWidth: 4, MinLength: 20}
 	t.FocusRingWidth = 2
 	t.FocusRingOffset = 1
 	t.Radius = 6
@@ -390,11 +396,11 @@ func ChatGradient() ui.LinearGradient {
 func ChatGradientNamed(name string) ui.LinearGradient {
 	switch name {
 	case "blue":
-		return ui.LinearGradient{From: LD(lightPaper2, darkPaper2), To: LD(lightPaper, darkPaper), Angle: 180}
+		return ui.LinearGradient{From: LD("#edf1f4", "#181c20"), To: LD("#e3eaf0", "#14181c"), Angle: 180}
 	case "warm":
-		return ui.LinearGradient{From: LD(lightPaper2, darkPaper2), To: LD(lightPaper, darkPaper), Angle: 180}
+		return ui.LinearGradient{From: LD("#f4efea", "#1d1916"), To: LD("#ebe2d9", "#151210"), Angle: 180}
 	case "gray":
-		return ui.LinearGradient{From: LD(lightPaper2, darkPaper2), To: LD(lightPaper, darkPaper), Angle: 180}
+		return ui.LinearGradient{From: LD("#efefed", "#1a1a19"), To: LD("#e4e4e1", "#141413"), Angle: 180}
 	default:
 		return ui.LinearGradient{From: ChatTop, To: ChatBottom, Angle: 180}
 	}

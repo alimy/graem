@@ -43,14 +43,14 @@ var (
 	)
 	dialogRowStyle = s.Of(
 		s.Width(s.Fill), s.Height(theme.DialogRowHeight),
-		s.Padding(8, 10, 8, 10),
+		s.Padding(8, 16, 8, 10),
 		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10),
 		s.Hover(s.Background(theme.DialogHover)),
 	)
 	dialogName   = s.Of(s.FontSize(13), s.FontWeight(s.Semibold), s.SingleLine(true), s.Grow(1))
 	dialogPrev   = s.Of(s.FontSize(13), s.SingleLine(true), s.Grow(1))
 	dialogTime   = s.Of(s.FontSize(12), s.SingleLine(true))
-	unreadText   = s.Of(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(s.RGB(255, 255, 255)))
+	unreadText   = s.Of(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(theme.UnreadFG))
 	unreadPill   = s.Of(s.Height(theme.UnreadBadge), s.MinWidth(theme.UnreadBadge), s.PaddingX(5), s.Radius(theme.UnreadBadge/2), s.Align(s.Center), s.Justify(s.Center))
 	reactionPill = s.Of(
 		s.Height(theme.UnreadBadge), s.MinWidth(theme.UnreadBadge), s.PaddingX(4),
@@ -141,6 +141,7 @@ func (a *App) sidebar() {
 				return d.Peer.DisplayName()
 			}).
 			Style(s.Grow(1), s.MinHeight(0)).
+			ScrollbarStyle(ui.ScrollbarStyle{TrackWidth: 10, ThumbWidth: 4, MinLength: 20}).
 			Label(a.folderLabel).
 			Children(func() {
 				ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(6)).Children(func() {
@@ -173,7 +174,7 @@ func (a *App) dialogRow(d *model.Dialog, r ui.ListRow) {
 	ink := func(normal s.Color) func() s.Color {
 		return func() s.Color {
 			if r.Selected() {
-				return s.Palette.AccentText
+				return theme.Ink
 			}
 			return normal
 		}
@@ -232,7 +233,7 @@ func (a *App) dialogRow(d *model.Dialog, r ui.ListRow) {
 				}, func() {
 					ui.Row().Style(reactionPill, s.Background(func() s.Color {
 						if r.Selected() {
-							return s.Palette.AccentText.Alpha(0.18)
+							return theme.Ink.Alpha(0.12)
 						}
 						if d.Muted {
 							return theme.UnreadMutedBG
@@ -242,10 +243,20 @@ func (a *App) dialogRow(d *model.Dialog, r ui.ListRow) {
 						d.Sig.Get()
 						return i18n.Tf("chats.unreadReactions", d.UnreadReactions)
 					}).Children(func() {
-						ui.Icon(iconHeart).Style(s.Width(11), s.Height(11), s.TextColor(s.RGB(255, 255, 255)))
+						ui.Icon(iconHeart).Style(s.Width(11), s.Height(11), s.TextColor(func() s.Color {
+							if d.Muted {
+								return theme.UnreadMutedFG
+							}
+							return theme.UnreadFG
+						}))
 						ui.Show(func() bool { d.Sig.Get(); return d.UnreadReactions > 1 }, func() {
 							ui.Text(func() string { d.Sig.Get(); return fmt.Sprint(d.UnreadReactions) }).Style(
-								s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(s.RGB(255, 255, 255)),
+								s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(func() s.Color {
+									if d.Muted {
+										return theme.UnreadMutedFG
+									}
+									return theme.UnreadFG
+								}),
 							)
 						})
 					})
@@ -266,7 +277,12 @@ func (a *App) dialogRow(d *model.Dialog, r ui.ListRow) {
 								return "99+"
 							}
 							return fmt.Sprint(d.Unread)
-						}).Style(unreadText)
+						}).Style(unreadText, s.TextColor(func() s.Color {
+							if d.Muted {
+								return theme.UnreadMutedFG
+							}
+							return theme.UnreadFG
+						}))
 					})
 				})
 			})

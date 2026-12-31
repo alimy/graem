@@ -194,59 +194,38 @@ func (a *App) settingsAppearance() {
 }
 
 func (a *App) settingsAccentRow() {
-	ui.Column().Style(
-		s.Width(s.Fill), s.Padding(12, 0), s.Gap(10),
-		s.BorderWidth(0, 0, 1, 0), s.BorderColor(theme.Hair2),
-	).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(12)).Children(func() {
-			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-				ui.Text(i18n.T("settings.themeColor")).Style(s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(theme.Ink))
-				ui.Text(i18n.T("settings.themeColorHint")).Style(s.FontSize(12), s.TextColor(theme.Mute))
-			})
-			ui.Text(func() string {
-				key := accentPresetKey(a.accent.Get())
-				return i18n.T("settings.accent." + key)
-			}).Style(s.FontSize(12), s.TextColor(theme.Ink2))
+	ui.Row().Style(settingsRowStyle).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			ui.Text(i18n.T("settings.themeColor")).Style(s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(theme.Ink), s.SingleLine(true))
+			ui.Text(i18n.T("settings.themeColorHint")).Style(s.FontSize(12), s.TextColor(theme.Mute), s.LineHeight(1.4), s.MaxLines(2))
 		})
-		ui.Row().Style(s.Wrap(true), s.Gap(12), s.Align(s.Center)).Children(func() {
-			for _, preset := range theme.AccentPresets {
-				preset := preset
-				ui.Column().Style(s.Align(s.Center), s.Gap(5), s.Cursor(s.CursorPointer)).Children(func() {
-					ui.Dynamic(func() {
-						current := a.accent.Get()
-						if current == "" {
-							current = "#DDFB4C"
-						}
-						on := strings.EqualFold(current, preset.Hex)
-						ring := theme.Hair
-						if on {
-							ring = theme.Ink
-						}
+		ui.Dynamic(func() {
+			current := a.accent.Get()
+			if current == "" {
+				current = "#DDFB4C"
+			}
+			ui.Row().Style(s.NoShrink(true), s.Align(s.Center), s.Gap(4)).Children(func() {
+				for _, preset := range theme.AccentPresets {
+					preset := preset
+					on := strings.EqualFold(current, preset.Hex)
+					label := i18n.T("settings.accent." + accentPresetKey(preset.Hex))
+					ring := theme.Hair
+					if on {
+						ring = theme.Ink
+					}
+					ui.Box().Style(
+						s.Width(28), s.Height(28), s.Radius(14), s.Align(s.Center), s.Justify(s.Center),
+						s.Cursor(s.CursorPointer), s.Background(s.Transparent),
+						s.Hover(s.Background(theme.Hover)),
+					).Label(label).Tooltip(label).Focusable().Role(ui.RoleRadio).Checked(on).Children(func() {
 						ui.Box().Style(
-							s.Width(28), s.Height(28), s.Radius(14), s.Align(s.Center), s.Justify(s.Center),
+							s.Width(17), s.Height(17), s.Radius(9),
 							s.Background(theme.AccentSwatchColor(preset.Hex)),
 							s.BorderWidth(2), s.BorderColor(ring),
-							s.Hover(s.BorderColor(theme.Ink2)),
-						).Children(func() {
-							if on {
-								ui.Icon(iconCheck).Style(
-									s.Width(13), s.Height(13),
-									s.TextColor(func() s.Color {
-										if strings.EqualFold(preset.Hex, "ink") {
-											return theme.Paper
-										}
-										return theme.OnAccent
-									}),
-								)
-							}
-						})
-					})
-					label := i18n.T("settings.accent." + accentPresetKey(preset.Hex))
-					ui.Text(label).Style(s.FontSize(11), s.TextColor(theme.Mute))
-				}).Label(i18n.T("settings.accent." + accentPresetKey(preset.Hex))).OnClick(func() {
-					a.setThemeAccent(preset.Hex)
-				})
-			}
+						)
+					}).OnClick(func() { a.setThemeAccent(preset.Hex) })
+				}
+			})
 		})
 	})
 }

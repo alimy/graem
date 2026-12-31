@@ -30,6 +30,9 @@ func TestPaperThemeTokens(t *testing.T) {
 	if light.Radius != 6 || dark.Radius != 6 {
 		t.Fatalf("radius = %v %v", light.Radius, dark.Radius)
 	}
+	if light.ScrollbarWidth != 4 || dark.ScrollbarWidth != 4 {
+		t.Fatalf("scrollbar width = %v %v", light.ScrollbarWidth, dark.ScrollbarWidth)
+	}
 	if BackgroundColorCSS(ModeLight) != "#f6f4ef" || BackgroundColorCSS(ModeDark) != "#171615" {
 		t.Fatalf("css background = %q %q", BackgroundColorCSS(ModeLight), BackgroundColorCSS(ModeDark))
 	}
