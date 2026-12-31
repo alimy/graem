@@ -168,7 +168,7 @@ func (a *App) selectionCheck(row model.ChatRow) {
 		s.Background(bg),
 	).Children(func() {
 		if row.Selected {
-			ui.Icon(iconCheck).Style(s.Width(14), s.Height(14), s.TextColor(theme.ServiceFG))
+			ui.Icon(iconCheck).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.AccentText))
 		}
 	}).Label(label).Tooltip(label).Focusable().Role(ui.RoleCheckBox).Checked(row.Selected).
 		OnClick(func() {

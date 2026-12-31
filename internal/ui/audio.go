@@ -18,7 +18,6 @@ import (
 
 	"github.com/alimy/graem/internal/i18n"
 	"github.com/alimy/graem/internal/model"
-	"github.com/alimy/graem/internal/theme"
 )
 
 func (a *App) openAudio(m *model.Message) {
@@ -266,7 +265,7 @@ func (a *App) audioControls() {
 				if p := a.audioPlayer; p != nil && p.Playing() {
 					icon = iconPause
 				}
-				ui.Icon(icon).Style(s.Width(16), s.Height(16), s.TextColor(theme.ServiceFG))
+				ui.Icon(icon).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.AccentText))
 			})
 		})
 		play.OnClick(a.toggleAudio)

@@ -113,7 +113,7 @@ func (a *App) searchScopeChip(scope, label string) {
 			s.FontSize(12), s.FontWeight(s.Semibold),
 			s.TextColor(func() s.Color {
 				if a.searchScope.Get() == scope {
-					return theme.ServiceFG
+					return s.Palette.AccentText
 				}
 				return s.Palette.TextMuted
 			}),

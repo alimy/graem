@@ -91,6 +91,7 @@ func Run() error {
 }
 
 func (a *App) start() {
+	registerFonts()
 	a.loadAccounts()
 	a.sessionStore = secure.New(a.paths.SessionFile)
 	a.sessionLocked = a.sessionStore.Encrypted()

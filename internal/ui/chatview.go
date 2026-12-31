@@ -765,7 +765,7 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 				})
 			send.Children(func() {
 				ui.Box().Style(s.Width(24), s.Height(24), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-					ui.Icon(iconSendFill).Style(s.Width(21), s.Height(21), s.TextColor(theme.ServiceFG))
+					ui.Icon(iconSendFill).Style(s.Width(21), s.Height(21), s.TextColor(s.Palette.AccentText))
 				})
 			})
 			send.OnClick(a.send)

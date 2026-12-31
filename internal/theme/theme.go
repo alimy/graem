@@ -14,82 +14,169 @@ const (
 	ModeDark   = "dark"
 )
 
+// Paper theme tokens, ported from Bowel's default "paper" (纸墨) skin.
+const (
+	FontSans = "Raise Sans, PingFang SC, system-ui"
+)
+
+const (
+	lightPaper  = "#f6f4ef"
+	darkPaper   = "#171615"
+	lightPaper2 = "#efece5"
+	darkPaper2  = "#1c1b1a"
+	lightCard   = "#fbfaf7"
+	darkCard    = "#201f1d"
+	lightSheet  = "#fdfcf9"
+	darkSheet   = "#242321"
+	lightInk    = "#151413"
+	darkInk     = "#f3f1ec"
+	lightInk2   = "#3b3936"
+	darkInk2    = "#cfccc5"
+	lightMute   = "#8b877e"
+	darkMute    = "#8e8a82"
+	lightFaint  = "#c2bdb2"
+	darkFaint   = "#4d4a45"
+	lightSignal = "#e2462b"
+	darkSignal  = "#ff5a3c"
+	lightGood   = "#2c9a5a"
+	darkGood    = "#3fc07a"
+	lightWarn   = "#cf8a12"
+	darkWarn    = "#f0a630"
+	lightAccent = "#7a9e00"
+	darkAccent  = "#ddfb4c"
+	lightOnAcc  = "#0e1900"
+	darkOnAcc   = "#434d14"
+
+	lightHover         = "#eeece7"
+	darkHover          = "#201f1e"
+	lightPressed       = "#e2e0db"
+	darkPressed        = "#2b2a28"
+	lightAccentHover   = "#6f9100"
+	darkAccentHover    = "#ceea46"
+	lightAccentPressed = "#648300"
+	darkAccentPressed  = "#bed841"
+	lightOutBubble     = "#e5e8ce"
+	darkOutBubble      = "#2f311c"
+	lightMenuHover     = "#f5f4f1"
+	darkMenuHover      = "#2c2b29"
+)
+
 func LD(light, dark string) s.Color {
 	return s.LightDark(s.Hex(light), s.Hex(dark))
 }
 
 var (
-	WindowBG      = LD("#ffffff", "#17212b")
-	DialogBG      = LD("#ffffff", "#17212b")
-	DialogHover   = LD("#f1f1f1", "#202b36")
-	DialogActive  = LD("#3390ec", "#2b5278")
-	DialogBorder  = LD("#f1f1f1", "#232f39")
-	NameText      = LD("#222222", "#ffffff")
-	PreviewText   = LD("#999999", "#7f91a4")
-	DateText      = LD("#999999", "#7f91a4")
-	UnreadBG      = LD("#3390ec", "#4082bc")
-	UnreadMutedBG = LD("#c4c9cc", "#3e546a")
-	Online        = LD("#4dcd5e", "#63b6ff")
-	Accent        = LD("#3390ec", "#5288c1")
-	AccentHover   = LD("#4aa3f0", "#5f97ce")
-	AccentPressed = LD("#2b82d9", "#4478a8")
-	Text          = LD("#000000", "#ffffff")
-	TextMuted     = LD("#999999", "#708499")
-	Divider       = LD("#f1f1f1", "#232f39")
-	SelectedText  = LD("#ffffff", "#ffffff")
+	Paper       = LD(lightPaper, darkPaper)
+	Paper2      = LD(lightPaper2, darkPaper2)
+	Card        = LD(lightCard, darkCard)
+	Sheet       = LD(lightSheet, darkSheet)
+	Ink         = LD(lightInk, darkInk)
+	Ink2        = LD(lightInk2, darkInk2)
+	Mute        = LD(lightMute, darkMute)
+	Faint       = LD(lightFaint, darkFaint)
+	Signal      = LD(lightSignal, darkSignal)
+	Good        = LD(lightGood, darkGood)
+	Warn        = LD(lightWarn, darkWarn)
+	Hair        = s.LightDark(s.RGBA(21, 20, 19, 0.11), s.RGBA(244, 243, 238, 0.11))
+	Hair2       = s.LightDark(s.RGBA(21, 20, 19, 0.06), s.RGBA(244, 243, 238, 0.06))
+	Hover       = s.LightDark(s.RGBA(21, 20, 19, 0.035), s.RGBA(244, 243, 238, 0.04))
+	Accent      = LD(lightAccent, darkAccent)
+	OnAccent    = LD(lightOnAcc, darkOnAcc)
+	AccentHover = LD(lightAccentHover, darkAccentHover)
+	AccentLine  = Accent
+)
 
-	InBubble   = LD("#ffffff", "#182533")
-	OutBubble  = LD("#effdde", "#2b5278")
-	InText     = LD("#000000", "#ffffff")
-	OutText    = LD("#000000", "#ffffff")
-	InLink     = LD("#168acd", "#70baf5")
-	OutLink    = LD("#4b9432", "#ffffff")
-	InDate     = LD("#a0acb6", "#6c7883")
-	OutDate    = LD("#6fab69", "#7da8d3")
-	InService  = LD("#168acd", "#71bafa")
-	OutService = LD("#529e39", "#ffffff")
-	ServiceBG  = LD("#00000026", "#ffffff1a")
-	ServiceFG  = s.RGB(255, 255, 255)
-	Tick       = LD("#4fae4e", "#ffffffe5")
+const (
+	lightRouteDefault = "#2f5bea"
+	darkRouteDefault  = "#5b80ff"
+	lightRouteAI      = "#7a4de0"
+	darkRouteAI       = "#9a74ff"
+	lightRouteMedia   = "#e0457b"
+	darkRouteMedia    = "#ff5f93"
+	lightRouteDev     = "#0e9db1"
+	darkRouteDev      = "#22c3d6"
+	lightRouteDirect  = "#9a968c"
+	darkRouteDirect   = "#77736b"
+)
 
-	BubbleShadow = s.LightDark(s.RGBA(0, 0, 0, 0.1), s.RGBA(0, 0, 0, 0.28))
+var (
+	RouteDefault = LD(lightRouteDefault, darkRouteDefault)
+	RouteAI      = LD(lightRouteAI, darkRouteAI)
+	RouteMedia   = LD(lightRouteMedia, darkRouteMedia)
+	RouteDev     = LD(lightRouteDev, darkRouteDev)
+	RouteDirect  = LD(lightRouteDirect, darkRouteDirect)
+)
 
-	SearchHighlight = s.LightDark(s.RGBA(51, 144, 236, 0.22), s.RGBA(82, 136, 193, 0.38))
+var (
+	WindowBG      = Paper
+	DialogBG      = Paper
+	DialogHover   = Hover
+	DialogActive  = Accent
+	DialogBorder  = Hair
+	NameText      = Ink
+	PreviewText   = Mute
+	DateText      = Mute
+	UnreadBG      = Accent
+	UnreadMutedBG = Faint
+	Online        = Good
+	AccentPressed = LD(lightAccentPressed, darkAccentPressed)
+	Text          = Ink
+	TextMuted     = Mute
+	Divider       = Hair
+	SelectedText  = OnAccent
+
+	InBubble   = Card
+	OutBubble  = LD(lightOutBubble, darkOutBubble)
+	InText     = Ink
+	OutText    = Ink
+	InLink     = RouteDefault
+	OutLink    = RouteDefault
+	InDate     = Mute
+	OutDate    = Mute
+	InService  = Ink2
+	OutService = Ink2
+	ServiceBG  = Paper2
+	ServiceFG  = Ink2
+	Tick       = Good
+
+	BubbleShadow = s.LightDark(s.RGBA(0, 0, 0, 0.06), s.RGBA(0, 0, 0, 0.24))
+
+	SearchHighlight = s.LightDark(s.RGBA(122, 158, 0, 0.22), s.RGBA(221, 251, 76, 0.22))
 
 	CloudLightText = s.RGB(0, 0, 0)
-	CloudLightLink = s.RGB(31, 111, 58)
-	CloudLightDate = s.RGBA(0, 0, 0, 0.5)
-	CloudLightTick = s.RGB(40, 126, 62)
+	CloudLightLink = s.RGB(122, 158, 0)
+	CloudLightDate = s.RGBA(21, 20, 19, 0.55)
+	CloudLightTick = s.RGB(44, 154, 90)
 	CloudDarkText  = s.RGB(255, 255, 255)
-	CloudDarkLink  = s.RGB(255, 255, 255)
-	CloudDarkDate  = s.RGBA(255, 255, 255, 0.72)
-	CloudDarkTick  = s.RGBA(255, 255, 255, 0.9)
+	CloudDarkLink  = s.RGB(221, 251, 76)
+	CloudDarkDate  = s.RGBA(243, 241, 236, 0.62)
+	CloudDarkTick  = s.RGB(63, 192, 122)
 
-	ChatTop    = LD("#dbe4d1", "#0e1621")
-	ChatBottom = LD("#a9c3b4", "#17212b")
+	ChatTop    = LD(lightPaper2, darkPaper2)
+	ChatBottom = LD(lightPaper, darkPaper)
 
-	SidebarBG     = LD("#ffffff", "#17212b")
-	SidebarActive = LD("#3390ec", "#2b5278")
-	InfoBG        = LD("#ffffff", "#17212b")
-	Error         = LD("#e53935", "#ef5350")
+	SidebarBG     = Paper
+	SidebarActive = Accent
+	InfoBG        = Paper
+	Error         = Signal
 
-	MenuBG      = LD("#ffffff", "#1c2733")
-	MenuBorder  = LD("#e6e6e6", "#2a3947")
-	MenuDivider = LD("#ececec", "#2a3947")
-	MenuText    = LD("#222222", "#f5f5f5")
-	MenuMuted   = LD("#999999", "#708499")
-	MenuHover   = LD("#f1f1f1", "#25303d")
-	MenuShadow  = s.LightDark(s.RGBA(0, 0, 0, 0.16), s.RGBA(0, 0, 0, 0.45))
+	MenuBG      = Sheet
+	MenuBorder  = Hair
+	MenuDivider = Hair2
+	MenuText    = Ink
+	MenuMuted   = Mute
+	MenuHover   = LD(lightMenuHover, darkMenuHover)
+	MenuShadow  = s.LightDark(s.RGBA(0, 0, 0, 0.12), s.RGBA(0, 0, 0, 0.4))
 )
 
 var peerColors = []s.Color{
-	LD("#e17076", "#d16868"),
-	LD("#faa774", "#d98d5c"),
-	LD("#a695e7", "#8f7fd0"),
-	LD("#7bc862", "#6aa855"),
-	LD("#6ec9cb", "#5aa8aa"),
-	LD("#65aadd", "#548fbf"),
-	LD("#ee7aae", "#cf6995"),
+	RouteDefault,
+	RouteAI,
+	RouteMedia,
+	RouteDev,
+	Good,
+	Warn,
+	RouteDirect,
 }
 
 func PeerColor(key string) s.Color {
@@ -100,58 +187,58 @@ func PeerColor(key string) s.Color {
 
 func Light() *ui.Theme {
 	t := *ui.LightTheme()
-	t.Background = s.Hex("#ffffff")
-	t.Surface = s.Hex("#f1f1f1")
-	t.SurfaceHover = s.Hex("#e9e9e9")
-	t.SurfacePressed = s.Hex("#d9d9d9")
-	t.Border = s.Hex("#e6e6e6")
-	t.Text = s.Hex("#000000")
-	t.TextMuted = s.Hex("#999999")
-	t.Accent = s.Hex("#3390ec")
-	t.AccentHover = s.Hex("#4aa3f0")
-	t.AccentPressed = s.Hex("#2b82d9")
-	t.AccentText = s.Hex("#ffffff")
-	t.InactiveAccent = s.Hex("#a8b0b8")
-	t.Danger = s.Hex("#e53935")
-	t.Warning = s.Hex("#f59e0b")
-	t.Success = s.Hex("#4dcd5e")
-	t.Selection = s.RGBA(51, 144, 236, 0.25)
-	t.Focus = s.RGBA(51, 144, 236, 0.55)
+	t.Background = s.Hex(lightPaper)
+	t.Surface = s.Hex(lightCard)
+	t.SurfaceHover = s.Hex(lightHover)
+	t.SurfacePressed = s.Hex(lightPressed)
+	t.Border = Hair
+	t.Text = s.Hex(lightInk)
+	t.TextMuted = s.Hex(lightMute)
+	t.Accent = s.Hex(lightAccent)
+	t.AccentHover = s.Hex(lightAccentHover)
+	t.AccentPressed = s.Hex(lightAccentPressed)
+	t.AccentText = s.Hex(lightOnAcc)
+	t.InactiveAccent = s.Hex(lightAccent)
+	t.Danger = s.Hex(lightSignal)
+	t.Warning = s.Hex(lightWarn)
+	t.Success = s.Hex(lightGood)
+	t.Selection = s.RGBA(122, 158, 0, 0.25)
+	t.Focus = s.RGBA(122, 158, 0, 0.55)
 	t.Scrollbar = s.RGBA(0, 0, 0, 0.22)
 	t.FocusRingWidth = 2
 	t.FocusRingOffset = 1
 	t.Radius = 6
 	t.FontSize = 13
-	t.Font = "Open Sans"
+	t.Font = FontSans
 	t.Spacing = 4
 	return &t
 }
 
 func Dark() *ui.Theme {
 	t := *ui.DarkTheme()
-	t.Background = s.Hex("#17212b")
-	t.Surface = s.Hex("#232e3c")
-	t.SurfaceHover = s.Hex("#2b3a4a")
-	t.SurfacePressed = s.Hex("#2b5278")
-	t.Border = s.Hex("#232f39")
-	t.Text = s.Hex("#f5f5f5")
-	t.TextMuted = s.Hex("#708499")
-	t.Accent = s.Hex("#5288c1")
-	t.AccentHover = s.Hex("#5f97ce")
-	t.AccentPressed = s.Hex("#4478a8")
-	t.AccentText = s.Hex("#ffffff")
-	t.InactiveAccent = s.Hex("#4a5560")
-	t.Danger = s.Hex("#ef5350")
-	t.Warning = s.Hex("#f59e0b")
-	t.Success = s.Hex("#63b6ff")
-	t.Selection = s.RGBA(82, 136, 193, 0.4)
-	t.Focus = s.RGBA(100, 185, 250, 0.6)
+	t.Background = s.Hex(darkPaper)
+	t.Surface = s.Hex(darkCard)
+	t.SurfaceHover = s.Hex(darkHover)
+	t.SurfacePressed = s.Hex(darkPressed)
+	t.Border = Hair
+	t.Text = s.Hex(darkInk)
+	t.TextMuted = s.Hex(darkMute)
+	t.Accent = s.Hex(darkAccent)
+	t.AccentHover = s.Hex(darkAccentHover)
+	t.AccentPressed = s.Hex(darkAccentPressed)
+	t.AccentText = s.Hex(darkOnAcc)
+	t.InactiveAccent = s.Hex(darkAccent)
+	t.Danger = s.Hex(darkSignal)
+	t.Warning = s.Hex(darkWarn)
+	t.Success = s.Hex(darkGood)
+	t.Selection = s.RGBA(221, 251, 76, 0.25)
+	t.Focus = s.RGBA(221, 251, 76, 0.55)
 	t.Scrollbar = s.RGBA(255, 255, 255, 0.25)
 	t.FocusRingWidth = 2
 	t.FocusRingOffset = 1
 	t.Radius = 6
 	t.FontSize = 13
-	t.Font = "Open Sans"
+	t.Font = FontSans
 	t.Spacing = 4
 	return &t
 }
@@ -175,23 +262,23 @@ func ApplyAccent(c *ui.Context, mode string, accent s.Color) {
 func BackgroundColorCSS(mode string) string {
 	switch mode {
 	case ModeLight:
-		return "#ffffff"
+		return lightPaper
 	case ModeDark:
-		return "#17212b"
+		return darkPaper
 	default:
-		return "light-dark(#ffffff, #17212b)"
+		return "light-dark(" + lightPaper + ", " + darkPaper + ")"
 	}
 }
 
 var folderTagColors = []s.Color{
-	LD("#4a90d9", "#5f9fd8"),
-	LD("#4caf50", "#63b06a"),
-	LD("#e6b800", "#d8b34a"),
-	LD("#f28c28", "#dd9550"),
-	LD("#e05252", "#d56b6b"),
-	LD("#9b59b6", "#a77ac8"),
-	LD("#e56ba5", "#d77cae"),
-	LD("#7f8c8d", "#8a9aa0"),
+	RouteDefault,
+	RouteAI,
+	RouteMedia,
+	RouteDev,
+	Good,
+	Warn,
+	Signal,
+	RouteDirect,
 }
 
 func FolderTagColor(id int) s.Color {
@@ -208,11 +295,11 @@ func ChatGradient() ui.LinearGradient {
 func ChatGradientNamed(name string) ui.LinearGradient {
 	switch name {
 	case "blue":
-		return ui.LinearGradient{From: LD("#d7e8f5", "#0f2433"), To: LD("#a9c8dd", "#16344a"), Angle: 180}
+		return ui.LinearGradient{From: LD(lightPaper2, darkPaper2), To: LD(lightPaper, darkPaper), Angle: 180}
 	case "warm":
-		return ui.LinearGradient{From: LD("#f3e1d3", "#2a1e18"), To: LD("#d9b79a", "#3a2a20"), Angle: 180}
+		return ui.LinearGradient{From: LD(lightPaper2, darkPaper2), To: LD(lightPaper, darkPaper), Angle: 180}
 	case "gray":
-		return ui.LinearGradient{From: LD("#e8e8e8", "#101820"), To: LD("#c5c5c5", "#1c2733"), Angle: 180}
+		return ui.LinearGradient{From: LD(lightPaper2, darkPaper2), To: LD(lightPaper, darkPaper), Angle: 180}
 	default:
 		return ui.LinearGradient{From: ChatTop, To: ChatBottom, Angle: 180}
 	}
@@ -220,10 +307,10 @@ func ChatGradientNamed(name string) ui.LinearGradient {
 
 func MenuPanelStyle() s.Attr {
 	return s.Of(
-		s.Padding(5), s.MinWidth(190), s.Radius(8),
+		s.Padding(5), s.MinWidth(190), s.Radius(12),
 		s.Background(MenuBG), s.BorderWidth(1), s.BorderColor(MenuBorder),
-		s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: MenuShadow}),
-		ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 140 * time.Millisecond}, Opacity: true, Pose: true}),
+		s.Shadow(s.BoxShadow{Y: 10, Blur: 30, Color: MenuShadow}),
+		ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 150 * time.Millisecond}, Opacity: true, Pose: true}),
 		s.Enter(s.Opacity(0), s.Y(-4)), s.Exit(s.Opacity(0)),
 	)
 }
@@ -232,7 +319,7 @@ func MenuRowStyle() s.Attr {
 	return s.Of(
 		s.Padding(6, 10), s.MinHeight(31), s.Radius(6), s.Gap(10),
 		s.TextColor(MenuText),
-		ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 90 * time.Millisecond}, Colors: true}),
+		ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 150 * time.Millisecond}, Colors: true}),
 	)
 }
 
@@ -242,8 +329,8 @@ func MenuSeparatorStyle() s.Attr {
 
 func PopoverPanelStyle() s.Attr {
 	return s.Of(
-		s.Padding(5), s.Gap(2), s.Radius(8),
+		s.Padding(5), s.Gap(2), s.Radius(12),
 		s.Background(MenuBG), s.BorderWidth(1), s.BorderColor(MenuBorder),
-		s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: MenuShadow}),
+		s.Shadow(s.BoxShadow{Y: 10, Blur: 30, Color: MenuShadow}),
 	)
 }

@@ -264,7 +264,7 @@
 
 | 功能 | tdesktop | Graem 状态 | 备注 |
 |---|---|---|---|
-| Light / Dark / System 主题 | ✅ | ✅ | `s.LightDark`、经典 palette |
+| Light / Dark / System 主题 | ✅ | ✅ | 参考 bowel 默认「纸墨」skin：暖白纸面/墨色/青柠强调色、纸墨深色面板与 Raise Sans 字体 |
 | 云主题 / Accent / 消息渐变 / 壁纸 | ✅ | ✅ | `account.getThemes`、云壁纸缓存 |
 | 本地背景 + 聊天背景 | ✅ | ✅ | 4 套本地背景 + 云壁纸 + 自定义本地图片背景（选择/清除） |
 | 主题编辑器 / 主题分享 | ✅ | ❌ | 未做 |
