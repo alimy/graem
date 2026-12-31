@@ -301,8 +301,8 @@ func (a *App) viewerSideNav(previous bool) {
 func (a *App) viewerBottomBar() {
 	muted := s.RGBA(255, 255, 255, 0.65)
 	ui.Row().Style(
-		s.Position(s.Absolute), s.Right(12), s.Bottom(10), s.Height(56),
-		s.Justify(s.End), s.Align(s.Center),
+		s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(10), s.Height(56),
+		s.Justify(s.Center), s.Align(s.Center),
 	).Children(func() {
 		ui.Row().Style(
 			s.Padding(5, 12), s.Radius(24), s.Gap(4), s.Align(s.Center),

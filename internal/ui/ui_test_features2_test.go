@@ -332,6 +332,8 @@ func TestStoryMentionOpensViewer(t *testing.T) {
 	if !a.viewerOpen.Peek() || a.viewerMsg.Peek() != story {
 		t.Fatalf("story viewer open=%v msg=%+v", a.viewerOpen.Peek(), a.viewerMsg.Peek())
 	}
+	tt.Advance(5 * time.Second)
+	tt.Frame()
 	if err := tt.Click("React to story"); err != nil {
 		t.Fatal(err)
 	}
