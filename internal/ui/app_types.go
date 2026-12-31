@@ -469,6 +469,7 @@ type App struct {
 	viewerMsg            *ui.Signal[*model.Message]
 	viewerCtx            *ui.Context
 	photoWin             WindowHandle
+	viewerGen            int
 	viewerIndex          *ui.Signal[int]
 	viewerCount          *ui.Signal[int]
 	viewerZoom           *ui.Signal[float32]

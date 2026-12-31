@@ -70,6 +70,7 @@ func (a *App) showPhotoViewer(photos []*model.Message, index int) {
 }
 
 func (a *App) closePhotoViewer() {
+	a.viewerGen++
 	a.viewerOpen.Set(false)
 	win := a.photoWin
 	a.photoWin = nil
@@ -101,9 +102,12 @@ func (a *App) viewerShow(index int) {
 	a.viewerZoom.Set(1)
 	a.resetViewerScroll()
 	m := a.viewerPhotos[index]
+	a.viewerGen++
+	gen := a.viewerGen
 	a.scheduleTTLStop(m, func() bool {
-		return a.viewerOpen.Peek() && a.viewerMsg.Peek() == m
+		return gen == a.viewerGen && a.viewerOpen.Peek() && a.viewerMsg.Peek() == m
 	}, a.closePhotoViewer)
+	a.scheduleStoryAdvance(m, gen)
 }
 
 func (a *App) viewerPrev() {
@@ -623,4 +627,22 @@ func (a *App) toggleVideoFullscreen() {
 	if w, ok := a.videoWin.(fullScreenWindow); ok && w != nil {
 		w.ToggleFullScreen()
 	}
+}
+
+func (a *App) scheduleStoryAdvance(m *model.Message, gen int) {
+	if m == nil || m.StoryID <= 0 || a.viewerIndex.Peek()+1 >= len(a.viewerPhotos) {
+		return
+	}
+	ctx := a.viewerContext()
+	if ctx == nil {
+		return
+	}
+	ctx.After(5*time.Second, func() {
+		if gen != a.viewerGen || !a.viewerOpen.Peek() || a.viewerMsg.Peek() != m {
+			return
+		}
+		if a.viewerIndex.Peek()+1 < a.viewerCount.Peek() {
+			a.viewerNext()
+		}
+	})
 }
