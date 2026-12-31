@@ -141,6 +141,13 @@ func peerFromUser(u *tg.User) *model.Peer {
 		IsScam:        u.Scam,
 		IsFake:        u.Fake,
 		LangCode:      u.LangCode,
+		WriteKnown:    true,
+		AllowTexts:    true,
+		AllowMedia:    true,
+		AllowStickers: true,
+		AllowGifs:     true,
+		AllowInline:   true,
+		AllowPolls:    true,
 	}
 	for _, username := range u.Usernames {
 		if username.Username != "" {
@@ -181,15 +188,22 @@ func peerFromChat(ch *tg.Chat) *model.Peer {
 		return nil
 	}
 	p := &model.Peer{
-		Key:       model.ChatKey(ch.ID),
-		Kind:      model.PeerChat,
-		ID:        ch.ID,
-		Title:     ch.Title,
-		Members:   ch.ParticipantsCount,
-		IsGroup:   true,
-		IsDeleted: ch.Deactivated,
-		Date:      ch.Date,
-		Version:   ch.Version,
+		Key:           model.ChatKey(ch.ID),
+		Kind:          model.PeerChat,
+		ID:            ch.ID,
+		Title:         ch.Title,
+		Members:       ch.ParticipantsCount,
+		IsGroup:       true,
+		IsDeleted:     ch.Deactivated,
+		Date:          ch.Date,
+		Version:       ch.Version,
+		WriteKnown:    true,
+		AllowTexts:    true,
+		AllowMedia:    true,
+		AllowStickers: true,
+		AllowGifs:     true,
+		AllowInline:   true,
+		AllowPolls:    true,
 	}
 	switch photo := ch.Photo.(type) {
 	case *tg.ChatPhoto:
@@ -220,6 +234,18 @@ func peerFromChannel(ch *tg.Channel) *model.Peer {
 		IsDeleted:  ch.Left,
 		IsForum:    ch.Forum,
 		Date:       ch.Date,
+		Left:       ch.Left,
+		WriteKnown: true,
+	}
+	if ch.Broadcast {
+		p.CanPostMessages = false
+	} else {
+		p.AllowTexts = true
+		p.AllowMedia = true
+		p.AllowStickers = true
+		p.AllowGifs = true
+		p.AllowInline = true
+		p.AllowPolls = true
 	}
 	for _, username := range ch.Usernames {
 		if username.Username != "" {

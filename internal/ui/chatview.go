@@ -47,7 +47,8 @@ var (
 		s.Pressed(s.Background(theme.AccentPressed)),
 		ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 90 * time.Millisecond}, Colors: true}),
 	)
-	replyBar = s.Of(
+	composerActionButton = s.Of(s.Height(36), s.PaddingX(20))
+	replyBar             = s.Of(
 		s.Width(s.Fill), s.Height(49), s.Padding(6, 10),
 		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8),
 		s.Background(theme.Card),
@@ -591,6 +592,21 @@ func (a *App) topLoaderRow(h *model.History) {
 
 func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 	ui.Column().Style(s.Width(s.Fill)).Children(func() {
+		ui.DynamicOn(func() string {
+			peer.Sig.Get()
+			return a.composerAction(peer)
+		}, func(action string) {
+			if action == "" {
+				a.composerInputView(key, peer)
+				return
+			}
+			a.composerActionBar(key, peer, action)
+		})
+	})
+}
+
+func (a *App) composerInputView(key model.PeerKey, peer *model.Peer) {
+	ui.Column().Style(s.Width(s.Fill)).Children(func() {
 		ui.Show(func() bool {
 			return a.replyTo.Get() != nil || a.editing.Get() != nil || a.silent.Get() || a.effectID.Get() != 0
 		}, func() {
@@ -615,162 +631,285 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 			})
 		})
 		ui.Row().Style(composerBar).Children(func() {
-			attach := a.iconButtonElement(iconAttach, 40, func() {
-				a.attachOpen.Update(func(open bool) bool { return !open })
-			})
-			attach.Label(i18n.T("chat.attach"))
-			attach.Style(s.Background(func() s.Color {
-				if a.attachOpen.Get() {
-					return s.Palette.SurfaceHover
-				}
-				return s.Transparent
-			}))
-			attach.OnHover(a.hoverAttach)
-			ui.Popover(attach, a.attachOpen, func(panel ui.Element) {
-				panel.OnHover(a.hoverAttachPanel)
-				a.attachPanel(panel)
-			})
-			area := ui.TextArea(a.draft).
-				Placeholder(i18n.T("chat.placeholder")).
-				Lines(1, 8).
-				OnChange(func() {
-					a.service.SetTyping(peer, a.topicIDFor(peer))
-					text := a.draft.Peek()
-					a.drafts[key] = text
-					if d := a.reg.Dialog(key); d != nil {
-						d.Draft = text
-						d.Touch()
+			ui.Show(func() bool {
+				peer.Sig.Get()
+				return peer.CanSendMedia()
+			}, func() {
+				attach := a.iconButtonElement(iconAttach, 40, func() {
+					a.attachOpen.Update(func(open bool) bool { return !open })
+				})
+				attach.Label(i18n.T("chat.attach"))
+				attach.Style(s.Background(func() s.Color {
+					if a.attachOpen.Get() {
+						return s.Palette.SurfaceHover
 					}
-					if a.hooks.Store != nil {
-						reply := 0
-						if m := a.replyTo.Peek(); m != nil {
-							reply = m.ID
+					return s.Transparent
+				}))
+				attach.OnHover(a.hoverAttach)
+				ui.Popover(attach, a.attachOpen, func(panel ui.Element) {
+					panel.OnHover(a.hoverAttachPanel)
+					a.attachPanel(panel)
+				})
+			})
+			ui.Show(func() bool {
+				peer.Sig.Get()
+				return peer.CanSendText()
+			}, func() {
+				area := ui.TextArea(a.draft).
+					Placeholder(i18n.T("chat.placeholder")).
+					Lines(1, 8).
+					OnChange(func() {
+						a.service.SetTyping(peer, a.topicIDFor(peer))
+						text := a.draft.Peek()
+						a.drafts[key] = text
+						if d := a.reg.Dialog(key); d != nil {
+							d.Draft = text
+							d.Touch()
 						}
-						a.hooks.Store.PersistDraft(key, text, nil, reply)
+						if a.hooks.Store != nil {
+							reply := 0
+							if m := a.replyTo.Peek(); m != nil {
+								reply = m.ID
+							}
+							a.hooks.Store.PersistDraft(key, text, nil, reply)
+						}
+						a.inlineQueryChanged(text)
+						a.commandQueryChanged(text)
+						a.emojiSuggestChanged(text)
+						if !a.emojiSuggestOpen.Peek() {
+							a.maybeAutoReplaceEmoji()
+						}
+					}).
+					OnSubmit(a.send)
+				area.Label(i18n.T("chat.messageField"))
+				area.OnTextKey(func(ev ui.TextKey) bool {
+					if ev.Key == ui.KeyTab && a.commandOpen.Peek() {
+						if a.applySelectedBotCommand() {
+							return true
+						}
 					}
-					a.inlineQueryChanged(text)
-					a.commandQueryChanged(text)
-					a.emojiSuggestChanged(text)
-					if !a.emojiSuggestOpen.Peek() {
-						a.maybeAutoReplaceEmoji()
+					if ev.Key == ui.KeyTab && a.emojiSuggestOpen.Peek() {
+						if a.applyFirstEmojiSuggestion() {
+							return true
+						}
 					}
-				}).
-				OnSubmit(a.send)
-			area.Label(i18n.T("chat.messageField"))
-			area.OnTextKey(func(ev ui.TextKey) bool {
-				if ev.Key == ui.KeyTab && a.commandOpen.Peek() {
-					if a.applySelectedBotCommand() {
-						return true
+					if a.commandOpen.Peek() && ev.Key == ui.KeyDown && ev.Mods == 0 {
+						return a.moveCommandSelection(1)
 					}
-				}
-				if ev.Key == ui.KeyTab && a.emojiSuggestOpen.Peek() {
-					if a.applyFirstEmojiSuggestion() {
-						return true
+					if a.commandOpen.Peek() && ev.Key == ui.KeyUp && ev.Mods == 0 {
+						return a.moveCommandSelection(-1)
 					}
-				}
-				if a.commandOpen.Peek() && ev.Key == ui.KeyDown && ev.Mods == 0 {
-					return a.moveCommandSelection(1)
-				}
-				if a.commandOpen.Peek() && ev.Key == ui.KeyUp && ev.Mods == 0 {
-					return a.moveCommandSelection(-1)
-				}
-				if ev.Key == ui.KeyEscape && a.emojiSuggestOpen.Peek() {
-					a.closeEmojiSuggest()
-					return true
-				}
-				if ev.Mods&ui.Cmd != 0 {
-					shift := ev.Mods&ui.Shift != 0
-					switch {
-					case !shift && ev.Key == ui.KeyB:
-						a.boldSelection()
-						return true
-					case !shift && ev.Key == ui.KeyI:
-						a.italicSelection()
-						return true
-					case !shift && ev.Key == ui.KeyU:
-						a.underlineSelection()
-						return true
-					case !shift && ev.Key == ui.KeyK:
-						a.linkSelection()
-						return true
-					case shift && ev.Key == ui.KeyS:
-						a.strikeSelection()
-						return true
-					case shift && ev.Key == ui.KeyP:
-						a.spoilerSelection()
-						return true
-					case shift && ev.Key == ui.KeyM:
-						a.codeSelection()
+					if ev.Key == ui.KeyEscape && a.emojiSuggestOpen.Peek() {
+						a.closeEmojiSuggest()
 						return true
 					}
-				}
-				if ev.Key == ui.KeyUp && ev.Mods == 0 && strings.TrimSpace(a.draft.Peek()) == "" &&
-					a.editing.Peek() == nil && a.replyTo.Peek() == nil {
-					if last := a.lastEditableOutgoing(); last != nil {
-						a.editMessage(last)
+					if ev.Mods&ui.Cmd != 0 {
+						shift := ev.Mods&ui.Shift != 0
+						switch {
+						case !shift && ev.Key == ui.KeyB:
+							a.boldSelection()
+							return true
+						case !shift && ev.Key == ui.KeyI:
+							a.italicSelection()
+							return true
+						case !shift && ev.Key == ui.KeyU:
+							a.underlineSelection()
+							return true
+						case !shift && ev.Key == ui.KeyK:
+							a.linkSelection()
+							return true
+						case shift && ev.Key == ui.KeyS:
+							a.strikeSelection()
+							return true
+						case shift && ev.Key == ui.KeyP:
+							a.spoilerSelection()
+							return true
+						case shift && ev.Key == ui.KeyM:
+							a.codeSelection()
+							return true
+						}
+					}
+					if ev.Key == ui.KeyUp && ev.Mods == 0 && strings.TrimSpace(a.draft.Peek()) == "" &&
+						a.editing.Peek() == nil && a.replyTo.Peek() == nil {
+						if last := a.lastEditableOutgoing(); last != nil {
+							a.editMessage(last)
+							return true
+						}
+					}
+					if ev.Key == ui.KeyEscape && a.commandOpen.Peek() {
+						a.closeCommands()
 						return true
 					}
-				}
-				if ev.Key == ui.KeyEscape && a.commandOpen.Peek() {
-					a.closeCommands()
-					return true
-				}
-				if ev.Key == ui.KeyEscape && a.inlineOpen.Peek() {
-					a.closeInline()
-					return true
-				}
-				if ev.Key == ui.KeyEscape && (a.replyTo.Peek() != nil || a.editing.Peek() != nil) {
-					a.cancelComposerMode()
-					return true
-				}
-				if ev.Key == ui.KeyEnter && ev.Mods&ui.Shift == 0 {
-					if a.sendOnEnter.Get() {
-						a.send()
+					if ev.Key == ui.KeyEscape && a.inlineOpen.Peek() {
+						a.closeInline()
 						return true
 					}
-				}
-				return false
-			})
-			a.composerArea = area
-			area.Style(composerField)
-			area.Ref(&a.composer)
-			ui.Popover(area.Element, a.inlineOpen, func(panel ui.Element) {
-				a.inlinePanel(panel)
-			}, ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: 6})
-			ui.Popover(area.Element, a.commandOpen, func(panel ui.Element) {
-				a.commandPanel(panel)
-			}, ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: 6})
-			ui.Popover(area.Element, a.emojiSuggestOpen, func(panel ui.Element) {
-				a.emojiSuggestPanel(panel)
-			}, ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: 6})
-			emoji := a.iconButtonElement(iconEmoji, 40, func() {
-				a.emojiOpen.Update(func(open bool) bool { return !open })
-			})
-			emoji.Label(i18n.T("chat.emoji"))
-			emoji.Style(s.Background(func() s.Color {
-				if a.emojiOpen.Get() {
-					return s.Palette.SurfaceHover
-				}
-				return s.Transparent
-			}))
-			emoji.OnHover(a.hoverEmoji)
-			ui.Popover(emoji, a.emojiOpen, func(panel ui.Element) {
-				panel.OnHover(a.hoverEmojiPanel)
-				a.emojiPanel(panel)
-			})
-			send := ui.Button("").Style(sendButton).
-				Label(i18n.T("chat.send")).
-				Disabled(func() bool {
-					return strings.TrimSpace(a.draft.Get()) == "" && a.editing.Get() == nil
+					if ev.Key == ui.KeyEscape && (a.replyTo.Peek() != nil || a.editing.Peek() != nil) {
+						a.cancelComposerMode()
+						return true
+					}
+					if ev.Key == ui.KeyEnter && ev.Mods&ui.Shift == 0 {
+						if a.sendOnEnter.Get() {
+							a.send()
+							return true
+						}
+					}
+					return false
 				})
-			send.Children(func() {
-				ui.Box().Style(s.Width(24), s.Height(24), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-					ui.Icon(iconSendFill).Style(s.Width(21), s.Height(21), s.TextColor(s.Palette.AccentText))
+				a.composerArea = area
+				area.Style(composerField)
+				area.Ref(&a.composer)
+				ui.Popover(area.Element, a.inlineOpen, func(panel ui.Element) {
+					a.inlinePanel(panel)
+				}, ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: 6})
+				ui.Popover(area.Element, a.commandOpen, func(panel ui.Element) {
+					a.commandPanel(panel)
+				}, ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: 6})
+				ui.Popover(area.Element, a.emojiSuggestOpen, func(panel ui.Element) {
+					a.emojiSuggestPanel(panel)
+				}, ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: 6})
+				emoji := a.iconButtonElement(iconEmoji, 40, func() {
+					a.emojiOpen.Update(func(open bool) bool { return !open })
+				})
+				emoji.Label(i18n.T("chat.emoji"))
+				emoji.Style(s.Background(func() s.Color {
+					if a.emojiOpen.Get() {
+						return s.Palette.SurfaceHover
+					}
+					return s.Transparent
+				}))
+				emoji.OnHover(a.hoverEmoji)
+				ui.Popover(emoji, a.emojiOpen, func(panel ui.Element) {
+					panel.OnHover(a.hoverEmojiPanel)
+					a.emojiPanel(panel)
+				})
+				send := ui.Button("").Style(sendButton).
+					Label(i18n.T("chat.send")).
+					Disabled(func() bool {
+						return strings.TrimSpace(a.draft.Get()) == "" && a.editing.Get() == nil
+					})
+				send.Children(func() {
+					ui.Box().Style(s.Width(24), s.Height(24), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+						ui.Icon(iconSendFill).Style(s.Width(21), s.Height(21), s.TextColor(s.Palette.AccentText))
+					})
+				})
+				send.OnClick(a.send)
+			}, func() {
+				ui.Box().Style(composerField, s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					ui.Text(i18n.T("chat.restrictedMediaOnly")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 				})
 			})
-			send.OnClick(a.send)
 		})
 	})
+}
+
+func (a *App) composerAction(peer *model.Peer) string {
+	if peer == nil {
+		return "restricted"
+	}
+	if peer.Kind == model.PeerUser && peer.Blocked {
+		return "unblock"
+	}
+	if peer.Kind == model.PeerChannel && peer.Left {
+		return "join"
+	}
+	if peer.Kind == model.PeerChannel && peer.IsChannel && !peer.CanSendAnyMessage() {
+		return "mute"
+	}
+	if peer.Kind == model.PeerUser && peer.IsBot && !peer.IsSelf && peer.CanSendAnyMessage() && a.botNeedsStart(peer) {
+		return "startbot"
+	}
+	if !peer.CanSendAnyMessage() {
+		return "restricted"
+	}
+	return ""
+}
+
+func (a *App) botNeedsStart(peer *model.Peer) bool {
+	if peer == nil || peer.Kind != model.PeerUser || !peer.IsBot || peer.Blocked {
+		return false
+	}
+	h := a.reg.Histories[peer.Key]
+	return h != nil && h.Primed && len(h.Messages) == 0
+}
+
+func (a *App) composerActionBar(key model.PeerKey, peer *model.Peer, action string) {
+	ui.Row().Style(composerBar, s.Justify(s.Center)).Children(func() {
+		switch action {
+		case "unblock":
+			ui.PrimaryButton(i18n.T("contacts.unblock")).Style(composerActionButton).OnClick(func() {
+				a.toggleBlockPeer(peer)
+			})
+		case "join":
+			ui.PrimaryButton(i18n.T("chat.joinChannel")).Style(composerActionButton).OnClick(func() {
+				a.joinFromComposer(peer)
+			})
+		case "mute":
+			ui.Show(func() bool {
+				d := a.reg.Dialog(key)
+				if d != nil {
+					d.Sig.Get()
+				}
+				return d != nil && d.Muted
+			}, func() {
+				ui.PrimaryButton(i18n.T("chat.unmute")).Style(composerActionButton).OnClick(func() {
+					a.setNotifyPreset(peer.Key, 0)
+				})
+			}, func() {
+				ui.PrimaryButton(i18n.T("chat.mute")).Style(composerActionButton).OnClick(func() {
+					a.setNotifyPreset(peer.Key, len(notifyMutePresets)-1)
+				})
+			})
+		case "startbot":
+			ui.PrimaryButton(i18n.T("chat.startBot")).Style(composerActionButton).OnClick(func() {
+				a.startBotFromComposer(peer)
+			})
+		default:
+			ui.Text(i18n.T("chat.restrictedText")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+		}
+	})
+}
+
+func (a *App) joinFromComposer(peer *model.Peer) {
+	if peer == nil {
+		return
+	}
+	if !a.service.IsReady() {
+		a.toast(i18n.T("auth.connecting"))
+		return
+	}
+	go func() {
+		err := a.service.JoinPeer(peer)
+		a.postUI(func() {
+			if err != nil {
+				a.toast(err.Error())
+				return
+			}
+			peer.Left = false
+			peer.IsDeleted = false
+			peer.Touch()
+			if a.hooks.Store != nil {
+				a.hooks.Store.PersistPeers([]*model.Peer{peer})
+			}
+			a.service.GetFullPeer(peer)
+		})
+	}()
+}
+
+func (a *App) startBotFromComposer(peer *model.Peer) {
+	if peer == nil {
+		return
+	}
+	if !a.service.IsReady() {
+		a.toast(i18n.T("auth.connecting"))
+		return
+	}
+	a.replyTo.Set(nil)
+	a.editing.Set(nil)
+	a.silent.Set(false)
+	a.effectID.Set(0)
+	a.draft.Set("/start")
+	a.send()
 }
 
 func (a *App) composerModeBar() {

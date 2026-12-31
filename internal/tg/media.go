@@ -192,6 +192,24 @@ func (c *Client) GetFullPeer(peer *model.Peer) {
 				if id, dc := photoInfo(full.ChatPhoto); id != 0 {
 					cp.PhotoID, cp.PhotoDCID = id, dc
 				}
+				perms := model.DefaultGroupPermissions()
+				for _, raw := range res.Chats {
+					chat, ok := raw.(*tg.Channel)
+					if !ok || chat.ID != peer.ID {
+						continue
+					}
+					cp.IsGroup = chat.Megagroup
+					cp.IsChannel = chat.Broadcast
+					cp.IsForum = chat.Forum
+					cp.Left = chat.Left
+					cp.IsDeleted = chat.Left
+					if rights, ok := chat.GetDefaultBannedRights(); ok {
+						perms = groupPermissionsFromRights(rights)
+					}
+					break
+				}
+				cp.WriteKnown = true
+				applySelfChannelAccess(&cp, c.selfParticipant(ctx, input), perms)
 				updated = &cp
 			}
 			for _, raw := range res.Chats {
@@ -220,6 +238,18 @@ func (c *Client) GetFullPeer(peer *model.Peer) {
 				if id, dc := photoInfo(full.ChatPhoto); id != 0 {
 					cp.PhotoID, cp.PhotoDCID = id, dc
 				}
+				perms := model.DefaultGroupPermissions()
+				for _, raw := range res.Chats {
+					chat, ok := raw.(*tg.Chat)
+					if !ok || chat.ID != peer.ID {
+						continue
+					}
+					if rights, ok := chat.GetDefaultBannedRights(); ok {
+						perms = groupPermissionsFromRights(rights)
+					}
+					break
+				}
+				applySendPermissions(&cp, perms, tg.ChatBannedRights{})
 				updated = &cp
 			}
 		}
@@ -232,6 +262,102 @@ func (c *Client) GetFullPeer(peer *model.Peer) {
 		}
 		c.handler.OnPeers(append(extra, updated))
 	}()
+}
+
+func (c *Client) selfParticipant(ctx context.Context, channel tg.InputChannelClass) tg.ChannelParticipantClass {
+	self := c.self
+	if self == nil {
+		return nil
+	}
+	input, err := inputPeer(self)
+	if err != nil {
+		return nil
+	}
+	res, err := c.api.ChannelsGetParticipant(ctx, &tg.ChannelsGetParticipantRequest{
+		Channel:     channel,
+		Participant: input,
+	})
+	if err != nil || res == nil {
+		return nil
+	}
+	return res.Participant
+}
+
+func applySelfChannelAccess(p *model.Peer, raw tg.ChannelParticipantClass, perms model.GroupPermissions) {
+	if p == nil {
+		return
+	}
+	p.WriteKnown = true
+	if raw != nil {
+		switch participant := raw.(type) {
+		case *tg.ChannelParticipantCreator:
+			p.IsCreator = true
+			p.Left = false
+			p.AdminRights = adminRightsFromTG(participant.AdminRights)
+		case *tg.ChannelParticipantAdmin:
+			p.IsAdmin = true
+			p.Left = false
+			p.AdminRights = adminRightsFromTG(participant.AdminRights)
+		case *tg.ChannelParticipantBanned:
+			if participant.Left {
+				p.Left = true
+			}
+		case *tg.ChannelParticipantLeft:
+			p.Left = true
+		}
+	}
+	if p.IsChannel {
+		if p.IsCreator || (p.IsAdmin && p.AdminRights.PostMessages) {
+			p.CanPostMessages = true
+			p.AllowTexts = true
+			p.AllowMedia = true
+			p.AllowStickers = true
+			p.AllowGifs = true
+			p.AllowInline = true
+			p.AllowPolls = true
+			return
+		}
+		p.CanPostMessages = false
+		p.AllowTexts = false
+		p.AllowMedia = false
+		p.AllowStickers = false
+		p.AllowGifs = false
+		p.AllowInline = false
+		p.AllowPolls = false
+		return
+	}
+	if p.IsCreator || p.IsAdmin {
+		p.AllowTexts = true
+		p.AllowMedia = true
+		p.AllowStickers = true
+		p.AllowGifs = true
+		p.AllowInline = true
+		p.AllowPolls = true
+		return
+	}
+	var banned tg.ChatBannedRights
+	if participant, ok := raw.(*tg.ChannelParticipantBanned); ok {
+		banned = participant.BannedRights
+	}
+	applySendPermissions(p, perms, banned)
+	if p.Left {
+		p.AllowTexts = false
+		p.AllowMedia = false
+		p.AllowStickers = false
+		p.AllowGifs = false
+		p.AllowInline = false
+		p.AllowPolls = false
+	}
+}
+
+func applySendPermissions(p *model.Peer, perms model.GroupPermissions, banned tg.ChatBannedRights) {
+	p.WriteKnown = true
+	p.AllowTexts = perms.SendMessages && !banned.SendMessages
+	p.AllowMedia = perms.SendMedia && !banned.SendMedia
+	p.AllowStickers = perms.SendStickers && !banned.SendStickers
+	p.AllowGifs = perms.SendGifs && !banned.SendGifs
+	p.AllowInline = perms.SendInline && !banned.SendInline
+	p.AllowPolls = perms.SendPolls && !banned.SendPolls
 }
 
 func photoInfo(photo tg.PhotoClass) (id int64, dc int) {

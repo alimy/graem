@@ -218,6 +218,15 @@ type Peer struct {
 	IsDeleted       bool
 	IsChannel       bool
 	IsGroup         bool
+	Left            bool
+	WriteKnown      bool
+	CanPostMessages bool
+	AllowTexts      bool
+	AllowMedia      bool
+	AllowStickers   bool
+	AllowGifs       bool
+	AllowInline     bool
+	AllowPolls      bool
 	IsContact       bool
 	MutualContact   bool
 	IsCloseFriend   bool
@@ -244,6 +253,64 @@ func (p *Peer) Touch() {
 	if p != nil && p.Sig != nil {
 		p.Sig.Update(func(v int) int { return v + 1 })
 	}
+}
+
+func (p *Peer) canPostBroadcast() bool {
+	if p == nil {
+		return false
+	}
+	if p.CanPostMessages || p.IsCreator {
+		return true
+	}
+	return p.IsAdmin && p.AdminRights.PostMessages
+}
+
+func (p *Peer) CanSendAnyMessage() bool {
+	if p == nil || p.Left {
+		return false
+	}
+	if p.Kind == PeerChannel && p.IsChannel {
+		return p.canPostBroadcast()
+	}
+	if p.Kind == PeerUser {
+		return !p.Blocked
+	}
+	if !p.WriteKnown {
+		return true
+	}
+	return p.AllowTexts || p.AllowMedia || p.AllowStickers || p.AllowGifs || p.AllowInline || p.AllowPolls
+}
+
+func (p *Peer) CanSendText() bool {
+	if p == nil || p.Left {
+		return false
+	}
+	if p.Kind == PeerChannel && p.IsChannel {
+		return p.canPostBroadcast()
+	}
+	if p.Kind == PeerUser {
+		return !p.Blocked
+	}
+	if !p.WriteKnown {
+		return true
+	}
+	return p.AllowTexts
+}
+
+func (p *Peer) CanSendMedia() bool {
+	if p == nil || p.Left {
+		return false
+	}
+	if p.Kind == PeerChannel && p.IsChannel {
+		return p.canPostBroadcast()
+	}
+	if p.Kind == PeerUser {
+		return !p.Blocked
+	}
+	if !p.WriteKnown {
+		return true
+	}
+	return p.AllowMedia
 }
 
 func (p *Peer) DisplayName() string {
