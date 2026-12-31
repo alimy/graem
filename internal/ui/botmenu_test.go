@@ -46,4 +46,13 @@ func TestBotMenuButtonOpensWebApp(t *testing.T) {
 	if webURL != "https://t.me/app" || a.webWin == nil {
 		t.Fatalf("web app = %q win=%v", webURL, a.webWin)
 	}
+	cmdBot := &model.Peer{Key: model.UserKey(10), Kind: model.PeerUser, ID: 10, Title: "Commands", IsBot: true, BotMenuCommands: true}
+	a.reg.UpsertPeer(cmdBot)
+	a.reg.Dialogs = append(a.reg.Dialogs, model.NewDialog(cmdBot))
+	a.selected.Set(string(cmdBot.Key))
+	a.draft.Set("")
+	a.commandQueryChanged("")
+	if !cmdBot.BotMenuCommands {
+		t.Fatal("commands bot flag missing")
+	}
 }

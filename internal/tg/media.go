@@ -154,9 +154,12 @@ func (c *Client) GetFullPeer(peer *model.Peer) {
 				}
 				cp.BotCommands = commands
 				if menu, ok := info.GetMenuButton(); ok {
-					if button, ok := menu.(*tg.BotMenuButton); ok {
+					switch button := menu.(type) {
+					case *tg.BotMenuButton:
 						cp.BotMenuText = button.Text
 						cp.BotMenuURL = button.URL
+					case *tg.BotMenuButtonCommands:
+						cp.BotMenuCommands = true
 					}
 				}
 			}

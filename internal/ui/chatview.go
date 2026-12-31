@@ -173,10 +173,10 @@ func (a *App) chatHeaderView(key model.PeerKey, peer *model.Peer, dialog *model.
 				return a.statusText(peer, dialog)
 			}).Style(chatStatus)
 		})
-		if peer.IsBot && peer.BotMenuURL != "" {
+		if peer.IsBot && (peer.BotMenuURL != "" || peer.BotMenuCommands) {
 			ui.Dynamic(func() {
 				peer.Sig.Get()
-				if peer.BotMenuURL == "" {
+				if peer.BotMenuURL == "" && !peer.BotMenuCommands {
 					return
 				}
 				label := peer.BotMenuText
@@ -184,7 +184,15 @@ func (a *App) chatHeaderView(key model.PeerKey, peer *model.Peer, dialog *model.
 					label = i18n.T("chat.menu")
 				}
 				ui.Button(label).Style(s.Height(30), s.PaddingX(10), s.FontSize(12)).
-					OnClick(func() { a.openWebApp(peer.BotMenuURL) })
+					OnClick(func() {
+						if peer.BotMenuURL != "" {
+							a.openWebApp(peer.BotMenuURL)
+							return
+						}
+						a.draft.Set("/")
+						a.commandQueryChanged("/")
+						a.focusComposer()
+					})
 			})
 		}
 		if peer.Kind == model.PeerUser && !peer.IsSelf {

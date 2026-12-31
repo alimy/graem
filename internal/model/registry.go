@@ -172,6 +172,9 @@ func mergePeer(dst, src *Peer) {
 	if src.BotMenuURL != "" {
 		dst.BotMenuURL = src.BotMenuURL
 	}
+	if src.BotMenuCommands {
+		dst.BotMenuCommands = true
+	}
 }
 
 func (r *Registry) Peer(key PeerKey) *Peer {
