@@ -523,6 +523,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		aiComposeTones:        ui.NewSignalFunc[[]model.AIComposeTone](nil, nil),
 		aiComposeTonesLoading: ui.NewSignal(false),
 		aiComposeTonesErr:     ui.NewSignal(""),
+		aiComposeUseChatStyle: ui.NewSignal(false),
 		drafts:                map[model.PeerKey]string{},
 		topicByPeer:           map[model.PeerKey]int{},
 		msgPeer:               map[int]model.PeerKey{},

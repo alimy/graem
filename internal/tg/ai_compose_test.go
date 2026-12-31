@@ -16,3 +16,28 @@ func TestParseAIComposeTones(t *testing.T) {
 		t.Fatalf("tones = %+v", tones)
 	}
 }
+
+func TestParseInputAIComposeStyle(t *testing.T) {
+	raw := tg.InputAiComposeStyle{}
+	raw.SetProofread(true)
+	raw.SetEmojify(true)
+	raw.SetToLang("zh")
+	raw.SetTone(&tg.InputAiComposeToneDefault{Tone: "formal"})
+	style := parseInputAIComposeStyle(raw)
+	if style == nil || !style.Proofread || !style.Emojify || style.TranslateTo != "zh" ||
+		style.Tone == nil || style.Tone.Kind != "default" || style.Tone.Tone != "formal" {
+		t.Fatalf("style = %+v", style)
+	}
+	out := inputAIComposeStyle(*style)
+	if !out.GetProofread() || !out.GetEmojify() {
+		t.Fatalf("out = %+v", out)
+	}
+	if lang, ok := out.GetToLang(); !ok || lang != "zh" {
+		t.Fatalf("out lang = %q %v", lang, ok)
+	}
+	if tone, ok := out.GetTone(); !ok {
+		t.Fatal("tone missing")
+	} else if def, ok := tone.(*tg.InputAiComposeToneDefault); !ok || def.Tone != "formal" {
+		t.Fatalf("tone = %+v", tone)
+	}
+}

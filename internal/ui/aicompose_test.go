@@ -63,3 +63,38 @@ func TestAIComposeTone(t *testing.T) {
 		t.Fatalf("tone saved = %+v", svc.aiToneSaved)
 	}
 }
+
+func TestAIComposeChatStyle(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	svc := &fakeService{ready: true, aiResult: "Styled", aiStyleText: "Saved style"}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(alice)
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.ready.Set(true)
+	a.selected.Set(string(alice.Key))
+	a.draft.Set("hello")
+	a.openAICompose()
+	a.aiComposeUseChatStyle.Set(true)
+	a.runAICompose("proofread")
+	waitFor(t, func() bool { return !a.aiComposeBusy.Peek() && a.draft.Peek() == "Styled" })
+	d := a.reg.Dialog(alice.Key)
+	if d == nil || d.AIStyle == nil || !d.AIStyle.Proofread {
+		t.Fatalf("dialog style = %+v", d)
+	}
+	if svc.aiChatStylePeer != alice.Key || svc.aiChatStyle == nil || !svc.aiChatStyle.Proofread {
+		t.Fatalf("service style = %q %+v", svc.aiChatStylePeer, svc.aiChatStyle)
+	}
+	a.draft.Set("hello again")
+	a.openAICompose()
+	if !a.aiComposeUseChatStyle.Peek() {
+		t.Fatal("chat style checkbox should be enabled")
+	}
+	a.runAIComposeStyle(*d.AIStyle)
+	waitFor(t, func() bool { return !a.aiComposeBusy.Peek() && a.draft.Peek() == "Saved style" })
+	if len(svc.aiStyleSaved) != 1 || !svc.aiStyleSaved[0].Proofread {
+		t.Fatalf("style saved = %+v", svc.aiStyleSaved)
+	}
+}

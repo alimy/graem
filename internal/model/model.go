@@ -372,6 +372,7 @@ type Dialog struct {
 	Draft           string
 	DraftReplyTo    int
 	DraftEntities   []Entity
+	AIStyle         *AIComposeStyle
 	Sig             *ui.Signal[int]
 }
 

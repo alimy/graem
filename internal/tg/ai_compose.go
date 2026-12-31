@@ -2,6 +2,7 @@ package tg
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -64,6 +65,116 @@ func (c *Client) ComposeWithAITone(text string, tone model.AIComposeTone) (strin
 		req.SetTone(&tg.InputAiComposeToneID{ID: tone.ID, AccessHash: tone.AccessHash})
 	default:
 		return "", errString("AI compose tone is invalid")
+	}
+	req.SetFlags()
+	res, err := c.api.MessagesComposeMessageWithAI(ctx, req)
+	if err != nil {
+		return "", err
+	}
+	return res.ResultText.Text, nil
+}
+
+func parseInputAIComposeTone(raw tg.InputAiComposeToneClass) *model.AIComposeTone {
+	switch tone := raw.(type) {
+	case *tg.InputAiComposeToneDefault:
+		return &model.AIComposeTone{Kind: "default", Tone: tone.Tone}
+	case *tg.InputAiComposeToneID:
+		return &model.AIComposeTone{Kind: "custom", ID: tone.ID, AccessHash: tone.AccessHash}
+	case *tg.InputAiComposeToneSlug:
+		return &model.AIComposeTone{Kind: "custom", Slug: tone.Slug}
+	default:
+		return nil
+	}
+}
+
+func parseInputAIComposeStyle(raw tg.InputAiComposeStyle) *model.AIComposeStyle {
+	style := model.AIComposeStyle{}
+	style.Proofread = raw.GetProofread()
+	style.Emojify = raw.GetEmojify()
+	if value, ok := raw.GetToLang(); ok {
+		style.TranslateTo = value
+	}
+	if tone, ok := raw.GetTone(); ok {
+		style.Tone = parseInputAIComposeTone(tone)
+	}
+	if style.Empty() {
+		return nil
+	}
+	return &style
+}
+
+func inputAIComposeTone(tone model.AIComposeTone) tg.InputAiComposeToneClass {
+	switch {
+	case tone.Kind == "default" && tone.Tone != "":
+		return &tg.InputAiComposeToneDefault{Tone: tone.Tone}
+	case tone.Slug != "":
+		return &tg.InputAiComposeToneSlug{Slug: tone.Slug}
+	case tone.ID != 0:
+		return &tg.InputAiComposeToneID{ID: tone.ID, AccessHash: tone.AccessHash}
+	default:
+		return nil
+	}
+}
+
+func inputAIComposeStyle(style model.AIComposeStyle) tg.InputAiComposeStyle {
+	raw := tg.InputAiComposeStyle{}
+	raw.SetProofread(style.Proofread)
+	raw.SetEmojify(style.Emojify)
+	if style.TranslateTo != "" {
+		raw.SetToLang(style.TranslateTo)
+	}
+	if style.Tone != nil {
+		if tone := inputAIComposeTone(*style.Tone); tone != nil {
+			raw.SetTone(tone)
+		}
+	}
+	return raw
+}
+
+func (c *Client) SetAIChatStyle(peer *model.Peer, style *model.AIComposeStyle) error {
+	if !c.ready.Load() || peer == nil {
+		return errString("AI chat style is unavailable")
+	}
+	input, err := inputPeer(peer)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	req := &tg.AicomposeSetChatStyleRequest{Peer: input}
+	if style != nil && !style.Empty() {
+		req.SetStyle(inputAIComposeStyle(*style))
+	}
+	req.SetFlags()
+	if _, err := c.api.AicomposeSetChatStyle(ctx, req); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (c *Client) ComposeWithAIStyle(text string, style model.AIComposeStyle) (string, error) {
+	if !c.ready.Load() || strings.TrimSpace(text) == "" {
+		return "", errString("AI compose is unavailable")
+	}
+	if style.Empty() {
+		return "", fmt.Errorf("AI compose style is empty")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	req := &tg.MessagesComposeMessageWithAIRequest{Text: tg.TextWithEntities{Text: text}}
+	if style.Proofread {
+		req.SetProofread(true)
+	}
+	if style.Emojify {
+		req.SetEmojify(true)
+	}
+	if style.TranslateTo != "" {
+		req.SetTranslateToLang(style.TranslateTo)
+	}
+	if style.Tone != nil {
+		if tone := inputAIComposeTone(*style.Tone); tone != nil {
+			req.SetTone(tone)
+		}
 	}
 	req.SetFlags()
 	res, err := c.api.MessagesComposeMessageWithAI(ctx, req)

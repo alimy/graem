@@ -21,6 +21,13 @@ func (a *App) openAICompose() {
 	}
 	a.aiComposeErr.Set("")
 	a.aiComposeBusy.Set(false)
+	useStyle := false
+	if peer := a.selectedPeer(); peer != nil {
+		if d := a.reg.Dialog(peer.Key); d != nil && d.AIStyle != nil && !d.AIStyle.Empty() {
+			useStyle = true
+		}
+	}
+	a.aiComposeUseChatStyle.Set(useStyle)
 	a.aiComposeOpen.Set(true)
 	a.loadAIComposeTones()
 }
@@ -51,7 +58,31 @@ func (a *App) loadAIComposeTones() {
 	}()
 }
 
-func (a *App) applyAIComposeResult(result string, err error) {
+func (a *App) saveAIChatStyle(peerKey model.PeerKey, style model.AIComposeStyle) {
+	if style.Empty() {
+		return
+	}
+	peer := a.reg.Peer(peerKey)
+	if peer == nil {
+		return
+	}
+	copy := style
+	if style.Tone != nil {
+		tone := *style.Tone
+		copy.Tone = &tone
+	}
+	if d := a.reg.Dialog(peerKey); d != nil {
+		d.AIStyle = &copy
+		d.Touch()
+		a.saveDialog(d)
+	}
+	if a.service != nil {
+		_ = a.service.SetAIChatStyle(peer, &copy)
+	}
+	a.toast(i18n.T("aiCompose.chatStyleSaved"))
+}
+
+func (a *App) applyAIComposeResult(peerKey model.PeerKey, result string, err error, style *model.AIComposeStyle) {
 	a.aiComposeBusy.Set(false)
 	if err != nil {
 		a.aiComposeErr.Set(err.Error())
@@ -66,11 +97,44 @@ func (a *App) applyAIComposeResult(result string, err error) {
 	}
 	a.draft.Set(result)
 	a.aiComposeOpen.Set(false)
+	if style != nil {
+		a.saveAIChatStyle(peerKey, *style)
+	}
 	a.toast(i18n.T("aiCompose.done"))
 }
 
 func (a *App) runAIComposeTone(tone model.AIComposeTone) {
 	if a.aiComposeBusy.Peek() || a.service == nil {
+		return
+	}
+	peer := a.selectedPeer()
+	if peer == nil {
+		return
+	}
+	text := a.draft.Peek()
+	if strings.TrimSpace(text) == "" {
+		a.aiComposeErr.Set(i18n.T("aiCompose.empty"))
+		return
+	}
+	var style *model.AIComposeStyle
+	if a.aiComposeUseChatStyle.Peek() {
+		toneCopy := tone
+		style = &model.AIComposeStyle{Tone: &toneCopy}
+	}
+	a.aiComposeBusy.Set(true)
+	a.aiComposeErr.Set("")
+	go func() {
+		result, err := a.service.ComposeWithAITone(text, tone)
+		a.postUI(func() { a.applyAIComposeResult(peer.Key, result, err, style) })
+	}()
+}
+
+func (a *App) runAIComposeStyle(style model.AIComposeStyle) {
+	if a.aiComposeBusy.Peek() || a.service == nil || style.Empty() {
+		return
+	}
+	peer := a.selectedPeer()
+	if peer == nil {
 		return
 	}
 	text := a.draft.Peek()
@@ -81,8 +145,8 @@ func (a *App) runAIComposeTone(tone model.AIComposeTone) {
 	a.aiComposeBusy.Set(true)
 	a.aiComposeErr.Set("")
 	go func() {
-		result, err := a.service.ComposeWithAITone(text, tone)
-		a.postUI(func() { a.applyAIComposeResult(result, err) })
+		result, err := a.service.ComposeWithAIStyle(text, style)
+		a.postUI(func() { a.applyAIComposeResult(peer.Key, result, err, nil) })
 	}()
 }
 
@@ -95,6 +159,10 @@ func (a *App) runAICompose(mode string) {
 		a.aiComposeErr.Set(i18n.T("aiCompose.empty"))
 		return
 	}
+	peer := a.selectedPeer()
+	if peer == nil {
+		return
+	}
 	proofread := mode == "proofread"
 	emojify := mode == "emojify"
 	translateTo := ""
@@ -104,27 +172,18 @@ func (a *App) runAICompose(mode string) {
 			translateTo = a.translationLanguage()
 		}
 	}
+	var style *model.AIComposeStyle
+	if a.aiComposeUseChatStyle.Peek() {
+		s := model.AIComposeStyle{Proofread: proofread, Emojify: emojify, TranslateTo: translateTo}
+		if !s.Empty() {
+			style = &s
+		}
+	}
 	a.aiComposeBusy.Set(true)
 	a.aiComposeErr.Set("")
 	go func() {
 		result, err := a.service.ComposeWithAI(text, proofread, emojify, translateTo)
-		a.postUI(func() {
-			a.aiComposeBusy.Set(false)
-			if err != nil {
-				a.aiComposeErr.Set(err.Error())
-				return
-			}
-			if result == "" {
-				a.aiComposeErr.Set(i18n.T("aiCompose.failed"))
-				return
-			}
-			if a.composerArea != nil && a.composerArea.Valid() {
-				a.composerArea.ReplaceText(0, len([]rune(a.draft.Peek())), result)
-			}
-			a.draft.Set(result)
-			a.aiComposeOpen.Set(false)
-			a.toast(i18n.T("aiCompose.done"))
-		})
+		a.postUI(func() { a.applyAIComposeResult(peer.Key, result, err, style) })
 	}()
 }
 
@@ -139,6 +198,25 @@ func (a *App) aiComposeDialog() {
 			a.iconButton(iconClose, 32, a.closeAICompose)
 		})
 		ui.Text(i18n.T("aiCompose.hint")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+		ui.Checkbox(a.aiComposeUseChatStyle, i18n.T("aiCompose.useChatStyle"))
+		ui.Dynamic(func() {
+			peer := a.selectedPeer()
+			if peer == nil {
+				return
+			}
+			d := a.reg.Dialog(peer.Key)
+			if d == nil {
+				return
+			}
+			d.Sig.Get()
+			if d.AIStyle == nil || d.AIStyle.Empty() {
+				return
+			}
+			style := *d.AIStyle
+			ui.PrimaryButton(i18n.T("aiCompose.applyChatStyle")).Style(s.Width(s.Fill), s.Height(32)).
+				Disabled(func() bool { return a.aiComposeBusy.Get() }).
+				OnClick(func() { a.runAIComposeStyle(style) })
+		})
 		ui.Text(func() string {
 			return model.FirstLine(a.draft.Get(), 200)
 		}).Style(

@@ -117,6 +117,12 @@ type fakeService struct {
 	aiToneText            string
 	aiToneErr             error
 	aiToneSaved           []model.AIComposeTone
+	aiStyleText           string
+	aiStyleErr            error
+	aiStyleSaved          []model.AIComposeStyle
+	aiChatStylePeer       model.PeerKey
+	aiChatStyle           *model.AIComposeStyle
+	aiChatStyleErr        error
 	aiTranslate           string
 	aiResult              string
 	aiErr                 error

@@ -138,6 +138,9 @@ func (c *Client) fetchDialogs(ctx context.Context, folderID int) ([]*model.Dialo
 			if dm, ok := draft.(*tg.DraftMessage); ok {
 				dialog.Draft = dm.Message
 				dialog.DraftEntities = parseEntities(dm.Entities)
+				if style, ok := dm.GetAiStyle(); ok {
+					dialog.AIStyle = parseInputAIComposeStyle(style)
+				}
 				if reply, ok := dm.ReplyTo.(*tg.InputReplyToMessage); ok {
 					dialog.DraftReplyTo = reply.ReplyToMsgID
 				}

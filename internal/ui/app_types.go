@@ -85,6 +85,8 @@ type Service interface {
 	ComposeWithAI(text string, proofread, emojify bool, translateTo string) (string, error)
 	LoadAIComposeTones() ([]model.AIComposeTone, error)
 	ComposeWithAITone(text string, tone model.AIComposeTone) (string, error)
+	ComposeWithAIStyle(text string, style model.AIComposeStyle) (string, error)
+	SetAIChatStyle(peer *model.Peer, style *model.AIComposeStyle) error
 	SummarizeMessage(peer *model.Peer, msgID int) (string, error)
 	InstallStickerPack(shortName string) error
 	UnbanMember(peer, member *model.Peer) error
@@ -816,6 +818,7 @@ type App struct {
 	aiComposeTones        *ui.Signal[[]model.AIComposeTone]
 	aiComposeTonesLoading *ui.Signal[bool]
 	aiComposeTonesErr     *ui.Signal[string]
+	aiComposeUseChatStyle *ui.Signal[bool]
 
 	lockEl                ui.Element
 	passcodeEl            ui.Element

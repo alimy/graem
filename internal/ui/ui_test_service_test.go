@@ -205,6 +205,19 @@ func (f *fakeService) LoadAIComposeTones() ([]model.AIComposeTone, error) {
 	return f.aiTones, f.aiTonesErr
 }
 
+func (f *fakeService) ComposeWithAIStyle(text string, style model.AIComposeStyle) (string, error) {
+	f.aiStyleSaved = append(f.aiStyleSaved, style)
+	return f.aiStyleText, f.aiStyleErr
+}
+
+func (f *fakeService) SetAIChatStyle(peer *model.Peer, style *model.AIComposeStyle) error {
+	if peer != nil {
+		f.aiChatStylePeer = peer.Key
+	}
+	f.aiChatStyle = style
+	return f.aiChatStyleErr
+}
+
 func (f *fakeService) ComposeWithAITone(text string, tone model.AIComposeTone) (string, error) {
 	f.aiToneSaved = append(f.aiToneSaved, tone)
 	return f.aiToneText, f.aiToneErr

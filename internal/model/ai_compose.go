@@ -9,3 +9,14 @@ type AIComposeTone struct {
 	Title      string
 	EmojiID    int64
 }
+
+type AIComposeStyle struct {
+	Proofread   bool
+	Emojify     bool
+	TranslateTo string
+	Tone        *AIComposeTone
+}
+
+func (s AIComposeStyle) Empty() bool {
+	return !s.Proofread && !s.Emojify && s.TranslateTo == "" && s.Tone == nil
+}
