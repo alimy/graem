@@ -553,6 +553,8 @@ var zh = map[string]string{
 	"chat.sponsoredOpen":                "打开",
 	"chat.sponsoredHide":                "隐藏",
 	"chat.ttlBadge":                     "自动删除计时器",
+	"chat.ttlExpired":                   "该消息已过期",
+	"chat.ttlForwardBlocked":            "阅后即焚消息无法转发",
 	"chat.forwarded":                    "转发自",
 	"chat.forward":                      "转发",
 	"chat.reactions":                    "表情回应",

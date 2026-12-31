@@ -578,6 +578,8 @@ var en = map[string]string{
 	"chat.sponsoredOpen":                "Open",
 	"chat.sponsoredHide":                "Hide",
 	"chat.ttlBadge":                     "Auto-delete timer",
+	"chat.ttlExpired":                   "This message has expired",
+	"chat.ttlForwardBlocked":            "Self-destructing messages can't be forwarded",
 	"chat.forwarded":                    "Forwarded from",
 	"chat.forward":                      "Forward",
 	"chat.reactions":                    "Reactions",

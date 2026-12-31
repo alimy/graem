@@ -25,12 +25,19 @@ func (a *App) openAudio(m *model.Message) {
 		m.Media.Location.Kind == model.LocationNone {
 		return
 	}
+	if messageTTLExpired(m) {
+		a.toast(i18n.T("chat.ttlExpired"))
+		return
+	}
 	a.stopAudio()
 	a.stopInlineAudio()
 	a.audioQueue = a.audioQueueFor(m)
 	a.audioQueueIndex = audioQueueIndex(a.audioQueue, m)
 	a.audioMsg.Set(m)
 	a.audioOpen.Set(true)
+	a.scheduleTTLStop(m, func() bool {
+		return a.audioOpen.Peek() && a.audioMsg.Peek() == m
+	}, a.closeAudio)
 	a.audioLoading.Set(true)
 	a.audioErr.Set("")
 	a.audioPos.Set(0)

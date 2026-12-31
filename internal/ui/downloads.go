@@ -273,6 +273,10 @@ func (a *App) downloadMedia(m *model.Message) {
 	if m == nil || m.Media.Location.Kind == model.LocationNone {
 		return
 	}
+	if messageTTLExpired(m) {
+		a.toast(i18n.T("chat.ttlExpired"))
+		return
+	}
 	name := m.Media.FileName
 	if name == "" {
 		if m.Media.Kind == model.MediaPhoto {

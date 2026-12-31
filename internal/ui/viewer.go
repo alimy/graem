@@ -21,6 +21,10 @@ func (a *App) openPhoto(m *model.Message) {
 	if m == nil || m.Media.Kind != model.MediaPhoto || m.Media.Location.Kind == model.LocationNone {
 		return
 	}
+	if messageTTLExpired(m) {
+		a.toast(i18n.T("chat.ttlExpired"))
+		return
+	}
 	photos := make([]*model.Message, 0, 4)
 	if h := a.reg.Histories[m.Peer]; h != nil {
 		for _, candidate := range h.Messages {
@@ -96,6 +100,10 @@ func (a *App) viewerShow(index int) {
 	a.viewerMsg.Set(a.viewerPhotos[index])
 	a.viewerZoom.Set(1)
 	a.resetViewerScroll()
+	m := a.viewerPhotos[index]
+	a.scheduleTTLStop(m, func() bool {
+		return a.viewerOpen.Peek() && a.viewerMsg.Peek() == m
+	}, a.closePhotoViewer)
 }
 
 func (a *App) viewerPrev() {

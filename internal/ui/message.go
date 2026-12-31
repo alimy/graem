@@ -867,6 +867,35 @@ func compactCount(n int) string {
 	}
 }
 
+func messageTTLDeadline(m *model.Message) (time.Time, bool) {
+	if m == nil || m.TTLPeriod <= 0 || m.Date.IsZero() {
+		return time.Time{}, false
+	}
+	return m.Date.Add(time.Duration(m.TTLPeriod) * time.Second), true
+}
+
+func messageTTLExpired(m *model.Message) bool {
+	deadline, ok := messageTTLDeadline(m)
+	return ok && !time.Now().Before(deadline)
+}
+
+func (a *App) scheduleTTLStop(m *model.Message, check func() bool, stop func()) {
+	deadline, ok := messageTTLDeadline(m)
+	if !ok || a.ctx == nil {
+		return
+	}
+	remaining := time.Until(deadline)
+	if remaining <= 0 {
+		stop()
+		return
+	}
+	a.ctx.After(remaining+10*time.Millisecond, func() {
+		if check() {
+			stop()
+		}
+	})
+}
+
 func ttlCountdownLabel(m *model.Message, now time.Time) string {
 	if m == nil || m.TTLPeriod <= 0 {
 		return ""

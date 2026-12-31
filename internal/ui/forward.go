@@ -51,12 +51,21 @@ func (a *App) openForwardSelection(peer model.PeerKey) {
 
 func (a *App) openForwardMessages(messages []*model.Message) {
 	msgs := make([]*model.Message, 0, len(messages))
+	skippedTTL := false
 	for _, m := range messages {
-		if m != nil && !m.Service && m.ID > 0 {
-			msgs = append(msgs, m)
+		if m == nil || m.Service || m.ID <= 0 {
+			continue
 		}
+		if m.TTLPeriod > 0 {
+			skippedTTL = true
+			continue
+		}
+		msgs = append(msgs, m)
 	}
 	if len(msgs) == 0 {
+		if skippedTTL {
+			a.toast(i18n.T("chat.ttlForwardBlocked"))
+		}
 		return
 	}
 	if !a.ready.Get() {

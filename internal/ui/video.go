@@ -19,10 +19,17 @@ func (a *App) openVideo(m *model.Message) {
 	if m == nil || m.Media.Kind != model.MediaVideo || m.Media.Location.Kind == model.LocationNone {
 		return
 	}
+	if messageTTLExpired(m) {
+		a.toast(i18n.T("chat.ttlExpired"))
+		return
+	}
 	a.closePhotoViewer()
 	a.stopVideo()
 	a.videoMsg.Set(m)
 	a.videoOpen.Set(true)
+	a.scheduleTTLStop(m, func() bool {
+		return a.videoOpen.Peek() && a.videoMsg.Peek() == m
+	}, a.closeVideo)
 	a.videoLoading.Set(true)
 	a.videoErr.Set("")
 	a.videoPos.Set(0)
