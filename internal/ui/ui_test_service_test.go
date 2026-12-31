@@ -790,6 +790,14 @@ func (f *fakeService) SendInlineResult(peer *model.Peer, queryID int64, resultID
 	return 1
 }
 
+func (f *fakeService) InviteMemberByUsername(peer *model.Peer, username string) error {
+	if peer != nil {
+		f.invitedMemberPeer = peer.Key
+	}
+	f.invitedMemberUsername = username
+	return f.inviteMemberErr
+}
+
 func (f *fakeService) ReorderStickerSets(ids []int64) error {
 	f.reorderedStickerIDs = append([]int64(nil), ids...)
 	return f.reorderStickerErr

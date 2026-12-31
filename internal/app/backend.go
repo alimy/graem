@@ -287,6 +287,13 @@ func (a *App) LoadRestrictedMembers(peer *model.Peer) ([]*model.Peer, error) {
 	return nil, nil
 }
 
+func (a *App) InviteMemberByUsername(peer *model.Peer, username string) error {
+	if c := a.tgClient(); c != nil {
+		return c.InviteMemberByUsername(peer, username)
+	}
+	return nil
+}
+
 func (a *App) UnbanMember(peer, member *model.Peer) error {
 	if c := a.tgClient(); c != nil {
 		return c.UnbanMember(peer, member)

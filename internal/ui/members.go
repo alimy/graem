@@ -23,7 +23,7 @@ var (
 )
 
 func (a *App) openMembers(peer *model.Peer) {
-	if peer == nil || !peer.IsChannel {
+	if peer == nil || peer.Kind != model.PeerChannel {
 		return
 	}
 	a.membersPeer = peer.Key
@@ -32,6 +32,9 @@ func (a *App) openMembers(peer *model.Peer) {
 	a.membersLoading.Set(true)
 	a.membersQuery.Set("")
 	a.membersCanManage.Set(false)
+	a.membersInviteUser.Set("")
+	a.membersInviteBusy.Set(false)
+	a.membersInviteErr.Set("")
 	a.membersOpen.Set(true)
 	a.service.LoadMembers(peer)
 	if a.ctx != nil {
@@ -152,6 +155,28 @@ func (a *App) membersDialog() {
 			Style(searchDialogField).
 			Label(i18n.T("chat.searchMembers")).
 			Ref(&a.membersEl)
+		ui.Show(func() bool { return a.membersCanManage.Get() }, func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
+					ui.TextInput(a.membersInviteUser).
+						Placeholder(i18n.T("chat.inviteMemberPlaceholder")).
+						OnSubmit(a.inviteMemberByUsername).
+						Style(searchDialogField).
+						Label(i18n.T("chat.inviteMemberPlaceholder"))
+					ui.PrimaryButton(i18n.T("chat.inviteMember")).
+						Style(s.Height(32), s.NoShrink(true)).
+						Disabled(func() bool {
+							return a.membersInviteBusy.Get() || strings.TrimSpace(a.membersInviteUser.Get()) == ""
+						}).
+						OnClick(a.inviteMemberByUsername)
+				})
+				ui.Show(func() bool { return a.membersInviteErr.Get() != "" }, func() {
+					ui.Text(func() string { return a.membersInviteErr.Get() }).Style(
+						s.FontSize(12), s.TextColor(s.Palette.Danger),
+					)
+				})
+			})
+		})
 		ui.Box().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
 			ui.Show(func() bool { return a.membersLoading.Get() }, func() {
 				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
@@ -445,4 +470,32 @@ func (a *App) promoteDialog() {
 			ui.PrimaryButton(label).OnClick(a.saveAdminEditor)
 		})
 	})
+}
+
+func (a *App) inviteMemberByUsername() {
+	peer := a.reg.Peer(a.membersPeer)
+	username := strings.TrimSpace(strings.TrimPrefix(a.membersInviteUser.Get(), "@"))
+	if peer == nil || username == "" || a.membersInviteBusy.Get() {
+		return
+	}
+	if !a.service.IsReady() {
+		a.toast(i18n.T("auth.connecting"))
+		return
+	}
+	a.membersInviteBusy.Set(true)
+	a.membersInviteErr.Set("")
+	go func() {
+		err := a.service.InviteMemberByUsername(peer, username)
+		a.postUI(func() {
+			a.membersInviteBusy.Set(false)
+			if err != nil {
+				a.membersInviteErr.Set(i18n.T("chat.inviteMemberFailed") + ": " + err.Error())
+				return
+			}
+			a.membersInviteUser.Set("")
+			a.toast(i18n.T("chat.memberInvited"))
+			a.membersLoading.Set(true)
+			a.service.LoadMembers(peer)
+		})
+	}()
 }
