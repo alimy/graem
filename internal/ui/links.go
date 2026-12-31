@@ -181,6 +181,8 @@ func (a *App) openServicePeer(key model.PeerKey) {
 		a.openChatPreview(peer)
 		return
 	}
+	a.rememberChatForBack()
+	a.chatBackPreserve = true
 	a.openChat(key)
 }
 
@@ -192,6 +194,10 @@ func (a *App) openLinkedPeer(peer *model.Peer, messageID int) {
 	a.searchOpen.Set(false)
 	a.setInfoOpen(false)
 	a.narrowChat.Set(true)
+	if a.selected.Peek() != string(peer.Key) {
+		a.rememberChatForBack()
+		a.chatBackPreserve = true
+	}
 	if messageID <= 0 {
 		a.selected.Set(string(peer.Key))
 		return

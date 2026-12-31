@@ -353,6 +353,7 @@ type App struct {
 	settingsCtx          *ui.Context
 	settingsWin          WindowHandle
 	narrowChat           *ui.Signal[bool]
+	chatBackCount        *ui.Signal[int]
 	tick                 *ui.Signal[int]
 	uploading            *ui.Signal[bool]
 	uploadPreviewOpen    *ui.Signal[bool]
@@ -891,6 +892,8 @@ type App struct {
 	todoPeer              model.PeerKey
 	exportPeer            model.PeerKey
 	savedDialog           *model.Dialog
+	chatBackStack         []model.PeerKey
+	chatBackPreserve      bool
 	videoPlayer           *ui.VideoPlayer
 	videoStream           *videoStreamServer
 	videoData             []byte

@@ -125,6 +125,10 @@ func (a *App) openMember(member *model.Peer) {
 	a.membersOpen.Set(false)
 	a.setInfoOpen(false)
 	a.narrowChat.Set(true)
+	if a.selected.Peek() != string(member.Key) {
+		a.rememberChatForBack()
+		a.chatBackPreserve = true
+	}
 	a.selected.Set(string(member.Key))
 }
 

@@ -162,8 +162,8 @@ func (a *App) chatWithPeer(key model.PeerKey) {
 
 func (a *App) chatHeaderView(key model.PeerKey, peer *model.Peer, dialog *model.Dialog) {
 	ui.Row().Style(chatHeader).Children(func() {
-		ui.Show(func() bool { return a.isNarrow() }, func() {
-			a.iconButtonElement(iconBack, 36, a.closeChat).Label(i18n.T("chat.back"))
+		ui.Show(func() bool { return a.chatBackCount.Get() > 0 || a.isNarrow() }, func() {
+			a.iconButtonElement(iconBack, 36, a.backToPreviousChat).Label(i18n.T("chat.back"))
 		})
 		ui.Box().Style(s.Width(theme.AvatarHeader), s.Height(theme.AvatarHeader)).
 			Label(i18n.T("chat.info")).Tooltip(i18n.T("chat.info")).

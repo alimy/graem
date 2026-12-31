@@ -184,6 +184,7 @@ func (a *App) OnLoggedOut() {
 	a.customDialogs.Set(nil)
 	a.folderLoading.Set(0)
 	a.draft.Set("")
+	a.clearChatBack()
 	a.replyTo.Set(nil)
 	a.editing.Set(nil)
 	a.settingsOpen.Set(false)

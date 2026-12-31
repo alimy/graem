@@ -62,6 +62,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		settingsOpen:          ui.NewSignal(false),
 		settingsPage:          ui.NewSignal("account"),
 		narrowChat:            ui.NewSignal(false),
+		chatBackCount:         ui.NewSignal(0),
 		tick:                  ui.NewSignal(0),
 		uploading:             ui.NewSignal(false),
 		uploadPreviewOpen:     ui.NewSignal(false),

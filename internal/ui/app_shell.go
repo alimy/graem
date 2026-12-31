@@ -367,6 +367,10 @@ func (a *App) isNarrow() bool {
 }
 
 func (a *App) openChat(key model.PeerKey) {
+	if !a.chatBackPreserve {
+		a.clearChatBack()
+	}
+	a.chatBackPreserve = false
 	a.stickyDate.Set("")
 	if a.highlightPeer.Peek() != key && a.jumpContext.Peek() != key {
 		a.highlightPeer.Set("")
@@ -499,6 +503,53 @@ func (a *App) openChat(key model.PeerKey) {
 
 func (a *App) closeChat() {
 	a.narrowChat.Set(false)
+}
+
+func (a *App) setChatBackStack(stack []model.PeerKey) {
+	a.chatBackStack = stack
+	a.chatBackCount.Set(len(stack))
+}
+
+func (a *App) clearChatBack() {
+	if len(a.chatBackStack) > 0 {
+		a.setChatBackStack(nil)
+	}
+}
+
+func (a *App) rememberChatForBack() {
+	current := model.PeerKey(a.selected.Peek())
+	if current == "" {
+		return
+	}
+	if last := len(a.chatBackStack) - 1; last >= 0 && a.chatBackStack[last] == current {
+		return
+	}
+	next := append(append([]model.PeerKey(nil), a.chatBackStack...), current)
+	a.setChatBackStack(next)
+}
+
+func (a *App) backToPreviousChat() {
+	if len(a.chatBackStack) == 0 {
+		a.closeChat()
+		return
+	}
+	stack := append([]model.PeerKey(nil), a.chatBackStack...)
+	target := stack[len(stack)-1]
+	a.setChatBackStack(stack[:len(stack)-1])
+	for target != "" {
+		if peer := a.reg.Peer(target); peer != nil {
+			a.chatBackPreserve = true
+			a.openChat(target)
+			return
+		}
+		if len(a.chatBackStack) == 0 {
+			break
+		}
+		stack = append([]model.PeerKey(nil), a.chatBackStack...)
+		target = stack[len(stack)-1]
+		a.setChatBackStack(stack[:len(stack)-1])
+	}
+	a.closeChat()
 }
 
 func (a *App) postUI(fn func()) {
