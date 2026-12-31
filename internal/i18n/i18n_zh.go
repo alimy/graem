@@ -261,6 +261,8 @@ var zh = map[string]string{
 	"story.areaUrl":                     "链接",
 	"story.areaWeather":                 "天气",
 	"story.areaLocation":                "位置",
+	"story.areaReaction":                "建议回应",
+	"story.areaReactionPlaceholder":     "回应表情",
 	"story.areaUrlPlaceholder":          "https://example.com",
 	"story.areaTempPlaceholder":         "温度 °C",
 	"story.areaLatPlaceholder":          "纬度",

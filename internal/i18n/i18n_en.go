@@ -286,6 +286,8 @@ var en = map[string]string{
 	"story.areaUrl":                     "Link",
 	"story.areaWeather":                 "Weather",
 	"story.areaLocation":                "Location",
+	"story.areaReaction":                "Suggested reaction",
+	"story.areaReactionPlaceholder":     "Reaction emoji",
 	"story.areaUrlPlaceholder":          "https://example.com",
 	"story.areaTempPlaceholder":         "Temperature °C",
 	"story.areaLatPlaceholder":          "Latitude",

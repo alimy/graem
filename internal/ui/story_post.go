@@ -40,6 +40,7 @@ func (a *App) openStoryPostDialog() {
 	a.storyAreaLat.Set("")
 	a.storyAreaLon.Set("")
 	a.storyAreaErr.Set("")
+	a.storyAreaReaction.Set("❤️")
 	a.storyPostBusy.Set(false)
 	a.storyPostErr.Set("")
 	a.storyPostOpen.Set(true)
@@ -180,6 +181,7 @@ func (a *App) storyAreasEditor() {
 				{"url", i18n.T("story.areaUrl")},
 				{"weather", i18n.T("story.areaWeather")},
 				{"location", i18n.T("story.areaLocation")},
+				{"reaction", i18n.T("story.areaReaction")},
 			} {
 				choice := choice
 				ui.Button(choice.label).Style(
@@ -208,6 +210,8 @@ func (a *App) storyAreasEditor() {
 					ui.TextInput(a.storyAreaLat).Placeholder(i18n.T("story.areaLatPlaceholder")).Style(s.Grow(1), s.Height(32)).Label(i18n.T("story.areaLatPlaceholder"))
 					ui.TextInput(a.storyAreaLon).Placeholder(i18n.T("story.areaLonPlaceholder")).Style(s.Grow(1), s.Height(32)).Label(i18n.T("story.areaLonPlaceholder"))
 				})
+			case "reaction":
+				ui.TextInput(a.storyAreaReaction).Placeholder(i18n.T("story.areaReactionPlaceholder")).Style(s.Width(120), s.Height(32)).Label(i18n.T("story.areaReactionPlaceholder"))
 			default:
 				ui.TextInput(a.storyAreaURL).Placeholder(i18n.T("story.areaUrlPlaceholder")).Style(s.Width(s.Fill), s.Height(32)).Label(i18n.T("story.areaUrlPlaceholder"))
 			}
@@ -248,6 +252,13 @@ func (a *App) addStoryArea() {
 		}
 		area.Lat, area.Lon = lat, lon
 		area.Y, area.W, area.H = 78, 42, 10
+	case "reaction":
+		emoji := strings.TrimSpace(a.storyAreaReaction.Get())
+		if emoji == "" {
+			emoji = "❤️"
+		}
+		area.Emoji = emoji
+		area.X, area.Y, area.W, area.H = 82, 86, 16, 8
 	default:
 		url := strings.TrimSpace(a.storyAreaURL.Get())
 		if url == "" || (!strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") && !strings.HasPrefix(url, "t.me/")) {

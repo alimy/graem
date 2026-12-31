@@ -505,6 +505,7 @@ type App struct {
 	storyAreaLat         *ui.Signal[string]
 	storyAreaLon         *ui.Signal[string]
 	storyAreaErr         *ui.Signal[string]
+	storyAreaReaction    *ui.Signal[string]
 	storyPrivacyOpen     *ui.Signal[bool]
 	storyPrivacyQuery    *ui.Signal[string]
 	storyPrivacySel      *ui.Signal[map[model.PeerKey]bool]

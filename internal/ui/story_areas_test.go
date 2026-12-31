@@ -28,20 +28,24 @@ func TestStoryPostWithAreas(t *testing.T) {
 	a.storyAreaEmoji.Set("🌤")
 	a.storyAreaTemp.Set("21")
 	a.addStoryArea()
-	if areas := a.storyPostAreas.Peek(); len(areas) != 2 || areas[0].URL != "https://t.me/news" ||
-		areas[1].Kind != "weather" || areas[1].Temperature != 21 || areas[1].Emoji != "🌤" {
+	a.storyAreaKind.Set("reaction")
+	a.storyAreaReaction.Set("🔥")
+	a.addStoryArea()
+	if areas := a.storyPostAreas.Peek(); len(areas) != 3 || areas[0].URL != "https://t.me/news" ||
+		areas[1].Kind != "weather" || areas[1].Temperature != 21 || areas[1].Emoji != "🌤" ||
+		areas[2].Kind != "reaction" || areas[2].Emoji != "🔥" {
 		t.Fatalf("editor areas = %+v", areas)
 	}
 	a.storyAreaKind.Set("url")
 	a.storyAreaURL.Set("invalid")
 	a.addStoryArea()
-	if a.storyAreaErr.Peek() != "Enter a valid link." || len(a.storyPostAreas.Peek()) != 2 {
+	if a.storyAreaErr.Peek() != "Enter a valid link." || len(a.storyPostAreas.Peek()) != 3 {
 		t.Fatalf("invalid url = err %q areas %+v", a.storyAreaErr.Peek(), a.storyPostAreas.Peek())
 	}
 	a.saveStoryPost()
 	waitFor(t, func() bool { return !a.storyPostBusy.Peek() })
-	if len(svc.storyPostedAreas) != 2 || svc.storyPostedAreas[0].Kind != "url" ||
-		svc.storyPostedAreas[1].Kind != "weather" {
+	if len(svc.storyPostedAreas) != 3 || svc.storyPostedAreas[0].Kind != "url" ||
+		svc.storyPostedAreas[1].Kind != "weather" || svc.storyPostedAreas[2].Kind != "reaction" {
 		t.Fatalf("posted areas = %+v", svc.storyPostedAreas)
 	}
 }
