@@ -180,6 +180,7 @@ func (a *App) settingsAppearance() {
 	}, a.openCloudThemes)
 
 	ui.Text(i18n.T("settings.motion")).Style(settingsSectionTitle)
+	a.settingsThemeSharing()
 	ui.Watch(func() bool { return a.reduceAnimations.Get() }, func(v, prev bool) {
 		if v != prev {
 			a.setReduceAnimations(v)
