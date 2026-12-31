@@ -89,6 +89,8 @@ type fakeService struct {
 	pinnedListPeers       []*model.Peer
 	pinnedListErr         error
 	pinnedListPeer        model.PeerKey
+	unpinnedAllPeer       model.PeerKey
+	unpinAllErr           error
 	unbanPeer             model.PeerKey
 	unbanMember           model.PeerKey
 	unbanErr              error

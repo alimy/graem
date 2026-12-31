@@ -111,6 +111,9 @@ func (a *App) pinnedListDialog() {
 					ui.Text(i18n.T("pinned.empty")).Style(searchHintText)
 					return
 				}
+				ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Padding(0, 0, 4, 0)).Children(func() {
+					ui.Button(i18n.T("pinned.unpinAll")).Style(s.Height(28)).OnClick(a.unpinAllPinnedItems)
+				})
 				ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
 					ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
 						for _, m := range items {
@@ -137,4 +140,37 @@ func (a *App) pinnedListDialog() {
 			}
 		})
 	})
+}
+
+func (a *App) unpinAllPinnedItems() {
+	peer := a.reg.Peer(a.pinnedListPeer)
+	if peer == nil || a.service == nil {
+		return
+	}
+	go func() {
+		err := a.service.UnpinAllMessages(peer)
+		a.postUI(func() {
+			if err != nil {
+				a.toast(i18n.T("pinned.failed"))
+				return
+			}
+			for _, m := range a.pinnedListItems.Peek() {
+				if m != nil && m.Pinned {
+					m.Pinned = false
+					m.Touch()
+				}
+			}
+			if h := a.reg.Histories[peer.Key]; h != nil {
+				for _, m := range h.Messages {
+					if m != nil && m.Pinned {
+						m.Pinned = false
+						m.Touch()
+					}
+				}
+				h.Rebuild()
+			}
+			a.pinnedListItems.Set(nil)
+			a.toast(i18n.T("pinned.unpinnedAll"))
+		})
+	}()
 }

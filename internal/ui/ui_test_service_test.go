@@ -132,6 +132,13 @@ func (f *fakeService) LoadChannelBoosts(peer *model.Peer) (*model.ChannelBoosts,
 	return f.boosts, f.boostsErr
 }
 
+func (f *fakeService) UnpinAllMessages(peer *model.Peer) error {
+	if peer != nil {
+		f.unpinnedAllPeer = peer.Key
+	}
+	return f.unpinAllErr
+}
+
 func (f *fakeService) LoadPinnedMessages(peer *model.Peer) ([]*model.Message, []*model.Peer, error) {
 	if peer != nil {
 		f.pinnedListPeer = peer.Key

@@ -40,3 +40,17 @@ func (c *Client) LoadPinnedMessages(peer *model.Peer) ([]*model.Message, []*mode
 	sort.SliceStable(msgs, func(i, j int) bool { return msgs[i].ID < msgs[j].ID })
 	return msgs, peers, nil
 }
+
+func (c *Client) UnpinAllMessages(peer *model.Peer) error {
+	if !c.ready.Load() || peer == nil {
+		return errString("unpin is unavailable")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	input, err := inputPeer(peer)
+	if err != nil {
+		return err
+	}
+	_, err = c.api.MessagesUnpinAllMessages(ctx, &tg.MessagesUnpinAllMessagesRequest{Peer: input})
+	return err
+}

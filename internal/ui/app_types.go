@@ -74,6 +74,7 @@ type Service interface {
 	TerminateWebAuthorization(hash int64) error
 	TerminateOtherWebAuthorizations() error
 	LoadPinnedMessages(peer *model.Peer) ([]*model.Message, []*model.Peer, error)
+	UnpinAllMessages(peer *model.Peer) error
 	UnbanMember(peer, member *model.Peer) error
 	SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo, topicID, repeat int) int64
 	ReplaceScheduledMedia(peer *model.Peer, id int, path, caption string, when time.Time, repeat int)

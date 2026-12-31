@@ -310,6 +310,8 @@ var en = map[string]string{
 	"contact.send.search":            "Search contacts",
 	"contact.send.empty":             "No contacts with a phone number.",
 	"chat.emoji":                     "Emoji",
+	"pinned.unpinAll":                "Unpin all",
+	"pinned.unpinnedAll":             "All pinned messages unpinned.",
 	"viewer.fullscreen":              "Full screen",
 	"settings.power":                 "Power Saving",
 	"settings.powerHint":             "Reduce background work and animations to save battery.",

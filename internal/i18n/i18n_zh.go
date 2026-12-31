@@ -285,6 +285,8 @@ var zh = map[string]string{
 	"contact.send.search":            "搜索联系人",
 	"contact.send.empty":             "没有带电话号码的联系人。",
 	"chat.emoji":                     "表情",
+	"pinned.unpinAll":                "取消全部置顶",
+	"pinned.unpinnedAll":             "已取消全部置顶消息。",
 	"viewer.fullscreen":              "全屏",
 	"settings.power":                 "省电模式",
 	"settings.powerHint":             "减少后台任务与动画以节省电量。",

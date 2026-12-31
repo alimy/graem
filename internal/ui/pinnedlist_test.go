@@ -48,5 +48,16 @@ func TestPinnedMessagesList(t *testing.T) {
 	if msg.Pinned || len(a.pinnedListItems.Peek()) != 0 {
 		t.Fatalf("unpin pinned=%v items=%d", msg.Pinned, len(a.pinnedListItems.Peek()))
 	}
+	msg.Pinned = true
+	a.pinnedListItems.Set([]*model.Message{msg})
+	a.unpinAllPinnedItems()
+	deadline = time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) && (svc.unpinnedAllPeer != alice.Key || len(a.pinnedListItems.Peek()) != 0) {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+	}
+	if msg.Pinned {
+		t.Fatal("unpin all did not clear message pin")
+	}
 	a.closePinnedList()
 }
