@@ -483,6 +483,8 @@ var en = map[string]string{
 	"settings.stickersFailed":           "Could not load sticker packs.",
 	"settings.stickersEmpty":            "No installed sticker packs.",
 	"settings.stickersCount":            "%d stickers",
+	"settings.stickersCopyLink":         "Copy link",
+	"settings.stickersLinkCopied":       "Sticker pack link copied",
 	"settings.stickersMoveUp":           "Move up",
 	"settings.stickersMoveDown":         "Move down",
 	"settings.stickersReorderFailed":    "Could not reorder sticker sets.",

@@ -63,3 +63,24 @@ func TestReorderStickerSets(t *testing.T) {
 		t.Fatalf("local sets = %+v", sets)
 	}
 }
+
+func TestCopyStickerSetLink(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	a := newTestApp(&cfg, &fakeService{ready: true}, Hooks{})
+	a.stickerSetsFetched = true
+	a.stickerSets.Set([]model.StickerSet{{ID: 5, Title: "Cats", ShortName: "cats", Count: 12}})
+	a.screen.Set(ScreenMain)
+	a.ready.Set(true)
+	a.OpenSettings()
+	a.settingsPage.Set("stickers")
+	tt := ui.NewTester(a.View, 1000, 700)
+	tt.Frame()
+	if err := tt.Click("Copy link"); err != nil {
+		t.Fatalf("copy link: %v", err)
+	}
+	if got := tt.Clipboard(); got != "https://t.me/addstickers/cats" {
+		t.Fatalf("clipboard = %q", got)
+	}
+}

@@ -458,6 +458,8 @@ var zh = map[string]string{
 	"settings.stickersFailed":           "无法加载贴纸包。",
 	"settings.stickersEmpty":            "暂无已安装贴纸包。",
 	"settings.stickersCount":            "%d 张贴纸",
+	"settings.stickersCopyLink":         "复制链接",
+	"settings.stickersLinkCopied":       "已复制贴纸包链接",
 	"settings.stickersMoveUp":           "上移",
 	"settings.stickersMoveDown":         "下移",
 	"settings.stickersReorderFailed":    "无法调整贴纸包顺序。",

@@ -48,6 +48,10 @@ func (a *App) settingsStickers() {
 							ui.Text(item.Title).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.SingleLine(true))
 							ui.Text(i18n.Tf("settings.stickersCount", item.Count)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 						})
+						if item.ShortName != "" {
+							linkBtn := a.iconButtonElement(iconLink, 28, func() { a.copyStickerSetLink(item) })
+							linkBtn.Label(i18n.T("settings.stickersCopyLink")).Tooltip(i18n.T("settings.stickersCopyLink"))
+						}
 						if index > 0 {
 							ui.Button("↑").Label(i18n.T("settings.stickersMoveUp")).Tooltip(i18n.T("settings.stickersMoveUp")).
 								Style(s.Width(28), s.Height(28), s.Padding(0), s.FontSize(13)).
@@ -93,4 +97,15 @@ func (a *App) moveStickerSet(index, delta int) {
 			a.toast(i18n.T("settings.stickersReorderFailed"))
 		})
 	}()
+}
+
+func (a *App) copyStickerSetLink(set model.StickerSet) {
+	if set.ShortName == "" {
+		return
+	}
+	link := "https://t.me/addstickers/" + set.ShortName
+	if a.ctx != nil {
+		a.ctx.WriteClipboard(link)
+	}
+	a.toast(i18n.T("settings.stickersLinkCopied"))
 }
