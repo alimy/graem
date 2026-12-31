@@ -268,7 +268,7 @@
 | Light / Dark / System 主题 | ✅ | ✅ | 纸墨主题完整覆盖：侧栏 Paper2/内容 Paper 分栏、Raised 选中 chip、中性选中行、Accent/OnAccent 角标、纸墨搜索/输入/回复栏、细滚动条、对比度感知 AccentText 与 Raise Sans 字体 |
 | 云主题 / Accent / 消息渐变 / 壁纸 | ✅ | ✅ | `account.getThemes`、云壁纸缓存 |
 | 本地背景 + 聊天背景 | ✅ | ✅ | 4 套本地背景 + 云壁纸 + 自定义本地图片背景（选择/清除） |
-| 主题编辑器 / 主题分享 | ✅ | ❌ | 未做 |
+| 主题编辑器 / 主题分享 | ✅ | 🟡 | Appearance 页支持内置主题色预设与自定义 #RRGGBB 强调色输入；完整主题编辑器与主题分享未做 |
 | 界面缩放 / 消息字体/密度 | ✅ | ✅ | 设置页滑块/选项 |
 | 多语言完整包 / 动态切换 | ✅ | 🟡 | 仅 en/zh-Hans |
 | 高对比度/减少动画/无障碍主题 | ✅ | 🟡 | 设置项支持减少动画（`Context.SetMotion(MotionReduced)`）与高对比度模式（Appearance 开关，增强边框/次级文字/焦点环/滚动条对比度）；其他无障碍主题未做 |

@@ -441,6 +441,8 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		reactionNotifyLoading: ui.NewSignal(false),
 		reactionNotifyErr:     ui.NewSignal(""),
 		accent:                ui.NewSignal(cfg.Accent),
+		accentCustomInput:     ui.NewSignal(cfg.Accent),
+		accentCustomErr:       ui.NewSignal(""),
 		settingsQuery:         ui.NewSignal(""),
 		autoPrivate:           ui.NewSignal(cfg.AutoDownloadPrivate),
 		autoGroups:            ui.NewSignal(cfg.AutoDownloadGroups),

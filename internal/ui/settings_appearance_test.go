@@ -38,3 +38,32 @@ func TestSettingsAppearanceAndAccent(t *testing.T) {
 		t.Fatalf("theme = %q %q", cfg.Theme, a.themeMode.Peek())
 	}
 }
+
+func TestCustomAccentColor(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	saved := 0
+	a := newTestApp(&cfg, &fakeService{ready: true}, Hooks{SaveConfig: func() error { saved++; return nil }})
+	a.screen.Set(ScreenMain)
+	a.ready.Set(true)
+	a.OpenSettings()
+	a.settingsPage.Set("look")
+	tt := ui.NewTester(a.View, 1000, 760)
+	tt.Frame()
+	if !tt.HasText("Custom color") {
+		t.Fatalf("custom color row missing: %v", tt.Texts())
+	}
+	a.accentCustomInput.Set("336699")
+	a.applyCustomAccent()
+	tt.Frame()
+	if cfg.Accent != "#336699" || a.accent.Peek() != "#336699" || saved == 0 || a.accentCustomErr.Peek() != "" {
+		t.Fatalf("custom accent = cfg %q accent %q saved %d err %q", cfg.Accent, a.accent.Peek(), saved, a.accentCustomErr.Peek())
+	}
+	a.accentCustomInput.Set("xyz")
+	a.applyCustomAccent()
+	tt.Frame()
+	if a.accentCustomErr.Peek() != "Enter a valid #RRGGBB color." || cfg.Accent != "#336699" {
+		t.Fatalf("invalid accent = err %q cfg %q", a.accentCustomErr.Peek(), cfg.Accent)
+	}
+}

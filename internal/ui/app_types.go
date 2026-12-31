@@ -714,6 +714,8 @@ type App struct {
 	sensitiveLoading      *ui.Signal[bool]
 	sensitiveErr          *ui.Signal[string]
 	accent                *ui.Signal[string]
+	accentCustomInput     *ui.Signal[string]
+	accentCustomErr       *ui.Signal[string]
 	settingsQuery         *ui.Signal[string]
 	autoPrivate           *ui.Signal[bool]
 	autoGroups            *ui.Signal[bool]

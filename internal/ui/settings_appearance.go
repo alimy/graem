@@ -108,6 +108,7 @@ func (a *App) settingsAppearance() {
 		}, func() string { return a.themeMode.Get() }, a.setTheme)
 	})
 	a.settingsAccentRow()
+	a.settingsAccentCustomRow()
 	a.settingsOptionRow(i18n.T("settings.scale"), i18n.T("settings.scaleHint"), func() {
 		a.settingsSegmented([]settingsChoice{
 			{"90", "90%"}, {"100", "100%"}, {"110", "110%"}, {"125", "125%"},
@@ -234,6 +235,57 @@ func (a *App) settingsAccentRow() {
 					}).OnClick(func() { a.setThemeAccent(preset.Hex) })
 				}
 			})
+		})
+	})
+}
+
+func normalizeAccentHex(value string) (string, bool) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return "", false
+	}
+	if !strings.HasPrefix(value, "#") {
+		value = "#" + value
+	}
+	if len(value) != 7 {
+		return "", false
+	}
+	for _, r := range value[1:] {
+		if !((r >= '0' && r <= '9') || (r >= 'a' && r <= 'f') || (r >= 'A' && r <= 'F')) {
+			return "", false
+		}
+	}
+	return strings.ToUpper(value), true
+}
+
+func (a *App) applyCustomAccent() {
+	hex, ok := normalizeAccentHex(a.accentCustomInput.Peek())
+	if !ok {
+		a.accentCustomErr.Set(i18n.T("settings.customColorInvalid"))
+		return
+	}
+	a.accentCustomErr.Set("")
+	a.accentCustomInput.Set(hex)
+	a.setThemeAccent(hex)
+}
+
+func (a *App) settingsAccentCustomRow() {
+	ui.Row().Style(settingsRowStyle).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			ui.Text(i18n.T("settings.customColor")).Style(settingsLabel)
+			ui.Text(i18n.T("settings.customColorHint")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+			ui.Show(func() bool { return a.accentCustomErr.Get() != "" }, func() {
+				ui.Text(func() string { return a.accentCustomErr.Get() }).Style(s.FontSize(11), s.TextColor(s.Palette.Danger))
+			})
+		})
+		ui.Row().Style(s.NoShrink(true), s.Align(s.Center), s.Gap(6)).Children(func() {
+			ui.TextInput(a.accentCustomInput).
+				Placeholder(i18n.T("settings.customColorPlaceholder")).
+				MaxLength(7).
+				OnSubmit(a.applyCustomAccent).
+				Style(s.Width(96), s.Height(30), s.FontSize(12)).
+				Label(i18n.T("settings.customColorPlaceholder"))
+			ui.PrimaryButton(i18n.T("settings.apply")).Style(s.Height(30)).OnClick(a.applyCustomAccent)
 		})
 	})
 }
