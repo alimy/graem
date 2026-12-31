@@ -379,6 +379,8 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		folderCreateSel:    ui.NewSignalFunc[map[model.PeerKey]bool](nil, nil),
 		folderCreateErr:    ui.NewSignal(""),
 		folderCreateRules:  ui.NewSignal(0),
+		chatSelecting:      ui.NewSignal(false),
+		chatSelected:       ui.NewSignalFunc[map[model.PeerKey]bool](nil, nil),
 		contactOpen:        ui.NewSignal(false),
 		contactPhone:       ui.NewSignal(""),
 		contactFirst:       ui.NewSignal(""),

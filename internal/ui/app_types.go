@@ -637,6 +637,8 @@ type App struct {
 	folderCreateErr      *ui.Signal[string]
 	folderCreateRules    *ui.Signal[int]
 	folderCreateFilter   model.FolderFilters
+	chatSelecting        *ui.Signal[bool]
+	chatSelected         *ui.Signal[map[model.PeerKey]bool]
 	contactOpen          *ui.Signal[bool]
 	contactPhone         *ui.Signal[string]
 	contactFirst         *ui.Signal[string]

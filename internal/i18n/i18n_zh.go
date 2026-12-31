@@ -285,6 +285,7 @@ var zh = map[string]string{
 	"contact.send.search":               "搜索联系人",
 	"contact.send.empty":                "没有带电话号码的联系人。",
 	"chat.emoji":                        "表情",
+	"chats.selectChat":                  "选择会话",
 	"settings.stickersAdd":              "添加贴纸包",
 	"settings.stickersAddTitle":         "添加贴纸包",
 	"settings.stickersAddHint":          "输入贴纸包链接或短名称。",
