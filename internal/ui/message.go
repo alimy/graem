@@ -127,6 +127,13 @@ func (a *App) messageBubble(row model.ChatRow) {
 				if m.Media.Kind == model.MediaVoice || m.Media.Kind == model.MediaAudio {
 					a.menuItem(menu, i18n.T("chat.audioPlayer"), iconVolume).OnClick(func() { a.openAudio(m) })
 				}
+				if m.Media.Kind == model.MediaVoice {
+					label := i18n.T("chat.transcribe")
+					if m.ShowTranscript && m.Transcript != "" {
+						label = i18n.T("chat.hideTranscript")
+					}
+					a.menuItem(menu, label, iconInfo).OnClick(func() { a.toggleVoiceTranscript(m) })
+				}
 				if m.Media.Kind == model.MediaPhoto || m.Media.Kind == model.MediaVideo {
 					menu.Separator()
 				}
@@ -193,6 +200,7 @@ func (a *App) messageBubble(row model.ChatRow) {
 			ui.Dynamic(func() {
 				m.Rev.Get()
 				a.translationBlock(m, out)
+				a.transcriptBlock(m, out)
 			})
 			ui.Dynamic(func() {
 				m.Rev.Get()

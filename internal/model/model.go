@@ -728,6 +728,10 @@ type Message struct {
 	ShowTranslation    bool
 	MediaRevealed      bool
 	SpoilersRevealed   bool
+	Transcript         string
+	TranscriptLoading  bool
+	TranscriptErr      string
+	ShowTranscript     bool
 	Buttons            [][]MessageButton
 	Rev                *ui.Signal[int]
 }

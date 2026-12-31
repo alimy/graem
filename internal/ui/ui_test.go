@@ -91,6 +91,10 @@ type fakeService struct {
 	pinnedListPeer        model.PeerKey
 	unpinnedAllPeer       model.PeerKey
 	unpinAllErr           error
+	transcribePeer        model.PeerKey
+	transcribeMsgID       int
+	transcribeText        string
+	transcribeErr         error
 	unbanPeer             model.PeerKey
 	unbanMember           model.PeerKey
 	unbanErr              error

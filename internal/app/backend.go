@@ -203,6 +203,13 @@ func (a *App) SetPeerStoriesHidden(peer *model.Peer, hidden bool) error {
 	return nil
 }
 
+func (a *App) TranscribeVoice(peer *model.Peer, msgID int) (string, error) {
+	if c := a.tgClient(); c != nil {
+		return c.TranscribeVoice(peer, msgID)
+	}
+	return "", nil
+}
+
 func (a *App) UnpinAllMessages(peer *model.Peer) error {
 	if c := a.tgClient(); c != nil {
 		return c.UnpinAllMessages(peer)

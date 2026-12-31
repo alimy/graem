@@ -181,6 +181,26 @@ func (c *Client) SendTextScheduled(peer *model.Peer, text string, when time.Time
 	return id
 }
 
+func (c *Client) TranscribeVoice(peer *model.Peer, msgID int) (string, error) {
+	if !c.ready.Load() || peer == nil || msgID <= 0 {
+		return "", errString("voice transcription is unavailable")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	input, err := inputPeer(peer)
+	if err != nil {
+		return "", err
+	}
+	res, err := c.api.MessagesTranscribeAudio(ctx, &tg.MessagesTranscribeAudioRequest{
+		Peer:  input,
+		MsgID: msgID,
+	})
+	if err != nil {
+		return "", err
+	}
+	return res.Text, nil
+}
+
 func (c *Client) TranslateMessage(peer *model.Peer, msgID int, toLang string) (string, error) {
 	if peer == nil || msgID <= 0 || !c.ready.Load() {
 		return "", errString("telegram client is not ready")

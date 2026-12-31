@@ -132,6 +132,14 @@ func (f *fakeService) LoadChannelBoosts(peer *model.Peer) (*model.ChannelBoosts,
 	return f.boosts, f.boostsErr
 }
 
+func (f *fakeService) TranscribeVoice(peer *model.Peer, msgID int) (string, error) {
+	if peer != nil {
+		f.transcribePeer = peer.Key
+	}
+	f.transcribeMsgID = msgID
+	return f.transcribeText, f.transcribeErr
+}
+
 func (f *fakeService) UnpinAllMessages(peer *model.Peer) error {
 	if peer != nil {
 		f.unpinnedAllPeer = peer.Key
