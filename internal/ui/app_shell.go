@@ -507,6 +507,7 @@ func (a *App) openSettings() {
 		return
 	}
 	a.settingsOpen.Set(true)
+	a.settingsQuery.Set("")
 	if a.hooks.OpenWindow == nil {
 		a.setInfoOpen(false)
 		a.narrowChat.Set(true)

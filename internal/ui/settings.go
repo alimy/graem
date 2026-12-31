@@ -2,6 +2,7 @@ package appui
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
@@ -14,53 +15,85 @@ import (
 )
 
 var (
-	settingsPageStyle = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background))
+	settingsPageStyle = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Paper))
 	settingsNavStyle  = s.Of(
 		s.Width(theme.SettingsNavWidth), s.Height(s.Fill), s.NoShrink(true),
-		s.Background(s.Palette.Background),
-		s.BorderWidth(0, 0, 0, 1), s.BorderColor(s.Palette.Border),
+		s.Background(theme.Paper2),
+		s.BorderWidth(0, 0, 0, 1), s.BorderColor(theme.Hair2),
 	)
-	settingsHeader   = s.Of(s.Height(theme.HeaderHeight), s.PaddingX(12), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8))
-	settingsContent  = s.Of(s.Grow(1), s.Height(s.Fill), s.Padding(24), s.Gap(6))
-	settingsTitle    = s.Of(s.FontSize(20), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.PaddingBottom(10))
+	settingsHeader   = s.Of(s.Height(theme.HeaderHeight), s.PaddingX(10), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8))
+	settingsContent  = s.Of(s.Grow(1), s.Width(s.Fill), s.Padding(18, 26, 24, 26), s.Gap(0))
+	settingsTitle    = s.Of(s.FontSize(22), s.FontWeight(s.Semibold), s.TextColor(theme.Ink), s.PaddingBottom(6))
+	settingsPageNote = s.Of(s.FontSize(12.5), s.TextColor(theme.Mute), s.LineHeight(1.45), s.PaddingBottom(10))
 	settingsRowStyle = s.Of(
-		s.Width(s.Fill), s.MinHeight(54), s.Padding(8, 12),
-		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(12),
-		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
+		s.Width(s.Fill), s.MinHeight(52), s.Padding(11, 0),
+		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(14),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(theme.Hair2),
 	)
-	settingsLabel        = s.Of(s.FontSize(14), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1))
-	settingsValue        = s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))
-	settingsSectionTitle = s.Of(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted), s.Padding(12, 0, 4, 0))
-	navRowStyle          = s.Of(
-		s.Width(s.Fill), s.Height(38), s.PaddingX(14), s.Margin(2, 6),
+	settingsLabel        = s.Of(s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(theme.Ink), s.SingleLine(true), s.Grow(1))
+	settingsValue        = s.Of(s.FontSize(12), s.TextColor(theme.Mute), s.MaxLines(2))
+	settingsSectionTitle = s.Of(s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(theme.Mute), s.Padding(24, 0, 6, 0))
+	settingsSearchStyle  = s.Of(
+		s.Width(s.Fill), s.Height(32), s.PaddingX(10), s.FontSize(12), s.Radius(7),
+		s.Background(theme.Card), s.BorderWidth(1), s.BorderColor(theme.Hair),
+	)
+	navRowStyle = s.Of(
+		s.Width(s.Fill), s.Height(34), s.PaddingX(8), s.Margin(1, 0),
 		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10),
-		s.BorderWidth(0), s.Radius(6),
-		s.Hover(s.Background(s.Palette.SurfaceHover)),
+		s.BorderWidth(0), s.Radius(6), s.Cursor(s.CursorPointer),
+		s.Hover(s.Background(theme.Hover)),
 	)
+	navGroupStyle = s.Of(s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(theme.Mute), s.Padding(16, 8, 4, 8))
 )
+
+type settingsSectionDef struct {
+	id    string
+	label string
+	icon  *ui.SVG
+}
+
+type settingsSectionGroup struct {
+	label string
+	ids   []string
+}
+
+var settingsSectionDefs = []settingsSectionDef{
+	{"account", "settings.account", iconUser},
+	{"look", "settings.appearance", iconTheme},
+	{"notifications", "settings.notifications", iconBell},
+	{"privacy", "settings.privacy", iconLock},
+	{"chat", "settings.chat", iconEmoji},
+	{"devices", "settings.devices", iconLaptop},
+	{"websites", "settings.websites", iconNetwork},
+	{"passkeys", "settings.passkeys", iconLock},
+	{"stickers", "settings.stickers", iconEmoji},
+	{"data", "settings.data", iconArchive},
+	{"business", "settings.business", iconInfo},
+	{"stars", "settings.stars", iconHeart},
+	{"power", "settings.power", iconPower},
+	{"advanced", "settings.advanced", iconSettings},
+	{"about", "settings.about", iconInfo},
+}
+
+var settingsSectionGroups = []settingsSectionGroup{
+	{"", []string{"account", "look", "notifications", "privacy", "chat"}},
+	{"settings.group.devices", []string{"devices", "websites", "passkeys", "stickers", "data"}},
+	{"settings.group.advanced", []string{"business", "stars", "power", "advanced"}},
+	{"", []string{"about"}},
+}
+
+func settingsSectionByID(id string) (settingsSectionDef, bool) {
+	for _, def := range settingsSectionDefs {
+		if def.id == id {
+			return def, true
+		}
+	}
+	return settingsSectionDef{}, false
+}
 
 func (a *App) settingsView() {
 	ui.Row().Style(settingsPageStyle).Children(func() {
-		ui.Column().Style(settingsNavStyle).Children(func() {
-			ui.Row().Style(settingsHeader).Children(func() {
-				a.iconButton(iconBack, 34, a.closeSettings)
-				ui.Text(i18n.T("settings.title")).Style(s.FontSize(16), s.FontWeight(s.Semibold), s.Grow(1))
-			})
-			a.settingsNavItem("account", i18n.T("settings.account"))
-			a.settingsNavItem("stars", i18n.T("settings.stars"))
-			a.settingsNavItem("business", i18n.T("settings.business"))
-			a.settingsNavItem("notifications", i18n.T("settings.notifications"))
-			a.settingsNavItem("privacy", i18n.T("settings.privacy"))
-			a.settingsNavItem("devices", i18n.T("settings.devices"))
-			a.settingsNavItem("chat", i18n.T("settings.chat"))
-			a.settingsNavItem("stickers", i18n.T("settings.stickers"))
-			a.settingsNavItem("websites", i18n.T("settings.websites"))
-			a.settingsNavItem("passkeys", i18n.T("settings.passkeys"))
-			a.settingsNavItem("power", i18n.T("settings.power"))
-			a.settingsNavItem("data", i18n.T("settings.data"))
-			a.settingsNavItem("advanced", i18n.T("settings.advanced"))
-			a.settingsNavItem("about", i18n.T("settings.about"))
-		})
+		a.settingsSidebar(true)
 		ui.ScrollView().Style(s.Grow(1), s.Height(s.Fill)).Children(func() {
 			a.settingsPages()
 		})
@@ -71,6 +104,8 @@ func (a *App) settingsPages() {
 	ui.Column().Style(settingsContent).Children(func() {
 		ui.DynamicOn(func() string { return a.settingsPage.Get() }, func(page string) {
 			switch page {
+			case "look":
+				a.settingsAppearance()
 			case "stars":
 				a.settingsStars()
 			case "business":
@@ -114,27 +149,7 @@ func (a *App) settingsWindowView() {
 	ui.Column().Style(settingsPageStyle).Children(func() {
 		a.settingsTitleBar()
 		ui.Row().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
-			ui.Column().Style(settingsNavStyle).Children(func() {
-				a.settingsNavItem("account", i18n.T("settings.account"))
-				a.settingsNavItem("stars", i18n.T("settings.stars"))
-				a.settingsNavItem("business", i18n.T("settings.business"))
-				a.settingsNavItem("notifications", i18n.T("settings.notifications"))
-				a.settingsNavItem("privacy", i18n.T("settings.privacy"))
-				a.settingsNavItem("devices", i18n.T("settings.devices"))
-				a.settingsNavItem("chat", i18n.T("settings.chat"))
-				a.settingsNavItem("stickers", i18n.T("settings.stickers"))
-				a.settingsNavItem("stickers", i18n.T("settings.stickers"))
-				a.settingsNavItem("websites", i18n.T("settings.websites"))
-				a.settingsNavItem("passkeys", i18n.T("settings.passkeys"))
-				a.settingsNavItem("power", i18n.T("settings.power"))
-				a.settingsNavItem("power", i18n.T("settings.power"))
-				a.settingsNavItem("passkeys", i18n.T("settings.passkeys"))
-				a.settingsNavItem("power", i18n.T("settings.power"))
-				a.settingsNavItem("power", i18n.T("settings.power"))
-				a.settingsNavItem("data", i18n.T("settings.data"))
-				a.settingsNavItem("advanced", i18n.T("settings.advanced"))
-				a.settingsNavItem("about", i18n.T("settings.about"))
-			})
+			a.settingsSidebar(false)
 			ui.ScrollView().Style(s.Grow(1), s.Height(s.Fill)).Children(func() {
 				a.settingsPages()
 			})
@@ -154,41 +169,127 @@ func (a *App) settingsTitleBar() {
 	a.auxWindowTitleBar(i18n.T("settings.title"), a.closeSettings)
 }
 
-func (a *App) settingsNavItem(id, label string) {
-	ui.Row().Style(navRowStyle,
+func (a *App) settingsSidebar(showBack bool) {
+	ui.Column().Style(settingsNavStyle).Children(func() {
+		if showBack {
+			ui.Row().Style(settingsHeader).Children(func() {
+				a.iconButton(iconBack, 32, a.closeSettings)
+				ui.Text(i18n.T("settings.title")).Style(s.FontSize(16), s.FontWeight(s.Semibold), s.TextColor(theme.Ink), s.Grow(1))
+			})
+		} else {
+			ui.Box().Style(s.Height(10))
+		}
+		ui.Box().Style(s.Padding(4, 8, 8, 8)).Children(func() {
+			ui.TextInput(a.settingsQuery).
+				Placeholder(i18n.T("settings.search")).
+				Label(i18n.T("settings.search")).
+				Style(settingsSearchStyle)
+		})
+		ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+			ui.Dynamic(func() {
+				query := strings.ToLower(strings.TrimSpace(a.settingsQuery.Get()))
+				found := 0
+				for _, group := range settingsSectionGroups {
+					items := make([]settingsSectionDef, 0, len(group.ids))
+					for _, id := range group.ids {
+						def, ok := settingsSectionByID(id)
+						if !ok {
+							continue
+						}
+						label := i18n.T(def.label)
+						if query != "" && !strings.Contains(strings.ToLower(label), query) {
+							continue
+						}
+						items = append(items, def)
+					}
+					if len(items) == 0 {
+						continue
+					}
+					if group.label != "" && query == "" {
+						ui.Text(i18n.T(group.label)).Style(navGroupStyle)
+					} else if group.label == "settings.group.advanced" && query == "" {
+						ui.Box().Style(s.Height(8))
+					}
+					ui.Column().Style(s.Padding(0, 4, 2, 4)).Children(func() {
+						for _, def := range items {
+							a.settingsNavItem(def)
+							found++
+						}
+					})
+				}
+				if found == 0 {
+					ui.Text(i18n.T("settings.noResults")).Style(s.FontSize(12), s.TextColor(theme.Mute), s.Padding(12, 10))
+				}
+			})
+		})
+		ui.Row().Style(s.Padding(10, 10, 12, 12), s.Gap(7), s.Align(s.Center)).Children(func() {
+			ui.Box().Style(s.Width(6), s.Height(6), s.Radius(3), s.Background(theme.Good))
+			ui.Text("Graem "+config.Version).Style(s.FontSize(11), s.TextColor(theme.Mute), s.NoWrap(true), s.Shrink(1), s.MinWidth(0))
+		})
+	})
+}
+
+func (a *App) settingsNavItem(def settingsSectionDef) {
+	label := i18n.T(def.label)
+	active := func() bool { return a.settingsPage.Get() == def.id }
+	el := ui.Row().Style(navRowStyle,
 		s.Background(func() s.Color {
-			if a.settingsPage.Get() == id {
-				return s.Palette.Selection
+			if active() {
+				return theme.Ink.Alpha(0.06)
 			}
 			return s.Transparent
 		}),
 	).Children(func() {
-		ui.Text(label).Style(settingsLabel, s.TextColor(func() s.Color {
-			if a.settingsPage.Get() == id {
-				return s.Palette.Accent
+		ui.Icon(def.icon).Style(s.Width(15), s.Height(15), s.TextColor(func() s.Color {
+			if active() {
+				return theme.Ink
 			}
-			return s.Palette.TextMuted
+			return theme.Mute
 		}))
-	}).Label(label).Tooltip(label).Focusable().Role(ui.RoleButton).OnClick(func() {
-		a.settingsPage.Set(id)
-		if id == "data" {
-			a.refreshCacheStats()
-		}
-		if id == "privacy" {
-			a.loadPrivacy()
-			a.loadTwoStepState()
-			a.loadGlobalTTL()
-		}
-		if id == "devices" {
-			a.loadAuthorizations()
-		}
-		if id == "stars" {
-			a.loadStars()
-		}
-		if id == "business" {
-			a.loadBusinessLinks()
-		}
+		ui.Text(label).Style(
+			s.FontSize(13), s.TextColor(func() s.Color {
+				if active() {
+					return theme.Ink
+				}
+				return theme.Ink2
+			}),
+			s.FontWeight(func() s.Weight {
+				if active() {
+					return s.Semibold
+				}
+				return s.Regular
+			}),
+			s.SingleLine(true), s.Grow(1),
+		)
+	}).Label(label).Tooltip(label).Focusable().Role(ui.RoleButton)
+	el.OnClick(func() {
+		a.settingsQuery.Set("")
+		a.settingsPage.Set(def.id)
+		a.loadSettingsPage(def.id)
 	})
+}
+
+func (a *App) loadSettingsPage(id string) {
+	switch id {
+	case "data":
+		a.refreshCacheStats()
+	case "privacy":
+		a.loadPrivacy()
+		a.loadTwoStepState()
+		a.loadGlobalTTL()
+	case "devices":
+		a.loadAuthorizations()
+	case "websites":
+		a.loadWebAuthorizations()
+	case "passkeys":
+		a.loadTwoStepState()
+	case "stickers":
+		a.openStickerTab()
+	case "stars":
+		a.loadStars()
+	case "business":
+		a.loadBusinessLinks()
+	}
 }
 
 func (a *App) settingsAccount() {
@@ -285,44 +386,7 @@ func (a *App) settingsNotifications() {
 
 func (a *App) settingsChat() {
 	ui.Text(i18n.T("settings.chat")).Style(settingsTitle)
-	ui.Text(i18n.T("settings.theme")).Style(settingsSectionTitle)
-	a.themeRow("system", i18n.T("settings.theme.system"))
-	a.themeRow("light", i18n.T("settings.theme.light"))
-	a.themeRow("dark", i18n.T("settings.theme.dark"))
-	ui.Text(i18n.T("settings.scale")).Style(settingsSectionTitle)
-	a.scaleRow(0.9, "90%")
-	a.scaleRow(1, "100%")
-	a.scaleRow(1.1, "110%")
-	a.scaleRow(1.25, "125%")
-	ui.Text(i18n.T("settings.messageFont")).Style(settingsSectionTitle)
-	a.fontScaleRow(0.85, "85%")
-	a.fontScaleRow(1, "100%")
-	a.fontScaleRow(1.15, "115%")
-	a.fontScaleRow(1.3, "130%")
-	ui.Text(i18n.T("settings.messageDensity")).Style(settingsSectionTitle)
-	a.densityRow("compact", i18n.T("settings.density.compact"))
-	a.densityRow("normal", i18n.T("settings.density.normal"))
-	a.densityRow("relaxed", i18n.T("settings.density.relaxed"))
-	ui.Text(i18n.T("settings.chatBackground")).Style(settingsSectionTitle)
-	a.chatBackgroundRow("default", i18n.T("settings.chatBackground.default"))
-	a.chatBackgroundRow("blue", i18n.T("settings.chatBackground.blue"))
-	a.chatBackgroundRow("warm", i18n.T("settings.chatBackground.warm"))
-	a.chatBackgroundRow("gray", i18n.T("settings.chatBackground.gray"))
-	ui.Row().Style(settingsRowStyle).Children(func() {
-		ui.Text(i18n.T("settings.localWallpaper")).Style(settingsLabel)
-		ui.Dynamic(func() {
-			if a.localWallpaper.Get() {
-				ui.Button(i18n.T("common.delete")).Style(s.Height(28)).OnClick(a.clearLocalWallpaper)
-			}
-			ui.Button(i18n.T("story.choosePhoto")).Style(s.Height(28)).OnClick(a.chooseLocalWallpaper)
-		})
-	})
-	a.settingsActionRow(iconPhoto, i18n.T("cloudThemes.title"), func() string {
-		if a.cfg.CloudThemeTitle != "" {
-			return a.cfg.CloudThemeTitle
-		}
-		return i18n.T("cloudThemes.none")
-	}, a.openCloudThemes)
+	ui.Text(i18n.T("settings.chatHint")).Style(settingsPageNote)
 	ui.Text(i18n.T("settings.language")).Style(settingsSectionTitle)
 	a.languageRow("en", "English")
 	a.languageRow("zh", "中文")
@@ -339,17 +403,11 @@ func (a *App) settingsChat() {
 		}
 	})
 	ui.Row().Style(settingsRowStyle).Children(func() {
-		ui.Text(i18n.T("settings.sendOnEnter")).Style(settingsLabel)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			ui.Text(i18n.T("settings.sendOnEnter")).Style(settingsLabel)
+			ui.Text(i18n.T("settings.sendOnEnterHint")).Style(s.FontSize(12), s.TextColor(theme.Mute))
+		})
 		ui.Switch(a.sendOnEnter, "")
-	})
-	ui.Watch(func() bool { return a.reduceAnimations.Get() }, func(v, prev bool) {
-		if v != prev {
-			a.setReduceAnimations(v)
-		}
-	})
-	ui.Row().Style(settingsRowStyle).Children(func() {
-		ui.Text(i18n.T("settings.reduceAnimations")).Style(settingsLabel)
-		ui.Switch(a.reduceAnimations, "")
 	})
 }
 

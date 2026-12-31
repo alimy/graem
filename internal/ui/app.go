@@ -412,6 +412,8 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		notifyPreviews:     ui.NewSignal(true),
 		notifySound:        ui.NewSignal(true),
 		notifyStories:      ui.NewSignal(false),
+		accent:             ui.NewSignal(cfg.Accent),
+		settingsQuery:      ui.NewSignal(""),
 		autoPrivate:        ui.NewSignal(cfg.AutoDownloadPrivate),
 		autoGroups:         ui.NewSignal(cfg.AutoDownloadGroups),
 		autoChannels:       ui.NewSignal(cfg.AutoDownloadChannels),

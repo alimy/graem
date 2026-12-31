@@ -11,6 +11,7 @@ import (
 	"github.com/alimy/graem/internal/config"
 	"github.com/alimy/graem/internal/i18n"
 	"github.com/alimy/graem/internal/model"
+	"github.com/alimy/graem/internal/theme"
 )
 
 func (a *App) cloudAccent() s.Color {
@@ -41,7 +42,10 @@ func (a *App) cloudAccent() s.Color {
 	if value := a.cfg.CloudAccent; value != 0 {
 		return cloudColor(value)
 	}
-	return s.Color{}
+	if a.cfg.Accent != "" {
+		return theme.AccentColor(a.cfg.Accent)
+	}
+	return theme.AccentColor("")
 }
 
 func cloudColor(value int) s.Color {

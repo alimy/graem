@@ -30,6 +30,7 @@ type Config struct {
 	CloudThemeTitle      string         `json:"cloud_theme_title"`
 	CloudThemeMode       string         `json:"cloud_theme_mode"`
 	CloudAccent          int            `json:"cloud_accent"`
+	Accent               string         `json:"accent"`
 	CloudMessageColors   []int          `json:"cloud_message_colors"`
 	CloudVariants        []CloudVariant `json:"cloud_variants"`
 	CloudWallpaperFile   string         `json:"cloud_wallpaper_file"`

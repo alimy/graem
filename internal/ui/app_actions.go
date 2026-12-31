@@ -448,6 +448,20 @@ func (a *App) applyThemeToWindows() {
 	}
 }
 
+func (a *App) setThemeAccent(hex string) {
+	if hex == "" {
+		hex = "#DDFB4C"
+	}
+	a.cfg.Accent = hex
+	a.cfg.CloudAccent = 0
+	a.cfg.CloudVariants = nil
+	a.accent.Set(hex)
+	a.applyThemeToWindows()
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+}
+
 func (a *App) setChatBackground(name string) {
 	switch name {
 	case "default", "blue", "warm", "gray":

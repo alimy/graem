@@ -2,6 +2,8 @@ package theme
 
 import (
 	"hash/fnv"
+	"math"
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -59,6 +61,7 @@ const (
 	darkOutBubble      = "#2f311c"
 	lightMenuHover     = "#f5f4f1"
 	darkMenuHover      = "#2c2b29"
+	darkRaised         = "#363533"
 )
 
 func LD(light, dark string) s.Color {
@@ -84,7 +87,74 @@ var (
 	OnAccent    = LD(lightOnAcc, darkOnAcc)
 	AccentHover = LD(lightAccentHover, darkAccentHover)
 	AccentLine  = Accent
+	Raised      = LD(lightCard, darkRaised)
 )
+
+// AccentPresets are the theme colors Bowel offers as swatches: the hex kept,
+// its light-paper and dark-paper drawings ("" keeps the hex itself), and its
+// name. The default is lime (#DDFB4C).
+type AccentPreset struct {
+	Hex   string
+	Light string
+	Dark  string
+	Name  string
+	Zh    string
+}
+
+var AccentPresets = []AccentPreset{
+	{Hex: "#DDFB4C", Light: "#7a9e00", Dark: "", Name: "Lime", Zh: "青柠"},
+	{Hex: "#4B3BF5", Light: "", Dark: "#7b6dff", Name: "Indigo", Zh: "靛蓝"},
+	{Hex: "#FF6A3D", Light: "#e8552a", Dark: "", Name: "Coral", Zh: "珊瑚"},
+	{Hex: "#14B8A6", Light: "#0e9f8f", Dark: "", Name: "Teal", Zh: "青绿"},
+	{Hex: "#FF5FA2", Light: "#e54888", Dark: "", Name: "Pink", Zh: "桃红"},
+	{Hex: "ink", Light: lightInk, Dark: darkInk, Name: "Ink", Zh: "墨色"},
+}
+
+func accentPair(setting string) (light, dark string) {
+	if setting == "" {
+		setting = "#DDFB4C"
+	}
+	for _, preset := range AccentPresets {
+		if setting == preset.Hex || (preset.Hex != "ink" && strings.EqualFold(setting, preset.Hex)) {
+			light, dark = preset.Light, preset.Dark
+			if light == "" {
+				light = preset.Hex
+			}
+			if dark == "" {
+				dark = preset.Hex
+			}
+			return light, dark
+		}
+	}
+	if validHex(setting) {
+		return setting, setting
+	}
+	return lightAccent, darkAccent
+}
+
+func validHex(value string) bool {
+	if len(value) != 7 || value[0] != '#' {
+		return false
+	}
+	for _, r := range value[1:] {
+		if !((r >= '0' && r <= '9') || (r >= 'a' && r <= 'f') || (r >= 'A' && r <= 'F')) {
+			return false
+		}
+	}
+	return true
+}
+
+// AccentColor is the accent a settings value draws, as s.LightDark(light,dark).
+func AccentColor(setting string) s.Color {
+	light, dark := accentPair(setting)
+	return LD(light, dark)
+}
+
+// AccentSwatchColor is the single color a swatch shows in the current mode.
+func AccentSwatchColor(setting string) s.Color {
+	light, dark := accentPair(setting)
+	return s.LightDark(s.Hex(light), s.Hex(dark))
+}
 
 const (
 	lightRouteDefault = "#2f5bea"
@@ -247,15 +317,40 @@ func Apply(c *ui.Context, mode string) {
 	ApplyAccent(c, mode, s.Color{})
 }
 
+func accentTextColor(fill s.Color) s.Color {
+	lin := func(v uint8) float64 {
+		x := float64(v) / 255
+		if x <= 0.04045 {
+			return x / 12.92
+		}
+		return math.Pow((x+0.055)/1.055, 2.4)
+	}
+	lum := 0.2126*lin(fill.R) + 0.7152*lin(fill.G) + 0.0722*lin(fill.B)
+	white := 1.05 / (lum + 0.05)
+	black := (lum + 0.05) / 0.05
+	if white >= black {
+		return s.RGB(255, 255, 255)
+	}
+	return s.RGB(21, 20, 19)
+}
+
+func applyAccentTheme(t *ui.Theme, accent s.Color) *ui.Theme {
+	u := t.WithAccent(accent)
+	if accent.IsSet() {
+		u.AccentText = accentTextColor(t.Resolve(accent))
+	}
+	return u
+}
+
 func ApplyAccent(c *ui.Context, mode string, accent s.Color) {
 	c.SetMenuPresentation(ui.PopoverMenus)
 	switch mode {
 	case ModeLight:
-		c.SetTheme(Light().WithAccent(accent))
+		c.SetTheme(applyAccentTheme(Light(), accent))
 	case ModeDark:
-		c.SetTheme(Dark().WithAccent(accent))
+		c.SetTheme(applyAccentTheme(Dark(), accent))
 	default:
-		c.SetThemes(Light().WithAccent(accent), Dark().WithAccent(accent))
+		c.SetThemes(applyAccentTheme(Light(), accent), applyAccentTheme(Dark(), accent))
 	}
 }
 

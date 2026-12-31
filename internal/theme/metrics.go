@@ -44,7 +44,7 @@ const (
 	QRSize           = 180
 
 	InfoWidth        = 320
-	SettingsNavWidth = 200
+	SettingsNavWidth = 220
 
 	DatePillPadX = 12
 	DatePillPadY = 3

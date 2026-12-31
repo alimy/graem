@@ -35,3 +35,17 @@ func TestPaperThemeTokens(t *testing.T) {
 	}
 	_ = ui.Theme{}
 }
+
+func TestAccentPresetsAndTextContrast(t *testing.T) {
+	if len(AccentPresets) != 6 {
+		t.Fatalf("accent presets = %d", len(AccentPresets))
+	}
+	light := applyAccentTheme(Light(), AccentColor("#DDFB4C"))
+	if light.AccentText.R != 21 || light.AccentText.G != 20 || light.AccentText.B != 19 {
+		t.Fatalf("accent text on lime = %v", light.AccentText)
+	}
+	dark := applyAccentTheme(Dark(), AccentColor("#DDFB4C"))
+	if dark.AccentText.R != 21 || dark.AccentText.G != 20 || dark.AccentText.B != 19 {
+		t.Fatalf("dark accent text on lime = %v", dark.AccentText)
+	}
+}
