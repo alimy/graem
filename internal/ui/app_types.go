@@ -652,6 +652,7 @@ type App struct {
 	cloudThemes       *ui.Signal[[]model.CloudTheme]
 	cloudThemeLoading *ui.Signal[bool]
 	chatWallpaper     *ui.Signal[*ui.Bitmap]
+	localWallpaper    *ui.Signal[bool]
 	wallpaperGen      int
 	language          *ui.Signal[string]
 	translateLang     *ui.Signal[string]

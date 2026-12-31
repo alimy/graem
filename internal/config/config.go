@@ -33,6 +33,7 @@ type Config struct {
 	CloudMessageColors   []int          `json:"cloud_message_colors"`
 	CloudVariants        []CloudVariant `json:"cloud_variants"`
 	CloudWallpaperFile   string         `json:"cloud_wallpaper_file"`
+	LocalWallpaperFile   string         `json:"local_wallpaper_file"`
 	Language             string         `json:"language"`
 	TranslateLanguage    string         `json:"translate_language"`
 	Notifications        bool           `json:"notifications"`

@@ -308,6 +308,15 @@ func (a *App) settingsChat() {
 	a.chatBackgroundRow("blue", i18n.T("settings.chatBackground.blue"))
 	a.chatBackgroundRow("warm", i18n.T("settings.chatBackground.warm"))
 	a.chatBackgroundRow("gray", i18n.T("settings.chatBackground.gray"))
+	ui.Row().Style(settingsRowStyle).Children(func() {
+		ui.Text(i18n.T("settings.localWallpaper")).Style(settingsLabel)
+		ui.Dynamic(func() {
+			if a.localWallpaper.Get() {
+				ui.Button(i18n.T("common.delete")).Style(s.Height(28)).OnClick(a.clearLocalWallpaper)
+			}
+			ui.Button(i18n.T("story.choosePhoto")).Style(s.Height(28)).OnClick(a.chooseLocalWallpaper)
+		})
+	})
 	a.settingsActionRow(iconPhoto, i18n.T("cloudThemes.title"), func() string {
 		if a.cfg.CloudThemeTitle != "" {
 			return a.cfg.CloudThemeTitle

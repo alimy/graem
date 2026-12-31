@@ -310,6 +310,7 @@ var en = map[string]string{
 	"contact.send.search":               "Search contacts",
 	"contact.send.empty":                "No contacts with a phone number.",
 	"chat.emoji":                        "Emoji",
+	"settings.localWallpaper":           "Custom background",
 	"chat.summarize":                    "Summarize",
 	"chat.hideSummary":                  "Hide summary",
 	"chat.summary":                      "AI summary",

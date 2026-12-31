@@ -395,6 +395,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		cloudThemes:        ui.NewSignalFunc[[]model.CloudTheme](nil, nil),
 		cloudThemeLoading:  ui.NewSignal(false),
 		chatWallpaper:      ui.NewSignalFunc[*ui.Bitmap](nil, nil),
+		localWallpaper:     ui.NewSignal(cfg.LocalWallpaperFile != ""),
 		language:           ui.NewSignal(string(i18n.Resolve(cfg.Language))),
 		translateLang:      ui.NewSignal(cfg.TranslateLanguage),
 		notifications:      ui.NewSignal(cfg.Notifications),
