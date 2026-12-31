@@ -38,8 +38,8 @@ var (
 	)
 	searchStyle = s.Of(
 		s.Width(s.Fill), s.Height(theme.SearchHeight),
-		s.PaddingX(12), s.FontSize(13), s.Radius(theme.SearchHeight/2),
-		s.Background(s.Palette.Surface), s.BorderWidth(0),
+		s.PaddingX(12), s.FontSize(13), s.Radius(7),
+		s.Background(theme.Card), s.BorderWidth(1), s.BorderColor(theme.Hair),
 	)
 	dialogRowStyle = s.Of(
 		s.Width(s.Fill), s.Height(theme.DialogRowHeight),
@@ -444,13 +444,14 @@ func (a *App) folderChip(id int, label string, color int, hasColor bool) {
 		s.Width(width),
 		s.Background(func() s.Color {
 			if a.folderDropTarget.Get() == id && a.folderDragging.Get() != id {
-				return s.Palette.Accent
+				return theme.Accent
 			}
 			if active() {
-				return s.Palette.SurfacePressed
+				return theme.Raised
 			}
 			return s.Transparent
 		}),
+		s.Hover(s.Background(theme.Hover)),
 	)
 	el.Children(func() {
 		ui.Row().Style(s.Align(s.Center), s.Gap(4)).Children(func() {
@@ -461,12 +462,12 @@ func (a *App) folderChip(id int, label string, color int, hasColor bool) {
 				s.FontSize(12), s.FontWeight(s.Semibold), s.SingleLine(true),
 				s.TextColor(func() s.Color {
 					if a.folderDropTarget.Get() == id && a.folderDragging.Get() != id {
-						return s.Palette.AccentText
+						return theme.OnAccent
 					}
 					if active() {
-						return s.Palette.Text
+						return theme.Ink
 					}
-					return s.Palette.TextMuted
+					return theme.Ink2
 				}),
 			)
 		})

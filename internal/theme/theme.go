@@ -57,8 +57,8 @@ const (
 	darkAccentHover    = "#ceea46"
 	lightAccentPressed = "#648300"
 	darkAccentPressed  = "#bed841"
-	lightOutBubble     = "#e5e8ce"
-	darkOutBubble      = "#2f311c"
+	lightOutBubble     = "#eceddd"
+	darkOutBubble      = "#272819"
 	lightMenuHover     = "#f5f4f1"
 	darkMenuHover      = "#2c2b29"
 	darkRaised         = "#363533"
@@ -271,7 +271,7 @@ func Light() *ui.Theme {
 	t.AccentHover = s.Hex(lightAccentHover)
 	t.AccentPressed = s.Hex(lightAccentPressed)
 	t.AccentText = s.Hex(lightOnAcc)
-	t.InactiveAccent = s.Hex(lightAccent)
+	t.InactiveAccent = s.Hex("#d7d5ce")
 	t.Danger = s.Hex(lightSignal)
 	t.Warning = s.Hex(lightWarn)
 	t.Success = s.Hex(lightGood)
@@ -302,7 +302,7 @@ func Dark() *ui.Theme {
 	t.AccentHover = s.Hex(darkAccentHover)
 	t.AccentPressed = s.Hex(darkAccentPressed)
 	t.AccentText = s.Hex(darkOnAcc)
-	t.InactiveAccent = s.Hex(darkAccent)
+	t.InactiveAccent = s.Hex("#45433f")
 	t.Danger = s.Hex(darkSignal)
 	t.Warning = s.Hex(darkWarn)
 	t.Success = s.Hex(darkGood)

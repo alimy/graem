@@ -50,8 +50,8 @@ var (
 	replyBar = s.Of(
 		s.Width(s.Fill), s.Height(49), s.Padding(6, 10),
 		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8),
-		s.Background(s.Palette.Surface),
-		s.BorderWidth(1, 0, 0, 0), s.BorderColor(s.Palette.Border),
+		s.Background(theme.Card),
+		s.BorderWidth(1, 0, 0, 0), s.BorderColor(theme.Hair2),
 	)
 	datePill = s.Of(
 		s.Padding(theme.DatePillPadY, theme.DatePillPadX),

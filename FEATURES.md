@@ -264,7 +264,7 @@
 
 | 功能 | tdesktop | Graem 状态 | 备注 |
 |---|---|---|---|
-| Light / Dark / System 主题 | ✅ | ✅ | 纸墨主题完整配色：侧栏 Paper2/内容 Paper 分栏、中性选中行、Accent/OnAccent 角标、细滚动条、对比度感知 AccentText 与 Raise Sans 字体 |
+| Light / Dark / System 主题 | ✅ | ✅ | 纸墨主题完整覆盖：侧栏 Paper2/内容 Paper 分栏、Raised 选中 chip、中性选中行、Accent/OnAccent 角标、纸墨搜索/输入/回复栏、细滚动条、对比度感知 AccentText 与 Raise Sans 字体 |
 | 云主题 / Accent / 消息渐变 / 壁纸 | ✅ | ✅ | `account.getThemes`、云壁纸缓存 |
 | 本地背景 + 聊天背景 | ✅ | ✅ | 4 套本地背景 + 云壁纸 + 自定义本地图片背景（选择/清除） |
 | 主题编辑器 / 主题分享 | ✅ | ❌ | 未做 |
