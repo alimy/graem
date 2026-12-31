@@ -50,7 +50,7 @@ func TestStoryArchiveListsViewsAndDeletes(t *testing.T) {
 	}
 	a.closePhotoViewer()
 	a.toggleStoryPin(story)
-	for i := 0; i < 200 && svc.pinnedStoryID == 0; i++ {
+	for i := 0; i < 200 && (svc.pinnedStoryID == 0 || !story.Pinned); i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
