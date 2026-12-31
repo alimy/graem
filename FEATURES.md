@@ -72,7 +72,7 @@
 | 消息文本可选择复制 | ✅ | ✅ | Selectable + 菜单复制 |
 | 富文本消息编辑器（标记语法/工具栏） | ✅ | 🟡 | 已支持 Markdown 语法发送与快捷键包裹选区；尚无独立格式工具栏 |
 | 消息翻译（内联/窗口/目标语言） | ✅ | ✅ | 缓存、复制译文 |
-| 语音转文字 / AI 摘要 / AI Compose | ✅ | 🟡 | 语音消息支持 `messages.transcribeAudio` 转写与显示/隐藏；AI 摘要/AI Compose 未做 |
+| 语音转文字 / AI 摘要 / AI Compose | ✅ | 🟡 | 语音转写、消息 AI 摘要（`messages.summarizeText`）、输入 AI Compose（校对/加 Emoji/翻译）；Tone/Chat Style 未做 |
 | 消息特效 / 发送动画 | ✅ | ✅ | 附件面板打开特效选择器，拉取 `messages.getAvailableEffects`，发送时附带 `effect`，模式栏显示当前特效 |
 | 静默发送 / 慢速模式提示 | ✅ | ✅ | 静默发送开关；群组慢速模式在输入栏上方显示间隔提示并映射 SLOWMODE_WAIT 错误 |
 | 自毁消息 / Secret Chats 端到端加密 | ✅ | ❌ | Secret Chat 全链路未实现（高优先级缺口） |

@@ -203,6 +203,13 @@ func (a *App) SetPeerStoriesHidden(peer *model.Peer, hidden bool) error {
 	return nil
 }
 
+func (a *App) SummarizeMessage(peer *model.Peer, msgID int) (string, error) {
+	if c := a.tgClient(); c != nil {
+		return c.SummarizeMessage(peer, msgID)
+	}
+	return "", nil
+}
+
 func (a *App) ComposeWithAI(text string, proofread, emojify bool, translateTo string) (string, error) {
 	if c := a.tgClient(); c != nil {
 		return c.ComposeWithAI(text, proofread, emojify, translateTo)

@@ -732,6 +732,10 @@ type Message struct {
 	TranscriptLoading  bool
 	TranscriptErr      string
 	ShowTranscript     bool
+	Summary            string
+	SummaryLoading     bool
+	SummaryErr         string
+	ShowSummary        bool
 	Buttons            [][]MessageButton
 	Rev                *ui.Signal[int]
 }

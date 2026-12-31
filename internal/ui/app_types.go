@@ -77,6 +77,7 @@ type Service interface {
 	UnpinAllMessages(peer *model.Peer) error
 	TranscribeVoice(peer *model.Peer, msgID int) (string, error)
 	ComposeWithAI(text string, proofread, emojify bool, translateTo string) (string, error)
+	SummarizeMessage(peer *model.Peer, msgID int) (string, error)
 	UnbanMember(peer, member *model.Peer) error
 	SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo, topicID, repeat int) int64
 	ReplaceScheduledMedia(peer *model.Peer, id int, path, caption string, when time.Time, repeat int)

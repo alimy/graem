@@ -142,6 +142,13 @@ func (a *App) messageBubble(row model.ChatRow) {
 				if m.ID > 0 {
 					a.menuItem(menu, i18n.T("chat.copyLink"), iconLink).OnClick(func() { a.copyMessageLink(m) })
 				}
+				if m.Text != "" && m.ID > 0 {
+					summaryLabel := i18n.T("chat.summarize")
+					if m.ShowSummary && m.Summary != "" {
+						summaryLabel = i18n.T("chat.hideSummary")
+					}
+					a.menuItem(menu, summaryLabel, iconSparkles).OnClick(func() { a.toggleMessageSummary(m) })
+				}
 				if m.Text != "" {
 					label := i18n.T("chat.translate")
 					if m.Translation != "" && m.ShowTranslation {
@@ -201,6 +208,7 @@ func (a *App) messageBubble(row model.ChatRow) {
 				m.Rev.Get()
 				a.translationBlock(m, out)
 				a.transcriptBlock(m, out)
+				a.summaryBlock(m, out)
 			})
 			ui.Dynamic(func() {
 				m.Rev.Get()

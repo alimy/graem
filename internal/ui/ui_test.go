@@ -101,6 +101,10 @@ type fakeService struct {
 	aiTranslate           string
 	aiResult              string
 	aiErr                 error
+	summaryPeer           model.PeerKey
+	summaryMsgID          int
+	summaryText           string
+	summaryErr            error
 	unbanPeer             model.PeerKey
 	unbanMember           model.PeerKey
 	unbanErr              error
