@@ -636,10 +636,21 @@ func (a *App) composerView(key model.PeerKey, peer *model.Peer) {
 				OnSubmit(a.send)
 			area.Label(i18n.T("chat.messageField"))
 			area.OnTextKey(func(ev ui.TextKey) bool {
+				if ev.Key == ui.KeyTab && a.commandOpen.Peek() {
+					if a.applySelectedBotCommand() {
+						return true
+					}
+				}
 				if ev.Key == ui.KeyTab && a.emojiSuggestOpen.Peek() {
 					if a.applyFirstEmojiSuggestion() {
 						return true
 					}
+				}
+				if a.commandOpen.Peek() && ev.Key == ui.KeyDown && ev.Mods == 0 {
+					return a.moveCommandSelection(1)
+				}
+				if a.commandOpen.Peek() && ev.Key == ui.KeyUp && ev.Mods == 0 {
+					return a.moveCommandSelection(-1)
 				}
 				if ev.Key == ui.KeyEscape && a.emojiSuggestOpen.Peek() {
 					a.closeEmojiSuggest()

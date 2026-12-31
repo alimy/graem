@@ -53,6 +53,17 @@ func TestBotCommandPopupAndApply(t *testing.T) {
 	if a.commandOpen.Peek() || a.draft.Peek() != "/help " {
 		t.Fatalf("after apply = open=%v draft=%q", a.commandOpen.Peek(), a.draft.Peek())
 	}
+	a.draft.Set("/")
+	a.commandQueryChanged("/")
+	if !a.commandOpen.Peek() || len(a.currentBotCommands()) != 2 {
+		t.Fatalf("commands = %+v", a.currentBotCommands())
+	}
+	if !a.moveCommandSelection(1) || a.commandIndex.Peek() != 1 {
+		t.Fatalf("index = %d", a.commandIndex.Peek())
+	}
+	if !a.applySelectedBotCommand() || a.draft.Peek() != "/help " {
+		t.Fatalf("selected command draft=%q", a.draft.Peek())
+	}
 	a.draft.Set("/help now")
 	a.commandQueryChanged("/help now")
 	if a.commandOpen.Peek() {

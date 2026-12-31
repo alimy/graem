@@ -152,6 +152,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		pinnedListLoading:  ui.NewSignal(false),
 		pinnedListErr:      ui.NewSignal(""),
 		commandOpen:        ui.NewSignal(false),
+		commandIndex:       ui.NewSignal(0),
 		emojiSuggestOpen:   ui.NewSignal(false),
 		emojiSuggestions:   ui.NewSignalFunc[[]emojiSuggestion](nil, nil),
 		inlineOpen:         ui.NewSignal(false),

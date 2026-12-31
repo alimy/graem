@@ -49,11 +49,60 @@ func (a *App) commandQueryChanged(text string) {
 	a.attachOpen.Set(false)
 	a.emojiOpen.Set(false)
 	a.closeInline()
+	a.commandIndex.Set(0)
 	a.commandOpen.Set(true)
 }
 
 func (a *App) closeCommands() {
 	a.commandOpen.Set(false)
+	a.commandIndex.Set(0)
+}
+
+func (a *App) currentBotCommands() []model.BotCommand {
+	prefix, ok := parseBotCommandPrefix(a.draft.Peek())
+	if !ok {
+		return nil
+	}
+	peer := a.selectedPeer()
+	if peer == nil || !peer.IsBot {
+		return nil
+	}
+	return filterBotCommands(peer.BotCommands, prefix)
+}
+
+func (a *App) moveCommandSelection(delta int) bool {
+	if !a.commandOpen.Peek() {
+		return false
+	}
+	commands := a.currentBotCommands()
+	if len(commands) == 0 {
+		return false
+	}
+	index := a.commandIndex.Peek() + delta
+	if index < 0 {
+		index = len(commands) - 1
+	}
+	if index >= len(commands) {
+		index = 0
+	}
+	a.commandIndex.Set(index)
+	return true
+}
+
+func (a *App) applySelectedBotCommand() bool {
+	if !a.commandOpen.Peek() {
+		return false
+	}
+	commands := a.currentBotCommands()
+	if len(commands) == 0 {
+		return false
+	}
+	index := a.commandIndex.Peek()
+	if index < 0 || index >= len(commands) {
+		index = 0
+	}
+	a.applyBotCommand(commands[index])
+	return true
 }
 
 func (a *App) commandPanel(panel ui.Element) {
@@ -63,20 +112,24 @@ func (a *App) commandPanel(panel ui.Element) {
 		s.Background(theme.MenuBG), s.BorderWidth(1), s.BorderColor(theme.MenuBorder),
 	)
 	ui.Dynamic(func() {
-		prefix, ok := parseBotCommandPrefix(a.draft.Get())
-		peer := a.selectedPeer()
-		if !ok || peer == nil || !peer.IsBot {
-			return
-		}
-		for _, cmd := range filterBotCommands(peer.BotCommands, prefix) {
-			a.botCommandRow(cmd)
+		a.commandIndex.Get()
+		commands := a.currentBotCommands()
+		selected := a.commandIndex.Get()
+		for i, cmd := range commands {
+			a.botCommandRow(cmd, i == selected)
 		}
 	})
 }
 
-func (a *App) botCommandRow(cmd model.BotCommand) {
+func (a *App) botCommandRow(cmd model.BotCommand, selected bool) {
 	ui.Row().Style(
 		s.Width(s.Fill), s.Padding(8, 10), s.Gap(8), s.Align(s.Center), s.Radius(6),
+		s.Background(func() s.Color {
+			if selected {
+				return s.Palette.SurfaceHover
+			}
+			return s.Transparent
+		}),
 		s.Hover(s.Background(s.Palette.SurfaceHover)), s.Cursor(s.CursorPointer),
 	).Children(func() {
 		ui.Text("/"+cmd.Command).Style(
