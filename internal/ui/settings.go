@@ -548,6 +548,13 @@ func (a *App) settingsAdvanced() {
 	a.settingsValueRow(i18n.T("settings.sessionPath"), a.paths.SessionFile)
 	a.settingsValueRow(i18n.T("settings.apiId"), fmt.Sprint(a.cfg.APIID))
 	a.settingsValueRow(i18n.T("settings.logLevel"), a.cfg.LogLevel)
+	ui.Text(i18n.T("settings.support")).Style(settingsSectionTitle)
+	a.settingsActionRow(iconInfo, i18n.T("settings.faq"), func() string { return i18n.T("settings.faqHint") }, func() {
+		a.openSupportLink("https://telegram.org/faq")
+	})
+	a.settingsActionRow(iconUser, i18n.T("settings.askQuestion"), func() string { return i18n.T("settings.askQuestionHint") }, func() {
+		a.openSupportLink("https://telegram.org/support")
+	})
 }
 
 func (a *App) settingsAbout() {
@@ -866,4 +873,11 @@ func (a *App) openBotPrivacyPolicy(peer *model.Peer) {
 		return
 	}
 	_ = mygo.Shell.OpenExternal(peer.BotPrivacyURL)
+}
+
+func (a *App) openSupportLink(raw string) {
+	if raw == "" {
+		return
+	}
+	_ = mygo.Shell.OpenExternal(raw)
 }

@@ -91,7 +91,7 @@ func TestTwoStepPasswordFlow(t *testing.T) {
 	a.twoStepNew.Set("new-password")
 	a.twoStepHintInput.Set("new hint")
 	a.saveTwoStepPassword()
-	for i := 0; i < 200 && svc.twoStepNew == ""; i++ {
+	for i := 0; i < 200 && (svc.twoStepNew == "" || a.twoStepOpen.Peek()); i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}
