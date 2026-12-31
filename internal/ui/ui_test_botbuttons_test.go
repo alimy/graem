@@ -58,7 +58,7 @@ func TestInlineButtonsOpenWebAppAndCallback(t *testing.T) {
 	if err := tt.Click("Press"); err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < 200 && svc.botButtonMsgID == 0; i++ {
+	for i := 0; i < 200 && (svc.botButtonMsgID == 0 || len(svc.botButtonData) != 2); i++ {
 		tt.Advance(10 * time.Millisecond)
 		tt.Frame()
 	}

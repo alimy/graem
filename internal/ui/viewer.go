@@ -260,30 +260,43 @@ func (a *App) viewerContent() {
 func (a *App) viewerStoryAreas() {
 	ui.Show(func() bool {
 		m := a.viewerMsg.Get()
-		return m != nil && len(m.StoryAreas) > 0
+		return m != nil && (len(m.StoryAreas) > 0 || (m.StoryID > 0 && m.Text != ""))
 	}, func() {
 		ui.Dynamic(func() {
 			m := a.viewerMsg.Get()
 			if m == nil {
 				return
 			}
-			ui.Row().Style(
-				s.Width(s.Fill), s.Padding(12, 20, 26, 20), s.Justify(s.Center), s.Align(s.Center), s.Gap(8),
+			ui.Column().Style(
+				s.Width(s.Fill), s.Padding(12, 20, 26, 20), s.Gap(10), s.Align(s.Center),
 			).Children(func() {
-				for _, area := range m.StoryAreas {
-					area := area
-					bg := s.RGBA(0, 0, 0, 0.55)
-					hover := s.RGBA(0, 0, 0, 0.72)
+				if m.StoryID > 0 && m.Text != "" {
 					ui.Box().Style(
-						s.Padding(8, 14), s.Radius(16), s.Background(bg), s.Hover(s.Background(hover)),
-						s.BorderWidth(1), s.BorderColor(s.RGBA(255, 255, 255, 0.22)),
-						s.Cursor(s.CursorPointer),
-					).Focusable().Role(ui.RoleButton).Label(storyAreaSummary(area)).Children(func() {
-						ui.Text(storyAreaSummary(area)).Style(
-							s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.RGBA(255, 255, 255, 0.95)),
-							s.SingleLine(true),
-						)
-					}).OnClick(func() { a.openStoryArea(area) })
+						s.MaxWidth(560), s.Padding(10, 14), s.Radius(14),
+						s.Background(s.RGBA(0, 0, 0, 0.55)),
+						ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 120 * time.Millisecond}, Colors: true}),
+					).Children(func() {
+						a.messageText(m, s.RGBA(255, 255, 255, 0.95), s.RGBA(221, 251, 76, 0.95))
+					})
+				}
+				if len(m.StoryAreas) > 0 {
+					ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Align(s.Center), s.Gap(8)).Children(func() {
+						for _, area := range m.StoryAreas {
+							area := area
+							bg := s.RGBA(0, 0, 0, 0.55)
+							hover := s.RGBA(0, 0, 0, 0.72)
+							ui.Box().Style(
+								s.Padding(8, 14), s.Radius(16), s.Background(bg), s.Hover(s.Background(hover)),
+								s.BorderWidth(1), s.BorderColor(s.RGBA(255, 255, 255, 0.22)),
+								s.Cursor(s.CursorPointer),
+							).Focusable().Role(ui.RoleButton).Label(storyAreaSummary(area)).Children(func() {
+								ui.Text(storyAreaSummary(area)).Style(
+									s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.RGBA(255, 255, 255, 0.95)),
+									s.SingleLine(true),
+								)
+							}).OnClick(func() { a.openStoryArea(area) })
+						}
+					})
 				}
 			})
 		})

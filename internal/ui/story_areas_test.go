@@ -65,6 +65,7 @@ func TestStoryViewerShowsAreas(t *testing.T) {
 		Kind: model.MediaPhoto, Width: 900, Height: 1600,
 		Location: model.MediaLocation{Kind: model.LocationPhoto, PhotoID: 7, AccessHash: 1},
 	}
+	m.Text = "Story caption"
 	m.StoryAreas = []model.StoryArea{
 		{Kind: "url", URL: "https://example.com"},
 		{Kind: "weather", Emoji: "☀️", Temperature: 21},
@@ -72,7 +73,7 @@ func TestStoryViewerShowsAreas(t *testing.T) {
 	a.openPhoto(m)
 	tt := ui.NewTester(a.View, 900, 640)
 	tt.Frame()
-	if !tt.HasText("Link: https://example.com") || !tt.HasText("Weather: ☀️ 21°C") {
-		t.Fatalf("story area chips missing: %v", tt.Texts())
+	if !tt.HasText("Story caption") || !tt.HasText("Link: https://example.com") || !tt.HasText("Weather: ☀️ 21°C") {
+		t.Fatalf("story caption/areas missing: %v", tt.Texts())
 	}
 }

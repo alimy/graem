@@ -66,7 +66,14 @@ func (c *Client) SendStory(peer *model.Peer, path, caption string, pinned bool, 
 	}
 	req.SetPeriod(86400)
 	if text := strings.TrimSpace(caption); text != "" {
-		req.SetCaption(text)
+		plain, entities := model.ParseMarkdown(text)
+		if plain == "" {
+			plain = text
+		}
+		req.SetCaption(plain)
+		if tgEntities := messageEntitiesFromModel(entities); len(tgEntities) > 0 {
+			req.SetEntities(tgEntities)
+		}
 	}
 	if mediaAreas := storyMediaAreas(areas); len(mediaAreas) > 0 {
 		req.SetMediaAreas(mediaAreas)
