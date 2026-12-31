@@ -71,6 +71,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		connected:             ui.NewSignal(true),
 		emojiOpen:             ui.NewSignal(false),
 		emojiCategory:         ui.NewSignal(0),
+		recentEmojis:          ui.NewSignalFunc[[]string](append([]string(nil), cfg.RecentEmojis...), nil),
 		emojiTab:              ui.NewSignal("emoji"),
 		stickerSets:           ui.NewSignalFunc[[]model.StickerSet](nil, nil),
 		stickerSetIndex:       ui.NewSignal(0),

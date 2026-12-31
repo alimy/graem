@@ -200,6 +200,7 @@ var en = map[string]string{
 	"gifs.remove":                       "Remove from saved GIFs",
 	"gifs.removeFailed":                 "Could not remove GIF.",
 	"emoji.smileys":                     "Smileys & people",
+	"emoji.recent":                      "Recent",
 	"emoji.people":                      "People & gestures",
 	"emoji.nature":                      "Animals & nature",
 	"emoji.food":                        "Food & drink",

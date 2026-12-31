@@ -1197,7 +1197,7 @@ func (a *App) emojiPanel(panel ui.Element) {
 			return
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
-			for i, category := range emojiCategories {
+			for i, category := range a.currentEmojiCategories() {
 				index := i
 				symbol := category.symbol
 				ui.Box().Style(
@@ -1216,7 +1216,13 @@ func (a *App) emojiPanel(panel ui.Element) {
 			}
 		})
 		ui.Dynamic(func() {
-			category := emojiCategories[a.emojiCategory.Get()]
+			categories := a.currentEmojiCategories()
+			a.recentEmojis.Get()
+			index := a.emojiCategory.Get()
+			if index < 0 || index >= len(categories) {
+				index = 0
+			}
+			category := categories[index]
 			for i := 0; i < len(category.emojis); i += 8 {
 				ui.Row().Style(s.Width(s.Fill)).Children(func() {
 					for _, emoji := range category.emojis[i:min(i+8, len(category.emojis))] {
@@ -1261,7 +1267,43 @@ func (a *App) emojiTabButton(tab, label string) {
 	})
 }
 
+func (a *App) currentEmojiCategories() []emojiCategory {
+	recent := a.recentEmojis.Peek()
+	if len(recent) == 0 {
+		return emojiCategories
+	}
+	out := make([]emojiCategory, 0, len(emojiCategories)+1)
+	out = append(out, emojiCategory{
+		key: "recent", label: "emoji.recent", symbol: "🕘", emojis: append([]string(nil), recent...),
+	})
+	out = append(out, emojiCategories...)
+	return out
+}
+
+func (a *App) recordRecentEmoji(emoji string) {
+	emoji = strings.TrimSpace(emoji)
+	if emoji == "" {
+		return
+	}
+	current := a.recentEmojis.Peek()
+	next := make([]string, 0, min(len(current)+1, 24))
+	next = append(next, emoji)
+	for _, existing := range current {
+		if existing != emoji && len(next) < 24 {
+			next = append(next, existing)
+		}
+	}
+	a.recentEmojis.Set(next)
+	if a.cfg != nil {
+		a.cfg.RecentEmojis = append([]string(nil), next...)
+		if a.hooks.SaveConfig != nil {
+			_ = a.hooks.SaveConfig()
+		}
+	}
+}
+
 func (a *App) insertEmoji(emoji string) {
+	a.recordRecentEmoji(emoji)
 	a.emojiOpen.Set(false)
 	if a.composerArea != nil && a.composerArea.Valid() {
 		start, end := a.composerArea.TextSelection()

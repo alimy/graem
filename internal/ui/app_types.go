@@ -367,6 +367,7 @@ type App struct {
 	connected            *ui.Signal[bool]
 	emojiOpen            *ui.Signal[bool]
 	emojiCategory        *ui.Signal[int]
+	recentEmojis         *ui.Signal[[]string]
 	emojiTab             *ui.Signal[string]
 	stickerSets          *ui.Signal[[]model.StickerSet]
 	stickerSetIndex      *ui.Signal[int]

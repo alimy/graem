@@ -175,6 +175,7 @@ var zh = map[string]string{
 	"gifs.remove":                       "从已保存 GIF 中移除",
 	"gifs.removeFailed":                 "无法移除 GIF。",
 	"emoji.smileys":                     "表情与人物",
+	"emoji.recent":                      "最近使用",
 	"emoji.people":                      "人物与手势",
 	"emoji.nature":                      "动物与自然",
 	"emoji.food":                        "食物与饮品",
