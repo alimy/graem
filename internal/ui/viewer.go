@@ -348,7 +348,7 @@ func (a *App) viewerHeader() {
 			}
 			a.viewerMenuButton(iconEmoji, i18n.T("story.react"), func(menu *ui.Menu) {
 				styleMenu(menu)
-				for _, emoji := range reactionEmojis {
+				for _, emoji := range a.reactionEmojiChoices() {
 					emoji := emoji
 					menu.Item(emoji).OnClick(func() { a.reactToStory(m, emoji) })
 				}
@@ -438,6 +438,7 @@ func (a *App) reactToStory(m *model.Message, emoji string) {
 	if m == nil || m.StoryID <= 0 || emoji == "" || a.service == nil {
 		return
 	}
+	a.recordRecentReaction(emoji)
 	peer := a.reg.Peer(m.Peer)
 	if peer == nil {
 		return

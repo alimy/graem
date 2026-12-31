@@ -30,6 +30,7 @@ type Config struct {
 	CallRingtone         bool           `json:"call_ringtone"`
 	CallNoiseSuppression bool           `json:"call_noise_suppression"`
 	RecentEmojis         []string       `json:"recent_emojis,omitempty"`
+	RecentReactions      []string       `json:"recent_reactions,omitempty"`
 	CloudThemeID         int64          `json:"cloud_theme_id"`
 	CloudThemeTitle      string         `json:"cloud_theme_title"`
 	CloudThemeMode       string         `json:"cloud_theme_mode"`

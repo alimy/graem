@@ -2,6 +2,7 @@ package appui
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/alimy/graem/internal/i18n"
 	"github.com/alimy/graem/internal/model"
@@ -23,7 +24,7 @@ func (a *App) fillReactionMenu(menu *ui.Menu, m *model.Message) {
 			break
 		}
 	}
-	for _, emoji := range reactionEmojis {
+	for _, emoji := range a.reactionEmojiChoices() {
 		emoji := emoji
 		menu.Item(emoji).Checked(chosen == emoji).OnClick(func() { a.toggleReaction(m, emoji, 0) })
 	}
@@ -49,6 +50,9 @@ func (a *App) toggleReaction(m *model.Message, emoji string, documentID int64) {
 		targetEmoji, targetDocument = "", 0
 	}
 	a.applyLocalReaction(m, targetEmoji, targetDocument)
+	if targetEmoji != "" {
+		a.recordRecentReaction(targetEmoji)
+	}
 	a.service.SendReaction(peer, m.ID, targetEmoji, targetDocument)
 }
 
@@ -157,4 +161,48 @@ func (a *App) saveMessagesToSaved(peerKey model.PeerKey, ids []int) {
 	}
 	a.service.ForwardMessages(self, from, ids)
 	a.toast(i18n.T("chat.savedToSaved"))
+}
+
+func (a *App) reactionEmojiChoices() []string {
+	recent := a.recentReactions.Peek()
+	if len(recent) == 0 {
+		return reactionEmojis
+	}
+	out := make([]string, 0, len(recent)+len(reactionEmojis))
+	seen := map[string]bool{}
+	for _, emoji := range recent {
+		if emoji != "" && !seen[emoji] {
+			seen[emoji] = true
+			out = append(out, emoji)
+		}
+	}
+	for _, emoji := range reactionEmojis {
+		if !seen[emoji] {
+			seen[emoji] = true
+			out = append(out, emoji)
+		}
+	}
+	return out
+}
+
+func (a *App) recordRecentReaction(emoji string) {
+	emoji = strings.TrimSpace(emoji)
+	if emoji == "" {
+		return
+	}
+	current := a.recentReactions.Peek()
+	next := make([]string, 0, min(len(current)+1, 12))
+	next = append(next, emoji)
+	for _, existing := range current {
+		if existing != emoji && len(next) < 12 {
+			next = append(next, existing)
+		}
+	}
+	a.recentReactions.Set(next)
+	if a.cfg != nil {
+		a.cfg.RecentReactions = append([]string(nil), next...)
+		if a.hooks.SaveConfig != nil {
+			_ = a.hooks.SaveConfig()
+		}
+	}
 }

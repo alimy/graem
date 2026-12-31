@@ -72,6 +72,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		emojiOpen:             ui.NewSignal(false),
 		emojiCategory:         ui.NewSignal(0),
 		recentEmojis:          ui.NewSignalFunc[[]string](append([]string(nil), cfg.RecentEmojis...), nil),
+		recentReactions:       ui.NewSignalFunc[[]string](append([]string(nil), cfg.RecentReactions...), nil),
 		emojiTab:              ui.NewSignal("emoji"),
 		stickerSets:           ui.NewSignalFunc[[]model.StickerSet](nil, nil),
 		stickerSetIndex:       ui.NewSignal(0),
