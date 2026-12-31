@@ -381,6 +381,14 @@ func (a *App) settingsNotifications() {
 		ui.Text(i18n.T("settings.notifications.sound")).Style(settingsLabel)
 		ui.Switch(a.notificationSound, "")
 	})
+	ui.Watch(func() bool { return a.notificationPreviews.Get() }, func(v, prev bool) {
+		if v != prev {
+			a.setNotificationPreviews(v)
+		}
+	})
+	a.settingsOptionRow(i18n.T("chat.notifications.previews"), i18n.T("chat.notifications.previewsHint"), func() {
+		ui.Switch(a.notificationPreviews, "")
+	})
 	ui.Text(i18n.T("settings.notifications.hint")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(8))
 
 	a.notifyDefaultsSection()

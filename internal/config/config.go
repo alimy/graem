@@ -39,6 +39,7 @@ type Config struct {
 	TranslateLanguage    string         `json:"translate_language"`
 	Notifications        bool           `json:"notifications"`
 	NotificationSound    bool           `json:"notification_sound"`
+	NotificationPreviews bool           `json:"notification_previews"`
 	SendOnEnter          bool           `json:"send_on_enter"`
 	AutoLockSeconds      int            `json:"auto_lock_seconds"`
 	StoryDraftPath       string         `json:"story_draft_path"`
@@ -105,6 +106,7 @@ func Default() Config {
 		Language:             "",
 		Notifications:        true,
 		NotificationSound:    true,
+		NotificationPreviews: true,
 		SendOnEnter:          true,
 		AutoDownloadPrivate:  true,
 		AutoDownloadGroups:   true,

@@ -552,6 +552,14 @@ func (a *App) setNotificationSound(on bool) {
 	}
 }
 
+func (a *App) setNotificationPreviews(on bool) {
+	a.cfg.NotificationPreviews = on
+	a.notificationPreviews.Set(on)
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+}
+
 func (a *App) setSendOnEnter(on bool) {
 	a.cfg.SendOnEnter = on
 	a.sendOnEnter.Set(on)

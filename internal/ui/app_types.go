@@ -694,6 +694,7 @@ type App struct {
 	translateLang         *ui.Signal[string]
 	notifications         *ui.Signal[bool]
 	notificationSound     *ui.Signal[bool]
+	notificationPreviews  *ui.Signal[bool]
 	notifyOpen            *ui.Signal[bool]
 	notifyPreviews        *ui.Signal[bool]
 	notifySound           *ui.Signal[bool]

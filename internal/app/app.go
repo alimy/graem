@@ -478,7 +478,7 @@ func (a *App) notify(peer *model.Peer, body string, opts appui.NotifyOptions) {
 	if !mygo.NotificationsSupported() {
 		return
 	}
-	if !opts.ShowPreviews {
+	if !opts.ShowPreviews || !a.cfg.NotificationPreviews {
 		body = ""
 	}
 	if body == "" {

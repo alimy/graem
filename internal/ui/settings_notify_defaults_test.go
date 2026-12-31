@@ -57,3 +57,26 @@ func TestDefaultNotificationSettings(t *testing.T) {
 		t.Fatalf("mute default = %+v", svc.notifyDefaultsSaved)
 	}
 }
+
+func TestNotificationPreviewSetting(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	saved := 0
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{SaveConfig: func() error { saved++; return nil }})
+	a.screen.Set(ScreenMain)
+	a.ready.Set(true)
+	a.OpenSettings()
+	a.settingsPage.Set("notifications")
+	tt := ui.NewTester(a.View, 1000, 760)
+	tt.Frame()
+	if !cfg.NotificationPreviews || !a.notificationPreviews.Peek() {
+		t.Fatal("default previews should be on")
+	}
+	a.notificationPreviews.Set(false)
+	tt.Frame()
+	if cfg.NotificationPreviews || a.notificationPreviews.Peek() || saved == 0 {
+		t.Fatalf("previews off = cfg %v sig %v saved %d", cfg.NotificationPreviews, a.notificationPreviews.Peek(), saved)
+	}
+}
