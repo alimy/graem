@@ -234,6 +234,8 @@ type Peer struct {
 	Version         int
 	Usernames       []string
 	BotCommands     []BotCommand
+	BotMenuText     string
+	BotMenuURL      string
 	Sig             *ui.Signal[int]
 }
 

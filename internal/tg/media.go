@@ -153,6 +153,12 @@ func (c *Client) GetFullPeer(peer *model.Peer) {
 					})
 				}
 				cp.BotCommands = commands
+				if menu, ok := info.GetMenuButton(); ok {
+					if button, ok := menu.(*tg.BotMenuButton); ok {
+						cp.BotMenuText = button.Text
+						cp.BotMenuURL = button.URL
+					}
+				}
 			}
 			if id, dc := photoInfo(full.ProfilePhoto); id != 0 {
 				cp.PhotoID, cp.PhotoDCID = id, dc
