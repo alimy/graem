@@ -268,6 +268,9 @@ func (c *Client) parseStoryItem(item *tg.StoryItem, peer *model.Peer, es entityS
 	msg.Text = item.Caption
 	msg.Entities = parseEntities(item.Entities)
 	msg.Media = media
+	if rawAreas, ok := item.GetMediaAreas(); ok {
+		msg.StoryAreas = parseStoryAreas(rawAreas)
+	}
 	msg.State = model.StateSent
 	return msg
 }
@@ -404,4 +407,41 @@ func peerFromJoinUpdates(raw tg.UpdatesClass) *model.Peer {
 		}
 	}
 	return nil
+}
+
+func parseStoryAreas(rawAreas []tg.MediaAreaClass) []model.StoryArea {
+	out := make([]model.StoryArea, 0, len(rawAreas))
+	for _, raw := range rawAreas {
+		switch area := raw.(type) {
+		case *tg.MediaAreaURL:
+			out = append(out, storyAreaFromCoordinates("url", area.Coordinates, model.StoryArea{URL: area.URL}))
+		case *tg.MediaAreaWeather:
+			out = append(out, storyAreaFromCoordinates("weather", area.Coordinates, model.StoryArea{
+				Emoji: area.Emoji, Temperature: area.TemperatureC,
+			}))
+		case *tg.MediaAreaGeoPoint:
+			item := model.StoryArea{Kind: "location"}
+			if geo, ok := area.Geo.(*tg.GeoPoint); ok {
+				item.Lat, item.Lon = geo.Lat, geo.Long
+			}
+			out = append(out, storyAreaFromCoordinates("location", area.Coordinates, item))
+		case *tg.MediaAreaVenue:
+			item := model.StoryArea{Kind: "venue", Title: area.Title, Address: area.Address}
+			if geo, ok := area.Geo.(*tg.GeoPoint); ok {
+				item.Lat, item.Lon = geo.Lat, geo.Long
+			}
+			out = append(out, storyAreaFromCoordinates("venue", area.Coordinates, item))
+		}
+	}
+	return out
+}
+
+func storyAreaFromCoordinates(kind string, coords tg.MediaAreaCoordinates, item model.StoryArea) model.StoryArea {
+	item.Kind = kind
+	item.X, item.Y, item.W, item.H = coords.X, coords.Y, coords.W, coords.H
+	item.Rotation = coords.Rotation
+	if radius, ok := coords.GetRadius(); ok {
+		item.Radius = radius
+	}
+	return item
 }

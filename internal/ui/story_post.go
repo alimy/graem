@@ -1,7 +1,9 @@
 package appui
 
 import (
+	"math"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/egoist/mygo"
@@ -30,6 +32,14 @@ func (a *App) openStoryPostDialog() {
 	a.storyPostPinned.Set(false)
 	a.storyPostPrivacy.Set("all")
 	a.storyPostSelected.Set(map[model.PeerKey]bool{})
+	a.storyPostAreas.Set(nil)
+	a.storyAreaKind.Set("url")
+	a.storyAreaURL.Set("")
+	a.storyAreaEmoji.Set("☀️")
+	a.storyAreaTemp.Set("")
+	a.storyAreaLat.Set("")
+	a.storyAreaLon.Set("")
+	a.storyAreaErr.Set("")
 	a.storyPostBusy.Set(false)
 	a.storyPostErr.Set("")
 	a.storyPostOpen.Set(true)
@@ -129,10 +139,11 @@ func (a *App) saveStoryPost() {
 		a.storyPostErr.Set(i18n.T("story.privacySelectRequired"))
 		return
 	}
+	areas := append([]model.StoryArea(nil), a.storyPostAreas.Peek()...)
 	a.storyPostBusy.Set(true)
 	a.storyPostErr.Set("")
 	go func() {
-		err := a.service.SendStory(self, path, caption, pinned, privacy, selected)
+		err := a.service.SendStory(self, path, caption, pinned, privacy, selected, areas)
 		a.postUI(func() {
 			a.storyPostBusy.Set(false)
 			if err != nil {
@@ -141,11 +152,157 @@ func (a *App) saveStoryPost() {
 			}
 			a.storyPostPath.Set("")
 			a.storyPostCaption.Set("")
+			a.storyPostAreas.Set(nil)
 			a.clearStoryDraft()
 			a.closeStoryPostDialog()
 			a.toast(i18n.T("story.posted"))
 		})
 	}()
+}
+
+func (a *App) storyAreasEditor() {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+		ui.Text(i18n.T("story.areas")).Style(profileLabel)
+		ui.Dynamic(func() {
+			areas := a.storyPostAreas.Get()
+			for i, area := range areas {
+				index, item := i, area
+				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Padding(4, 8), s.Radius(7), s.Background(s.Palette.Surface)).Children(func() {
+					ui.Text(storyAreaSummary(item)).Style(s.FontSize(12), s.TextColor(s.Palette.Text), s.Grow(1), s.SingleLine(true))
+					ui.Button(i18n.T("story.areaRemove")).Style(s.Height(24), s.FontSize(11)).OnClick(func() {
+						a.removeStoryArea(index)
+					})
+				})
+			}
+		})
+		ui.Row().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+			for _, choice := range []settingsChoice{
+				{"url", i18n.T("story.areaUrl")},
+				{"weather", i18n.T("story.areaWeather")},
+				{"location", i18n.T("story.areaLocation")},
+			} {
+				choice := choice
+				ui.Button(choice.label).Style(
+					s.Height(28), s.PaddingX(10), s.FontSize(11),
+					s.Background(func() s.Color {
+						if a.storyAreaKind.Get() == choice.value {
+							return s.Palette.Accent.Alpha(0.2)
+						}
+						return s.Palette.Surface
+					}),
+				).OnClick(func() {
+					a.storyAreaKind.Set(choice.value)
+					a.storyAreaErr.Set("")
+				})
+			}
+		})
+		ui.Dynamic(func() {
+			switch a.storyAreaKind.Get() {
+			case "weather":
+				ui.Row().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+					ui.TextInput(a.storyAreaEmoji).Placeholder("☀️").Style(s.Width(70), s.Height(32)).Label(i18n.T("story.areaWeather"))
+					ui.TextInput(a.storyAreaTemp).Placeholder(i18n.T("story.areaTempPlaceholder")).Style(s.Grow(1), s.Height(32)).Label(i18n.T("story.areaTempPlaceholder"))
+				})
+			case "location":
+				ui.Row().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+					ui.TextInput(a.storyAreaLat).Placeholder(i18n.T("story.areaLatPlaceholder")).Style(s.Grow(1), s.Height(32)).Label(i18n.T("story.areaLatPlaceholder"))
+					ui.TextInput(a.storyAreaLon).Placeholder(i18n.T("story.areaLonPlaceholder")).Style(s.Grow(1), s.Height(32)).Label(i18n.T("story.areaLonPlaceholder"))
+				})
+			default:
+				ui.TextInput(a.storyAreaURL).Placeholder(i18n.T("story.areaUrlPlaceholder")).Style(s.Width(s.Fill), s.Height(32)).Label(i18n.T("story.areaUrlPlaceholder"))
+			}
+		})
+		ui.Show(func() bool { return a.storyAreaErr.Get() != "" }, func() {
+			ui.Text(func() string { return a.storyAreaErr.Get() }).Style(profileError)
+		})
+		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
+			ui.Button(i18n.T("story.areaAdd")).Style(s.Height(28), s.FontSize(12)).OnClick(a.addStoryArea)
+		})
+	})
+}
+
+func (a *App) addStoryArea() {
+	kind := a.storyAreaKind.Get()
+	area := model.StoryArea{Kind: kind, X: 50, Y: 74, W: 45, H: 10}
+	switch kind {
+	case "weather":
+		emoji := strings.TrimSpace(a.storyAreaEmoji.Get())
+		if emoji == "" {
+			emoji = "☀️"
+		}
+		temp, err := strconv.ParseFloat(strings.TrimSpace(a.storyAreaTemp.Get()), 64)
+		if err != nil || math.IsNaN(temp) || math.IsInf(temp, 0) {
+			a.storyAreaErr.Set(i18n.T("story.areaInvalidWeather"))
+			return
+		}
+		area.Emoji = emoji
+		area.Temperature = temp
+		area.Y, area.W, area.H = 66, 28, 8
+	case "location":
+		lat, latErr := strconv.ParseFloat(strings.TrimSpace(a.storyAreaLat.Get()), 64)
+		lon, lonErr := strconv.ParseFloat(strings.TrimSpace(a.storyAreaLon.Get()), 64)
+		if latErr != nil || lonErr != nil || lat < -90 || lat > 90 || lon < -180 || lon > 180 ||
+			math.IsNaN(lat) || math.IsNaN(lon) {
+			a.storyAreaErr.Set(i18n.T("story.areaInvalidLocation"))
+			return
+		}
+		area.Lat, area.Lon = lat, lon
+		area.Y, area.W, area.H = 78, 42, 10
+	default:
+		url := strings.TrimSpace(a.storyAreaURL.Get())
+		if url == "" || (!strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") && !strings.HasPrefix(url, "t.me/")) {
+			a.storyAreaErr.Set(i18n.T("story.areaInvalidUrl"))
+			return
+		}
+		if strings.HasPrefix(url, "t.me/") {
+			url = "https://" + url
+		}
+		area.URL = url
+	}
+	areas := append([]model.StoryArea(nil), a.storyPostAreas.Peek()...)
+	areas = append(areas, area)
+	a.storyPostAreas.Set(areas)
+	a.storyAreaErr.Set("")
+	a.storyAreaURL.Set("")
+	if kind == "weather" {
+		a.storyAreaTemp.Set("")
+	}
+	if kind == "location" {
+		a.storyAreaLat.Set("")
+		a.storyAreaLon.Set("")
+	}
+}
+
+func (a *App) removeStoryArea(index int) {
+	areas := append([]model.StoryArea(nil), a.storyPostAreas.Peek()...)
+	if index < 0 || index >= len(areas) {
+		return
+	}
+	areas = append(areas[:index], areas[index+1:]...)
+	a.storyPostAreas.Set(areas)
+}
+
+func storyAreaSummary(area model.StoryArea) string {
+	switch area.Kind {
+	case "url":
+		return i18n.T("story.areaUrl") + ": " + area.URL
+	case "weather":
+		return i18n.T("story.areaWeather") + ": " + area.Emoji + " " + strconv.FormatFloat(area.Temperature, 'f', 0, 64) + "°C"
+	case "location":
+		return i18n.T("story.areaLocation") + ": " + strconv.FormatFloat(area.Lat, 'f', 3, 64) + ", " + strconv.FormatFloat(area.Lon, 'f', 3, 64)
+	default:
+		return area.Title
+	}
+}
+
+func (a *App) openStoryArea(area model.StoryArea) {
+	if area.Kind == "url" && area.URL != "" {
+		if _, _, _, ok := parseTelegramLink(area.URL); ok {
+			a.openTelegramLink(area.URL)
+			return
+		}
+		_ = mygo.Shell.OpenExternal(area.URL)
+	}
 }
 
 func (a *App) storyPostDialog() {
@@ -184,6 +341,7 @@ func (a *App) storyPostDialog() {
 				Style(contactNoteField).
 				Label(i18n.T("story.caption"))
 		})
+		a.storyAreasEditor()
 		ui.Checkbox(a.storyPostPinned, i18n.T("story.pin"))
 		ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
 			ui.Text(i18n.T("story.privacy")).Style(profileLabel)

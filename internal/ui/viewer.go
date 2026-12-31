@@ -249,6 +249,44 @@ func (a *App) viewerContent() {
 		).Children(func() {
 			a.viewerHeader()
 		})
+		ui.Box().Style(
+			s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0),
+		).Children(func() {
+			a.viewerStoryAreas()
+		})
+	})
+}
+
+func (a *App) viewerStoryAreas() {
+	ui.Show(func() bool {
+		m := a.viewerMsg.Get()
+		return m != nil && len(m.StoryAreas) > 0
+	}, func() {
+		ui.Dynamic(func() {
+			m := a.viewerMsg.Get()
+			if m == nil {
+				return
+			}
+			ui.Row().Style(
+				s.Width(s.Fill), s.Padding(12, 20, 26, 20), s.Justify(s.Center), s.Align(s.Center), s.Gap(8),
+			).Children(func() {
+				for _, area := range m.StoryAreas {
+					area := area
+					bg := s.RGBA(0, 0, 0, 0.55)
+					hover := s.RGBA(0, 0, 0, 0.72)
+					ui.Box().Style(
+						s.Padding(8, 14), s.Radius(16), s.Background(bg), s.Hover(s.Background(hover)),
+						s.BorderWidth(1), s.BorderColor(s.RGBA(255, 255, 255, 0.22)),
+						s.Cursor(s.CursorPointer),
+					).Focusable().Role(ui.RoleButton).Label(storyAreaSummary(area)).Children(func() {
+						ui.Text(storyAreaSummary(area)).Style(
+							s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.RGBA(255, 255, 255, 0.95)),
+							s.SingleLine(true),
+						)
+					}).OnClick(func() { a.openStoryArea(area) })
+				}
+			})
+		})
 	})
 }
 

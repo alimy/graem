@@ -170,6 +170,7 @@ type fakeService struct {
 	storyPostedPinned     bool
 	storyPostedPrivacy    string
 	storyPostedSelected   []*model.Peer
+	storyPostedAreas      []model.StoryArea
 	storyPostErr          error
 	peerStories           []*model.Message
 	peerStoriesErr        error

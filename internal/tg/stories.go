@@ -12,7 +12,7 @@ import (
 	"github.com/alimy/graem/internal/model"
 )
 
-func (c *Client) SendStory(peer *model.Peer, path, caption string, pinned bool, privacy string, selected []*model.Peer) error {
+func (c *Client) SendStory(peer *model.Peer, path, caption string, pinned bool, privacy string, selected []*model.Peer, areas []model.StoryArea) error {
 	if !c.ready.Load() || peer == nil || strings.TrimSpace(path) == "" {
 		return errString("story is unavailable")
 	}
@@ -68,10 +68,39 @@ func (c *Client) SendStory(peer *model.Peer, path, caption string, pinned bool, 
 	if text := strings.TrimSpace(caption); text != "" {
 		req.SetCaption(text)
 	}
+	if mediaAreas := storyMediaAreas(areas); len(mediaAreas) > 0 {
+		req.SetMediaAreas(mediaAreas)
+	}
 	res, err := c.api.StoriesSendStory(ctx, req)
 	if err != nil {
 		return err
 	}
 	c.consumeUpdates(res)
 	return nil
+}
+
+func storyMediaAreas(areas []model.StoryArea) []tg.MediaAreaClass {
+	out := make([]tg.MediaAreaClass, 0, len(areas))
+	for _, area := range areas {
+		coords := tg.MediaAreaCoordinates{X: area.X, Y: area.Y, W: area.W, H: area.H, Rotation: area.Rotation}
+		if area.Radius > 0 {
+			coords.SetRadius(area.Radius)
+		}
+		switch area.Kind {
+		case "url":
+			if strings.TrimSpace(area.URL) == "" {
+				continue
+			}
+			out = append(out, &tg.MediaAreaURL{Coordinates: coords, URL: strings.TrimSpace(area.URL)})
+		case "weather":
+			req := tg.MediaAreaWeather{Coordinates: coords, Emoji: area.Emoji, TemperatureC: area.Temperature}
+			out = append(out, &req)
+		case "location":
+			out = append(out, &tg.MediaAreaGeoPoint{
+				Coordinates: coords,
+				Geo:         &tg.GeoPoint{Long: area.Lon, Lat: area.Lat},
+			})
+		}
+	}
+	return out
 }
