@@ -556,6 +556,7 @@ var zh = map[string]string{
 	"chat.silentSend":                   "静音发送",
 	"chat.silentHint":                   "将以静音方式发送",
 	"chat.botCommands":                  "机器人命令",
+	"chat.botPrivacyPolicy":             "隐私政策",
 	"chat.search":                       "搜索",
 	"chat.info":                         "信息",
 	"chat.menu":                         "菜单",

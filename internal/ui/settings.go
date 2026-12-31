@@ -761,6 +761,12 @@ func (a *App) infoContent(peer *model.Peer, dialog *model.Dialog, compact bool) 
 					a.infoRow("/"+cmd.Command, cmd.Description)
 				}
 			}
+			if peer.IsBot && peer.BotPrivacyURL != "" {
+				ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Padding(6, 0)).Children(func() {
+					ui.Button(i18n.T("chat.botPrivacyPolicy")).Style(s.Height(30)).
+						OnClick(func() { a.openBotPrivacyPolicy(peer) })
+				})
+			}
 		})
 	})
 }
@@ -838,4 +844,15 @@ func (a *App) densityRow(density, label string) {
 	}).OnClick(func() {
 		a.setMessageDensity(density)
 	})
+}
+
+func (a *App) openBotPrivacyPolicy(peer *model.Peer) {
+	if peer == nil || peer.BotPrivacyURL == "" {
+		return
+	}
+	if _, _, _, ok := parseTelegramLink(peer.BotPrivacyURL); ok {
+		a.openTelegramLink(peer.BotPrivacyURL)
+		return
+	}
+	_ = mygo.Shell.OpenExternal(peer.BotPrivacyURL)
 }

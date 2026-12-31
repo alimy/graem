@@ -145,6 +145,7 @@ func (c *Client) GetFullPeer(peer *model.Peer) {
 				if cp.Bio == "" {
 					cp.Bio = info.Description
 				}
+				cp.BotPrivacyURL = info.PrivacyPolicyURL
 				commands := make([]model.BotCommand, 0, len(info.Commands))
 				for _, cmd := range info.Commands {
 					commands = append(commands, model.BotCommand{

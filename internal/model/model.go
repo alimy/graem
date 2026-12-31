@@ -246,6 +246,7 @@ type Peer struct {
 	BotMenuText     string
 	BotMenuURL      string
 	BotMenuCommands bool
+	BotPrivacyURL   string
 	Sig             *ui.Signal[int]
 }
 

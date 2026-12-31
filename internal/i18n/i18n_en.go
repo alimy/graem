@@ -581,6 +581,7 @@ var en = map[string]string{
 	"chat.silentSend":                   "Send without sound",
 	"chat.silentHint":                   "Will be sent without sound",
 	"chat.botCommands":                  "Bot commands",
+	"chat.botPrivacyPolicy":             "Privacy policy",
 	"chat.search":                       "Search",
 	"chat.info":                         "Info",
 	"chat.menu":                         "Menu",
