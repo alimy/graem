@@ -59,4 +59,5 @@ var (
 	iconChart    = svg(`<path d="M4 20v-6M9 20V8M14 20v-9M19 20V4"/>`)
 	iconTheme    = svg(`<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/>`)
 	iconSparkles = svg(`<path d="m12 3 1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3Z"/><path d="m18.5 15 .9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1Z"/>`)
+	iconMaximize = svg(`<path d="M9 4H4v5M15 4h5v5M20 15v5h-5M4 15v5h5"/>`)
 )

@@ -205,6 +205,7 @@ func (a *App) viewer() {
 		panel.OverlayShortcut(0, ui.KeyMinus, a.viewerZoomOut)
 		panel.OverlayShortcut(0, ui.Key0, a.viewerResetZoom)
 		panel.OverlayShortcut(ui.Ctrl, ui.KeyS, a.viewerSave)
+		panel.OverlayShortcut(0, ui.KeyF11, a.togglePhotoFullscreen)
 		a.viewerContent()
 	})
 }
@@ -223,6 +224,7 @@ func (a *App) photoWindowView() {
 	ui.Shortcut(0, ui.KeyMinus, a.viewerZoomOut)
 	ui.Shortcut(0, ui.Key0, a.viewerResetZoom)
 	ui.Shortcut(ui.Ctrl, ui.KeyS, a.viewerSave)
+	ui.Shortcut(0, ui.KeyF11, a.togglePhotoFullscreen)
 	a.viewerContent()
 }
 
@@ -309,6 +311,9 @@ func (a *App) viewerHeader() {
 				})
 			}
 		})
+		if a.hooks.OpenWindow != nil {
+			a.viewerIconButton(iconMaximize, i18n.T("viewer.fullscreen"), a.togglePhotoFullscreen)
+		}
 		a.viewerIconButton(iconDownload, i18n.T("viewer.download"), a.viewerSave)
 		a.viewerIconButton(iconClose, i18n.T("viewer.close"), a.closePhotoViewer)
 	})
@@ -483,4 +488,20 @@ func (a *App) viewerButton(label string, content func(), onClick func()) {
 		s.Background(s.Transparent),
 		s.Hover(s.Background(s.RGBA(255, 255, 255, 0.12))),
 	).Children(content).OnClick(onClick)
+}
+
+type fullScreenWindow interface {
+	ToggleFullScreen()
+}
+
+func (a *App) togglePhotoFullscreen() {
+	if w, ok := a.photoWin.(fullScreenWindow); ok && w != nil {
+		w.ToggleFullScreen()
+	}
+}
+
+func (a *App) toggleVideoFullscreen() {
+	if w, ok := a.videoWin.(fullScreenWindow); ok && w != nil {
+		w.ToggleFullScreen()
+	}
 }

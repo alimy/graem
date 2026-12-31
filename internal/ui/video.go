@@ -167,6 +167,7 @@ func (a *App) videoViewer() {
 			s.Background(s.RGBA(0, 0, 0, 0.96)),
 		)
 		panel.OverlayShortcut(0, ui.KeySpace, a.toggleVideo)
+		panel.OverlayShortcut(0, ui.KeyF11, a.toggleVideoFullscreen)
 		a.videoViewerContent()
 	})
 }
@@ -179,6 +180,7 @@ func (a *App) videoWindowView() {
 	c.SetZoom(float32(a.cfg.UIScale))
 	ui.Shortcut(0, ui.KeyEscape, a.closeVideo)
 	ui.Shortcut(0, ui.KeySpace, a.toggleVideo)
+	ui.Shortcut(0, ui.KeyF11, a.toggleVideoFullscreen)
 	a.videoViewerContent()
 }
 
@@ -255,6 +257,14 @@ func (a *App) videoHeader() {
 				return i18n.DateLabel(m.Date, time.Now()) + " · " + i18n.ClockLabel(m.Date)
 			}).Style(s.FontSize(11), s.TextColor(s.RGBA(255, 255, 255, 0.6)))
 		})
+		if a.hooks.OpenWindow != nil {
+			ui.Box().Style(
+				s.Width(34), s.Height(34), s.Radius(17), s.Align(s.Center), s.Justify(s.Center),
+				s.Cursor(s.CursorPointer), s.Background(s.RGBA(255, 255, 255, 0.12)),
+			).Label(i18n.T("viewer.fullscreen")).Children(func() {
+				ui.Icon(iconMaximize).Style(s.Width(18), s.Height(18), s.TextColor(s.RGBA(255, 255, 255, 0.95)))
+			}).OnClick(a.toggleVideoFullscreen)
+		}
 		ui.Box().Style(
 			s.Width(34), s.Height(34), s.Radius(17), s.Align(s.Center), s.Justify(s.Center),
 			s.Cursor(s.CursorPointer), s.Background(s.RGBA(255, 255, 255, 0.12)),
