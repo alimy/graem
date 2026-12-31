@@ -26,6 +26,9 @@ type Config struct {
 	MessageDensity       string         `json:"message_density"`
 	AudioSpeed           float64        `json:"audio_speed"`
 	Volume               float64        `json:"volume"`
+	CallVolume           float64        `json:"call_volume"`
+	CallRingtone         bool           `json:"call_ringtone"`
+	CallNoiseSuppression bool           `json:"call_noise_suppression"`
 	CloudThemeID         int64          `json:"cloud_theme_id"`
 	CloudThemeTitle      string         `json:"cloud_theme_title"`
 	CloudThemeMode       string         `json:"cloud_theme_mode"`
@@ -103,6 +106,9 @@ func Default() Config {
 		MessageDensity:       "normal",
 		AudioSpeed:           1,
 		Volume:               1,
+		CallVolume:           1,
+		CallRingtone:         true,
+		CallNoiseSuppression: true,
 		Language:             "",
 		Notifications:        true,
 		NotificationSound:    true,
@@ -219,6 +225,9 @@ func (c *Config) normalize() {
 	}
 	if c.Volume < 0 || c.Volume > 1 {
 		c.Volume = 1
+	}
+	if c.CallVolume < 0 || c.CallVolume > 1 {
+		c.CallVolume = 1
 	}
 	switch c.AudioSpeed {
 	case 0.5, 1, 1.5, 2:

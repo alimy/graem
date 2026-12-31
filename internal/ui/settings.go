@@ -64,6 +64,7 @@ var settingsSectionDefs = []settingsSectionDef{
 	{"privacy", "settings.privacy", iconLock},
 	{"chat", "settings.chat", iconEmoji},
 	{"devices", "settings.devices", iconLaptop},
+	{"calls", "settings.calls", iconPhone},
 	{"websites", "settings.websites", iconNetwork},
 	{"passkeys", "settings.passkeys", iconLock},
 	{"stickers", "settings.stickers", iconEmoji},
@@ -77,7 +78,7 @@ var settingsSectionDefs = []settingsSectionDef{
 
 var settingsSectionGroups = []settingsSectionGroup{
 	{"", []string{"account", "look", "notifications", "privacy", "chat"}},
-	{"settings.group.devices", []string{"devices", "websites", "passkeys", "stickers", "data"}},
+	{"settings.group.devices", []string{"devices", "calls", "websites", "passkeys", "stickers", "data"}},
 	{"settings.group.advanced", []string{"business", "stars", "power", "advanced"}},
 	{"", []string{"about"}},
 }
@@ -126,6 +127,8 @@ func (a *App) settingsPages() {
 				a.settingsPrivacy()
 			case "devices":
 				a.settingsDevices()
+			case "calls":
+				a.settingsCalls()
 			case "data":
 				a.settingsData()
 			case "advanced":

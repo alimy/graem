@@ -560,6 +560,36 @@ func (a *App) setNotificationPreviews(on bool) {
 	}
 }
 
+func (a *App) setCallVolume(volume float64) {
+	if volume < 0 {
+		volume = 0
+	}
+	if volume > 1 {
+		volume = 1
+	}
+	a.callVolume.Set(volume)
+	a.cfg.CallVolume = volume
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+}
+
+func (a *App) setCallRingtone(on bool) {
+	a.callRingtone.Set(on)
+	a.cfg.CallRingtone = on
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+}
+
+func (a *App) setCallNoiseSuppression(on bool) {
+	a.callNoiseSuppression.Set(on)
+	a.cfg.CallNoiseSuppression = on
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+}
+
 func (a *App) setSendOnEnter(on bool) {
 	a.cfg.SendOnEnter = on
 	a.sendOnEnter.Set(on)
