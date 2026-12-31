@@ -118,6 +118,22 @@ func (a *App) topicChip(topic model.Topic) {
 		})
 	})
 	el.OnClick(func() { a.setActiveTopic(id) })
+	el.ContextMenu(func(menu *ui.Menu) {
+		styleMenu(menu)
+		if id > 1 {
+			a.menuItem(menu, i18n.T("chat.renameTopic"), iconEdit).OnClick(func() { a.openTopicRename(topic) })
+			label := i18n.T("chat.closeTopic")
+			if topic.Closed {
+				label = i18n.T("chat.reopenTopic")
+			}
+			a.menuItem(menu, label, iconLock).OnClick(func() { a.toggleTopicClosed(topic) })
+		}
+		label := i18n.T("chat.pinTopic")
+		if topic.Pinned {
+			label = i18n.T("chat.unpinTopic")
+		}
+		a.menuItem(menu, label, iconPin).OnClick(func() { a.toggleTopicPinned(topic) })
+	})
 }
 
 func (a *App) prepareForumTopic(peer *model.Peer, topicID int) {
@@ -222,8 +238,10 @@ func (a *App) openTopicCreate() {
 		a.toast(i18n.T("auth.connecting"))
 		return
 	}
+	a.topicEditingID = 0
 	a.topicCreateTitle.Set("")
 	a.topicCreateErr.Set("")
+	a.topicCreateBusy.Set(false)
 	a.topicCreateOpen.Set(true)
 	if a.ctx != nil {
 		a.ctx.After(50*time.Millisecond, func() {
@@ -236,12 +254,17 @@ func (a *App) openTopicCreate() {
 
 func (a *App) closeTopicCreate() {
 	a.topicCreateOpen.Set(false)
+	a.topicCreateBusy.Set(false)
+	a.topicEditingID = 0
 }
 
 func (a *App) saveTopicCreate() {
 	peer := a.selectedPeer()
 	if peer == nil || !peer.IsForum {
 		a.topicCreateOpen.Set(false)
+		return
+	}
+	if a.topicCreateBusy.Peek() {
 		return
 	}
 	title := strings.TrimSpace(a.topicCreateTitle.Peek())
@@ -254,6 +277,25 @@ func (a *App) saveTopicCreate() {
 	}
 	if !a.service.IsReady() {
 		a.toast(i18n.T("auth.connecting"))
+		return
+	}
+	if a.topicEditingID > 0 {
+		topicID := a.topicEditingID
+		a.topicCreateBusy.Set(true)
+		a.topicCreateErr.Set("")
+		go func() {
+			err := a.service.RenameTopic(peer, topicID, title)
+			a.postUI(func() {
+				a.topicCreateBusy.Set(false)
+				if err != nil {
+					a.topicCreateErr.Set(i18n.T("chat.topicUpdateFailed") + ": " + err.Error())
+					return
+				}
+				a.updateTopicLocal(topicID, func(topic *model.Topic) { topic.Title = title })
+				a.closeTopicCreate()
+				a.toast(i18n.T("chat.topicUpdated"))
+			})
+		}()
 		return
 	}
 	a.service.CreateTopic(peer, title)
@@ -316,7 +358,12 @@ func (a *App) topicCreateDialog() {
 		panel.Label(i18n.T("chat.newTopic"))
 		panel.Style(s.Width(s.Percent(92)), s.MaxWidth(440), s.Padding(20), s.Gap(10))
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
-			ui.Text(i18n.T("chat.newTopic")).Style(
+			ui.Text(func() string {
+				if a.topicEditingID > 0 {
+					return i18n.T("chat.renameTopic")
+				}
+				return i18n.T("chat.newTopic")
+			}).Style(
 				s.FontSize(19), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.Grow(1),
 			)
 			a.iconButton(iconClose, 32, a.closeTopicCreate)
@@ -336,7 +383,89 @@ func (a *App) topicCreateDialog() {
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8), s.PaddingTop(4)).Children(func() {
 			ui.Button(i18n.T("common.cancel")).OnClick(a.closeTopicCreate)
-			ui.PrimaryButton(i18n.T("chat.createTopic")).OnClick(a.saveTopicCreate)
+			ui.PrimaryButton(func() string {
+				if a.topicEditingID > 0 {
+					return i18n.T("chat.renameTopic")
+				}
+				return i18n.T("chat.createTopic")
+			}).Disabled(func() bool { return a.topicCreateBusy.Get() }).OnClick(a.saveTopicCreate)
 		})
 	})
+}
+
+func (a *App) openTopicRename(topic model.Topic) {
+	if topic.ID <= 1 || !a.service.IsReady() {
+		return
+	}
+	a.topicEditingID = topic.ID
+	a.topicCreateTitle.Set(topic.Title)
+	a.topicCreateErr.Set("")
+	a.topicCreateBusy.Set(false)
+	a.topicCreateOpen.Set(true)
+	if a.ctx != nil {
+		a.ctx.After(50*time.Millisecond, func() {
+			if a.topicCreateEl.Valid() {
+				a.topicCreateEl.Focus()
+			}
+		})
+	}
+}
+
+func (a *App) updateTopicLocal(topicID int, fn func(*model.Topic)) {
+	current := a.topics.Peek()
+	out := make([]model.Topic, len(current))
+	copy(out, current)
+	changed := false
+	for i := range out {
+		if out[i].ID == topicID {
+			fn(&out[i])
+			changed = true
+			break
+		}
+	}
+	if !changed {
+		return
+	}
+	a.topics.Set(out)
+	if peer := a.selectedPeer(); peer != nil && a.hooks.Store != nil {
+		a.hooks.Store.PersistTopics(peer.Key, out)
+	}
+}
+
+func (a *App) toggleTopicClosed(topic model.Topic) {
+	peer := a.selectedPeer()
+	if peer == nil || !peer.IsForum || topic.ID <= 1 || !a.service.IsReady() {
+		return
+	}
+	closed := !topic.Closed
+	go func() {
+		err := a.service.SetTopicClosed(peer, topic.ID, closed)
+		a.postUI(func() {
+			if err != nil {
+				a.toast(i18n.T("chat.topicUpdateFailed"))
+				return
+			}
+			a.updateTopicLocal(topic.ID, func(t *model.Topic) { t.Closed = closed })
+			a.toast(i18n.T("chat.topicUpdated"))
+		})
+	}()
+}
+
+func (a *App) toggleTopicPinned(topic model.Topic) {
+	peer := a.selectedPeer()
+	if peer == nil || !peer.IsForum || !a.service.IsReady() {
+		return
+	}
+	pinned := !topic.Pinned
+	go func() {
+		err := a.service.SetTopicPinned(peer, topic.ID, pinned)
+		a.postUI(func() {
+			if err != nil {
+				a.toast(i18n.T("chat.topicUpdateFailed"))
+				return
+			}
+			a.updateTopicLocal(topic.ID, func(t *model.Topic) { t.Pinned = pinned })
+			a.toast(i18n.T("chat.topicUpdated"))
+		})
+	}()
 }

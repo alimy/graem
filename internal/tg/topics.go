@@ -130,3 +130,66 @@ func topicFromUpdates(res tg.UpdatesClass, peer model.PeerKey) *model.Topic {
 	}
 	return nil
 }
+
+func (c *Client) RenameTopic(peer *model.Peer, topicID int, title string) error {
+	title = strings.TrimSpace(title)
+	if !c.ready.Load() || peer == nil || !peer.IsForum || topicID <= 1 || title == "" {
+		return errString("topic editing is unavailable")
+	}
+	input, err := inputPeer(peer)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	req := &tg.MessagesEditForumTopicRequest{Peer: input, TopicID: topicID}
+	req.SetTitle(title)
+	res, err := c.api.MessagesEditForumTopic(ctx, req)
+	if err != nil {
+		return err
+	}
+	c.consumeUpdates(res)
+	return nil
+}
+
+func (c *Client) SetTopicClosed(peer *model.Peer, topicID int, closed bool) error {
+	if !c.ready.Load() || peer == nil || !peer.IsForum || topicID <= 1 {
+		return errString("topic editing is unavailable")
+	}
+	input, err := inputPeer(peer)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	req := &tg.MessagesEditForumTopicRequest{Peer: input, TopicID: topicID}
+	req.SetClosed(closed)
+	res, err := c.api.MessagesEditForumTopic(ctx, req)
+	if err != nil {
+		return err
+	}
+	c.consumeUpdates(res)
+	return nil
+}
+
+func (c *Client) SetTopicPinned(peer *model.Peer, topicID int, pinned bool) error {
+	if !c.ready.Load() || peer == nil || !peer.IsForum || topicID <= 0 {
+		return errString("topic editing is unavailable")
+	}
+	input, err := inputPeer(peer)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	res, err := c.api.MessagesUpdatePinnedForumTopic(ctx, &tg.MessagesUpdatePinnedForumTopicRequest{
+		Peer:    input,
+		TopicID: topicID,
+		Pinned:  pinned,
+	})
+	if err != nil {
+		return err
+	}
+	c.consumeUpdates(res)
+	return nil
+}

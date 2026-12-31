@@ -35,6 +35,10 @@ func TestSensitiveContentSetting(t *testing.T) {
 	}
 	a.sensitiveContent.Set(true)
 	tt.Frame()
+	waitFor(t, func() bool {
+		tt.Frame()
+		return len(svc.contentSettingsSaved) == 1
+	})
 	if len(svc.contentSettingsSaved) != 1 || !svc.contentSettingsSaved[0] || !a.sensitiveCurrent {
 		t.Fatalf("sensitive save = %+v current=%v", svc.contentSettingsSaved, a.sensitiveCurrent)
 	}

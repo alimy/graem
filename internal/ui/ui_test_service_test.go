@@ -55,6 +55,27 @@ func (f *fakeService) CreateTopic(p *model.Peer, title string) {
 	}
 }
 
+func (f *fakeService) RenameTopic(p *model.Peer, topicID int, title string) error {
+	if p != nil {
+		f.topicRenamePeer = p.Key
+	}
+	f.topicRenameID = topicID
+	f.topicRenameTitle = title
+	return f.topicActionErr
+}
+
+func (f *fakeService) SetTopicClosed(p *model.Peer, topicID int, closed bool) error {
+	f.topicClosedID = topicID
+	f.topicClosedValue = closed
+	return f.topicActionErr
+}
+
+func (f *fakeService) SetTopicPinned(p *model.Peer, topicID int, pinned bool) error {
+	f.topicPinnedID = topicID
+	f.topicPinnedValue = pinned
+	return f.topicActionErr
+}
+
 func (f *fakeService) SearchMessages(query string, opts model.SearchOptions) {
 	f.searches = append(f.searches, query)
 	f.searchFilters = append(f.searchFilters, opts.Filter)

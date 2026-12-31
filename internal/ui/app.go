@@ -58,6 +58,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		topicCreateOpen:       ui.NewSignal(false),
 		topicCreateTitle:      ui.NewSignal(""),
 		topicCreateErr:        ui.NewSignal(""),
+		topicCreateBusy:       ui.NewSignal(false),
 		settingsOpen:          ui.NewSignal(false),
 		settingsPage:          ui.NewSignal("account"),
 		narrowChat:            ui.NewSignal(false),

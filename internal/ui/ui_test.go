@@ -173,6 +173,14 @@ type fakeService struct {
 	storyPostedAreas      []model.StoryArea
 	reorderedStickerIDs   []int64
 	reorderStickerErr     error
+	topicRenamePeer       model.PeerKey
+	topicRenameID         int
+	topicRenameTitle      string
+	topicClosedID         int
+	topicClosedValue      bool
+	topicPinnedID         int
+	topicPinnedValue      bool
+	topicActionErr        error
 	invitedMemberPeer     model.PeerKey
 	invitedMemberUsername string
 	inviteMemberErr       error

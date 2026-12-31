@@ -144,6 +144,27 @@ func (a *App) CreateTopic(peer *model.Peer, title string) {
 	}
 }
 
+func (a *App) RenameTopic(peer *model.Peer, topicID int, title string) error {
+	if c := a.tgClient(); c != nil {
+		return c.RenameTopic(peer, topicID, title)
+	}
+	return nil
+}
+
+func (a *App) SetTopicClosed(peer *model.Peer, topicID int, closed bool) error {
+	if c := a.tgClient(); c != nil {
+		return c.SetTopicClosed(peer, topicID, closed)
+	}
+	return nil
+}
+
+func (a *App) SetTopicPinned(peer *model.Peer, topicID int, pinned bool) error {
+	if c := a.tgClient(); c != nil {
+		return c.SetTopicPinned(peer, topicID, pinned)
+	}
+	return nil
+}
+
 func (a *App) SearchMessages(query string, opts model.SearchOptions) {
 	if c := a.tgClient(); c != nil {
 		c.SearchMessages(query, opts)

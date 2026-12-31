@@ -47,6 +47,9 @@ type Service interface {
 	LoadThemes()
 	LoadTopics(peer *model.Peer)
 	CreateTopic(peer *model.Peer, title string)
+	RenameTopic(peer *model.Peer, topicID int, title string) error
+	SetTopicClosed(peer *model.Peer, topicID int, closed bool) error
+	SetTopicPinned(peer *model.Peer, topicID int, pinned bool) error
 	SearchMessages(query string, opts model.SearchOptions)
 	SearchMessagesMore(query string, opts model.SearchOptions)
 	LoadSharedMedia(peer *model.Peer, filter model.SearchFilter, offsetID int) ([]*model.Message, bool, error)
@@ -337,6 +340,7 @@ type App struct {
 	topicCreateOpen      *ui.Signal[bool]
 	topicCreateTitle     *ui.Signal[string]
 	topicCreateErr       *ui.Signal[string]
+	topicCreateBusy      *ui.Signal[bool]
 	settingsOpen         *ui.Signal[bool]
 	settingsPage         *ui.Signal[string]
 	settingsCtx          *ui.Context
@@ -825,6 +829,7 @@ type App struct {
 	folderEditEl          ui.Element
 	folderCreateEl        ui.Element
 	topicCreateEl         ui.Element
+	topicEditingID        int
 	contactPeer           model.PeerKey
 	contactEdit           bool
 	groupPeer             model.PeerKey
