@@ -62,6 +62,10 @@ type App struct {
 }
 
 func Run() error {
+	mygo.App.SetName("graem")
+	if !mygo.App.RequestSingleInstanceLock() {
+		return nil
+	}
 	cfg, paths, err := config.Load()
 	if err != nil {
 		return err
@@ -73,6 +77,9 @@ func Run() error {
 	defer func() { _ = log.Close() }()
 
 	a := &App{cfg: cfg, paths: paths, log: log, sound: notificationSound()}
+	mygo.App.OnSecondInstance(func(args []string, workingDir string) {
+		a.focusMainWindow()
+	})
 	a.ctx, a.cancel = context.WithCancel(context.Background())
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
 		a.saveActiveSession()
@@ -504,4 +511,13 @@ func (a *App) notify(peer *model.Peer, body string, opts appui.NotifyOptions) {
 	if err := n.Show(); err != nil {
 		a.log.Zap.Debug("show notification", zapErr(err))
 	}
+}
+
+func (a *App) focusMainWindow() {
+	if a.win == nil {
+		return
+	}
+	a.win.Show()
+	a.win.Focus()
+	mygo.App.Focus()
 }
