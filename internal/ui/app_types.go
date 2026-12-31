@@ -83,6 +83,8 @@ type Service interface {
 	UnpinAllMessages(peer *model.Peer) error
 	TranscribeVoice(peer *model.Peer, msgID int) (string, error)
 	ComposeWithAI(text string, proofread, emojify bool, translateTo string) (string, error)
+	LoadAIComposeTones() ([]model.AIComposeTone, error)
+	ComposeWithAITone(text string, tone model.AIComposeTone) (string, error)
 	SummarizeMessage(peer *model.Peer, msgID int) (string, error)
 	InstallStickerPack(shortName string) error
 	UnbanMember(peer, member *model.Peer) error
@@ -811,6 +813,9 @@ type App struct {
 	aiComposeOpen         *ui.Signal[bool]
 	aiComposeBusy         *ui.Signal[bool]
 	aiComposeErr          *ui.Signal[string]
+	aiComposeTones        *ui.Signal[[]model.AIComposeTone]
+	aiComposeTonesLoading *ui.Signal[bool]
+	aiComposeTonesErr     *ui.Signal[string]
 
 	lockEl                ui.Element
 	passcodeEl            ui.Element

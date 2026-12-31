@@ -363,6 +363,8 @@ var zh = map[string]string{
 	"aiCompose.empty":                   "草稿为空。",
 	"aiCompose.failed":                  "AI 写作失败。",
 	"aiCompose.done":                    "已应用 AI 写作结果。",
+	"aiCompose.tones":                   "语气风格",
+	"aiCompose.tonesEmpty":              "暂无可用 AI 语气。",
 	"chat.transcribe":                   "转写语音",
 	"chat.hideTranscript":               "隐藏转写",
 	"chat.transcript":                   "转写文本",

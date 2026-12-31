@@ -201,6 +201,15 @@ func (f *fakeService) SummarizeMessage(peer *model.Peer, msgID int) (string, err
 	return f.summaryText, f.summaryErr
 }
 
+func (f *fakeService) LoadAIComposeTones() ([]model.AIComposeTone, error) {
+	return f.aiTones, f.aiTonesErr
+}
+
+func (f *fakeService) ComposeWithAITone(text string, tone model.AIComposeTone) (string, error) {
+	f.aiToneSaved = append(f.aiToneSaved, tone)
+	return f.aiToneText, f.aiToneErr
+}
+
 func (f *fakeService) ComposeWithAI(text string, proofread, emojify bool, translateTo string) (string, error) {
 	f.aiText, f.aiProofread, f.aiEmojify, f.aiTranslate = text, proofread, emojify, translateTo
 	return f.aiResult, f.aiErr

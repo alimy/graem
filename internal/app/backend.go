@@ -238,6 +238,20 @@ func (a *App) SummarizeMessage(peer *model.Peer, msgID int) (string, error) {
 	return "", nil
 }
 
+func (a *App) LoadAIComposeTones() ([]model.AIComposeTone, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadAIComposeTones()
+	}
+	return nil, nil
+}
+
+func (a *App) ComposeWithAITone(text string, tone model.AIComposeTone) (string, error) {
+	if c := a.tgClient(); c != nil {
+		return c.ComposeWithAITone(text, tone)
+	}
+	return "", errors.New("AI compose is unavailable")
+}
+
 func (a *App) ComposeWithAI(text string, proofread, emojify bool, translateTo string) (string, error) {
 	if c := a.tgClient(); c != nil {
 		return c.ComposeWithAI(text, proofread, emojify, translateTo)

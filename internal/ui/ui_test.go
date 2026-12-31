@@ -112,6 +112,11 @@ type fakeService struct {
 	aiText                string
 	aiProofread           bool
 	aiEmojify             bool
+	aiTones               []model.AIComposeTone
+	aiTonesErr            error
+	aiToneText            string
+	aiToneErr             error
+	aiToneSaved           []model.AIComposeTone
 	aiTranslate           string
 	aiResult              string
 	aiErr                 error

@@ -388,6 +388,8 @@ var en = map[string]string{
 	"aiCompose.empty":                   "Draft is empty.",
 	"aiCompose.failed":                  "AI compose failed.",
 	"aiCompose.done":                    "AI compose applied.",
+	"aiCompose.tones":                   "Tones",
+	"aiCompose.tonesEmpty":              "No AI tones available.",
 	"chat.transcribe":                   "Transcribe voice",
 	"chat.hideTranscript":               "Hide transcript",
 	"chat.transcript":                   "Transcript",
