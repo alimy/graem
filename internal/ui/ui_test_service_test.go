@@ -132,6 +132,15 @@ func (f *fakeService) LoadChannelBoosts(peer *model.Peer) (*model.ChannelBoosts,
 	return f.boosts, f.boostsErr
 }
 
+func (f *fakeService) LoadContentSettings() (model.ContentSettings, error) {
+	return f.contentSettings, f.contentSettingsErr
+}
+
+func (f *fakeService) SetContentSettings(sensitiveEnabled bool) error {
+	f.contentSettingsSaved = append(f.contentSettingsSaved, sensitiveEnabled)
+	return nil
+}
+
 func (f *fakeService) LoadNotifyDefaults() (model.NotifyDefaults, error) {
 	return f.notifyDefaults, f.notifyDefaultsErr
 }

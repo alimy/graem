@@ -458,6 +458,13 @@ func (a *App) settingsChat() {
 		})
 		ui.Switch(a.sendOnEnter, "")
 	})
+	a.ensureContentSettingsLoaded()
+	ui.Watch(func() bool { return a.sensitiveContent.Get() }, func(v, prev bool) {
+		if v != prev {
+			a.setSensitiveContent(v)
+		}
+	})
+	a.sensitiveContentSection()
 }
 
 func (a *App) themeRow(mode, label string) {

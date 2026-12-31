@@ -62,6 +62,9 @@ type fakeService struct {
 	notifyDefaults        model.NotifyDefaults
 	notifyDefaultsErr     error
 	notifyDefaultsSaved   []model.NotifyDefaultSave
+	contentSettings       model.ContentSettings
+	contentSettingsErr    error
+	contentSettingsSaved  []bool
 	sponsoredPeer         model.PeerKey
 	sponsoredViewed       [][]byte
 	sponsoredClicked      [][]byte

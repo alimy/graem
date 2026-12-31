@@ -88,6 +88,8 @@ type Service interface {
 	EditScheduled(peer *model.Peer, id int, text string, when time.Time, repeat int)
 	TranslateMessage(peer *model.Peer, msgID int, toLang string) (string, error)
 	LoadPrivacy() ([]model.PrivacySetting, error)
+	LoadContentSettings() (model.ContentSettings, error)
+	SetContentSettings(sensitiveEnabled bool) error
 	SetPrivacy(key, value string, allow, disallow []model.PrivacyUser) error
 	LoadAuthorizations() ([]model.Authorization, error)
 	TerminateAuthorization(hash int64) error
@@ -689,6 +691,10 @@ type App struct {
 	defaultNotifySound    *ui.Signal[bool]
 	defaultNotifyLoading  *ui.Signal[bool]
 	defaultNotifyErr      *ui.Signal[string]
+	sensitiveContent      *ui.Signal[bool]
+	sensitiveCanChange    *ui.Signal[bool]
+	sensitiveLoading      *ui.Signal[bool]
+	sensitiveErr          *ui.Signal[string]
 	accent                *ui.Signal[string]
 	settingsQuery         *ui.Signal[string]
 	autoPrivate           *ui.Signal[bool]
@@ -818,6 +824,9 @@ type App struct {
 	defaultNotifyKind     string
 	defaultNotifyLoaded   bool
 	defaultNotifyApplying bool
+	sensitiveLoaded       bool
+	sensitiveCurrent      bool
+	sensitiveApplying     bool
 	notifyApplying        bool
 	reactionNotifyLoaded  bool
 	reactionApplying      bool
