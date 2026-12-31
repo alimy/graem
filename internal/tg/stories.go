@@ -107,6 +107,17 @@ func storyMediaAreas(areas []model.StoryArea) []tg.MediaAreaClass {
 				Coordinates: coords,
 				Geo:         &tg.GeoPoint{Long: area.Lon, Lat: area.Lat},
 			})
+		case "reaction":
+			var reaction tg.ReactionClass
+			switch {
+			case area.DocumentID != 0:
+				reaction = &tg.ReactionCustomEmoji{DocumentID: area.DocumentID}
+			case area.Emoji != "":
+				reaction = &tg.ReactionEmoji{Emoticon: area.Emoji}
+			default:
+				continue
+			}
+			out = append(out, &tg.MediaAreaSuggestedReaction{Coordinates: coords, Reaction: reaction})
 		}
 	}
 	return out

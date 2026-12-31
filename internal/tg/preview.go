@@ -431,6 +431,17 @@ func parseStoryAreas(rawAreas []tg.MediaAreaClass) []model.StoryArea {
 				item.Lat, item.Lon = geo.Lat, geo.Long
 			}
 			out = append(out, storyAreaFromCoordinates("venue", area.Coordinates, item))
+		case *tg.MediaAreaSuggestedReaction:
+			item := model.StoryArea{Kind: "reaction"}
+			switch reaction := area.Reaction.(type) {
+			case *tg.ReactionEmoji:
+				item.Emoji = reaction.Emoticon
+			case *tg.ReactionCustomEmoji:
+				item.DocumentID = reaction.DocumentID
+			default:
+				continue
+			}
+			out = append(out, storyAreaFromCoordinates("reaction", area.Coordinates, item))
 		}
 	}
 	return out

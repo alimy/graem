@@ -294,7 +294,7 @@ func (a *App) viewerStoryAreas() {
 									s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.RGBA(255, 255, 255, 0.95)),
 									s.SingleLine(true),
 								)
-							}).OnClick(func() { a.openStoryArea(area) })
+							}).OnClick(func() { a.activateStoryArea(m, area) })
 						}
 					})
 				}

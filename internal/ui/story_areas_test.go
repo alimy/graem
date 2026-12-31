@@ -69,11 +69,16 @@ func TestStoryViewerShowsAreas(t *testing.T) {
 	m.StoryAreas = []model.StoryArea{
 		{Kind: "url", URL: "https://example.com"},
 		{Kind: "weather", Emoji: "☀️", Temperature: 21},
+		{Kind: "reaction", Emoji: "🔥"},
 	}
 	a.openPhoto(m)
 	tt := ui.NewTester(a.View, 900, 640)
 	tt.Frame()
-	if !tt.HasText("Story caption") || !tt.HasText("Link: https://example.com") || !tt.HasText("Weather: ☀️ 21°C") {
+	if !tt.HasText("Story caption") || !tt.HasText("Link: https://example.com") || !tt.HasText("Weather: ☀️ 21°C") || !tt.HasText("🔥") {
 		t.Fatalf("story caption/areas missing: %v", tt.Texts())
 	}
+	if err := tt.Click("🔥"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool { return svc.storyReactionEmoji == "🔥" })
 }

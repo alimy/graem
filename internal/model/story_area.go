@@ -7,6 +7,7 @@ type StoryArea struct {
 	Radius      float64
 	URL         string
 	Emoji       string
+	DocumentID  int64
 	Temperature float64
 	Title       string
 	Address     string

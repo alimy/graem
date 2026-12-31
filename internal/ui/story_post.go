@@ -290,6 +290,11 @@ func storyAreaSummary(area model.StoryArea) string {
 		return i18n.T("story.areaWeather") + ": " + area.Emoji + " " + strconv.FormatFloat(area.Temperature, 'f', 0, 64) + "°C"
 	case "location":
 		return i18n.T("story.areaLocation") + ": " + strconv.FormatFloat(area.Lat, 'f', 3, 64) + ", " + strconv.FormatFloat(area.Lon, 'f', 3, 64)
+	case "reaction":
+		if area.Emoji != "" {
+			return area.Emoji
+		}
+		return i18n.T("story.react")
 	default:
 		return area.Title
 	}
@@ -388,4 +393,12 @@ func (a *App) storyPostDialog() {
 				OnClick(a.saveStoryPost)
 		})
 	})
+}
+
+func (a *App) activateStoryArea(m *model.Message, area model.StoryArea) {
+	if area.Kind == "reaction" && area.Emoji != "" {
+		a.reactToStory(m, area.Emoji)
+		return
+	}
+	a.openStoryArea(area)
 }
