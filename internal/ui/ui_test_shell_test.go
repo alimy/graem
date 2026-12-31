@@ -529,3 +529,52 @@ func TestPhotoMessageOpensViewer(t *testing.T) {
 		t.Fatalf("photo click did not open viewer: %v %d", a.viewerOpen.Peek(), a.viewerIndex.Peek())
 	}
 }
+
+func TestPhotoViewerSideNavigationButtons(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Kin", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	a := newTestApp(&cfg, &fakeService{ready: true, self: self}, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.OnReady(self)
+	photo := func(id int) *model.Message {
+		m := model.NewMessage()
+		m.ID = id
+		m.Peer = alice.Key
+		m.From = alice.Key
+		m.Date = time.Now()
+		m.Media = model.Media{
+			Kind: model.MediaPhoto, Width: 800, Height: 600,
+			Location: model.MediaLocation{Kind: model.LocationPhoto, PhotoID: int64(id), AccessHash: 1},
+		}
+		return m
+	}
+	m1, m2 := photo(1), photo(2)
+	a.OnHistory(alice.Key, 0, []*model.Message{m1, m2}, true, false)
+	a.openPhoto(m2)
+	tt := ui.NewTester(a.View, 800, 600)
+	tt.Frame()
+	if err := tt.Click("Previous photo"); err != nil {
+		t.Fatalf("previous side button: %v", err)
+	}
+	tt.Frame()
+	if a.viewerIndex.Peek() != 0 {
+		t.Fatalf("previous index = %d", a.viewerIndex.Peek())
+	}
+	if err := tt.Click("Next photo"); err != nil {
+		t.Fatalf("next side button: %v", err)
+	}
+	tt.Frame()
+	if a.viewerIndex.Peek() != 1 {
+		t.Fatalf("next index = %d", a.viewerIndex.Peek())
+	}
+	for _, label := range []string{"Zoom out", "Zoom in", "Reset zoom", "Save photo", "Close photo"} {
+		if _, ok := tt.Find(label); !ok {
+			t.Fatalf("bottom control %q missing: %v", label, tt.Texts())
+		}
+	}
+}

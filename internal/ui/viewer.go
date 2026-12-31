@@ -250,9 +250,109 @@ func (a *App) viewerContent() {
 			a.viewerHeader()
 		})
 		ui.Box().Style(
-			s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0),
-		).Children(func() {
+			s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(74),
+		).PassThrough(true).Children(func() {
 			a.viewerStoryAreas()
+		})
+		ui.Box().Style(
+			s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(14), s.Width(52),
+			s.Align(s.Center), s.Justify(s.Center),
+		).Children(func() {
+			a.viewerSideNav(true)
+		})
+		ui.Box().Style(
+			s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Right(14), s.Width(52),
+			s.Align(s.Center), s.Justify(s.Center),
+		).Children(func() {
+			a.viewerSideNav(false)
+		})
+		a.viewerBottomBar()
+	})
+}
+
+func (a *App) viewerSideNav(previous bool) {
+	ui.Dynamic(func() {
+		count := a.viewerCount.Get()
+		index := a.viewerIndex.Get()
+		visible := count > 1 && ((previous && index > 0) || (!previous && index < count-1))
+		if !visible {
+			return
+		}
+		icon := iconNext
+		label := i18n.T("viewer.next")
+		onClick := a.viewerNext
+		if previous {
+			icon = iconBack
+			label = i18n.T("viewer.previous")
+			onClick = a.viewerPrev
+		}
+		ui.Box().Style(
+			s.Width(46), s.Height(46), s.Radius(23),
+			s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+			s.Background(s.RGBA(0, 0, 0, 0.45)),
+			s.Hover(s.Background(s.RGBA(255, 255, 255, 0.18))),
+			s.BorderWidth(1), s.BorderColor(s.RGBA(255, 255, 255, 0.14)),
+		).Label(label).Tooltip(label).Focusable().Role(ui.RoleButton).Children(func() {
+			ui.Icon(icon).Style(s.Width(22), s.Height(22), s.TextColor(s.RGBA(255, 255, 255, 0.95)))
+		}).OnClick(onClick)
+	})
+}
+
+func (a *App) viewerBottomBar() {
+	muted := s.RGBA(255, 255, 255, 0.65)
+	ui.Row().Style(
+		s.Position(s.Absolute), s.Right(12), s.Bottom(10), s.Height(56),
+		s.Justify(s.End), s.Align(s.Center),
+	).Children(func() {
+		ui.Row().Style(
+			s.Padding(5, 12), s.Radius(24), s.Gap(4), s.Align(s.Center),
+			s.Background(s.RGBA(0, 0, 0, 0.55)),
+			s.BorderWidth(1), s.BorderColor(s.RGBA(255, 255, 255, 0.14)),
+		).Children(func() {
+			ui.Dynamic(func() {
+				a.viewerZoom.Get()
+				ui.Text(fmt.Sprintf("%.0f%%", a.viewerZoom.Get()*100)).Style(
+					s.FontSize(12), s.TextColor(muted), s.Width(40), s.TextAlign(s.Center),
+				)
+			})
+			a.viewerTextButton("−", i18n.T("viewer.zoomOut"), a.viewerZoomOut)
+			a.viewerTextButton("+", i18n.T("viewer.zoomIn"), a.viewerZoomIn)
+			a.viewerTextButton("1:1", i18n.T("viewer.resetZoom"), a.viewerResetZoom)
+			ui.Box().Style(s.Width(1), s.Height(20), s.Background(s.RGBA(255, 255, 255, 0.16)))
+			ui.Dynamic(func() {
+				m := a.viewerMsg.Get()
+				if m == nil || m.StoryID <= 0 {
+					return
+				}
+				a.viewerMenuButton(iconEmoji, i18n.T("story.react"), func(menu *ui.Menu) {
+					styleMenu(menu)
+					for _, emoji := range a.reactionEmojiChoices() {
+						emoji := emoji
+						menu.Item(emoji).OnClick(func() { a.reactToStory(m, emoji) })
+					}
+				})
+				a.viewerMenuButton(iconMore, i18n.T("common.more"), func(menu *ui.Menu) {
+					styleMenu(menu)
+					a.menuItem(menu, i18n.T("story.copyLink"), iconLink).OnClick(func() { a.copyStoryLink(m) })
+					if self := a.reg.Self; self == nil || m.Peer != self.Key {
+						a.menuItem(menu, i18n.T("story.hideStories"), iconEye).OnClick(func() { a.hidePeerStories(m) })
+						a.menuItem(menu, i18n.T("story.report"), iconInfo).OnClick(func() { a.reportStory(m) })
+					}
+				})
+				if self := a.reg.Self; self != nil && m.Peer == self.Key {
+					a.viewerIconButton(iconDelete, i18n.T("story.delete"), func() {
+						a.confirmAction(i18n.T("story.delete"), i18n.T("story.deleteConfirm"), i18n.T("story.delete"), func() {
+							a.deleteStoryNow(m)
+							a.closePhotoViewer()
+						})
+					})
+				}
+			})
+			if a.hooks.OpenWindow != nil {
+				a.viewerIconButton(iconMaximize, i18n.T("viewer.fullscreen"), a.togglePhotoFullscreen)
+			}
+			a.viewerIconButton(iconDownload, i18n.T("viewer.download"), a.viewerSave)
+			a.viewerIconButton(iconClose, i18n.T("viewer.close"), a.closePhotoViewer)
 		})
 	})
 }
@@ -307,7 +407,7 @@ func (a *App) viewerHeader() {
 	white := s.RGBA(255, 255, 255, 0.95)
 	muted := s.RGBA(255, 255, 255, 0.62)
 	ui.Row().Style(
-		s.Width(s.Fill), s.Height(viewerHeaderHeight), s.PaddingX(14), s.Gap(8),
+		s.Width(s.Fill), s.Height(viewerHeaderHeight), s.PaddingX(18), s.Gap(8),
 		s.Align(s.Center),
 		s.Background(s.Transparent),
 	).DragWindow().Children(func() {
@@ -334,47 +434,6 @@ func (a *App) viewerHeader() {
 				return subtitle
 			}).Style(s.FontSize(12), s.TextColor(muted), s.SingleLine(true))
 		})
-		a.viewerNavButton(iconBack, i18n.T("viewer.previous"), a.viewerPrev)
-		a.viewerNavButton(iconNext, i18n.T("viewer.next"), a.viewerNext)
-		ui.Text(func() string {
-			return fmt.Sprintf("%.0f%%", a.viewerZoom.Get()*100)
-		}).Style(s.FontSize(12), s.TextColor(muted), s.Width(40), s.TextAlign(s.Center))
-		a.viewerTextButton("−", i18n.T("viewer.zoomOut"), a.viewerZoomOut)
-		a.viewerTextButton("+", i18n.T("viewer.zoomIn"), a.viewerZoomIn)
-		ui.Dynamic(func() {
-			m := a.viewerMsg.Get()
-			if m == nil || m.StoryID <= 0 {
-				return
-			}
-			a.viewerMenuButton(iconEmoji, i18n.T("story.react"), func(menu *ui.Menu) {
-				styleMenu(menu)
-				for _, emoji := range a.reactionEmojiChoices() {
-					emoji := emoji
-					menu.Item(emoji).OnClick(func() { a.reactToStory(m, emoji) })
-				}
-			})
-			a.viewerMenuButton(iconMore, i18n.T("common.more"), func(menu *ui.Menu) {
-				styleMenu(menu)
-				a.menuItem(menu, i18n.T("story.copyLink"), iconLink).OnClick(func() { a.copyStoryLink(m) })
-				if self := a.reg.Self; self == nil || m.Peer != self.Key {
-					a.menuItem(menu, i18n.T("story.hideStories"), iconEye).OnClick(func() { a.hidePeerStories(m) })
-					a.menuItem(menu, i18n.T("story.report"), iconInfo).OnClick(func() { a.reportStory(m) })
-				}
-			})
-			if self := a.reg.Self; self != nil && m.Peer == self.Key {
-				a.viewerIconButton(iconDelete, i18n.T("story.delete"), func() {
-					a.confirmAction(i18n.T("story.delete"), i18n.T("story.deleteConfirm"), i18n.T("story.delete"), func() {
-						a.deleteStoryNow(m)
-						a.closePhotoViewer()
-					})
-				})
-			}
-		})
-		if a.hooks.OpenWindow != nil {
-			a.viewerIconButton(iconMaximize, i18n.T("viewer.fullscreen"), a.togglePhotoFullscreen)
-		}
-		a.viewerIconButton(iconDownload, i18n.T("viewer.download"), a.viewerSave)
-		a.viewerIconButton(iconClose, i18n.T("viewer.close"), a.closePhotoViewer)
 	})
 }
 
