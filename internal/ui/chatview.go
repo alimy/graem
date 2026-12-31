@@ -973,9 +973,16 @@ var emojiCategories = []emojiCategory{
 	},
 }
 
+const (
+	emojiPanelWidth  = 300
+	emojiPanelHeight = 386
+)
+
 func (a *App) emojiPanel(panel ui.Element) {
 	panel.Style(
-		s.Width(300), s.Padding(8), s.Gap(6), s.Radius(8),
+		s.Width(emojiPanelWidth), s.MinWidth(emojiPanelWidth), s.MaxWidth(emojiPanelWidth),
+		s.Height(emojiPanelHeight), s.MinHeight(emojiPanelHeight), s.MaxHeight(emojiPanelHeight),
+		s.Padding(8), s.Gap(6), s.Radius(12),
 		s.Background(theme.MenuBG), s.BorderWidth(1), s.BorderColor(theme.MenuBorder),
 	)
 	ui.Row().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
