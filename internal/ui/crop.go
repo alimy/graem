@@ -46,6 +46,8 @@ func (a *App) startCropEditor(path string, peer model.PeerKey, profile, story bo
 	a.cropBitmap.Set(nil)
 	a.cropZoom.Set(1)
 	a.cropPan.Set(ui.Point{})
+	a.cropFilter.Set(0)
+	a.cropRev++
 	a.cropErr.Set("")
 	a.cropBusy.Set(false)
 	a.cropLoading.Set(true)
@@ -84,6 +86,7 @@ func (a *App) closeCropEditor() {
 	a.cropErr.Set("")
 	a.cropImage = nil
 	a.cropBitmap.Set(nil)
+	a.cropRev++
 	a.cropGen++
 }
 
@@ -102,6 +105,7 @@ func (a *App) applyCrop() {
 	peer := a.cropPeer
 	profile := a.cropProfile
 	story := a.cropStory
+	mode := a.cropFilter.Peek()
 	outW, outH := cropOutput, cropOutput
 	if story {
 		outW, outH = 540, 960
@@ -112,6 +116,7 @@ func (a *App) applyCrop() {
 		dst := image.NewRGBA(image.Rect(0, 0, outW, outH))
 		draw.Draw(dst, dst.Bounds(), &image.Uniform{C: color.White}, image.Point{}, draw.Src)
 		xdraw.CatmullRom.Scale(dst, dst.Bounds(), img, rect, draw.Over, nil)
+		applyCropFilter(dst, mode)
 		prefix := "graem-avatar-*.jpg"
 		if story {
 			prefix = "graem-story-*.jpg"
@@ -151,6 +156,144 @@ func (a *App) applyCrop() {
 			a.uploadGroupPhotoFor(peer, path)
 		})
 	}()
+}
+
+func (a *App) rotateCropImage(clockwise bool) {
+	if a.cropImage == nil || a.cropLoading.Peek() || a.cropBusy.Peek() {
+		return
+	}
+	a.previewCrop(func(img image.Image) image.Image {
+		return rotateCropImage(img, clockwise)
+	})
+}
+
+func (a *App) flipCropImage() {
+	if a.cropImage == nil || a.cropLoading.Peek() || a.cropBusy.Peek() {
+		return
+	}
+	a.previewCrop(flipCropImage)
+}
+
+func (a *App) setCropFilter(mode int) {
+	if a.cropImage == nil || a.cropFilter.Peek() == mode || a.cropLoading.Peek() || a.cropBusy.Peek() {
+		return
+	}
+	a.cropFilter.Set(mode)
+	a.previewCrop(nil)
+}
+
+func (a *App) previewCrop(mutate func(image.Image) image.Image) {
+	img := a.cropImage
+	if img == nil {
+		return
+	}
+	mode := a.cropFilter.Peek()
+	a.cropRev++
+	rev := a.cropRev
+	a.cropLoading.Set(true)
+	go func() {
+		next := img
+		if mutate != nil {
+			next = mutate(next)
+		}
+		out := next
+		if mode != 0 {
+			out = filterCropImage(next, mode)
+		}
+		bitmap := ui.NewBitmap(out)
+		a.postUI(func() {
+			if rev != a.cropRev || !a.cropOpen.Peek() {
+				return
+			}
+			if mutate != nil {
+				a.cropImage = next
+				a.cropZoom.Set(1)
+				a.cropPan.Set(ui.Point{})
+			}
+			a.cropBitmap.Set(bitmap)
+			a.cropLoading.Set(false)
+		})
+	}()
+}
+
+func rotateCropImage(img image.Image, clockwise bool) image.Image {
+	b := img.Bounds()
+	w, h := b.Dx(), b.Dy()
+	dst := image.NewRGBA(image.Rect(0, 0, h, w))
+	for y := 0; y < w; y++ {
+		for x := 0; x < h; x++ {
+			if clockwise {
+				dst.Set(x, y, img.At(b.Min.X+y, b.Min.Y+h-1-x))
+			} else {
+				dst.Set(x, y, img.At(b.Min.X+w-1-y, b.Min.Y+x))
+			}
+		}
+	}
+	return dst
+}
+
+func flipCropImage(img image.Image) image.Image {
+	b := img.Bounds()
+	w, h := b.Dx(), b.Dy()
+	dst := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			dst.Set(x, y, img.At(b.Min.X+w-1-x, b.Min.Y+y))
+		}
+	}
+	return dst
+}
+
+func filterCropImage(img image.Image, mode int) image.Image {
+	if mode == 0 {
+		return img
+	}
+	b := img.Bounds()
+	dst := image.NewRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+	draw.Draw(dst, dst.Bounds(), img, b.Min, draw.Src)
+	applyCropFilter(dst, mode)
+	return dst
+}
+
+func applyCropFilter(img *image.RGBA, mode int) {
+	if img == nil || mode == 0 {
+		return
+	}
+	b := img.Bounds()
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			r, g, bl, a := img.RGBAAt(x, y).RGBA()
+			r8, g8, b8 := float64(r>>8), float64(g>>8), float64(bl>>8)
+			var nr, ng, nb float64
+			switch mode {
+			case 1:
+				v := 0.299*r8 + 0.587*g8 + 0.114*b8
+				nr, ng, nb = v, v, v
+			case 2:
+				nr = 0.393*r8 + 0.769*g8 + 0.189*b8
+				ng = 0.349*r8 + 0.686*g8 + 0.168*b8
+				nb = 0.272*r8 + 0.534*g8 + 0.131*b8
+			default:
+				continue
+			}
+			img.SetRGBA(x, y, color.RGBA{
+				R: clampCropChannel(nr),
+				G: clampCropChannel(ng),
+				B: clampCropChannel(nb),
+				A: uint8(a >> 8),
+			})
+		}
+	}
+}
+
+func clampCropChannel(v float64) uint8 {
+	if v < 0 {
+		return 0
+	}
+	if v > 255 {
+		return 255
+	}
+	return uint8(math.Round(v))
 }
 
 func cropViewDims(story bool) (float32, float32) {
@@ -281,6 +424,17 @@ func (a *App) cropDialog() {
 			ui.Text(i18n.T("crop.zoom")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 			ui.Slider(a.cropZoom, 1, cropMaxZoom).Style(s.Grow(1), s.MinWidth(80))
 		})
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+			a.cropToolButton("↺", "crop.rotateLeft", func() bool { return false }, func() { a.rotateCropImage(false) })
+			a.cropToolButton("↻", "crop.rotateRight", func() bool { return false }, func() { a.rotateCropImage(true) })
+			a.cropToolButton("⇄", "crop.flip", func() bool { return false }, a.flipCropImage)
+		})
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+			ui.Text(i18n.T("crop.filter")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+			a.cropToolButton(i18n.T("crop.filter.none"), "crop.filter.none", func() bool { return a.cropFilter.Get() == 0 }, func() { a.setCropFilter(0) })
+			a.cropToolButton(i18n.T("crop.filter.gray"), "crop.filter.gray", func() bool { return a.cropFilter.Get() == 1 }, func() { a.setCropFilter(1) })
+			a.cropToolButton(i18n.T("crop.filter.sepia"), "crop.filter.sepia", func() bool { return a.cropFilter.Get() == 2 }, func() { a.setCropFilter(2) })
+		})
 		ui.Show(func() bool { return a.cropErr.Get() != "" }, func() {
 			ui.Text(func() string { return a.cropErr.Get() }).Style(profileError)
 		})
@@ -294,4 +448,29 @@ func (a *App) cropDialog() {
 			}).OnClick(a.applyCrop)
 		})
 	})
+}
+
+func (a *App) cropToolButton(text, label string, active func() bool, onClick func()) {
+	el := ui.Box().Style(
+		s.PaddingX(12), s.Height(28), s.Radius(14),
+		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+		s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+	).Label(i18n.T(label)).Focusable().Role(ui.RoleButton)
+	ui.Dynamic(func() {
+		if active != nil && active() {
+			el.Style(s.Background(s.Palette.Accent), s.BorderColor(s.Palette.Accent))
+			return
+		}
+		el.Style(s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border))
+	})
+	el.Children(func() {
+		ui.Dynamic(func() {
+			col := s.Palette.Text
+			if active != nil && active() {
+				col = s.Palette.AccentText
+			}
+			ui.Text(text).Style(s.FontSize(12), s.TextColor(col))
+		})
+	})
+	el.OnClick(onClick)
 }

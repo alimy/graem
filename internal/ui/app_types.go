@@ -820,9 +820,11 @@ type App struct {
 	cropBitmap            *ui.Signal[*ui.Bitmap]
 	cropZoom              *ui.Signal[float64]
 	cropPan               *ui.Signal[ui.Point]
+	cropFilter            *ui.Signal[int]
 	cropInSettings        *ui.Signal[bool]
 	cropImage             image.Image
 	cropGen               int
+	cropRev               int
 	cropPeer              model.PeerKey
 	cropProfile           bool
 	cropStory             bool
