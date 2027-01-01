@@ -121,7 +121,7 @@
 | Emoji 面板/分类/常用表情 | ✅ | ✅ | 分类与常用 emoji + 最近使用 emoji 分类（本地持久化、去重、最多 24 个） |
 | Emoji 建议 / 自动替换 / 拼写检查 / 字典 | ✅ | 🟡 | 已支持 `:` 短代码建议弹窗与 Tab 插入、常见字符表情输入自动替换；拼写检查/词典未做 |
 | 贴纸/GIF 面板、收藏 GIF、贴纸搜索 | ✅ | ✅ | 安装包、搜索、保存 GIF |
-| 内联机器人 `@bot query` 结果 | ✅ | ✅ | 结果列表、分页加载更多（NextOffset）与发送 |
+| 内联机器人 `@bot query` 结果 | ✅ | ✅ | 结果列表、分页加载更多（NextOffset）、switch_pm（自动 /start 参数）与 switch_webview（打开内联 Mini App）按钮、发送 |
 | 内联/回复机器人键盘（URL/WebApp/callback/copy/send-text） | ✅ | ✅ | 渲染与回调 |
 | WebApp 内嵌窗口 / WebApp JS bridge（initData/theme/events） | ✅ | 🟡 | 可打开 untrusted WebView 窗口；未注入 Telegram WebApp JS bridge |
 | Bot 命令菜单 / `/command` 补全 | ✅ | ✅ | 打开 Bot 聊天拉取 `botInfo.commands`，输入 `/` 时弹出补全列表并插入命令 |

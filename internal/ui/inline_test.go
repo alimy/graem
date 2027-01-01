@@ -99,3 +99,48 @@ func TestInlineBotPagination(t *testing.T) {
 		t.Fatalf("merged results = %+v", results)
 	}
 }
+
+func TestInlineSwitchPMAndWebView(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	bot := &model.Peer{Key: model.UserKey(9), Kind: model.PeerUser, ID: 9, Title: "GifBot", Username: "gif", IsBot: true}
+	svc := &fakeService{ready: true, inlineResults: &model.InlineResults{
+		QueryID:           42,
+		SwitchPMText:      "Open bot",
+		SwitchPMStart:     "cats",
+		SwitchWebViewText: "Open app",
+		SwitchWebViewURL:  "https://t.me/app",
+		Results:           []model.InlineResult{{ID: "r1", Type: "gif", Title: "Cat"}},
+	}}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.UpsertPeer(bot)
+	a.reg.Self = self
+	a.OnReady(self)
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice), model.NewDialog(bot)}
+	a.selected.Set(string(alice.Key))
+	a.draft.Set("@gif cat")
+	a.inlineQueryChanged("@gif cat")
+	waitFor(t, func() bool { return a.inlineResults.Peek() != nil })
+	results := a.inlineResults.Peek()
+	if results.SwitchPMText != "Open bot" || results.SwitchPMStart != "cats" ||
+		results.SwitchWebViewText != "Open app" || results.SwitchWebViewURL != "https://t.me/app" {
+		t.Fatalf("switch fields = %+v", results)
+	}
+	a.switchInlinePM()
+	waitFor(t, func() bool { return svc.resolvedUsername == "gif" })
+	if a.pendingBotStart != "cats" || a.inlineOpen.Peek() {
+		t.Fatalf("pending start = %q open=%v", a.pendingBotStart, a.inlineOpen.Peek())
+	}
+	a.OnLinkResolved(bot, 0)
+	if a.pendingBotStart != "" {
+		t.Fatalf("pending start not cleared: %q", a.pendingBotStart)
+	}
+	if len(svc.sent) == 0 || svc.sent[len(svc.sent)-1] != "/start cats" {
+		t.Fatalf("start messages = %v", svc.sent)
+	}
+}

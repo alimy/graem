@@ -116,6 +116,15 @@ func (a *App) OnLinkResolved(peer *model.Peer, messageID int) {
 		return
 	}
 	a.openLinkedPeer(peer, messageID)
+	if param := a.pendingBotStart; a.pendingBotStart != "" && peer.IsBot {
+		a.pendingBotStart = ""
+		text := "/start"
+		if param != "" {
+			text += " " + param
+		}
+		a.service.SendText(peer, text, 0, a.topicIDFor(peer))
+		a.clearComposerAfterSend(peer)
+	}
 }
 
 func parseInviteLink(raw string) (string, bool) {

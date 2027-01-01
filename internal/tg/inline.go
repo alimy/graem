@@ -60,6 +60,14 @@ func (c *Client) inlineQuery(peer *model.Peer, username, query, offset string) (
 	if next, ok := bot.GetNextOffset(); ok {
 		out.NextOffset = next
 	}
+	if pm, ok := bot.GetSwitchPm(); ok {
+		out.SwitchPMText = pm.Text
+		out.SwitchPMStart = pm.StartParam
+	}
+	if web, ok := bot.GetSwitchWebview(); ok {
+		out.SwitchWebViewText = web.Text
+		out.SwitchWebViewURL = web.URL
+	}
 	for _, raw := range bot.Results {
 		switch v := raw.(type) {
 		case *tg.BotInlineResult:

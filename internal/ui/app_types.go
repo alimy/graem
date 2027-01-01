@@ -422,6 +422,7 @@ type App struct {
 	emojiSuggestStart     int
 	inlineOpen            *ui.Signal[bool]
 	inlineResults         *ui.Signal[*model.InlineResults]
+	pendingBotStart       string
 	inlineLoading         *ui.Signal[bool]
 	inlineMoreLoading     *ui.Signal[bool]
 	inlineErr             *ui.Signal[string]

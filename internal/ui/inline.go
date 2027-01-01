@@ -42,6 +42,7 @@ func (a *App) inlineQueryChanged(text string) {
 		return
 	}
 	a.inlineBot, a.inlineQuery = username, query
+	a.pendingBotStart = ""
 	a.inlineSeq++
 	seq := a.inlineSeq
 	a.attachOpen.Set(false)
@@ -125,6 +126,28 @@ func (a *App) loadInlineMore() {
 	go run()
 }
 
+func (a *App) switchInlinePM() {
+	results := a.inlineResults.Peek()
+	bot := a.inlineBot
+	if results == nil || results.SwitchPMText == "" || bot == "" || a.service == nil {
+		return
+	}
+	param := results.SwitchPMStart
+	a.pendingBotStart = param
+	a.closeInline()
+	a.service.ResolveUsername(bot, 0)
+}
+
+func (a *App) switchInlineWebView() {
+	results := a.inlineResults.Peek()
+	if results == nil || results.SwitchWebViewURL == "" {
+		return
+	}
+	url := results.SwitchWebViewURL
+	a.closeInline()
+	a.openWebApp(url)
+}
+
 func (a *App) closeInline() {
 	a.inlineSeq++
 	a.inlineOpen.Set(false)
@@ -172,6 +195,17 @@ func (a *App) inlinePanel(panel ui.Element) {
 		case results == nil || len(results.Results) == 0:
 			ui.Text(i18n.T("chat.inline.empty")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(8, 12))
 		default:
+			if results.SwitchWebViewText != "" || results.SwitchWebViewURL != "" {
+				ui.Row().Style(s.Width(s.Fill), s.Padding(4, 6)).Children(func() {
+					ui.Button(results.SwitchWebViewText).Style(s.Width(s.Fill), s.Height(30), s.FontSize(12)).
+						OnClick(a.switchInlineWebView)
+				})
+			} else if results.SwitchPMText != "" {
+				ui.Row().Style(s.Width(s.Fill), s.Padding(4, 6)).Children(func() {
+					ui.Button(results.SwitchPMText).Style(s.Width(s.Fill), s.Height(30), s.FontSize(12)).
+						OnClick(a.switchInlinePM)
+				})
+			}
 			ui.List(func() []model.InlineResult {
 				if current := a.inlineResults.Get(); current != nil {
 					return current.Results

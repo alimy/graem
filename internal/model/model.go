@@ -580,9 +580,13 @@ type InlineResult struct {
 }
 
 type InlineResults struct {
-	QueryID    int64
-	NextOffset string
-	Results    []InlineResult
+	QueryID           int64
+	NextOffset        string
+	SwitchPMText      string
+	SwitchPMStart     string
+	SwitchWebViewText string
+	SwitchWebViewURL  string
+	Results           []InlineResult
 }
 
 type Poll struct {
