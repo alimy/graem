@@ -685,11 +685,11 @@ func (f *fakeService) CreateFolder(title, emoticon string, peers []*model.Peer, 
 	f.createdFolderFilters = filters
 }
 
-func (f *fakeService) ForwardMessages(to, from *model.Peer, ids []int) {
+func (f *fakeService) ForwardMessages(to, from *model.Peer, ids []int, opts model.ForwardOptions) {
 	if to == nil || from == nil {
 		return
 	}
-	f.forwards = append(f.forwards, forwardedMessage{to: to.Key, from: from.Key, ids: append([]int(nil), ids...)})
+	f.forwards = append(f.forwards, forwardedMessage{to: to.Key, from: from.Key, ids: append([]int(nil), ids...), opts: opts})
 }
 
 func (f *fakeService) DeleteMessages(*model.Peer, []int) {}

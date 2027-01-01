@@ -1014,9 +1014,9 @@ func (a *App) DeleteContact(peer *model.Peer) {
 	}
 }
 
-func (a *App) ForwardMessages(to, from *model.Peer, ids []int) {
+func (a *App) ForwardMessages(to, from *model.Peer, ids []int, opts model.ForwardOptions) {
 	if c := a.tgClient(); c != nil {
-		c.ForwardMessages(to, from, ids)
+		c.ForwardMessages(to, from, ids, opts)
 	}
 }
 

@@ -159,7 +159,7 @@ func (a *App) saveMessagesToSaved(peerKey model.PeerKey, ids []int) {
 	if self == nil || from == nil || len(ids) == 0 {
 		return
 	}
-	a.service.ForwardMessages(self, from, ids)
+	a.service.ForwardMessages(self, from, ids, model.ForwardOptions{})
 	a.toast(i18n.T("chat.savedToSaved"))
 }
 

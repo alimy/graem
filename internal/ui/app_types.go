@@ -170,7 +170,7 @@ type Service interface {
 	AddContact(phone, first, last string)
 	SaveContact(peer *model.Peer, phone, first, last, note string)
 	DeleteContact(peer *model.Peer)
-	ForwardMessages(to, from *model.Peer, ids []int)
+	ForwardMessages(to, from *model.Peer, ids []int, opts model.ForwardOptions)
 	DeleteMessages(peer *model.Peer, ids []int)
 	PinMessage(peer *model.Peer, id int, unpin bool)
 	VotePoll(peer *model.Peer, msgID int, options [][]byte)
@@ -590,6 +590,9 @@ type App struct {
 	forwardQuery          *ui.Signal[string]
 	forwardMultiMode      *ui.Signal[bool]
 	forwardMultiSel       *ui.Signal[map[model.PeerKey]bool]
+	forwardDropAuthor     *ui.Signal[bool]
+	forwardDropCaptions   *ui.Signal[bool]
+	forwardSilent         *ui.Signal[bool]
 	scheduleOpen          *ui.Signal[bool]
 	scheduleText          *ui.Signal[string]
 	scheduleDate          *ui.Signal[time.Time]

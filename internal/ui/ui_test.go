@@ -23,6 +23,7 @@ type forwardedMessage struct {
 	to   model.PeerKey
 	from model.PeerKey
 	ids  []int
+	opts model.ForwardOptions
 }
 
 type fakeService struct {

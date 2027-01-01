@@ -80,6 +80,9 @@ func (a *App) openForwardMessages(messages []*model.Message) {
 	a.forwardQuery.Set("")
 	a.forwardMultiMode.Set(false)
 	a.forwardMultiSel.Set(map[model.PeerKey]bool{})
+	a.forwardDropAuthor.Set(false)
+	a.forwardDropCaptions.Set(false)
+	a.forwardSilent.Set(false)
 	a.forwardOpen.Set(true)
 	if a.ctx != nil {
 		a.ctx.After(50*time.Millisecond, func() {
@@ -178,11 +181,16 @@ func (a *App) forwardToTargets(targets []*model.Peer) {
 	if selectHistory != nil && selectHistory.Selecting {
 		selectHistory.ClearSelection()
 	}
+	opts := model.ForwardOptions{
+		DropAuthor:   a.forwardDropAuthor.Peek(),
+		DropCaptions: a.forwardDropCaptions.Peek(),
+		Silent:       a.forwardSilent.Peek(),
+	}
 	for _, target := range targets {
 		if target == nil {
 			continue
 		}
-		a.service.ForwardMessages(target, from, ids)
+		a.service.ForwardMessages(target, from, ids, opts)
 	}
 	a.toast(i18n.T("forward.done"))
 }
@@ -276,6 +284,11 @@ func (a *App) forwardDialog() {
 			a.iconButton(iconClose, 32, a.closeForward)
 		})
 		ui.Text(func() string { return a.forwardPreview() }).Style(forwardPreviewStyle)
+		ui.Row().Style(s.Width(s.Fill), s.Gap(14), s.Align(s.Center)).Children(func() {
+			ui.Checkbox(a.forwardDropAuthor, i18n.T("forward.hideSender")).Style(s.FontSize(12))
+			ui.Checkbox(a.forwardDropCaptions, i18n.T("forward.hideCaptions")).Style(s.FontSize(12))
+			ui.Checkbox(a.forwardSilent, i18n.T("forward.silent")).Style(s.FontSize(12))
+		})
 		ui.TextInput(a.forwardQuery).
 			Placeholder(i18n.T("forward.placeholder")).
 			Style(forwardField).

@@ -145,7 +145,7 @@ func (c *Client) UpdateUsername(username string) {
 	}()
 }
 
-func (c *Client) ForwardMessages(to, from *model.Peer, ids []int) {
+func (c *Client) ForwardMessages(to, from *model.Peer, ids []int, opts model.ForwardOptions) {
 	if to == nil || from == nil || len(ids) == 0 {
 		return
 	}
@@ -175,12 +175,22 @@ func (c *Client) ForwardMessages(to, from *model.Peer, ids []int) {
 		for i := range randomIDs {
 			randomIDs[i] = randomID()
 		}
-		res, err := c.api.MessagesForwardMessages(ctx, &tg.MessagesForwardMessagesRequest{
+		req := &tg.MessagesForwardMessagesRequest{
 			FromPeer: fromInput,
 			ToPeer:   toInput,
 			ID:       valid,
 			RandomID: randomIDs,
-		})
+		}
+		if opts.Silent {
+			req.Silent = true
+		}
+		if opts.DropAuthor {
+			req.DropAuthor = true
+		}
+		if opts.DropCaptions {
+			req.DropMediaCaptions = true
+		}
+		res, err := c.api.MessagesForwardMessages(ctx, req)
 		if err != nil {
 			c.log.Zap.Warn("forward messages", zapString("from", string(from.Key)), zapString("to", string(to.Key)), zapErr(err))
 			c.handler.OnError(err)

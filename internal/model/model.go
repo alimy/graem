@@ -21,6 +21,13 @@ const (
 	SearchFilterAudio  SearchFilter = "audio"
 )
 
+// ForwardOptions are the choices made in a forward dialog.
+type ForwardOptions struct {
+	DropAuthor   bool
+	DropCaptions bool
+	Silent       bool
+}
+
 type SearchOptions struct {
 	Filter   SearchFilter
 	From     PeerKey
