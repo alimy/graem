@@ -578,3 +578,57 @@ func TestPhotoViewerSideNavigationButtons(t *testing.T) {
 		}
 	}
 }
+
+func TestPhotoViewerDoubleClickAndWheelZoom(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Kin", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Alice"}
+	a := newTestApp(&cfg, &fakeService{ready: true, self: self, download: gradientPNG(t, 800, 600)}, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.OnReady(self)
+	m := model.NewMessage()
+	m.ID = 1
+	m.Peer = alice.Key
+	m.From = alice.Key
+	m.Date = time.Now()
+	m.Media = model.Media{
+		Kind: model.MediaPhoto, Width: 800, Height: 600,
+		Location: model.MediaLocation{Kind: model.LocationPhoto, PhotoID: 1, AccessHash: 1},
+	}
+	a.OnHistory(alice.Key, 0, []*model.Message{m}, true, false)
+	a.openPhoto(m)
+	tt := ui.NewTester(a.View, 800, 600)
+	for i := 0; i < 100; i++ {
+		tt.Frame()
+		if a.media.Get(m.Media.Location, 1600).Peek() != nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	tt.Frame()
+	rect, ok := tt.Find("Photo")
+	if !ok {
+		t.Fatalf("photo canvas missing: %v", tt.Texts())
+	}
+	center := rect.Center()
+	tt.ClickCount(center, 2)
+	tt.Frame()
+	if a.viewerZoom.Peek() != 2 {
+		t.Fatalf("double click zoom = %v", a.viewerZoom.Peek())
+	}
+	tt.ClickCount(center, 1)
+	tt.ClickCount(center, 2)
+	tt.Frame()
+	if a.viewerZoom.Peek() != 1 {
+		t.Fatalf("double click reset zoom = %v", a.viewerZoom.Peek())
+	}
+	tt.Wheel(center, 0, -40, false, ui.Cmd)
+	tt.Frame()
+	if a.viewerZoom.Peek() <= 1 {
+		t.Fatalf("wheel zoom = %v", a.viewerZoom.Peek())
+	}
+}

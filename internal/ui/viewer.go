@@ -145,6 +145,25 @@ func (a *App) viewerResetZoom() {
 	a.resetViewerScroll()
 }
 
+func (a *App) viewerToggleZoom() {
+	if a.viewerZoom.Peek() > 1.01 {
+		a.viewerResetZoom()
+		return
+	}
+	a.viewerZoom.Set(2)
+	a.centerViewerScroll()
+}
+
+func (a *App) viewerWheelZoom(dy float32) {
+	if dy < 0 {
+		a.viewerZoomIn()
+		return
+	}
+	if dy > 0 {
+		a.viewerZoomOut()
+	}
+}
+
 func (a *App) resetViewerScroll() {
 	ctx := a.viewerContext()
 	if ctx == nil {
@@ -560,11 +579,21 @@ func (a *App) viewerCanvas() {
 		ui.Box().TrackScroll(a.viewerScroll).Style(
 			s.Width(s.Fill), s.Height(s.Fill),
 			s.Overflow(s.ScrollBoth), s.Background(s.Transparent),
-		).Children(func() {
+		).OnScroll(func(ev ui.ScrollEvent) bool {
+			if ev.Mods&(ui.Cmd|ui.Ctrl) != 0 {
+				a.viewerWheelZoom(ev.DY)
+				return true
+			}
+			return false
+		}).Children(func() {
 			ui.Box().Style(
 				s.Width(canvasW), s.Height(canvasH),
 				s.Align(s.Center), s.Justify(s.Center),
-			).Children(func() {
+			).OnPointer(func(ev ui.PointerEvent) {
+				if ev.Kind == ui.PointerPress && ev.Button == 0 && ev.Clicks == 2 {
+					a.viewerToggleZoom()
+				}
+			}).Children(func() {
 				ui.Image(bitmap).Fit(ui.Contain).
 					Style(s.Width(width), s.Height(height)).
 					Label(i18n.T("viewer.photo"))
