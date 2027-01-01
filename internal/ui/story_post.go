@@ -1,7 +1,11 @@
 package appui
 
 import (
+	"bytes"
+	"errors"
+	"image"
 	"math"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -42,9 +46,11 @@ func (a *App) openStoryPostDialog() {
 	a.storyAreaErr.Set("")
 	a.storyAreaReaction.Set("❤️")
 	a.storyAreaAnchor.Set("bottom")
+	a.storyAreaAnchorX.Set("center")
 	a.storyPostBusy.Set(false)
 	a.storyPostErr.Set("")
 	a.storyPostOpen.Set(true)
+	a.loadStoryPostPreview(a.storyPostPath.Peek())
 }
 
 func (a *App) closeStoryPostDialog() {
@@ -155,9 +161,47 @@ func (a *App) saveStoryPost() {
 			a.storyPostPath.Set("")
 			a.storyPostCaption.Set("")
 			a.storyPostAreas.Set(nil)
+			a.loadStoryPostPreview("")
 			a.clearStoryDraft()
 			a.closeStoryPostDialog()
 			a.toast(i18n.T("story.posted"))
+		})
+	}()
+}
+
+func (a *App) loadStoryPostPreview(path string) {
+	path = strings.TrimSpace(path)
+	if path == a.storyPostPreviewPath && (path == "" || a.storyPostBitmap.Peek() != nil) {
+		return
+	}
+	a.storyPostPreviewPath = path
+	a.storyPostPreviewGen++
+	gen := a.storyPostPreviewGen
+	if path == "" {
+		a.storyPostBitmap.Set(nil)
+		return
+	}
+	go func() {
+		data, err := os.ReadFile(path)
+		var img image.Image
+		if err == nil {
+			if cfg, _, cfgErr := image.DecodeConfig(bytes.NewReader(data)); cfgErr != nil ||
+				cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > 80_000_000 {
+				err = errors.New("invalid story preview")
+			}
+		}
+		if err == nil {
+			img, _, err = image.Decode(bytes.NewReader(data))
+		}
+		var bitmap *ui.Bitmap
+		if err == nil && img != nil {
+			bitmap = ui.NewBitmap(img)
+		}
+		a.postUI(func() {
+			if gen != a.storyPostPreviewGen {
+				return
+			}
+			a.storyPostBitmap.Set(bitmap)
 		})
 	}()
 }
@@ -216,6 +260,25 @@ func (a *App) storyAreasEditor() {
 						return s.Palette.Surface
 					}),
 				).OnClick(func() { a.storyAreaAnchor.Set(choice.value) })
+			}
+		})
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(6)).Children(func() {
+			ui.Text(i18n.T("story.areaAnchorX")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+			for _, choice := range []settingsChoice{
+				{"left", i18n.T("story.areaAnchorLeft")},
+				{"center", i18n.T("story.areaAnchorCenter")},
+				{"right", i18n.T("story.areaAnchorRight")},
+			} {
+				choice := choice
+				ui.Button(choice.label).Style(
+					s.Height(26), s.PaddingX(9), s.FontSize(11),
+					s.Background(func() s.Color {
+						if a.storyAreaAnchorX.Get() == choice.value {
+							return s.Palette.Accent.Alpha(0.2)
+						}
+						return s.Palette.Surface
+					}),
+				).OnClick(func() { a.storyAreaAnchorX.Set(choice.value) })
 			}
 		})
 		ui.Dynamic(func() {
@@ -290,6 +353,14 @@ func (a *App) addStoryArea() {
 		}
 		area.URL = url
 	}
+	switch a.storyAreaAnchorX.Get() {
+	case "left":
+		area.X = area.W/2 + 4
+	case "right":
+		area.X = 100 - area.W/2 - 4
+	default:
+		area.X = 50
+	}
 	switch a.storyAreaAnchor.Get() {
 	case "top":
 		area.Y = 20
@@ -359,12 +430,23 @@ func (a *App) storyPostDialog() {
 		})
 		ui.Dynamic(func() {
 			path := a.storyPostPath.Get()
+			bitmap := a.storyPostBitmap.Get()
 			label := i18n.T("story.choosePhoto")
 			if path != "" {
 				label = i18n.T("story.changePhoto")
 			}
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(10)).Children(func() {
 				if path != "" {
+					ui.Box().Style(
+						s.Width(54), s.Height(96), s.Radius(8), s.Overflow(s.Clip),
+						s.Background(s.RGBA(0, 0, 0, 0.85)), s.Align(s.Center), s.Justify(s.Center),
+					).Label(i18n.T("story.preview")).Children(func() {
+						if bitmap != nil {
+							ui.Image(bitmap).Fit(ui.Cover).Style(s.Width(s.Fill), s.Height(s.Fill))
+						} else {
+							ui.Spinner()
+						}
+					})
 					ui.Text(filepath.Base(path)).Style(
 						s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.SingleLine(true),
 					)

@@ -1,7 +1,10 @@
 package appui
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -86,4 +89,57 @@ func TestStoryViewerShowsAreas(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, func() bool { return svc.storyReactionEmoji == "🔥" })
+}
+
+func TestStoryAreaHorizontalAnchors(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.Self = self
+	a.OnReady(self)
+	a.openStoryPostDialog()
+	a.storyAreaKind.Set("url")
+	a.storyAreaURL.Set("https://example.com")
+	a.storyAreaAnchorX.Set("left")
+	a.addStoryArea()
+	a.storyAreaURL.Set("https://example.org")
+	a.storyAreaAnchorX.Set("right")
+	a.addStoryArea()
+	areas := a.storyPostAreas.Peek()
+	if len(areas) != 2 || areas[0].X >= 50 || areas[1].X <= 50 {
+		t.Fatalf("horizontal anchors = %+v", areas)
+	}
+}
+
+func TestStoryPostPreviewLoads(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.Self = self
+	a.OnReady(self)
+	path := filepath.Join(t.TempDir(), "story.png")
+	if err := os.WriteFile(path, gradientPNG(t, 90, 160), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a.openStoryPostDialog()
+	tt := ui.NewTester(a.View, 900, 700)
+	tt.Frame()
+	a.storyPostPath.Set(path)
+	a.loadStoryPostPreview(path)
+	waitFor(t, func() bool {
+		tt.Advance(20 * time.Millisecond)
+		tt.Frame()
+		return a.storyPostBitmap.Peek() != nil
+	})
+	if _, ok := tt.Find("Story preview"); !ok {
+		t.Fatalf("story preview thumbnail missing: %v", tt.Texts())
+	}
 }

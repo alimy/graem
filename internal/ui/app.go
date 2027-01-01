@@ -242,6 +242,8 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		storyAreaErr:          ui.NewSignal(""),
 		storyAreaReaction:     ui.NewSignal("❤️"),
 		storyAreaAnchor:       ui.NewSignal("bottom"),
+		storyAreaAnchorX:      ui.NewSignal("center"),
+		storyPostBitmap:       ui.NewSignalFunc[*ui.Bitmap](nil, nil),
 		storyPrivacyOpen:      ui.NewSignal(false),
 		storyPrivacyQuery:     ui.NewSignal(""),
 		storyPrivacySel:       ui.NewSignalFunc[map[model.PeerKey]bool](nil, nil),

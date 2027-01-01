@@ -141,6 +141,7 @@ func (a *App) applyCrop() {
 			a.closeCropEditor()
 			if story {
 				a.storyPostPath.Set(path)
+				a.loadStoryPostPreview(path)
 				if a.cfg != nil {
 					a.cfg.StoryDraftPath = path
 					if a.hooks.SaveConfig != nil {

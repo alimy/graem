@@ -519,6 +519,10 @@ type App struct {
 	storyAreaErr          *ui.Signal[string]
 	storyAreaReaction     *ui.Signal[string]
 	storyAreaAnchor       *ui.Signal[string]
+	storyAreaAnchorX      *ui.Signal[string]
+	storyPostBitmap       *ui.Signal[*ui.Bitmap]
+	storyPostPreviewGen   int
+	storyPostPreviewPath  string
 	storyCaptionArea      *ui.TextAreaElement
 	storyPrivacyOpen      *ui.Signal[bool]
 	storyPrivacyQuery     *ui.Signal[string]
