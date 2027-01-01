@@ -593,6 +593,7 @@ var en = map[string]string{
 	"chat.uploadPreview.ready":              "Ready to send",
 	"chat.uploadPreview.caption":            "Caption",
 	"chat.uploadPreview.captionPlaceholder": "Add a caption",
+	"chat.uploadPreview.edit":               "Edit",
 	"chat.uploadPreview.send":               "Send",
 	"chat.attach.music":                     "Music file",
 	"chat.stats":                            "Statistics",

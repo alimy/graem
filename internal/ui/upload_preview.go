@@ -3,6 +3,7 @@ package appui
 import (
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -21,28 +22,36 @@ func (a *App) uploadPreviewDialog() {
 			a.iconButton(iconClose, 32, a.closeUploadPreview)
 		})
 		ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(220)).Children(func() {
-			ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
-				limit := len(a.uploadPreviewPaths)
-				if limit > 6 {
-					limit = 6
-				}
-				for i := 0; i < limit; i++ {
-					ui.Row().Style(
-						s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Padding(8, 10),
-						s.Radius(8), s.Background(s.Palette.Surface),
-					).Children(func() {
-						ui.Icon(iconFile).Style(s.Width(18), s.Height(18), s.TextColor(s.Palette.TextMuted))
-						ui.Text(filepath.Base(a.uploadPreviewPaths[i])).Style(
-							s.FontSize(13), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1), s.MinWidth(0),
-						)
-						if a.uploadPreviewAudio {
-							ui.Text(i18n.T("chat.attach.music")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
-						}
-					})
-				}
-				if extra := len(a.uploadPreviewPaths) - limit; extra > 0 {
-					ui.Text(fmt.Sprintf("+%d", extra)).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
-				}
+			ui.Dynamic(func() {
+				a.uploadPreviewRev.Get()
+				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+					limit := len(a.uploadPreviewPaths)
+					if limit > 6 {
+						limit = 6
+					}
+					for i := 0; i < limit; i++ {
+						index := i
+						path := a.uploadPreviewPaths[index]
+						ui.Row().Style(
+							s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Padding(8, 10),
+							s.Radius(8), s.Background(s.Palette.Surface),
+						).Children(func() {
+							ui.Icon(iconFile).Style(s.Width(18), s.Height(18), s.TextColor(s.Palette.TextMuted))
+							ui.Text(filepath.Base(path)).Style(
+								s.FontSize(13), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1), s.MinWidth(0),
+							)
+							if a.uploadPreviewAudio {
+								ui.Text(i18n.T("chat.attach.music")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+							} else if isEditableImagePath(path) {
+								ui.Button(i18n.T("chat.uploadPreview.edit")).Style(s.Height(26), s.FontSize(11)).
+									OnClick(func() { a.openUploadPreviewEditor(index) })
+							}
+						})
+					}
+					if extra := len(a.uploadPreviewPaths) - limit; extra > 0 {
+						ui.Text(fmt.Sprintf("+%d", extra)).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+					}
+				})
 			})
 		})
 		ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
@@ -62,4 +71,12 @@ func (a *App) uploadPreviewDialog() {
 			ui.PrimaryButton(i18n.T("chat.uploadPreview.send")).OnClick(a.confirmUploadPreview)
 		})
 	})
+}
+
+func isEditableImagePath(path string) bool {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".jpg", ".jpeg", ".png", ".webp":
+		return true
+	}
+	return false
 }

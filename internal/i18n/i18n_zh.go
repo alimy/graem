@@ -568,6 +568,7 @@ var zh = map[string]string{
 	"chat.uploadPreview.ready":              "准备发送",
 	"chat.uploadPreview.caption":            "附言",
 	"chat.uploadPreview.captionPlaceholder": "添加说明文字",
+	"chat.uploadPreview.edit":               "编辑",
 	"chat.uploadPreview.send":               "发送",
 	"chat.attach.music":                     "音乐文件",
 	"chat.stats":                            "统计",

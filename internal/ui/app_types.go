@@ -368,6 +368,7 @@ type App struct {
 	uploadPreviewTopic    int
 	uploadPreviewCap      string
 	uploadPreviewCaption  *ui.Signal[string]
+	uploadPreviewRev      *ui.Signal[int]
 	recordOpen            *ui.Signal[bool]
 	recordKind            *ui.Signal[string]
 	ready                 *ui.Signal[bool]
@@ -846,6 +847,8 @@ type App struct {
 	cropPeer              model.PeerKey
 	cropProfile           bool
 	cropStory             bool
+	cropFree              bool
+	cropDone              func(string)
 	metered               atomic.Bool
 	autoDownloads         map[string]bool
 	mapPreviewer          *maps.Previewer

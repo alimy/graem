@@ -980,6 +980,23 @@ func (a *App) openUploadPreview(peer *model.Peer, paths []string, audio bool, ca
 	a.uploadPreviewOpen.Set(true)
 }
 
+func (a *App) openUploadPreviewEditor(index int) {
+	if index < 0 || index >= len(a.uploadPreviewPaths) {
+		return
+	}
+	path := a.uploadPreviewPaths[index]
+	if path == "" || a.uploadPreviewAudio {
+		return
+	}
+	a.openFreeCropEditor(path, func(newPath string) {
+		if index < 0 || index >= len(a.uploadPreviewPaths) {
+			return
+		}
+		a.uploadPreviewPaths[index] = newPath
+		a.uploadPreviewRev.Update(func(v int) int { return v + 1 })
+	})
+}
+
 func (a *App) closeUploadPreview() {
 	a.uploadPreviewOpen.Set(false)
 	a.uploadPreviewPaths = nil

@@ -32,7 +32,15 @@ func (a *App) openStoryCropEditor(path string) {
 	a.startCropEditor(path, "", false, true)
 }
 
+func (a *App) openFreeCropEditor(path string, done func(string)) {
+	a.startCropEditorWith(path, "", false, false, true, done)
+}
+
 func (a *App) startCropEditor(path string, peer model.PeerKey, profile, story bool) {
+	a.startCropEditorWith(path, peer, profile, story, false, nil)
+}
+
+func (a *App) startCropEditorWith(path string, peer model.PeerKey, profile, story, free bool, done func(string)) {
 	if path == "" {
 		return
 	}
@@ -41,6 +49,8 @@ func (a *App) startCropEditor(path string, peer model.PeerKey, profile, story bo
 	a.cropPeer = peer
 	a.cropProfile = profile
 	a.cropStory = story
+	a.cropFree = free
+	a.cropDone = done
 	a.cropInSettings.Set(profile && a.hooks.OpenWindow != nil)
 	a.cropImage = nil
 	a.cropBitmap.Set(nil)
@@ -86,6 +96,8 @@ func (a *App) closeCropEditor() {
 	a.cropErr.Set("")
 	a.cropImage = nil
 	a.cropBitmap.Set(nil)
+	a.cropFree = false
+	a.cropDone = nil
 	a.cropRev++
 	a.cropGen++
 }
@@ -96,7 +108,7 @@ func (a *App) applyCrop() {
 		return
 	}
 	bounds := img.Bounds()
-	viewW, viewH := cropViewDims(a.cropStory)
+	viewW, viewH := a.cropViewDims()
 	rect := cropSourceRectFor(bounds.Dx(), bounds.Dy(), viewW, viewH, a.cropZoom.Peek(), a.cropPan.Peek())
 	if rect.Empty() {
 		return
@@ -105,10 +117,19 @@ func (a *App) applyCrop() {
 	peer := a.cropPeer
 	profile := a.cropProfile
 	story := a.cropStory
+	free := a.cropFree
+	done := a.cropDone
 	mode := a.cropFilter.Peek()
 	outW, outH := cropOutput, cropOutput
 	if story {
 		outW, outH = 540, 960
+	} else if free {
+		outW, outH = rect.Dx(), rect.Dy()
+		if max(outW, outH) > 1600 {
+			scale := 1600.0 / float64(max(outW, outH))
+			outW = max(int(math.Round(float64(outW)*scale)), 1)
+			outH = max(int(math.Round(float64(outH)*scale)), 1)
+		}
 	}
 	a.cropBusy.Set(true)
 	a.cropErr.Set("")
@@ -139,6 +160,10 @@ func (a *App) applyCrop() {
 				return
 			}
 			a.closeCropEditor()
+			if free && done != nil {
+				done(path)
+				return
+			}
 			if story {
 				a.storyPostPath.Set(path)
 				a.loadStoryPostPreview(path)
@@ -297,9 +322,23 @@ func clampCropChannel(v float64) uint8 {
 	return uint8(math.Round(v))
 }
 
-func cropViewDims(story bool) (float32, float32) {
-	if story {
+func (a *App) cropViewDims() (float32, float32) {
+	if a.cropStory {
 		return 216, 384
+	}
+	if a.cropFree {
+		if img := a.cropImage; img != nil {
+			bounds := img.Bounds()
+			w, h := bounds.Dx(), bounds.Dy()
+			if w > 0 && h > 0 {
+				const maxSide = 300.0
+				if w >= h {
+					return maxSide, maxSide * float32(h) / float32(w)
+				}
+				return maxSide * float32(w) / float32(h), maxSide
+			}
+		}
+		return 300, 225
 	}
 	return cropViewport, cropViewport
 }
@@ -375,44 +414,47 @@ func (a *App) cropDialog() {
 			)
 			a.iconButton(iconClose, 32, a.closeCropEditor)
 		})
-		viewW, viewH := cropViewDims(a.cropStory)
-		ui.Box().Style(
-			s.Width(viewW), s.Height(viewH), s.Radius(10), s.Overflow(s.Clip),
-			s.Background(s.RGBA(0, 0, 0, 0.9)), s.AlignSelf(s.Center),
-		).Children(func() {
-			ui.Show(func() bool { return a.cropLoading.Get() }, func() {
-				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
-					ui.Spinner()
-					ui.Text(i18n.T("preview.loading")).Style(s.FontSize(12), s.TextColor(s.RGBA(255, 255, 255, 0.7)))
-				})
-			}, func() {
-				if a.cropBitmap.Get() == nil {
-					return
-				}
-				ui.Dynamic(func() {
-					img := a.cropBitmap.Get()
-					if img == nil || a.cropImage == nil {
+		ui.Dynamic(func() {
+			a.cropBitmap.Get()
+			viewW, viewH := a.cropViewDims()
+			ui.Box().Style(
+				s.Width(viewW), s.Height(viewH), s.Radius(10), s.Overflow(s.Clip),
+				s.Background(s.RGBA(0, 0, 0, 0.9)), s.AlignSelf(s.Center),
+			).Children(func() {
+				ui.Show(func() bool { return a.cropLoading.Get() }, func() {
+					ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
+						ui.Spinner()
+						ui.Text(i18n.T("preview.loading")).Style(s.FontSize(12), s.TextColor(s.RGBA(255, 255, 255, 0.7)))
+					})
+				}, func() {
+					if a.cropBitmap.Get() == nil {
 						return
 					}
-					bounds := a.cropImage.Bounds()
-					w, h := cropDisplaySizeFor(bounds.Dx(), bounds.Dy(), viewW, viewH, a.cropZoom.Get())
-					left := (viewW - w) / 2
-					top := (viewH - h) / 2
-					maxX := max((w-viewW)/2, 0)
-					maxY := max((h-viewH)/2, 0)
-					view := ui.Image(img).Fit(ui.Cover).Style(
-						s.Width(w), s.Height(h), s.Position(s.Absolute), s.Left(left), s.Top(top),
-						s.Cursor(s.CursorGrab),
-					)
-					view.Draggable(a.cropPan, ui.DraggableOptions{
-						Bounds: &ui.Rect{X: -maxX, Y: -maxY, W: maxX * 2, H: maxY * 2},
-						Rigid:  true,
+					ui.Dynamic(func() {
+						img := a.cropBitmap.Get()
+						if img == nil || a.cropImage == nil {
+							return
+						}
+						bounds := a.cropImage.Bounds()
+						w, h := cropDisplaySizeFor(bounds.Dx(), bounds.Dy(), viewW, viewH, a.cropZoom.Get())
+						left := (viewW - w) / 2
+						top := (viewH - h) / 2
+						maxX := max((w-viewW)/2, 0)
+						maxY := max((h-viewH)/2, 0)
+						view := ui.Image(img).Fit(ui.Cover).Style(
+							s.Width(w), s.Height(h), s.Position(s.Absolute), s.Left(left), s.Top(top),
+							s.Cursor(s.CursorGrab),
+						)
+						view.Draggable(a.cropPan, ui.DraggableOptions{
+							Bounds: &ui.Rect{X: -maxX, Y: -maxY, W: maxX * 2, H: maxY * 2},
+							Rigid:  true,
+						})
 					})
+					ui.Box().Style(
+						s.Width(s.Fill), s.Height(s.Fill), s.Radius(10),
+						s.BorderWidth(2), s.BorderColor(s.RGBA(255, 255, 255, 0.65)),
+					).PassThrough(true)
 				})
-				ui.Box().Style(
-					s.Width(s.Fill), s.Height(s.Fill), s.Radius(10),
-					s.BorderWidth(2), s.BorderColor(s.RGBA(255, 255, 255, 0.65)),
-				).PassThrough(true)
 			})
 		})
 		ui.Text(i18n.T("crop.hint")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center))

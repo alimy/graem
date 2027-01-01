@@ -1,10 +1,15 @@
 package appui
 
 import (
+	"image"
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/alimy/graem/internal/config"
 	"github.com/alimy/graem/internal/model"
+	"github.com/egoist/mygo/ui"
 )
 
 func TestUploadPreviewConfirmAndCancel(t *testing.T) {
@@ -57,5 +62,61 @@ func TestUploadPreviewEditableCaption(t *testing.T) {
 	a.confirmUploadPreview()
 	if svc.uploadCaption != "new caption" {
 		t.Fatalf("upload caption = %q", svc.uploadCaption)
+	}
+}
+
+func TestUploadPreviewEditPhotoInFreeCrop(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(alice)
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.ready.Set(true)
+	a.selected.Set(string(alice.Key))
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "photo.png")
+	if err := os.WriteFile(path, gradientPNG(t, 400, 300), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a.openUploadPreview(alice, []string{path}, false, "", 0, 0)
+	tt.Frame()
+	if err := tt.Click("Edit"); err != nil {
+		t.Fatalf("edit button: %v", err)
+	}
+	waitFor(t, func() bool {
+		tt.Advance(20 * time.Millisecond)
+		tt.Frame()
+		return !a.cropLoading.Peek() && a.cropBitmap.Peek() != nil
+	})
+	if !a.cropFree {
+		t.Fatal("crop editor not in free mode")
+	}
+	a.applyCrop()
+	waitFor(t, func() bool {
+		tt.Advance(20 * time.Millisecond)
+		tt.Frame()
+		return !a.cropOpen.Peek() && a.uploadPreviewPaths[0] != path
+	})
+	out := a.uploadPreviewPaths[0]
+	if out == "" {
+		t.Fatal("edited path empty")
+	}
+	defer os.Remove(out)
+	f, err := os.Open(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	img, _, err := image.Decode(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if img.Bounds().Dx() != 400 || img.Bounds().Dy() != 300 {
+		t.Fatalf("free crop output size = %v", img.Bounds())
 	}
 }
