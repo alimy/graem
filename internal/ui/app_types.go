@@ -762,6 +762,8 @@ type App struct {
 	privacyLoading        *ui.Signal[bool]
 	privacyErr            *ui.Signal[string]
 	privacyRev            *ui.Signal[int]
+	blockedOpen           *ui.Signal[bool]
+	blockedRev            *ui.Signal[int]
 	authorizations        *ui.Signal[[]model.Authorization]
 	authsLoading          *ui.Signal[bool]
 	authsErr              *ui.Signal[string]

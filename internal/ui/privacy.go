@@ -65,6 +65,19 @@ func (a *App) settingsPrivacy() {
 			a.privacyRow(row)
 		}
 		ui.Text(i18n.T("settings.security")).Style(settingsSectionTitle)
+		a.settingsActionRow(iconLock, i18n.T("settings.blockedUsers"), func() string {
+			a.blockedRev.Get()
+			count := 0
+			for _, peer := range a.reg.Peers {
+				if peer != nil && peer.Blocked {
+					count++
+				}
+			}
+			if count == 0 {
+				return i18n.T("settings.blockedEmpty")
+			}
+			return i18n.Tf("settings.blockedCount", count)
+		}, a.openBlockedUsers)
 		a.settingsActionRow(iconLock, i18n.T("settings.passcode"), func() string {
 			if a.passcodeEnabled.Get() {
 				return i18n.T("settings.passcodeOn")

@@ -110,6 +110,9 @@ func (a *App) OnPeerBlocked(peer model.PeerKey, blocked bool) {
 	if a.hooks.Store != nil {
 		a.hooks.Store.PersistPeers([]*model.Peer{p})
 	}
+	if a.blockedRev != nil {
+		a.blockedRev.Update(func(v int) int { return v + 1 })
+	}
 	if blocked {
 		a.toast(i18n.T("contacts.blocked"))
 	} else {

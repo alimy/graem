@@ -474,6 +474,8 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		privacyLoading:        ui.NewSignal(false),
 		privacyErr:            ui.NewSignal(""),
 		privacyRev:            ui.NewSignal(0),
+		blockedOpen:           ui.NewSignal(false),
+		blockedRev:            ui.NewSignal(0),
 		privacyExceptions:     newPrivacyExceptionsState(),
 		authorizations:        ui.NewSignalFunc[[]model.Authorization](nil, nil),
 		authsLoading:          ui.NewSignal(false),
