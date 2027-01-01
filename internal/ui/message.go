@@ -689,8 +689,9 @@ func (a *App) textRuns(m *model.Message, text string, entities []model.Entity, i
 		chunk := text[start:end]
 		var (
 			bold, italic, underline, strike, code, spoiler bool
+			isLink, mention, hashtag, email, phone         bool
 			linkURL                                        string
-			mention                                        bool
+			mentionUserID                                  int64
 			customEmojiID                                  int64
 		)
 		for _, e := range active {
@@ -710,9 +711,17 @@ func (a *App) textRuns(m *model.Message, text string, entities []model.Entity, i
 			case model.EntitySpoiler:
 				spoiler = true
 			case model.EntityLink:
+				isLink = true
 				linkURL = e.URL
-			case model.EntityMention, model.EntityHashtag:
+			case model.EntityMention:
 				mention = true
+				mentionUserID = e.UserID
+			case model.EntityHashtag:
+				hashtag = true
+			case model.EntityEmail:
+				email = true
+			case model.EntityPhone:
+				phone = true
 			case model.EntityCustomEmoji:
 				customEmojiID = e.UserID
 			}
@@ -747,25 +756,77 @@ func (a *App) textRuns(m *model.Message, text string, entities []model.Entity, i
 		if highlighted {
 			st = s.Of(st, s.TextBackground(theme.SearchHighlight))
 		}
-		if customEmojiID != 0 {
-			a.inlineCustomEmoji(customEmojiID, chunk, highlighted)
-		} else if linkURL != "" {
-			el := ui.Link(chunk, linkURL).Style(st, s.TextColor(link), s.Underline(true))
-			if _, _, _, ok := parseTelegramLink(linkURL); ok {
-				el.OnClick(func() { a.openTelegramLink(linkURL) })
-			}
-		} else if mention {
-			el := ui.Text(chunk).Style(st, s.TextColor(link))
+		revealSpoiler := func(el ui.Element) ui.Element {
 			if hiddenSpoiler && m != nil {
 				el.Label(i18n.T("chat.spoilerHint")).Tooltip(i18n.T("chat.spoilerHint")).Role(ui.RoleButton).
 					OnClick(func() { m.SpoilersRevealed = true; m.Touch() })
+			}
+			return el
+		}
+		if customEmojiID != 0 {
+			a.inlineCustomEmoji(customEmojiID, chunk, highlighted)
+		} else if isLink || linkURL != "" {
+			target := linkURL
+			if target == "" {
+				target = chunk
+			}
+			el := ui.Link(chunk, target)
+			if hiddenSpoiler && m != nil {
+				el.Style(st, s.Underline(true))
+				revealSpoiler(el)
+			} else {
+				el.Style(st, s.TextColor(link), s.Underline(true))
+				el.OnClick(func() { a.openLink(target) })
+			}
+		} else if email {
+			target := "mailto:" + chunk
+			el := ui.Link(chunk, target)
+			if hiddenSpoiler && m != nil {
+				el.Style(st, s.Underline(true))
+				revealSpoiler(el)
+			} else {
+				el.Style(st, s.TextColor(link), s.Underline(true))
+				el.OnClick(func() { a.openLink(target) })
+			}
+		} else if phone {
+			target := "tel:" + chunk
+			el := ui.Link(chunk, target)
+			if hiddenSpoiler && m != nil {
+				el.Style(st, s.Underline(true))
+				revealSpoiler(el)
+			} else {
+				el.Style(st, s.TextColor(link), s.Underline(true))
+				el.OnClick(func() { a.openLink(target) })
+			}
+		} else if mention {
+			target := ""
+			if mentionUserID != 0 {
+				target = "tg://user?id=" + fmt.Sprint(mentionUserID)
+			} else if strings.HasPrefix(chunk, "@") {
+				target = "https://t.me/" + strings.TrimPrefix(chunk, "@")
+			}
+			el := ui.Link(chunk, target)
+			if hiddenSpoiler && m != nil {
+				el.Style(st)
+				revealSpoiler(el)
+			} else {
+				el.Style(st, s.TextColor(link))
+				userID := mentionUserID
+				el.OnClick(func() { a.openMention(chunk, userID) })
+			}
+		} else if hashtag {
+			el := ui.Link(chunk, "")
+			if hiddenSpoiler && m != nil {
+				el.Style(st)
+				revealSpoiler(el)
+			} else {
+				el.Style(st, s.TextColor(link))
+				text := chunk
+				el.OnClick(func() { a.openHashtagSearch(text) })
 			}
 		} else {
 			el := ui.Text(chunk).Style(st)
-			if hiddenSpoiler && m != nil {
-				el.Label(i18n.T("chat.spoilerHint")).Tooltip(i18n.T("chat.spoilerHint")).Role(ui.RoleButton).
-					OnClick(func() { m.SpoilersRevealed = true; m.Touch() })
-			}
+			revealSpoiler(el)
 		}
 	}
 }
@@ -838,11 +899,7 @@ func (a *App) pressMessageButton(m *model.Message, button model.MessageButton) {
 		return
 	}
 	if button.URL != "" {
-		if _, _, _, ok := parseTelegramLink(button.URL); ok {
-			a.openTelegramLink(button.URL)
-		} else {
-			a.openWebPage(button.URL)
-		}
+		a.openLink(button.URL)
 		return
 	}
 	if len(button.Callback) == 0 || m.ID <= 0 || a.service == nil {

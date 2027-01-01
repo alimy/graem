@@ -410,11 +410,7 @@ func storyAreaSummary(area model.StoryArea) string {
 
 func (a *App) openStoryArea(area model.StoryArea) {
 	if area.Kind == "url" && area.URL != "" {
-		if _, _, _, ok := parseTelegramLink(area.URL); ok {
-			a.openTelegramLink(area.URL)
-			return
-		}
-		_ = mygo.Shell.OpenExternal(area.URL)
+		a.openLink(area.URL)
 	}
 }
 

@@ -868,16 +868,12 @@ func (a *App) openBotPrivacyPolicy(peer *model.Peer) {
 	if peer == nil || peer.BotPrivacyURL == "" {
 		return
 	}
-	if _, _, _, ok := parseTelegramLink(peer.BotPrivacyURL); ok {
-		a.openTelegramLink(peer.BotPrivacyURL)
-		return
-	}
-	_ = mygo.Shell.OpenExternal(peer.BotPrivacyURL)
+	a.openLink(peer.BotPrivacyURL)
 }
 
 func (a *App) openSupportLink(raw string) {
 	if raw == "" {
 		return
 	}
-	_ = mygo.Shell.OpenExternal(raw)
+	a.openLink(raw)
 }

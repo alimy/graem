@@ -8,7 +8,6 @@ import (
 	"github.com/alimy/graem/internal/i18n"
 	"github.com/alimy/graem/internal/model"
 	"github.com/alimy/graem/internal/theme"
-	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -552,13 +551,5 @@ func displayWebHost(raw string) string {
 }
 
 func (a *App) openWebPage(raw string) {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return
-	}
-	if _, _, _, ok := parseTelegramLink(raw); ok {
-		a.openTelegramLink(raw)
-		return
-	}
-	_ = mygo.Shell.OpenExternal(raw)
+	a.openLink(raw)
 }

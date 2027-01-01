@@ -3,7 +3,6 @@ package appui
 import (
 	"github.com/alimy/graem/internal/i18n"
 	"github.com/alimy/graem/internal/model"
-	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -87,11 +86,7 @@ func (a *App) openSponsored(msg *model.SponsoredMessage) {
 	if msg.URL == "" {
 		return
 	}
-	if _, _, _, ok := parseTelegramLink(msg.URL); ok {
-		a.openTelegramLink(msg.URL)
-		return
-	}
-	_ = mygo.Shell.OpenExternal(msg.URL)
+	a.openLink(msg.URL)
 }
 
 func (a *App) sponsoredMessageBody(m *model.Message, ink, link, date, tick s.Color) {
