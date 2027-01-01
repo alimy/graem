@@ -161,6 +161,7 @@ var zh = map[string]string{
 	"stickers.search":                   "搜索贴纸",
 	"stickers.searching":                "正在搜索贴纸…",
 	"stickers.noResults":                "没有找到贴纸。",
+	"stickers.loadMore":                 "加载更多贴纸",
 	"stickers.tab":                      "贴纸",
 	"stickers.loading":                  "正在加载贴纸…",
 	"stickers.empty":                    "没有已安装的贴纸。",

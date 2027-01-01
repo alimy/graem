@@ -204,6 +204,7 @@ type Service interface {
 	LoadStickerSets() ([]model.StickerSet, error)
 	LoadStickerSet(set model.StickerSet) ([]model.Sticker, error)
 	SearchStickers(query string) ([]model.Sticker, error)
+	SearchStickersPage(query string, offset int) ([]model.Sticker, int, error)
 	LoadSavedGifs() ([]model.Sticker, error)
 	SendSticker(peer *model.Peer, sticker model.Sticker, replyTo, topicID int) int64
 	SendGif(peer *model.Peer, gif model.Sticker, replyTo, topicID int) int64
@@ -408,6 +409,8 @@ type App struct {
 	stickerSearching      *ui.Signal[bool]
 	stickerSearchErr      *ui.Signal[string]
 	stickerSearchDocs     *ui.Signal[[]model.Sticker]
+	stickerSearchNext     *ui.Signal[int]
+	stickerSearchMoreBusy *ui.Signal[bool]
 	stickerSearchSeq      int
 	stickerCache          map[int64][]model.Sticker
 	attachOpen            *ui.Signal[bool]

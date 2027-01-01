@@ -101,6 +101,8 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		stickerSearching:      ui.NewSignal(false),
 		stickerSearchErr:      ui.NewSignal(""),
 		stickerSearchDocs:     ui.NewSignalFunc[[]model.Sticker](nil, nil),
+		stickerSearchNext:     ui.NewSignal(0),
+		stickerSearchMoreBusy: ui.NewSignal(false),
 		stickerCache:          map[int64][]model.Sticker{},
 		attachOpen:            ui.NewSignal(false),
 		silent:                ui.NewSignal(false),

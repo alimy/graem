@@ -906,8 +906,17 @@ func (f *fakeService) TranslateMessage(peer *model.Peer, msgID int, toLang strin
 }
 
 func (f *fakeService) SearchStickers(query string) ([]model.Sticker, error) {
+	out, _, err := f.SearchStickersPage(query, 0)
+	return out, err
+}
+
+func (f *fakeService) SearchStickersPage(query string, offset int) ([]model.Sticker, int, error) {
+	if offset > 0 {
+		f.stickerSearchPageOffsets = append(f.stickerSearchPageOffsets, offset)
+		return f.stickerSearchMoreResults, 0, f.stickerSearchErr
+	}
 	f.stickerSearchQuery = query
-	return f.stickerSearchResults, f.stickerSearchErr
+	return f.stickerSearchResults, f.stickerSearchNext, f.stickerSearchErr
 }
 
 func (f *fakeService) SendSticker(peer *model.Peer, sticker model.Sticker, replyTo, topicID int) int64 {

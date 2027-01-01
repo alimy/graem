@@ -679,3 +679,37 @@ func TestAlbumLayoutsStayInBounds(t *testing.T) {
 		}
 	}
 }
+
+func TestStickerSearchLoadMore(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	first := []model.Sticker{{DocumentID: 501}}
+	second := []model.Sticker{{DocumentID: 502}}
+	svc := &fakeService{ready: true, stickerSearchResults: first, stickerSearchNext: 50, stickerSearchMoreResults: second}
+	a := newTestApp(&cfg, svc, Hooks{})
+	tt := ui.NewTester(a.View, 900, 640)
+	a.openStickerTab()
+	a.stickerSearch.Set("cat")
+	a.stickerSearchChanged("cat")
+	waitFor(t, func() bool {
+		tt.Advance(50 * time.Millisecond)
+		tt.Frame()
+		return !a.stickerSearching.Peek() && len(a.stickerSearchDocs.Peek()) == 1
+	})
+	if a.stickerSearchNext.Peek() != 50 {
+		t.Fatalf("sticker next = %d", a.stickerSearchNext.Peek())
+	}
+	a.loadStickerSearchMore()
+	waitFor(t, func() bool {
+		tt.Advance(50 * time.Millisecond)
+		tt.Frame()
+		return len(a.stickerSearchDocs.Peek()) == 2
+	})
+	if got := svc.stickerSearchPageOffsets; len(got) != 1 || got[0] != 50 {
+		t.Fatalf("sticker offsets = %v", got)
+	}
+	if a.stickerSearchNext.Peek() != 0 || a.stickerSearchDocs.Peek()[1].DocumentID != 502 {
+		t.Fatalf("sticker merged = next %d docs %+v", a.stickerSearchNext.Peek(), a.stickerSearchDocs.Peek())
+	}
+}

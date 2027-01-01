@@ -130,28 +130,43 @@ func stickerFromDocument(doc *tg.Document) (model.Sticker, bool) {
 }
 
 func (c *Client) SearchStickers(query string) ([]model.Sticker, error) {
+	out, _, err := c.SearchStickersPage(query, 0)
+	return out, err
+}
+
+func (c *Client) SearchStickersPage(query string, offset int) ([]model.Sticker, int, error) {
 	query = strings.TrimSpace(query)
 	if !c.ready.Load() || query == "" {
-		return nil, errString("sticker search is empty")
+		return nil, 0, errString("sticker search is empty")
+	}
+	if offset < 0 {
+		offset = 0
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	raw, err := c.api.MessagesSearchStickers(ctx, &tg.MessagesSearchStickersRequest{
 		Q:        query,
 		LangCode: []string{"en"},
+		Offset:   offset,
 		Limit:    50,
 	})
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	var docs []tg.DocumentClass
+	next := 0
 	switch value := raw.(type) {
 	case *tg.MessagesFoundStickers:
 		docs = value.Stickers
+		if n, ok := value.GetNextOffset(); ok {
+			next = n
+		}
 	case *tg.MessagesFoundStickersNotModified:
-		return nil, nil
+		if n, ok := value.GetNextOffset(); ok {
+			next = n
+		}
 	default:
-		return nil, errString("no sticker search results")
+		return nil, 0, errString("no sticker search results")
 	}
 	out := make([]model.Sticker, 0, len(docs))
 	for _, rawDoc := range docs {
@@ -161,7 +176,7 @@ func (c *Client) SearchStickers(query string) ([]model.Sticker, error) {
 			}
 		}
 	}
-	return out, nil
+	return out, next, nil
 }
 
 func (c *Client) LoadReactionList(peer *model.Peer, msgID int) ([]model.ReactionUser, error) {

@@ -346,11 +346,15 @@ func (a *App) stickerSearchChanged(query string) {
 		a.stickerSearching.Set(false)
 		a.stickerSearchErr.Set("")
 		a.stickerSearchDocs.Set(nil)
+		a.stickerSearchNext.Set(0)
+		a.stickerSearchMoreBusy.Set(false)
 		return
 	}
 	a.stickerSearching.Set(true)
 	a.stickerSearchErr.Set("")
 	a.stickerSearchDocs.Set(nil)
+	a.stickerSearchNext.Set(0)
+	a.stickerSearchMoreBusy.Set(false)
 	if a.ctx == nil {
 		return
 	}
@@ -359,7 +363,7 @@ func (a *App) stickerSearchChanged(query string) {
 			return
 		}
 		go func() {
-			docs, err := a.service.SearchStickers(query)
+			docs, next, err := a.service.SearchStickersPage(query, 0)
 			post := func(fn func()) {
 				if a.ctx != nil {
 					a.ctx.Post(fn)
@@ -377,9 +381,37 @@ func (a *App) stickerSearchChanged(query string) {
 					return
 				}
 				a.stickerSearchDocs.Set(docs)
+				a.stickerSearchNext.Set(next)
 			})
 		}()
 	})
+}
+
+func (a *App) loadStickerSearchMore() {
+	query := strings.TrimSpace(a.stickerSearch.Peek())
+	offset := a.stickerSearchNext.Peek()
+	if query == "" || offset <= 0 || a.stickerSearching.Peek() || a.stickerSearchMoreBusy.Peek() {
+		return
+	}
+	seq := a.stickerSearchSeq
+	a.stickerSearchMoreBusy.Set(true)
+	go func() {
+		docs, next, err := a.service.SearchStickersPage(query, offset)
+		a.postUI(func() {
+			if seq != a.stickerSearchSeq {
+				return
+			}
+			a.stickerSearchMoreBusy.Set(false)
+			if err != nil {
+				a.stickerSearchErr.Set(err.Error())
+				return
+			}
+			current := a.stickerSearchDocs.Peek()
+			merged := append(append([]model.Sticker(nil), current...), docs...)
+			a.stickerSearchDocs.Set(merged)
+			a.stickerSearchNext.Set(next)
+		})
+	}()
 }
 
 func (a *App) stickerSearchResultsView() {
@@ -401,8 +433,26 @@ func (a *App) stickerSearchResultsView() {
 		})
 		return
 	}
-	ui.Box().Style(s.Width(s.Fill), s.Height(250)).Children(func() {
-		a.stickerGrid(docs)
+	ui.ScrollView().Style(s.Width(s.Fill), s.Height(250)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+			for i := 0; i < len(docs); i += 4 {
+				ui.Row().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+					for _, sticker := range docs[i:min(i+4, len(docs))] {
+						a.stickerCell(sticker)
+					}
+				})
+			}
+			if a.stickerSearchNext.Get() > 0 {
+				ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Padding(6)).Children(func() {
+					if a.stickerSearchMoreBusy.Get() {
+						ui.Spinner()
+						return
+					}
+					ui.Button(i18n.T("stickers.loadMore")).Style(s.Height(28), s.FontSize(11)).
+						OnClick(a.loadStickerSearchMore)
+				})
+			}
+		})
 	})
 }
 

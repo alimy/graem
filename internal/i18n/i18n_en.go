@@ -186,6 +186,7 @@ var en = map[string]string{
 	"stickers.search":                   "Search stickers",
 	"stickers.searching":                "Searching stickers…",
 	"stickers.noResults":                "No stickers found.",
+	"stickers.loadMore":                 "Load more stickers",
 	"stickers.tab":                      "Stickers",
 	"stickers.loading":                  "Loading stickers…",
 	"stickers.empty":                    "No stickers installed.",
