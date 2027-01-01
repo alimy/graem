@@ -426,6 +426,7 @@ var zh = map[string]string{
 	"settings.reduceAnimationsHint":         "减少动画",
 	"chat.openProfile":                      "打开资料",
 	"selection.saveMedia":                   "保存媒体",
+	"chat.saveAlbum":                        "保存相册",
 	"selection.noMedia":                     "未选择媒体。",
 	"selection.mediaSaved":                  "已保存 %d 个媒体文件。",
 	"selection.saveFailed":                  "无法保存媒体。",

@@ -218,13 +218,9 @@ func (a *App) pruneSelection(peer model.PeerKey, ids []int) {
 	h.Rebuild()
 }
 
-func (a *App) selectedMediaMessages(peer model.PeerKey) []*model.Message {
-	h := a.reg.Histories[peer]
-	if h == nil {
-		return nil
-	}
-	out := make([]*model.Message, 0, len(h.Messages))
-	for _, m := range h.SelectedMessages() {
+func mediaMessagesOf(msgs []*model.Message) []*model.Message {
+	out := make([]*model.Message, 0, len(msgs))
+	for _, m := range msgs {
 		if m == nil || m.Media.Location.Kind == model.LocationNone {
 			continue
 		}
@@ -234,6 +230,14 @@ func (a *App) selectedMediaMessages(peer model.PeerKey) []*model.Message {
 		}
 	}
 	return out
+}
+
+func (a *App) selectedMediaMessages(peer model.PeerKey) []*model.Message {
+	h := a.reg.Histories[peer]
+	if h == nil {
+		return nil
+	}
+	return mediaMessagesOf(h.SelectedMessages())
 }
 
 func (a *App) saveSelectedMedia(peer model.PeerKey) {
@@ -263,6 +267,40 @@ func (a *App) saveSelectedMediaToDir(peer model.PeerKey, dir string) {
 	if len(msgs) == 0 || dir == "" || a.service == nil {
 		return
 	}
+	a.saveMediaMessagesToDir(msgs, dir, func() {
+		if h := a.reg.Histories[peer]; h != nil {
+			h.ClearSelection()
+		}
+	})
+}
+
+func (a *App) saveAlbumMedia(album []*model.Message) {
+	msgs := mediaMessagesOf(album)
+	if len(msgs) == 0 {
+		a.toast(i18n.T("selection.noMedia"))
+		return
+	}
+	ctx := a.ctx
+	go func() {
+		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+			Title:     i18n.T("selection.saveMedia"),
+			Directory: true,
+		})
+		if err != nil || len(paths) == 0 {
+			return
+		}
+		if ctx != nil {
+			ctx.Post(func() { a.saveMediaMessagesToDir(msgs, paths[0], nil) })
+			return
+		}
+		a.saveMediaMessagesToDir(msgs, paths[0], nil)
+	}()
+}
+
+func (a *App) saveMediaMessagesToDir(msgs []*model.Message, dir string, done func()) {
+	if len(msgs) == 0 || dir == "" || a.service == nil {
+		return
+	}
 	go func() {
 		saved := 0
 		for _, m := range msgs {
@@ -280,8 +318,8 @@ func (a *App) saveSelectedMediaToDir(peer model.PeerKey, dir string) {
 		}
 		a.postUI(func() {
 			if saved > 0 {
-				if h := a.reg.Histories[peer]; h != nil {
-					h.ClearSelection()
+				if done != nil {
+					done()
 				}
 				a.toast(i18n.Tf("selection.mediaSaved", saved))
 				return

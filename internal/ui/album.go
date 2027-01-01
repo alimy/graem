@@ -102,6 +102,7 @@ func (a *App) albumBubble(row model.ChatRow) {
 				if m.Media.Location.Kind != model.LocationNone {
 					a.menuItem(menu, i18n.T("chat.saveAs"), iconDownload).OnClick(func() { a.downloadMedia(m) })
 				}
+				a.menuItem(menu, i18n.T("chat.saveAlbum"), iconDownload).OnClick(func() { a.saveAlbumMedia(row.Album) })
 				a.menuItem(menu, i18n.T("chat.copy"), iconCopy).Disabled(caption == nil).
 					OnClick(func() { a.copyMessage(caption) })
 				a.menuItem(menu, i18n.T("chat.copyLink"), iconLink).OnClick(func() { a.copyMessageLink(m) })

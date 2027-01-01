@@ -451,6 +451,7 @@ var en = map[string]string{
 	"settings.reduceAnimationsHint":         "Reduce animations",
 	"chat.openProfile":                      "Open profile",
 	"selection.saveMedia":                   "Save media",
+	"chat.saveAlbum":                        "Save album",
 	"selection.noMedia":                     "No media selected.",
 	"selection.mediaSaved":                  "%d media files saved.",
 	"selection.saveFailed":                  "Could not save media.",
