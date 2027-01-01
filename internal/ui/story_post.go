@@ -41,6 +41,7 @@ func (a *App) openStoryPostDialog() {
 	a.storyAreaLon.Set("")
 	a.storyAreaErr.Set("")
 	a.storyAreaReaction.Set("❤️")
+	a.storyAreaAnchor.Set("bottom")
 	a.storyPostBusy.Set(false)
 	a.storyPostErr.Set("")
 	a.storyPostOpen.Set(true)
@@ -198,6 +199,25 @@ func (a *App) storyAreasEditor() {
 				})
 			}
 		})
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(6)).Children(func() {
+			ui.Text(i18n.T("story.areaAnchor")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+			for _, choice := range []settingsChoice{
+				{"top", i18n.T("story.areaAnchorTop")},
+				{"middle", i18n.T("story.areaAnchorMiddle")},
+				{"bottom", i18n.T("story.areaAnchorBottom")},
+			} {
+				choice := choice
+				ui.Button(choice.label).Style(
+					s.Height(26), s.PaddingX(9), s.FontSize(11),
+					s.Background(func() s.Color {
+						if a.storyAreaAnchor.Get() == choice.value {
+							return s.Palette.Accent.Alpha(0.2)
+						}
+						return s.Palette.Surface
+					}),
+				).OnClick(func() { a.storyAreaAnchor.Set(choice.value) })
+			}
+		})
 		ui.Dynamic(func() {
 			switch a.storyAreaKind.Get() {
 			case "weather":
@@ -269,6 +289,12 @@ func (a *App) addStoryArea() {
 			url = "https://" + url
 		}
 		area.URL = url
+	}
+	switch a.storyAreaAnchor.Get() {
+	case "top":
+		area.Y = 20
+	case "middle":
+		area.Y = 50
 	}
 	areas := append([]model.StoryArea(nil), a.storyPostAreas.Peek()...)
 	areas = append(areas, area)

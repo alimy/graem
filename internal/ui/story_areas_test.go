@@ -23,6 +23,7 @@ func TestStoryPostWithAreas(t *testing.T) {
 	a.storyPostPath.Set("/tmp/story.png")
 	a.storyAreaKind.Set("url")
 	a.storyAreaURL.Set("t.me/news")
+	a.storyAreaAnchor.Set("top")
 	a.addStoryArea()
 	a.storyAreaKind.Set("weather")
 	a.storyAreaEmoji.Set("🌤")
@@ -31,7 +32,7 @@ func TestStoryPostWithAreas(t *testing.T) {
 	a.storyAreaKind.Set("reaction")
 	a.storyAreaReaction.Set("🔥")
 	a.addStoryArea()
-	if areas := a.storyPostAreas.Peek(); len(areas) != 3 || areas[0].URL != "https://t.me/news" ||
+	if areas := a.storyPostAreas.Peek(); len(areas) != 3 || areas[0].URL != "https://t.me/news" || areas[0].Y != 20 ||
 		areas[1].Kind != "weather" || areas[1].Temperature != 21 || areas[1].Emoji != "🌤" ||
 		areas[2].Kind != "reaction" || areas[2].Emoji != "🔥" {
 		t.Fatalf("editor areas = %+v", areas)
