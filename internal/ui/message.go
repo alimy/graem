@@ -659,10 +659,32 @@ func (a *App) textRuns(m *model.Message, text string, entities []model.Entity, i
 			uniq = append(uniq, b)
 		}
 	}
+	sort.SliceStable(converted, func(i, j int) bool {
+		if converted[i].Offset != converted[j].Offset {
+			return converted[i].Offset < converted[j].Offset
+		}
+		return converted[i].Length < converted[j].Length
+	})
+	active := make([]model.Entity, 0, 8)
+	nextEntity := 0
 	for i := 0; i+1 < len(uniq); i++ {
 		start, end := uniq[i], uniq[i+1]
 		if start >= end {
 			continue
+		}
+		kept := active[:0]
+		for _, e := range active {
+			if e.Offset+e.Length > start {
+				kept = append(kept, e)
+			}
+		}
+		active = kept
+		for nextEntity < len(converted) && converted[nextEntity].Offset <= start {
+			e := converted[nextEntity]
+			nextEntity++
+			if e.Offset+e.Length > start {
+				active = append(active, e)
+			}
 		}
 		chunk := text[start:end]
 		var (
@@ -671,30 +693,28 @@ func (a *App) textRuns(m *model.Message, text string, entities []model.Entity, i
 			mention                                        bool
 			customEmojiID                                  int64
 		)
-		for _, e := range converted {
-			if e.Offset <= start && e.Length >= end {
-				switch e.Kind {
-				case model.EntityBold:
-					bold = true
-				case model.EntityItalic:
-					italic = true
-				case model.EntityUnderline:
-					underline = true
-				case model.EntityStrike:
-					strike = true
-				case model.EntityCode, model.EntityPre:
-					code = true
-				case model.EntityBlockquote:
-					italic = true
-				case model.EntitySpoiler:
-					spoiler = true
-				case model.EntityLink:
-					linkURL = e.URL
-				case model.EntityMention, model.EntityHashtag:
-					mention = true
-				case model.EntityCustomEmoji:
-					customEmojiID = e.UserID
-				}
+		for _, e := range active {
+			switch e.Kind {
+			case model.EntityBold:
+				bold = true
+			case model.EntityItalic:
+				italic = true
+			case model.EntityUnderline:
+				underline = true
+			case model.EntityStrike:
+				strike = true
+			case model.EntityCode, model.EntityPre:
+				code = true
+			case model.EntityBlockquote:
+				italic = true
+			case model.EntitySpoiler:
+				spoiler = true
+			case model.EntityLink:
+				linkURL = e.URL
+			case model.EntityMention, model.EntityHashtag:
+				mention = true
+			case model.EntityCustomEmoji:
+				customEmojiID = e.UserID
 			}
 		}
 		st := s.Of()
