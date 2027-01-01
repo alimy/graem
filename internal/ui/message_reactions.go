@@ -97,7 +97,6 @@ func (a *App) reactionChips(m *model.Message, out bool, selecting bool) {
 	if m == nil || len(m.Reactions) == 0 {
 		return
 	}
-	a.customEmojiRev.Get()
 	justify := s.Start
 	if out {
 		justify = s.End
@@ -175,7 +174,6 @@ func (a *App) loadAvailableReactions() {
 				return
 			}
 			a.availableReactions = list
-			a.customEmojiRev.Update(func(v int) int { return v + 1 })
 		})
 	}()
 }

@@ -99,7 +99,6 @@ func (a *App) reactionUsersDialog() {
 				})
 			}, func() {
 				ui.Dynamic(func() {
-					a.customEmojiRev.Get()
 					users := a.reactionUsers.Get()
 					if len(users) == 0 {
 						ui.Text(i18n.T("chat.reactionsEmpty")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))

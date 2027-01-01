@@ -618,7 +618,6 @@ func (a *App) textRuns(m *model.Message, text string, entities []model.Entity, i
 	if text == "" {
 		return
 	}
-	a.customEmojiRev.Get()
 	if len(entities) == 0 && highlight == "" {
 		ui.Text(text)
 		return

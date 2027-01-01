@@ -162,7 +162,10 @@ func (a *App) OnLoggedOut() {
 	a.customEmoji = map[int64]model.Sticker{}
 	a.customEmojiLoading = map[int64]bool{}
 	a.customEmojiFailed = map[int64]bool{}
-	a.customEmojiRev.Set(0)
+	a.customEmojiSig = map[int64]*ui.Signal[int]{}
+	a.customEmojiQueued = map[int64]bool{}
+	a.customEmojiBatch = nil
+	a.customEmojiBatchScheduled = false
 	a.locked.Set(false)
 	a.passcodeEnabled.Set(false)
 	a.lockPass.Set("")

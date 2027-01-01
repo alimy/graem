@@ -713,3 +713,50 @@ func TestStickerSearchLoadMore(t *testing.T) {
 		t.Fatalf("sticker merged = next %d docs %+v", a.stickerSearchNext.Peek(), a.stickerSearchDocs.Peek())
 	}
 }
+
+func TestInlineCustomEmojiBatchLoad(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	const count = 40
+	docs := make([]model.Sticker, 0, count)
+	var text strings.Builder
+	var entities []model.Entity
+	for i := 0; i < count; i++ {
+		id := int64(1000 + i)
+		docs = append(docs, model.Sticker{
+			DocumentID: id, MimeType: "image/png", Emoji: "😺",
+			Location: model.MediaLocation{Kind: model.LocationDocument, PhotoID: id},
+		})
+		text.WriteString("😺")
+		entities = append(entities, model.Entity{Kind: model.EntityCustomEmoji, Offset: i * 2, Length: 2, UserID: id})
+	}
+	svc := &fakeService{ready: true, self: self, emojiDocs: docs}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.Self = self
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.reg.DialogsSig.Set(a.reg.Dialogs)
+	a.OnReady(self)
+	a.selected.Set(string(alice.Key))
+	msg := model.NewMessage()
+	msg.ID = 1
+	msg.Peer = alice.Key
+	msg.From = alice.Key
+	msg.Text = text.String()
+	msg.Entities = entities
+	a.OnHistory(alice.Key, 0, []*model.Message{msg}, true, false)
+	tt := ui.NewTester(a.View, 800, 600)
+	tt.Frame()
+	waitFor(t, func() bool {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+		return len(a.customEmoji) == count
+	})
+	if len(svc.emojiIDs) != count {
+		t.Fatalf("custom emoji batch request size = %d (wanted one batched request of %d)", len(svc.emojiIDs), count)
+	}
+}

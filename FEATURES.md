@@ -304,7 +304,7 @@
 | 多平台构建（Linux/macOS/Windows/arm64） | ✅ | ✅ | `just package-all` |
 | 安装包/代码签名/公证/自动更新 | ✅ | ❌ | 仅生成产物；签名/更新通道未做 |
 | 日志/诊断/性能看门狗 | ✅ | ✅ | zap 轮转 + gotd bridge + UI watchdog |
-| 长聊天性能与 UI 线程保护 | ✅ | 🟡 | 已做虚拟列表/异步化/看门狗；缺少系统化性能基准/回归 |
+| 长聊天性能与 UI 线程保护 | ✅ | 🟡 | 已做虚拟列表/异步化/看门狗；自定义 emoji 改为批量请求与按文档独立信号刷新，避免单条消息内多个自定义 emoji 造成整条消息重复重建卡顿；缺少系统化性能基准/回归 |
 | 全文/离线搜索缓存 | ✅ | 🟡 | 近期搜索与消息缓存；本地搜索缓存范围简化 |
 | 账号/会话加密存储与恢复 | ✅ | ✅ | AES-GCM session + XTS cache；缺 trusted peers |
 | 测试/截图回归/无头 UI | tdesktop 自有体系 | ➕ | MyGo `ui.NewTester` headless 测试 + 截图测试 + fake Service/Store |
