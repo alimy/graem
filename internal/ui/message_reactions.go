@@ -163,12 +163,37 @@ func (a *App) saveMessagesToSaved(peerKey model.PeerKey, ids []int) {
 	a.toast(i18n.T("chat.savedToSaved"))
 }
 
+func (a *App) loadAvailableReactions() {
+	if a.service == nil || a.availableReactionsSet {
+		return
+	}
+	a.availableReactionsSet = true
+	go func() {
+		list, err := a.service.LoadAvailableReactions()
+		a.postUI(func() {
+			if err != nil || len(list) == 0 {
+				return
+			}
+			a.availableReactions = list
+			a.customEmojiRev.Update(func(v int) int { return v + 1 })
+		})
+	}()
+}
+
+func (a *App) reactionBaseChoices() []string {
+	if len(a.availableReactions) > 0 {
+		return a.availableReactions
+	}
+	return reactionEmojis
+}
+
 func (a *App) reactionEmojiChoices() []string {
 	recent := a.recentReactions.Peek()
+	base := a.reactionBaseChoices()
 	if len(recent) == 0 {
-		return reactionEmojis
+		return base
 	}
-	out := make([]string, 0, len(recent)+len(reactionEmojis))
+	out := make([]string, 0, len(recent)+len(base))
 	seen := map[string]bool{}
 	for _, emoji := range recent {
 		if emoji != "" && !seen[emoji] {
@@ -176,7 +201,7 @@ func (a *App) reactionEmojiChoices() []string {
 			out = append(out, emoji)
 		}
 	}
-	for _, emoji := range reactionEmojis {
+	for _, emoji := range base {
 		if !seen[emoji] {
 			seen[emoji] = true
 			out = append(out, emoji)

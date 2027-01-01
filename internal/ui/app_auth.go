@@ -73,6 +73,7 @@ func (a *App) OnReady(self *model.Peer) {
 	a.ready.Set(true)
 	a.connected.Set(true)
 	a.service.LoadBlockedPeers()
+	a.loadAvailableReactions()
 	a.connectSlow.Set(false)
 	a.configured.Set(true)
 	if a.cfg.CloudThemeID != 0 && len(a.cfg.CloudVariants) == 0 {
@@ -105,6 +106,8 @@ func (a *App) resumeOfflineHistories() {
 
 func (a *App) OnLoggedOut() {
 	a.starting.Set(false)
+	a.availableReactions = nil
+	a.availableReactionsSet = false
 	a.infoDialogOpen.Set(false)
 	a.highlightPeer.Set("")
 	a.highlightQuery.Set("")

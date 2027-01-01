@@ -203,6 +203,8 @@ type fakeService struct {
 	topicPinnedID          int
 	topicPinnedValue       bool
 	topicActionErr         error
+	availableReactions     []string
+	availableReactionsErr  error
 	invitedMemberPeer      model.PeerKey
 	invitedMemberUsername  string
 	invitedMemberUsernames []string

@@ -572,6 +572,13 @@ func (a *App) PayMessage(peer *model.Peer, msgID int) error {
 	return errors.New("telegram client is not ready")
 }
 
+func (a *App) LoadAvailableReactions() ([]string, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadAvailableReactions()
+	}
+	return nil, errors.New("telegram client is not ready")
+}
+
 func (a *App) StartCall(peer *model.Peer) {
 	if c := a.tgClient(); c != nil {
 		c.StartCall(peer)

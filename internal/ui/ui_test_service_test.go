@@ -863,6 +863,10 @@ func (f *fakeService) RestrictMember(peer, member *model.Peer, until time.Time) 
 	return f.restrictMemberErr
 }
 
+func (f *fakeService) LoadAvailableReactions() ([]string, error) {
+	return f.availableReactions, f.availableReactionsErr
+}
+
 func (f *fakeService) InviteMemberByUsername(peer *model.Peer, username string) error {
 	if peer != nil {
 		f.invitedMemberPeer = peer.Key
