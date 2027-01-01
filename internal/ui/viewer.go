@@ -218,6 +218,24 @@ func (a *App) viewerBitmap(m *model.Message) *ui.Bitmap {
 	return a.media.Get(m.Media.Location, 1600).Get()
 }
 
+func (a *App) openLivePhoto(m *model.Message) {
+	if m == nil || !m.Media.HasLiveVideo || m.Media.LiveVideo.Kind == model.LocationNone {
+		return
+	}
+	copyMsg := *m
+	copyMsg.Media = model.Media{
+		Kind:         model.MediaVideo,
+		Location:     m.Media.LiveVideo,
+		Size:         m.Media.LiveSize,
+		Width:        m.Media.Width,
+		Height:       m.Media.Height,
+		Duration:     m.Media.LiveDuration,
+		Spoiler:      m.Media.Spoiler,
+		HasLiveVideo: true,
+	}
+	a.openVideo(&copyMsg)
+}
+
 func (a *App) viewer() {
 	if a.hooks.OpenWindow != nil {
 		return
@@ -341,6 +359,13 @@ func (a *App) viewerBottomBar() {
 			a.viewerTextButton("−", i18n.T("viewer.zoomOut"), a.viewerZoomOut)
 			a.viewerTextButton("+", i18n.T("viewer.zoomIn"), a.viewerZoomIn)
 			a.viewerTextButton("1:1", i18n.T("viewer.resetZoom"), a.viewerResetZoom)
+			ui.Dynamic(func() {
+				m := a.viewerMsg.Get()
+				if m == nil || m.Media.Kind != model.MediaPhoto || !m.Media.HasLiveVideo {
+					return
+				}
+				a.viewerIconButton(iconPlay, i18n.T("viewer.playLive"), func() { a.openLivePhoto(m) })
+			})
 			ui.Box().Style(s.Width(1), s.Height(20), s.Background(s.RGBA(255, 255, 255, 0.16)))
 			ui.Dynamic(func() {
 				m := a.viewerMsg.Get()

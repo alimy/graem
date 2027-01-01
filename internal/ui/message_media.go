@@ -363,6 +363,18 @@ func (a *App) photoImageViewCorners(media model.Media, w, h float32, auto bool, 
 				})
 			}
 		})
+		if media.HasLiveVideo {
+			ui.Box().Style(
+				s.Position(s.Absolute), s.Top(6), s.Left(6),
+				s.Padding(2, 6), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
+				s.Background(s.RGBA(0, 0, 0, 0.55)),
+			).PassThrough(true).Label(i18n.T("viewer.liveBadge")).Children(func() {
+				ui.Row().Style(s.Gap(3), s.Align(s.Center)).Children(func() {
+					ui.Icon(iconPlay).Style(s.Width(10), s.Height(10), s.TextColor(s.RGBA(255, 255, 255, 0.95)))
+					ui.Text(i18n.T("viewer.liveBadge")).Style(s.FontSize(9), s.FontWeight(s.Semibold), s.TextColor(s.RGBA(255, 255, 255, 0.95)))
+				})
+			})
+		}
 	})
 }
 

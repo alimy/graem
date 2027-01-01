@@ -1282,6 +1282,8 @@ var en = map[string]string{
 	"viewer.resetZoom":          "Reset zoom",
 	"viewer.download":           "Save photo",
 	"viewer.photo":              "Photo",
+	"viewer.liveBadge":          "Live",
+	"viewer.playLive":           "Play live photo",
 	"proxy.import":              "Import link or QR",
 	"proxy.importTitle":         "Import proxy",
 	"proxy.importHint":          "Paste a t.me/tg:// proxy link, or choose a QR image.",

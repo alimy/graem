@@ -25,6 +25,26 @@ func (c *Client) parseMedia(media tg.MessageMediaClass, es entitySet) model.Medi
 			DCID:          photo.DCID,
 		}
 		media := model.Media{Kind: model.MediaPhoto, Location: loc, Width: w, Height: h, Spoiler: v.Spoiler}
+		if v.LivePhoto {
+			if video, ok := v.GetVideo(); ok {
+				if doc, ok := video.AsNotEmpty(); ok {
+					media.HasLiveVideo = true
+					media.LiveSize = doc.Size
+					media.LiveVideo = model.MediaLocation{
+						Kind:          model.LocationDocument,
+						PhotoID:       doc.ID,
+						AccessHash:    doc.AccessHash,
+						FileReference: append([]byte(nil), doc.FileReference...),
+						DCID:          doc.DCID,
+					}
+					for _, attr := range doc.Attributes {
+						if a, ok := attr.(*tg.DocumentAttributeVideo); ok {
+							media.LiveDuration = int(a.Duration)
+						}
+					}
+				}
+			}
+		}
 		if v.Spoiler {
 			if small := photoThumbSize(photo.Sizes); small != "" {
 				media.Thumb = model.MediaLocation{

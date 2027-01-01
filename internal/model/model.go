@@ -678,6 +678,10 @@ type Media struct {
 	PaidCount         int
 	PaidUnlocked      bool
 	PaidItems         []Media
+	HasLiveVideo      bool
+	LiveVideo         MediaLocation
+	LiveSize          int64
+	LiveDuration      int
 }
 
 func (m Media) Label() string {

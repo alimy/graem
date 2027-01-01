@@ -631,3 +631,27 @@ func TestParseCustomEmojiEntity(t *testing.T) {
 		t.Fatalf("custom emoji entity = %+v", entities)
 	}
 }
+
+func TestParseLivePhotoMedia(t *testing.T) {
+	c := testClient()
+	raw := &tg.MessageMediaPhoto{
+		Photo: &tg.Photo{
+			ID: 10, AccessHash: 11,
+			Sizes: []tg.PhotoSizeClass{&tg.PhotoSize{Type: "m", W: 640, H: 480}},
+		},
+	}
+	raw.SetLivePhoto(true)
+	raw.SetVideo(&tg.Document{
+		ID: 20, AccessHash: 21, Size: 1234, DCID: 2,
+		FileReference: []byte{7},
+		Attributes: []tg.DocumentAttributeClass{
+			&tg.DocumentAttributeVideo{Duration: 3.5, W: 640, H: 480},
+		},
+	})
+	media := c.parseMedia(raw, newEntitySet(0))
+	if media.Kind != model.MediaPhoto || !media.HasLiveVideo || media.LiveVideo.Kind != model.LocationDocument ||
+		media.LiveVideo.PhotoID != 20 || media.LiveVideo.AccessHash != 21 || media.LiveSize != 1234 ||
+		media.LiveDuration != 3 || len(media.LiveVideo.FileReference) != 1 {
+		t.Fatalf("live photo = %+v", media)
+	}
+}
