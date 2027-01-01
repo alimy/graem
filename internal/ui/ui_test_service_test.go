@@ -868,6 +868,10 @@ func (f *fakeService) InviteMemberByUsername(peer *model.Peer, username string) 
 		f.invitedMemberPeer = peer.Key
 	}
 	f.invitedMemberUsername = username
+	f.invitedMemberUsernames = append(f.invitedMemberUsernames, username)
+	if f.inviteMemberFail[username] {
+		return errors.New("user not found")
+	}
 	return f.inviteMemberErr
 }
 

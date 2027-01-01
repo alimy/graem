@@ -491,10 +491,31 @@ func (a *App) promoteDialog() {
 	})
 }
 
+func parseInviteUsernames(raw string) []string {
+	fields := strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ',' || r == ';' || r == '\n' || r == '\r' || r == '\t' || r == ' '
+	})
+	seen := map[string]bool{}
+	var out []string
+	for _, field := range fields {
+		name := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(field), "@"))
+		if name == "" {
+			continue
+		}
+		key := strings.ToLower(name)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, name)
+	}
+	return out
+}
+
 func (a *App) inviteMemberByUsername() {
 	peer := a.reg.Peer(a.membersPeer)
-	username := strings.TrimSpace(strings.TrimPrefix(a.membersInviteUser.Get(), "@"))
-	if peer == nil || username == "" || a.membersInviteBusy.Get() {
+	usernames := parseInviteUsernames(a.membersInviteUser.Get())
+	if peer == nil || len(usernames) == 0 || a.membersInviteBusy.Get() {
 		return
 	}
 	if !a.service.IsReady() {
@@ -504,17 +525,43 @@ func (a *App) inviteMemberByUsername() {
 	a.membersInviteBusy.Set(true)
 	a.membersInviteErr.Set("")
 	go func() {
-		err := a.service.InviteMemberByUsername(peer, username)
+		var failed []string
+		invited := 0
+		var firstErr error
+		for _, username := range usernames {
+			if err := a.service.InviteMemberByUsername(peer, username); err != nil {
+				failed = append(failed, username)
+				if firstErr == nil {
+					firstErr = err
+				}
+				continue
+			}
+			invited++
+		}
 		a.postUI(func() {
 			a.membersInviteBusy.Set(false)
-			if err != nil {
-				a.membersInviteErr.Set(i18n.T("chat.inviteMemberFailed") + ": " + err.Error())
+			if invited > 0 {
+				a.membersLoading.Set(true)
+				a.service.LoadMembers(peer)
+			}
+			if len(failed) > 0 {
+				a.membersInviteUser.Set(strings.Join(failed, ", "))
+				message := i18n.T("chat.inviteMemberFailed")
+				if len(usernames) > 1 {
+					message = i18n.Tf("chat.inviteMemberFailedCount", len(failed))
+				}
+				if firstErr != nil {
+					message += ": " + firstErr.Error()
+				}
+				a.membersInviteErr.Set(message)
 				return
 			}
 			a.membersInviteUser.Set("")
-			a.toast(i18n.T("chat.memberInvited"))
-			a.membersLoading.Set(true)
-			a.service.LoadMembers(peer)
+			if invited == 1 {
+				a.toast(i18n.T("chat.memberInvited"))
+			} else {
+				a.toast(i18n.Tf("chat.membersInvited", invited))
+			}
 		})
 	}()
 }
