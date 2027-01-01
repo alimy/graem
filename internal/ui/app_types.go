@@ -174,6 +174,7 @@ type Service interface {
 	DeleteMessages(peer *model.Peer, ids []int)
 	PinMessage(peer *model.Peer, id int, unpin bool)
 	VotePoll(peer *model.Peer, msgID int, options [][]byte)
+	LoadPollVotes(peer *model.Peer, msgID int, option []byte) ([]model.PollVoter, error)
 	SendReaction(peer *model.Peer, msgID int, emoji string, documentID int64)
 	LoadCustomEmoji(ids []int64) ([]model.Sticker, error)
 	LoadReactionList(peer *model.Peer, msgID int) ([]model.ReactionUser, error)
@@ -598,6 +599,12 @@ type App struct {
 	contactSendOpen      *ui.Signal[bool]
 	contactSendQuery     *ui.Signal[string]
 	pollOpen             *ui.Signal[bool]
+	pollVotersOpen       *ui.Signal[bool]
+	pollVotersPeer       model.PeerKey
+	pollVotersMsgID      int
+	pollVotersList       *ui.Signal[[]model.PollVoter]
+	pollVotersLoading    *ui.Signal[bool]
+	pollVotersErr        *ui.Signal[string]
 	pollQuestion         *ui.Signal[string]
 	pollAnonymous        *ui.Signal[bool]
 	pollMultiple         *ui.Signal[bool]

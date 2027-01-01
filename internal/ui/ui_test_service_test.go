@@ -720,6 +720,15 @@ func (f *fakeService) VotePoll(peer *model.Peer, msgID int, options [][]byte) {
 	f.voteOptions = append([][]byte(nil), options...)
 }
 
+func (f *fakeService) LoadPollVotes(peer *model.Peer, msgID int, option []byte) ([]model.PollVoter, error) {
+	if peer != nil {
+		f.pollVotersPeer = peer.Key
+	}
+	f.pollVotersMsgID = msgID
+	f.pollVotersOption = append([]byte(nil), option...)
+	return f.pollVoters, f.pollVotersErr
+}
+
 func (f *fakeService) ReadHistory(*model.Peer, int) {}
 
 func (f *fakeService) ReadReactions(peer *model.Peer, topicID int) {

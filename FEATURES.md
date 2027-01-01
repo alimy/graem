@@ -102,7 +102,7 @@
 | 自动下载规则（聊天类型/媒体/大小/计费网络） | ✅ | ✅ | 设置页与 metered 判断 |
 | 网页预览卡片（标题/描述/站点/缩略图/路由） | ✅ | ✅ | URL/site/type/author 缓存 |
 | 骰子 / Bot Game / Invoice / Giveaway / Story mention / Paid media | ✅ | 🟡 | 卡片与缓存已做；Invoice 仅 Telegram Stars，Giveaway 仅展示，Story 仅图片查看器复用 |
-| 投票 / Quiz / 投票结果 | ✅ | ✅ | 创建、投票、结果，公开/匿名/多选 |
+| 投票 / Quiz / 投票结果 | ✅ | ✅ | 创建、投票、结果，公开/匿名/多选；公开投票支持查看投票者列表（`messages.getPollVotes`） |
 | 待办列表 | ✅ | ✅ | 创建、勾选、进度 |
 | 位置/场所/联系人卡片 | ✅ | ✅ | OSM 预览 + 手动坐标、发送联系人 |
 | 直播/Story/Premium Gift 服务卡片 | ✅ | ✅ | Gift/Paid/Story 卡片；礼物购买/发送未做 |

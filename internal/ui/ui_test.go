@@ -188,6 +188,11 @@ type fakeService struct {
 	storyPostedPrivacy    string
 	storyPostedSelected   []*model.Peer
 	storyPostedAreas      []model.StoryArea
+	pollVoters            []model.PollVoter
+	pollVotersErr         error
+	pollVotersPeer        model.PeerKey
+	pollVotersMsgID       int
+	pollVotersOption      []byte
 	reorderedStickerIDs   []int64
 	reorderStickerErr     error
 	topicRenamePeer       model.PeerKey

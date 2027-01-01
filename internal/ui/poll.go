@@ -67,6 +67,12 @@ func (a *App) pollView(m *model.Message) {
 			})
 			row.OnClick(func() { a.votePollOption(m, answer.Option) })
 		}
+		if poll.Public && poll.Total > 0 {
+			ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
+				ui.Button(i18n.T("chat.poll.viewVoters")).Style(s.Height(26), s.FontSize(11)).
+					OnClick(func() { a.openPollVoters(m) })
+			})
+		}
 		if poll.Multiple && !poll.Closed {
 			ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
 				ui.PrimaryButton(i18n.T("chat.poll.vote")).
@@ -175,4 +181,133 @@ func (a *App) OnPollUpdate(peer model.PeerKey, msgID int, poll *model.Poll) {
 		h.Rebuild()
 		return
 	}
+}
+
+func (a *App) openPollVoters(m *model.Message) {
+	if m == nil || m.Media.Poll == nil || !m.Media.Poll.Public || a.service == nil {
+		return
+	}
+	peer := a.reg.Peer(m.Peer)
+	if peer == nil {
+		return
+	}
+	a.pollVotersPeer = peer.Key
+	a.pollVotersMsgID = m.ID
+	a.pollVotersList.Set(nil)
+	a.pollVotersErr.Set("")
+	a.pollVotersOpen.Set(true)
+	a.loadPollVoters()
+}
+
+func (a *App) closePollVoters() {
+	a.pollVotersOpen.Set(false)
+	a.pollVotersLoading.Set(false)
+}
+
+func (a *App) loadPollVoters() {
+	peer := a.reg.Peer(a.pollVotersPeer)
+	if peer == nil || a.pollVotersMsgID <= 0 || a.service == nil {
+		return
+	}
+	a.pollVotersLoading.Set(true)
+	a.pollVotersErr.Set("")
+	msgID := a.pollVotersMsgID
+	go func() {
+		voters, err := a.service.LoadPollVotes(peer, msgID, nil)
+		a.postUI(func() {
+			if a.pollVotersPeer != peer.Key || a.pollVotersMsgID != msgID {
+				return
+			}
+			a.pollVotersLoading.Set(false)
+			if err != nil {
+				a.pollVotersErr.Set(err.Error())
+				return
+			}
+			a.pollVotersList.Set(voters)
+		})
+	}()
+}
+
+func (a *App) pollOptionLabel(peerKey model.PeerKey, msgID int, option []byte) string {
+	if h := a.reg.Histories[peerKey]; h != nil {
+		if m := h.MessageByID(msgID); m != nil && m.Media.Poll != nil {
+			for _, answer := range m.Media.Poll.Answers {
+				if string(answer.Option) == string(option) {
+					if answer.Text != "" {
+						return answer.Text
+					}
+					break
+				}
+			}
+		}
+	}
+	return string(option)
+}
+
+func (a *App) pollVotersDialog() {
+	ui.Dialog(a.pollVotersOpen, func(panel ui.Element) {
+		panel.Label(i18n.T("chat.poll.voters"))
+		panel.Style(
+			s.Width(s.Percent(92)), s.MaxWidth(460), s.Height(s.Percent(70)), s.MaxHeight(600),
+			s.Padding(18), s.Gap(10),
+		)
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+			ui.Text(i18n.T("chat.poll.voters")).Style(
+				s.FontSize(19), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.Grow(1),
+			)
+			a.iconButton(iconClose, 32, a.closePollVoters)
+		})
+		ui.Dynamic(func() {
+			a.pollVotersLoading.Get()
+			a.pollVotersErr.Get()
+			a.pollVotersList.Get()
+			switch {
+			case a.pollVotersLoading.Get():
+				ui.Row().Style(s.Width(s.Fill), s.Height(140), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
+					ui.Spinner()
+					ui.Text(i18n.T("chats.loading")).Style(searchHintText)
+				})
+			case a.pollVotersErr.Get() != "":
+				ui.Column().Style(s.Width(s.Fill), s.Height(140), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
+					ui.Text(i18n.T("chat.poll.votersFailed")).Style(s.FontSize(12), s.TextColor(s.Palette.Danger))
+					ui.Text(a.pollVotersErr.Get()).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))
+					ui.Button(i18n.T("stats.refresh")).Style(s.Height(28)).OnClick(a.loadPollVoters)
+				})
+			default:
+				voters := a.pollVotersList.Get()
+				if len(voters) == 0 {
+					ui.Text(i18n.T("chat.poll.votersEmpty")).Style(searchHintText)
+					return
+				}
+				ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
+					ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+						for _, voter := range voters {
+							voter := voter
+							peer := voter.Peer
+							if peer == nil {
+								continue
+							}
+							ui.Row().Style(
+								s.Width(s.Fill), s.Padding(6, 10), s.Gap(10), s.Align(s.Center), s.Radius(8),
+								s.Background(s.Palette.Surface),
+							).Children(func() {
+								a.avatarView(peer, 34)
+								ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+									ui.Text(func() string { peer.Sig.Get(); return peer.DisplayName() }).Style(
+										s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.SingleLine(true),
+									)
+									ui.Text(a.pollOptionLabel(a.pollVotersPeer, a.pollVotersMsgID, voter.Option)).Style(
+										s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true),
+									)
+								})
+								if !voter.Date.IsZero() {
+									ui.Text(i18n.ClockLabel(voter.Date)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+								}
+							})
+						}
+					})
+				})
+			}
+		})
+	})
 }

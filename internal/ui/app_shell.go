@@ -99,6 +99,7 @@ func (a *App) View() {
 	a.locationDialog()
 	a.sendContactDialog()
 	a.createPollDialog()
+	a.pollVotersDialog()
 	a.createTodoDialog()
 	a.exportDialog()
 	if a.hooks.OpenWindow == nil {

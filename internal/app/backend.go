@@ -1031,6 +1031,13 @@ func (a *App) VotePoll(peer *model.Peer, msgID int, options [][]byte) {
 	}
 }
 
+func (a *App) LoadPollVotes(peer *model.Peer, msgID int, option []byte) ([]model.PollVoter, error) {
+	if c := a.tgClient(); c != nil {
+		return c.LoadPollVotes(peer, msgID, option)
+	}
+	return nil, errors.New("poll votes are unavailable")
+}
+
 func (a *App) ReadReactions(peer *model.Peer, topicID int) {
 	if c := a.tgClient(); c != nil {
 		c.ReadReactions(peer, topicID)
