@@ -74,8 +74,9 @@ func (a *App) contactPlaceView(media model.Media) {
 	ui.Row().Style(
 		s.Width(s.Fill), s.MaxWidth(340), s.MinHeight(54), s.Padding(8, 10), s.Gap(10),
 		s.Direction(s.Horizontal), s.Align(s.Center), s.Radius(8),
-		s.Background(s.Palette.Surface),
-	).Children(func() {
+		s.Background(s.Palette.Surface), s.Cursor(s.CursorPointer),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	).Label(i18n.T("contacts.add")).Tooltip(i18n.T("contacts.add")).Children(func() {
 		ui.Box().Style(
 			s.Width(36), s.Height(36), s.Radius(18),
 			s.Background(s.Palette.Accent.Alpha(0.14)),
@@ -89,7 +90,7 @@ func (a *App) contactPlaceView(media model.Media) {
 				ui.Text(media.ContactPhone).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 			}
 		})
-	})
+	}).OnClick(func() { a.openContactFromMedia(media) })
 }
 
 func (a *App) mapPreviewView(lat, lon float64) {

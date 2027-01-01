@@ -145,6 +145,37 @@ func (a *App) openContactEditor(peer *model.Peer) {
 	}
 }
 
+func (a *App) openContactFromMedia(media model.Media) {
+	if media.Kind != model.MediaContact || (media.ContactName == "" && media.ContactPhone == "") {
+		return
+	}
+	first, last := media.ContactFirst, media.ContactLast
+	if first == "" && last == "" {
+		parts := strings.Fields(media.ContactName)
+		if len(parts) > 0 {
+			first = parts[0]
+			if len(parts) > 1 {
+				last = strings.Join(parts[1:], " ")
+			}
+		}
+	}
+	a.contactPeer = ""
+	a.contactEdit = false
+	a.contactPhone.Set(media.ContactPhone)
+	a.contactFirst.Set(first)
+	a.contactLast.Set(last)
+	a.contactNote.Set("")
+	a.contactErr.Set("")
+	a.contactOpen.Set(true)
+	if a.ctx != nil {
+		a.ctx.After(50*time.Millisecond, func() {
+			if a.contactEl.Valid() {
+				a.contactEl.Focus()
+			}
+		})
+	}
+}
+
 func (a *App) closeContactEditor() {
 	a.contactOpen.Set(false)
 }

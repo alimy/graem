@@ -40,3 +40,22 @@ func TestUploadPreviewConfirmAndCancel(t *testing.T) {
 		t.Fatalf("cancel files=%v open=%v", svc.files, a.uploadPreviewOpen.Peek())
 	}
 }
+
+func TestUploadPreviewEditableCaption(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(alice)
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.ready.Set(true)
+	a.selected.Set(string(alice.Key))
+	a.openUploadPreview(alice, []string{"/tmp/a.png"}, false, "old caption", 0, 0)
+	a.uploadPreviewCaption.Set("new caption")
+	a.confirmUploadPreview()
+	if svc.uploadCaption != "new caption" {
+		t.Fatalf("upload caption = %q", svc.uploadCaption)
+	}
+}

@@ -66,6 +66,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		tick:                  ui.NewSignal(0),
 		uploading:             ui.NewSignal(false),
 		uploadPreviewOpen:     ui.NewSignal(false),
+		uploadPreviewCaption:  ui.NewSignal(""),
 		recordOpen:            ui.NewSignal(false),
 		recordKind:            ui.NewSignal("voice"),
 		ready:                 ui.NewSignal(false),

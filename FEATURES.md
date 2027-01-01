@@ -104,7 +104,7 @@
 | 骰子 / Bot Game / Invoice / Giveaway / Story mention / Paid media | ✅ | 🟡 | 卡片与缓存已做；Invoice 仅 Telegram Stars，Giveaway 仅展示，Story 仅图片查看器复用 |
 | 投票 / Quiz / 投票结果 | ✅ | ✅ | 创建、投票、结果，公开/匿名/多选；公开投票支持查看投票者列表（`messages.getPollVotes`） |
 | 待办列表 | ✅ | ✅ | 创建、勾选、进度 |
-| 位置/场所/联系人卡片 | ✅ | ✅ | OSM 预览 + 手动坐标、发送联系人 |
+| 位置/场所/联系人卡片 | ✅ | ✅ | OSM 预览 + 手动坐标、发送联系人；点击收到的联系人卡片可预填姓名/电话并添加到联系人 |
 | 直播/Story/Premium Gift 服务卡片 | ✅ | ✅ | Gift/Paid/Story 卡片；礼物购买/发送未做 |
 | 图片/视频编辑器（裁剪/滤镜/画笔/文字/贴纸/天气/修剪/转 GIF） | ✅ | 🟡 | 头像/群头像/Story 裁剪编辑器已支持左/右旋转 90°、水平翻转与黑白/复古滤镜（预览与输出一致）；画笔/文字/贴纸/天气与视频修剪/转 GIF 未做 |
 | 消息媒体查看器（相册全屏体验/PiP/直播预览） | ✅ | 🟡 | 图片/视频独立窗口已有；参考 tdesktop 图片查看器布局：前/后张按钮在左右两侧、缩放/Story/下载/关闭等功能按钮在底部居中；支持双击 100%/200% 切换与 Ctrl/Cmd+滚轮缩放；Live Photo 解析并显示标识、查看器可播放实况视频；PiP/全屏/多类型媒体流简化 |
@@ -128,9 +128,9 @@
 | 富文本粘贴 / Markdown 快捷格式 | ✅ | ✅ | 发送时解析 `**粗体**`、`_斜体_`、`__下划线__`、`~~删除线~~`、`||剧透||`、反引号代码、链接为 Telegram entities；支持 Cmd/Ctrl+B/I/U/K 与 Shift+S/P/M 包裹选区 |
 | 静音发送 | ✅ | ✅ | 附件面板切换静音发送，`messages.sendMessage` 设置 silent，发送/取消后复位 |
 | 输入附件：音乐、投票、待办、位置、联系人 | ✅ | ✅ | 投票/待办/位置/联系人/音乐文件上传（音频属性）均支持 |
-| 发送前预览/媒体上传进度 | ✅ | 🟡 | 已增加附件发送预览箱（文件名/附言/发送/取消）；上传进度仍为 toast/有限状态 |
+| 发送前预览/媒体上传进度 | ✅ | 🟡 | 已增加附件发送预览箱（文件名/可编辑附言/发送/取消）；上传进度仍为 toast/有限状态 |
 | 快捷回复 / 消息模板 / 业务快捷短语 | ✅ | ❌ | Business quick replies 未做 |
-| 翻译输入/AI compose 输入 | ✅ | 🟡 | 输入附件菜单 AI Compose：校对/加 Emoji/翻译当前草稿；Tone/Chat Style 未做 |
+| 翻译输入/AI compose 输入 | ✅ | ✅ | 输入附件菜单 AI Compose：校对/加 Emoji/翻译当前草稿、语气改写与按聊天 AI Chat Style/自定义语气管理 |
 
 ## 6. 群组、频道、社区与管理
 
@@ -184,7 +184,7 @@
 | Chat Settings（背景/字体/密度/输入/翻译/自动下载） | ✅ | 新增独立 Appearance 页：深浅色分段、bowel 主题色预设色板、缩放/字号/密度/背景/本地壁纸/动效/高对比度；Chat 页保留语言/翻译/发送方式/敏感内容开关 |
 | Folders | ✅ | 创建/重命名/删除/颜色/排序；过滤规则含类型（联系人/非联系人/群组/频道/Bot）、排除（静音/已读/归档）与按会话 Include/Exclude |
 | Stickers & Emoji | ✅ | 设置页贴纸包管理/移除/通过链接或短名添加；表情面板搜索/卸载；emoji 分类与自定义 emoji 基础 |
-| Calls | 🟡 | Calls 设置页已提供通话音量/铃声/降噪与系统默认输出/输入/摄像头展示；原生设备枚举与通话媒体引擎属暂缓范围 |
+| Calls | ✅ | Calls 设置页提供通话音量/铃声/降噪与系统默认输出/输入/摄像头展示；原生设备枚举与通话媒体引擎属暂缓范围 |
 | Advanced（代理/连接/网络/日志/更新） | 🟡 | 代理/连接/日志设置；其他高级项缺 |
 | Data & Storage（缓存/媒体清理/数据库压缩/下载路径） | ✅ | 缓存统计、清理、Compact、下载目录 |
 | Language | 🟡 | 仅 en / zh-Hans；无完整语言包与动态切换重启提示完整流 |
@@ -193,7 +193,7 @@
 | Premium / Stars / Credits | 🟡 | Stars 余额/交易/TON/充值档位/Premium 推广展示；实际购买执行未做 |
 | Business | 🟡 | Chat links 列表/创建/删除；Greeting/Away/Working hours/Quick replies/Chatbots/Location/Intro 未做 |
 | News / Hidden channels / Interests | ❌ | 未实现 |
-| Websites | ❌ | 未实现 |
+| Websites | ✅ | 网站授权会话列表、终止单个或全部网站会话 |
 | Dictionaries / Dictation / Spellchecker | ❌ | 未实现 |
 | Global TTL / Self-destruction defaults | ✅ | 隐私与安全页可读取/设置新聊天默认自动删除时长 |
 | Power Saving / Experimental / FAQ / Support | 🟡 | Power Saving 设置页（禁用自动下载/通知声音/减少动画）；Advanced 页提供 FAQ/Support 链接；Experimental 页面未做 |

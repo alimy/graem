@@ -636,6 +636,8 @@ type Media struct {
 	VenueTitle        string
 	VenueAddress      string
 	ContactName       string
+	ContactFirst      string
+	ContactLast       string
 	ContactPhone      string
 	Location          MediaLocation
 	Thumb             MediaLocation

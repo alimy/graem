@@ -45,12 +45,18 @@ func (a *App) uploadPreviewDialog() {
 				}
 			})
 		})
-		if a.uploadPreviewCap != "" {
-			ui.Column().Style(s.Width(s.Fill), s.Gap(4), s.Padding(10), s.Radius(8), s.Background(s.Palette.Surface)).Children(func() {
-				ui.Text(i18n.T("chat.uploadPreview.caption")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
-				ui.Text(a.uploadPreviewCap).Style(s.FontSize(13), s.TextColor(s.Palette.Text), s.MaxLines(3))
-			})
-		}
+		ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+			ui.Text(i18n.T("chat.uploadPreview.caption")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+			area := ui.TextArea(a.uploadPreviewCaption).
+				Placeholder(i18n.T("chat.uploadPreview.captionPlaceholder")).
+				MaxLength(1024).
+				Lines(1, 3)
+			area.Style(
+				s.Width(s.Fill), s.MinHeight(44), s.Padding(8, 10), s.FontSize(13), s.Radius(6),
+				s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+			)
+			area.Label(i18n.T("chat.uploadPreview.caption"))
+		})
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8)).Children(func() {
 			ui.Button(i18n.T("common.cancel")).OnClick(a.closeUploadPreview)
 			ui.PrimaryButton(i18n.T("chat.uploadPreview.send")).OnClick(a.confirmUploadPreview)

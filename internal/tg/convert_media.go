@@ -175,6 +175,8 @@ func (c *Client) parseMedia(media tg.MessageMediaClass, es entitySet) model.Medi
 		return model.Media{
 			Kind:         model.MediaContact,
 			ContactName:  strings.TrimSpace(v.FirstName + " " + v.LastName),
+			ContactFirst: v.FirstName,
+			ContactLast:  v.LastName,
 			ContactPhone: v.PhoneNumber,
 		}
 	case *tg.MessageMediaPoll:
