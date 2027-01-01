@@ -89,6 +89,7 @@ func (a *App) openVideo(m *model.Message) {
 				return
 			}
 			player.SetVolume(a.volume.Peek())
+			player.SetRate(a.videoSpeed.Peek())
 			a.videoPlayer = player
 			a.videoStream = stream
 			a.videoData = data
@@ -265,6 +266,21 @@ func (a *App) videoHeader() {
 			}).Style(s.FontSize(11), s.TextColor(s.RGBA(255, 255, 255, 0.6)))
 		})
 		if a.hooks.OpenWindow != nil {
+			ui.Dynamic(func() {
+				if a.videoPlayer == nil {
+					return
+				}
+				ui.Box().Style(
+					s.Width(34), s.Height(34), s.Radius(17), s.Align(s.Center), s.Justify(s.Center),
+					s.Cursor(s.CursorPointer), s.Background(s.RGBA(255, 255, 255, 0.12)),
+				).Label(i18n.T("video.pip")).Children(func() {
+					ui.Text("PiP").Style(s.FontSize(10), s.FontWeight(s.Semibold), s.TextColor(s.RGBA(255, 255, 255, 0.95)))
+				}).OnClick(func() {
+					if p := a.videoPlayer; p != nil {
+						p.TogglePictureInPicture()
+					}
+				})
+			})
 			ui.Box().Style(
 				s.Width(34), s.Height(34), s.Radius(17), s.Align(s.Center), s.Justify(s.Center),
 				s.Cursor(s.CursorPointer), s.Background(s.RGBA(255, 255, 255, 0.12)),
@@ -313,9 +329,40 @@ func (a *App) videoControls() {
 				model.DurationLabel(int(a.videoDuration.Get())))
 		}).Style(s.FontSize(11), s.TextColor(s.RGBA(255, 255, 255, 0.65)))
 		ui.Dynamic(func() {
+			a.videoSpeed.Get()
+			ui.MenuButton(audioSpeedLabel(a.videoSpeed.Get()), a.videoSpeedMenu).
+				Label(i18n.T("video.speed")).
+				Style(s.Height(24), s.PaddingX(4), s.FontSize(11), s.TextColor(s.RGBA(255, 255, 255, 0.8)))
+		})
+		ui.Dynamic(func() {
 			ui.MenuButton(volumeLabel(a.volume.Get()), a.volumeMenu).
 				Label(i18n.T("audio.volume")).
 				Style(s.Height(24), s.PaddingX(4), s.FontSize(11), s.TextColor(s.RGBA(255, 255, 255, 0.8)))
 		})
 	})
+}
+
+func (a *App) setVideoSpeed(speed float64) {
+	switch speed {
+	case 0.5, 1, 1.5, 2:
+	default:
+		speed = 1
+	}
+	a.videoSpeed.Set(speed)
+	if a.videoPlayer != nil {
+		a.videoPlayer.SetRate(speed)
+	}
+	a.cfg.VideoSpeed = speed
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+}
+
+func (a *App) videoSpeedMenu(m *ui.Menu) {
+	styleMenu(m)
+	for _, speed := range []float64{0.5, 1, 1.5, 2} {
+		value := speed
+		m.Item(audioSpeedLabel(value)).Radio(a.videoSpeed.Peek() == value).
+			OnClick(func() { a.setVideoSpeed(value) })
+	}
 }

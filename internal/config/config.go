@@ -25,6 +25,7 @@ type Config struct {
 	MessageFontScale     float64        `json:"message_font_scale"`
 	MessageDensity       string         `json:"message_density"`
 	AudioSpeed           float64        `json:"audio_speed"`
+	VideoSpeed           float64        `json:"video_speed"`
 	Volume               float64        `json:"volume"`
 	CallVolume           float64        `json:"call_volume"`
 	CallRingtone         bool           `json:"call_ringtone"`
@@ -107,6 +108,7 @@ func Default() Config {
 		MessageFontScale:     1,
 		MessageDensity:       "normal",
 		AudioSpeed:           1,
+		VideoSpeed:           1,
 		Volume:               1,
 		CallVolume:           1,
 		CallRingtone:         true,
@@ -235,6 +237,11 @@ func (c *Config) normalize() {
 	case 0.5, 1, 1.5, 2:
 	default:
 		c.AudioSpeed = 1
+	}
+	switch c.VideoSpeed {
+	case 0.5, 1, 1.5, 2:
+	default:
+		c.VideoSpeed = 1
 	}
 	switch c.Language {
 	case "en", "zh", "":

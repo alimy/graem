@@ -707,6 +707,7 @@ type App struct {
 	messageDensity        *ui.Signal[string]
 	audioSpeed            *ui.Signal[float64]
 	volume                *ui.Signal[float64]
+	videoSpeed            *ui.Signal[float64]
 	callVolume            *ui.Signal[float64]
 	callRingtone          *ui.Signal[bool]
 	callNoiseSuppression  *ui.Signal[bool]

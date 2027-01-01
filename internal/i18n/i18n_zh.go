@@ -922,6 +922,8 @@ var zh = map[string]string{
 	"chat.voice":                        "语音消息",
 	"chat.video":                        "视频",
 	"video.loading":                     "正在加载视频…",
+	"video.speed":                       "播放速度",
+	"video.pip":                         "画中画",
 	"video.failed":                      "无法播放此视频。",
 	"audio.loading":                     "正在加载音频…",
 	"audio.failed":                      "无法播放此音频。",

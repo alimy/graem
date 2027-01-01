@@ -423,6 +423,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		messageDensity:        ui.NewSignal(cfg.MessageDensity),
 		audioSpeed:            ui.NewSignal(cfg.AudioSpeed),
 		volume:                ui.NewSignal(cfg.Volume),
+		videoSpeed:            ui.NewSignal(cfg.VideoSpeed),
 		callVolume:            ui.NewSignal(cfg.CallVolume),
 		callRingtone:          ui.NewSignal(cfg.CallRingtone),
 		callNoiseSuppression:  ui.NewSignal(cfg.CallNoiseSuppression),

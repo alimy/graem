@@ -947,6 +947,8 @@ var en = map[string]string{
 	"chat.voice":                        "Voice message",
 	"chat.video":                        "Video",
 	"video.loading":                     "Loading video…",
+	"video.speed":                       "Playback speed",
+	"video.pip":                         "Picture-in-picture",
 	"video.failed":                      "Could not play this video.",
 	"audio.loading":                     "Loading audio…",
 	"audio.failed":                      "Could not play this audio.",
