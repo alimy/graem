@@ -153,6 +153,7 @@ var zh = map[string]string{
 	"chat.placeholder":                  "消息",
 	"chat.messageField":                 "消息输入框",
 	"chat.inline.title":                 "内联结果",
+	"chat.inline.more":                  "加载更多结果",
 	"chat.inline.loading":               "正在加载结果…",
 	"chat.inline.empty":                 "没有结果",
 	"chat.messagesCount":                "消息数",

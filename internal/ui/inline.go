@@ -87,12 +87,51 @@ func (a *App) inlineQueryChanged(text string) {
 	a.ctx.After(300*time.Millisecond, run)
 }
 
+func (a *App) loadInlineMore() {
+	results := a.inlineResults.Peek()
+	if results == nil || results.NextOffset == "" || a.inlineLoading.Peek() || a.inlineMoreLoading.Peek() {
+		return
+	}
+	peer := a.selectedPeer()
+	if peer == nil || a.service == nil {
+		return
+	}
+	seq := a.inlineSeq
+	bot, query, offset := a.inlineBot, a.inlineQuery, results.NextOffset
+	a.inlineMoreLoading.Set(true)
+	run := func() {
+		page, err := a.service.InlineQueryPage(peer, bot, query, offset)
+		a.postUI(func() {
+			if seq != a.inlineSeq {
+				return
+			}
+			a.inlineMoreLoading.Set(false)
+			if err != nil {
+				a.inlineErr.Set(err.Error())
+				return
+			}
+			current := a.inlineResults.Peek()
+			if current == nil || page == nil {
+				return
+			}
+			merged := &model.InlineResults{
+				QueryID:    current.QueryID,
+				NextOffset: page.NextOffset,
+				Results:    append(append([]model.InlineResult(nil), current.Results...), page.Results...),
+			}
+			a.inlineResults.Set(merged)
+		})
+	}
+	go run()
+}
+
 func (a *App) closeInline() {
 	a.inlineSeq++
 	a.inlineOpen.Set(false)
 	a.inlineResults.Set(nil)
 	a.inlineErr.Set("")
 	a.inlineLoading.Set(false)
+	a.inlineMoreLoading.Set(false)
 	a.inlineBot = ""
 	a.inlineQuery = ""
 }
@@ -145,6 +184,15 @@ func (a *App) inlinePanel(panel ui.Element) {
 				RowStyle(s.Of(s.Width(s.Fill), s.Height(54))).
 				Style(s.Width(s.Fill), s.Height(280)).
 				Label(i18n.T("chat.inline.title"))
+			if results.NextOffset != "" {
+				ui.Box().Style(s.Width(s.Fill), s.Padding(6, 10), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					if a.inlineMoreLoading.Get() {
+						ui.Spinner()
+						return
+					}
+					ui.Button(i18n.T("chat.inline.more")).Style(s.Height(28)).OnClick(a.loadInlineMore)
+				})
+			}
 		}
 	})
 }

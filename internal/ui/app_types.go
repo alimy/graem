@@ -199,6 +199,7 @@ type Service interface {
 	DownloadWithProgress(ctx context.Context, loc model.MediaLocation, progress func(done, total int64)) ([]byte, error)
 	ExportHistory(peer *model.Peer, since time.Time) ([]*model.Message, []*model.Peer, error)
 	InlineQuery(peer *model.Peer, username, query string) (*model.InlineResults, error)
+	InlineQueryPage(peer *model.Peer, username, query, offset string) (*model.InlineResults, error)
 	SendInlineResult(peer *model.Peer, queryID int64, resultID string, replyTo, topicID int) int64
 	LoadStickerSets() ([]model.StickerSet, error)
 	LoadStickerSet(set model.StickerSet) ([]model.Sticker, error)
@@ -418,6 +419,7 @@ type App struct {
 	inlineOpen            *ui.Signal[bool]
 	inlineResults         *ui.Signal[*model.InlineResults]
 	inlineLoading         *ui.Signal[bool]
+	inlineMoreLoading     *ui.Signal[bool]
 	inlineErr             *ui.Signal[string]
 	inlineSeq             int
 	inlineBot             string

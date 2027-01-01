@@ -203,6 +203,8 @@ type fakeService struct {
 	topicPinnedID          int
 	topicPinnedValue       bool
 	topicActionErr         error
+	inlinePages            []*model.InlineResults
+	inlinePageOffsets      []string
 	availableReactions     []string
 	availableReactionsErr  error
 	invitedMemberPeer      model.PeerKey

@@ -847,6 +847,14 @@ func (f *fakeService) InlineQuery(peer *model.Peer, username, query string) (*mo
 	return f.inlineResults, f.inlineErr
 }
 
+func (f *fakeService) InlineQueryPage(peer *model.Peer, username, query, offset string) (*model.InlineResults, error) {
+	if f.inlinePages != nil && offset != "" {
+		f.inlinePageOffsets = append(f.inlinePageOffsets, offset)
+		return f.inlinePages[0], nil
+	}
+	return f.InlineQuery(peer, username, query)
+}
+
 func (f *fakeService) SendInlineResult(peer *model.Peer, queryID int64, resultID string, replyTo, topicID int) int64 {
 	f.inlineSentQuery, f.inlineSentResult = queryID, resultID
 	return 1

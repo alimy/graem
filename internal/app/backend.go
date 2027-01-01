@@ -1140,6 +1140,13 @@ func (a *App) InlineQuery(peer *model.Peer, username, query string) (*model.Inli
 	return nil, errors.New("telegram client is not ready")
 }
 
+func (a *App) InlineQueryPage(peer *model.Peer, username, query, offset string) (*model.InlineResults, error) {
+	if c := a.tgClient(); c != nil {
+		return c.InlineQueryPage(peer, username, query, offset)
+	}
+	return nil, errors.New("telegram client is not ready")
+}
+
 func (a *App) SendInlineResult(peer *model.Peer, queryID int64, resultID string, replyTo, topicID int) int64 {
 	if c := a.tgClient(); c != nil {
 		return c.SendInlineResult(peer, queryID, resultID, replyTo, topicID)

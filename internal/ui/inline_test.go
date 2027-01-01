@@ -64,3 +64,38 @@ func TestInlineBotFlow(t *testing.T) {
 		t.Fatalf("after send = %v %q", a.inlineOpen.Peek(), a.draft.Peek())
 	}
 }
+
+func TestInlineBotPagination(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	svc := &fakeService{
+		ready: true,
+		inlineResults: &model.InlineResults{
+			QueryID:    42,
+			NextOffset: "page2",
+			Results:    []model.InlineResult{{ID: "r1", Type: "gif", Title: "Cat"}},
+		},
+		inlinePages: []*model.InlineResults{{
+			QueryID: 42,
+			Results: []model.InlineResult{{ID: "r2", Type: "gif", Title: "Dog"}},
+		}},
+	}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(alice)
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.ready.Set(true)
+	a.selected.Set(string(alice.Key))
+	a.inlineQueryChanged("@gif cat")
+	waitFor(t, func() bool { return a.inlineResults.Peek() != nil })
+	a.loadInlineMore()
+	waitFor(t, func() bool { return len(a.inlineResults.Peek().Results) == 2 })
+	if got := svc.inlinePageOffsets; len(got) != 1 || got[0] != "page2" {
+		t.Fatalf("page offsets = %v", got)
+	}
+	results := a.inlineResults.Peek()
+	if results.QueryID != 42 || results.NextOffset != "" || results.Results[0].ID != "r1" || results.Results[1].ID != "r2" {
+		t.Fatalf("merged results = %+v", results)
+	}
+}

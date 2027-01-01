@@ -163,6 +163,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		inlineOpen:            ui.NewSignal(false),
 		inlineResults:         ui.NewSignalFunc[*model.InlineResults](nil, nil),
 		inlineLoading:         ui.NewSignal(false),
+		inlineMoreLoading:     ui.NewSignal(false),
 		inlineErr:             ui.NewSignal(""),
 		gifRev:                ui.NewSignal(0),
 		gifPlayers:            map[string]*ui.VideoPlayer{},

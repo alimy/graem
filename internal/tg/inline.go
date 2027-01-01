@@ -12,6 +12,14 @@ import (
 )
 
 func (c *Client) InlineQuery(peer *model.Peer, username, query string) (*model.InlineResults, error) {
+	return c.inlineQuery(peer, username, query, "")
+}
+
+func (c *Client) InlineQueryPage(peer *model.Peer, username, query, offset string) (*model.InlineResults, error) {
+	return c.inlineQuery(peer, username, query, offset)
+}
+
+func (c *Client) inlineQuery(peer *model.Peer, username, query, offset string) (*model.InlineResults, error) {
 	username = strings.TrimPrefix(strings.TrimSpace(username), "@")
 	if peer == nil || username == "" {
 		return nil, errors.New("inline: invalid query")
@@ -43,7 +51,7 @@ func (c *Client) InlineQuery(peer *model.Peer, username, query string) (*model.I
 		Bot:    &tg.InputUser{UserID: user.ID, AccessHash: user.AccessHash},
 		Peer:   inputPeerValue,
 		Query:  query,
-		Offset: "",
+		Offset: offset,
 	})
 	if err != nil {
 		return nil, err

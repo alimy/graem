@@ -178,6 +178,7 @@ var en = map[string]string{
 	"chat.placeholder":                  "Message",
 	"chat.messageField":                 "Message field",
 	"chat.inline.title":                 "Inline results",
+	"chat.inline.more":                  "Load more results",
 	"chat.inline.loading":               "Loading results…",
 	"chat.inline.empty":                 "No results",
 	"chat.messagesCount":                "Messages",
