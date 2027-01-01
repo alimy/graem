@@ -307,6 +307,8 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		searchDone:            ui.NewSignal(true),
 		forwardOpen:           ui.NewSignal(false),
 		forwardQuery:          ui.NewSignal(""),
+		forwardMultiMode:      ui.NewSignal(false),
+		forwardMultiSel:       ui.NewSignalFunc[map[model.PeerKey]bool](nil, nil),
 		scheduleOpen:          ui.NewSignal(false),
 		scheduleText:          ui.NewSignal(""),
 		scheduleDate:          ui.NewSignal(time.Now().Add(time.Hour)),

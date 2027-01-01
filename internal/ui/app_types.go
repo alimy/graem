@@ -582,6 +582,8 @@ type App struct {
 	searchDone           *ui.Signal[bool]
 	forwardOpen          *ui.Signal[bool]
 	forwardQuery         *ui.Signal[string]
+	forwardMultiMode     *ui.Signal[bool]
+	forwardMultiSel      *ui.Signal[map[model.PeerKey]bool]
 	scheduleOpen         *ui.Signal[bool]
 	scheduleText         *ui.Signal[string]
 	scheduleDate         *ui.Signal[time.Time]

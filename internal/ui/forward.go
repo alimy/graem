@@ -78,6 +78,8 @@ func (a *App) openForwardMessages(messages []*model.Message) {
 	a.forwardMsgs = msgs
 	a.forwardFrom = msgs[0].Peer
 	a.forwardQuery.Set("")
+	a.forwardMultiMode.Set(false)
+	a.forwardMultiSel.Set(map[model.PeerKey]bool{})
 	a.forwardOpen.Set(true)
 	if a.ctx != nil {
 		a.ctx.After(50*time.Millisecond, func() {
@@ -90,6 +92,8 @@ func (a *App) openForwardMessages(messages []*model.Message) {
 
 func (a *App) closeForward() {
 	a.forwardOpen.Set(false)
+	a.forwardMultiMode.Set(false)
+	a.forwardMultiSel.Set(map[model.PeerKey]bool{})
 }
 
 func (a *App) forwardDialogs() []*model.Dialog {
@@ -146,6 +150,13 @@ func (a *App) forwardTo(peer *model.Peer) {
 	if peer == nil || len(a.forwardMsgs) == 0 || !a.forwardOpen.Peek() {
 		return
 	}
+	a.forwardToTargets([]*model.Peer{peer})
+}
+
+func (a *App) forwardToTargets(targets []*model.Peer) {
+	if len(targets) == 0 || len(a.forwardMsgs) == 0 {
+		return
+	}
 	from := a.reg.Peer(a.forwardFrom)
 	if from == nil {
 		a.toast(i18n.T("forward.failed"))
@@ -160,11 +171,61 @@ func (a *App) forwardTo(peer *model.Peer) {
 	if len(ids) == 0 {
 		return
 	}
-	a.forwardOpen.Set(false)
-	a.service.ForwardMessages(peer, from, ids)
+	selectHistory := a.reg.Histories[a.forwardFrom]
+	a.closeForward()
+	a.forwardMsgs = nil
+	a.forwardFrom = ""
+	if selectHistory != nil && selectHistory.Selecting {
+		selectHistory.ClearSelection()
+	}
+	for _, target := range targets {
+		if target == nil {
+			continue
+		}
+		a.service.ForwardMessages(target, from, ids)
+	}
+	a.toast(i18n.T("forward.done"))
+}
+
+func (a *App) toggleForwardMultiMode() {
+	a.forwardMultiMode.Update(func(v bool) bool { return !v })
+	a.forwardMultiSel.Set(map[model.PeerKey]bool{})
+}
+
+func (a *App) toggleForwardTarget(peer *model.Peer) {
+	if peer == nil {
+		return
+	}
+	a.forwardMultiSel.Update(func(current map[model.PeerKey]bool) map[model.PeerKey]bool {
+		next := make(map[model.PeerKey]bool, len(current)+1)
+		for key, on := range current {
+			next[key] = on
+		}
+		next[peer.Key] = !next[peer.Key]
+		return next
+	})
+}
+
+func (a *App) forwardToSelected() {
+	selected := a.forwardMultiSel.Peek()
+	if len(selected) == 0 || len(a.forwardMsgs) == 0 || !a.forwardOpen.Peek() {
+		return
+	}
+	dialogs := a.forwardDialogs()
+	targets := make([]*model.Peer, 0, len(selected))
+	for _, d := range dialogs {
+		if d != nil && d.Peer != nil && selected[d.Peer.Key] {
+			targets = append(targets, d.Peer)
+		}
+	}
+	if len(targets) == 0 {
+		return
+	}
+	a.forwardToTargets(targets)
 }
 
 func (a *App) OnForwarded(peer model.PeerKey) {
+	pending := a.forwardFrom != ""
 	if h := a.reg.Histories[a.forwardFrom]; h != nil && h.Selecting {
 		h.ClearSelection()
 	}
@@ -173,7 +234,9 @@ func (a *App) OnForwarded(peer model.PeerKey) {
 	if self := a.reg.Self; self != nil && peer == self.Key {
 		a.service.LoadDialogs()
 	}
-	a.toast(i18n.T("forward.done"))
+	if pending {
+		a.toast(i18n.T("forward.done"))
+	}
 }
 
 func (a *App) forwardPreview() string {
@@ -204,6 +267,12 @@ func (a *App) forwardDialog() {
 			ui.Text(i18n.T("forward.title")).Style(
 				s.FontSize(19), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.Grow(1),
 			)
+			ui.Button(func() string {
+				if a.forwardMultiMode.Get() {
+					return i18n.T("forward.cancelMulti")
+				}
+				return i18n.T("forward.multiSelect")
+			}).Style(s.Height(28), s.FontSize(11)).OnClick(a.toggleForwardMultiMode)
 			a.iconButton(iconClose, 32, a.closeForward)
 		})
 		ui.Text(func() string { return a.forwardPreview() }).Style(forwardPreviewStyle)
@@ -231,6 +300,19 @@ func (a *App) forwardDialog() {
 					ui.Text(i18n.T("forward.empty")).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 				})
 			})
+		ui.Dynamic(func() {
+			if !a.forwardMultiMode.Get() {
+				return
+			}
+			count := len(a.forwardMultiSel.Get())
+			if count == 0 {
+				return
+			}
+			ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
+				ui.PrimaryButton(i18n.Tf("forward.toCount", count)).Style(s.Height(34)).
+					OnClick(a.forwardToSelected)
+			})
+		})
 	})
 }
 
@@ -240,6 +322,31 @@ func (a *App) forwardDialogRow(d *model.Dialog) {
 	}
 	peer := d.Peer
 	ui.Row().Style(forwardRowStyle).Children(func() {
+		ui.Dynamic(func() {
+			if !a.forwardMultiMode.Get() {
+				return
+			}
+			on := a.forwardMultiSel.Get()[peer.Key]
+			ui.Box().Style(
+				s.Width(20), s.Height(20), s.Radius(5), s.Align(s.Center), s.Justify(s.Center),
+				s.BorderWidth(1), s.BorderColor(func() s.Color {
+					if on {
+						return s.Palette.Accent
+					}
+					return s.Palette.Border
+				}),
+				s.Background(func() s.Color {
+					if on {
+						return s.Palette.Accent
+					}
+					return s.Transparent
+				}),
+			).Children(func() {
+				if on {
+					ui.Icon(iconCheck).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.AccentText))
+				}
+			})
+		})
 		ui.Box().Style(s.Width(36), s.Height(36), s.Radius(18)).Children(func() {
 			a.avatarView(peer, 36)
 		})
@@ -248,5 +355,11 @@ func (a *App) forwardDialogRow(d *model.Dialog) {
 			return peer.DisplayName()
 		}).Style(forwardName)
 		ui.Icon(iconNext).Style(s.Width(18), s.Height(18), s.TextColor(s.Palette.TextMuted))
-	}).OnClick(func() { a.forwardTo(peer) })
+	}).OnClick(func() {
+		if a.forwardMultiMode.Get() {
+			a.toggleForwardTarget(peer)
+			return
+		}
+		a.forwardTo(peer)
+	})
 }

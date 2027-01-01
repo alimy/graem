@@ -1400,6 +1400,9 @@ var en = map[string]string{
 	"forward.done":        "Message forwarded",
 	"forward.failed":      "Could not forward this message.",
 	"forward.count":       "%d messages",
+	"forward.multiSelect": "Select multiple",
+	"forward.cancelMulti": "Single chat",
+	"forward.toCount":     "Forward to %d chats",
 
 	"selection.count":   "%d selected",
 	"selection.forward": "Forward selected",

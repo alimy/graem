@@ -1365,6 +1365,9 @@ var zh = map[string]string{
 	"forward.done":        "消息已转发",
 	"forward.failed":      "无法转发这些消息。",
 	"forward.count":       "%d 条消息",
+	"forward.multiSelect": "多选会话",
+	"forward.cancelMulti": "单选会话",
+	"forward.toCount":     "转发到 %d 个会话",
 
 	"selection.count":   "已选择 %d 条",
 	"selection.forward": "转发所选消息",
