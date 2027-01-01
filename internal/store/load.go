@@ -642,5 +642,8 @@ func (s *Store) LoadTopics(peer model.PeerKey) ([]model.Topic, bool) {
 		topic.Pinned = pinned != 0
 		topics = append(topics, topic)
 	}
+	if rows.Err() != nil {
+		return nil, false
+	}
 	return topics, len(topics) > 0
 }

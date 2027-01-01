@@ -111,6 +111,9 @@ FROM sticker_sets ORDER BY position, set_id`)
 		}
 		sets = append(sets, set)
 	}
+	if rows.Err() != nil {
+		return nil, false
+	}
 	return sets, len(sets) > 0
 }
 
@@ -156,6 +159,9 @@ FROM sticker_docs WHERE set_id = ? ORDER BY position, document_id`, setID)
 			}
 		}
 		stickers = append(stickers, sticker)
+	}
+	if rows.Err() != nil {
+		return nil, false
 	}
 	return stickers, len(stickers) > 0
 }
