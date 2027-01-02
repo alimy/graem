@@ -28,6 +28,7 @@ func TestChannelStatsDialog(t *testing.T) {
 			{Key: "members", Current: 1200, Previous: 1000},
 			{Key: "notifications", Current: 63.5, Percent: true},
 		},
+		Graph:      []model.ChannelStatPoint{{X: 0, Y: 100}, {X: 1, Y: 150}, {X: 2, Y: 120}},
 		TopMembers: []model.ChannelTopMember{{Peer: alice.Key, Value: 321}},
 	}}
 	a := newTestApp(&cfg, svc, Hooks{})
@@ -50,7 +51,7 @@ func TestChannelStatsDialog(t *testing.T) {
 	if svc.statsPeer != channel.Key || !a.statsOpen.Peek() {
 		t.Fatalf("stats = peer %q open %v", svc.statsPeer, a.statsOpen.Peek())
 	}
-	if !tt.HasText("1.2K") || !tt.HasText("+200") || !tt.HasText("63.5%") || !tt.HasText("Alice") || !tt.HasText("321") {
+	if !tt.HasText("1.2K") || !tt.HasText("+200") || !tt.HasText("63.5%") || !tt.HasText("Alice") || !tt.HasText("321") || !tt.HasText("Growth") {
 		t.Fatalf("stats texts = %v", tt.Texts())
 	}
 	a.closeStats()

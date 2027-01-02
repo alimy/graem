@@ -497,11 +497,17 @@ type ChannelTopMember struct {
 	Value int64
 }
 
+type ChannelStatPoint struct {
+	X float64
+	Y float64
+}
+
 type ChannelStats struct {
 	Broadcast  bool
 	PeriodFrom time.Time
 	PeriodTo   time.Time
 	Metrics    []ChannelStatMetric
+	Graph      []ChannelStatPoint
 	TopMembers []ChannelTopMember
 }
 

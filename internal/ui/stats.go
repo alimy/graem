@@ -98,6 +98,9 @@ func (a *App) statsDialog() {
 							s.FontSize(12), s.TextColor(s.Palette.TextMuted),
 						)
 					}
+					if len(data.Graph) > 1 {
+						a.statGraphCard(data.Graph)
+					}
 					for i := 0; i < len(data.Metrics); i += 2 {
 						ui.Row().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
 							end := i + 2
@@ -159,6 +162,58 @@ func statDelta(metric model.ChannelStatMetric) string {
 	return sign + compactStatCount(delta)
 }
 
+func (a *App) statGraphCard(points []model.ChannelStatPoint) {
+	if len(points) < 2 {
+		return
+	}
+	minY, maxY := points[0].Y, points[0].Y
+	for _, point := range points[1:] {
+		if point.Y < minY {
+			minY = point.Y
+		}
+		if point.Y > maxY {
+			maxY = point.Y
+		}
+	}
+	if maxY == minY {
+		maxY = minY + 1
+	}
+	ui.Column().Style(
+		s.Width(s.Fill), s.Gap(4), s.Padding(12), s.Radius(10), s.Background(s.Palette.Surface),
+	).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
+			ui.Text(i18n.T("stats.growth")).Style(
+				s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1),
+			)
+			ui.Text(compactStatCount(maxY)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+			ui.Text(" / "+compactStatCount(minY)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+		})
+		ui.Box().Style(s.Width(s.Fill), s.Height(96)).Draw(func(p *ui.Painter, r ui.Rect) {
+			base := s.Palette.Accent
+			grid := s.Palette.Border
+			for i := 0; i <= 2; i++ {
+				y := r.Y + r.H*float32(i)/2
+				p.Fill(ui.Rect{X: r.X, Y: y, W: r.W, H: 1}, grid, 0)
+			}
+			step := r.W / float32(len(points)-1)
+			for i, point := range points {
+				norm := float32((point.Y - minY) / (maxY - minY))
+				x := r.X + float32(i)*step
+				y := r.Y + r.H*(1-norm)
+				p.Fill(ui.Rect{X: r.X, Y: y, W: max(x-r.X, 1), H: r.Y + r.H - y}, base.Alpha(0.16), 0)
+				if i > 0 {
+					prev := points[i-1]
+					prevNorm := float32((prev.Y - minY) / (maxY - minY))
+					py := r.Y + r.H*(1-prevNorm)
+					px := r.X + float32(i-1)*step
+					p.Fill(ui.Rect{X: px, Y: min(py, y) - 1, W: max(step, 1), H: absf32(py-y) + 2}, base.Alpha(0.55), 0)
+				}
+				p.Fill(ui.Rect{X: x - 1.5, Y: y - 1.5, W: 3, H: 3}, base, 1.5)
+			}
+		})
+	})
+}
+
 func (a *App) statMetricCard(metric model.ChannelStatMetric) {
 	ui.Column().Style(
 		s.Grow(1), s.MinWidth(0), s.Gap(4), s.Padding(12), s.Radius(10), s.Background(s.Palette.Surface),
@@ -187,4 +242,11 @@ func (a *App) statTopMemberRow(item model.ChannelTopMember) {
 		ui.Text(name).Style(s.FontSize(13), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 		ui.Text(compactCount(int(item.Value))).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 	})
+}
+
+func absf32(v float32) float32 {
+	if v < 0 {
+		return -v
+	}
+	return v
 }

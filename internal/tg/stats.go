@@ -2,6 +2,10 @@ package tg
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/gotd/td/tg"
@@ -50,6 +54,9 @@ func (c *Client) LoadChannelStats(peer *model.Peer) (*model.ChannelStats, []*mod
 				Percent: true,
 			})
 		}
+		if points, graphErr := loadStatsGraph(ctx, c.api, res.GrowthGraph); graphErr == nil {
+			stats.Graph = points
+		}
 		return stats, nil, nil
 	}
 	input, err := inputChannel(peer)
@@ -70,6 +77,9 @@ func (c *Client) LoadChannelStats(peer *model.Peer) (*model.ChannelStats, []*mod
 			statMetric("posters", res.Posters),
 		},
 	}
+	if points, graphErr := loadStatsGraph(ctx, c.api, res.GrowthGraph); graphErr == nil {
+		stats.Graph = points
+	}
 	es := newEntitySet(0).absorb(res.Users, nil, nil)
 	var peers []*model.Peer
 	for _, u := range es.users {
@@ -85,4 +95,90 @@ func (c *Client) LoadChannelStats(peer *model.Peer) (*model.ChannelStats, []*mod
 		})
 	}
 	return stats, peers, nil
+}
+
+func loadStatsGraph(ctx context.Context, api *tg.Client, graph tg.StatsGraphClass) ([]model.ChannelStatPoint, error) {
+	for attempt := 0; attempt < 10; attempt++ {
+		switch value := graph.(type) {
+		case *tg.StatsGraph:
+			return parseStatsGraphJSON(value.JSON.Data)
+		case *tg.StatsGraphAsync:
+			if strings.TrimSpace(value.Token) == "" {
+				return nil, errors.New("empty stats graph token")
+			}
+			if attempt > 0 {
+				select {
+				case <-ctx.Done():
+					return nil, ctx.Err()
+				case <-time.After(750 * time.Millisecond):
+				}
+			}
+			res, err := api.StatsLoadAsyncGraph(ctx, &tg.StatsLoadAsyncGraphRequest{Token: value.Token})
+			if err != nil {
+				return nil, err
+			}
+			graph = res
+		case *tg.StatsGraphError:
+			return nil, errors.New(value.Error)
+		case nil:
+			return nil, errors.New("missing stats graph")
+		default:
+			return nil, errors.New("unknown stats graph")
+		}
+	}
+	return nil, errors.New("stats graph is still generating")
+}
+
+func parseStatsGraphJSON(raw string) ([]model.ChannelStatPoint, error) {
+	if strings.TrimSpace(raw) == "" {
+		return nil, errors.New("empty stats graph json")
+	}
+	var root struct {
+		Columns [][]json.RawMessage `json:"columns"`
+	}
+	if err := json.Unmarshal([]byte(raw), &root); err != nil {
+		return nil, err
+	}
+	var xs, ys []float64
+	for _, column := range root.Columns {
+		if len(column) < 2 {
+			continue
+		}
+		var id string
+		if err := json.Unmarshal(column[0], &id); err != nil {
+			continue
+		}
+		values := make([]float64, 0, len(column)-1)
+		for _, item := range column[1:] {
+			var v float64
+			if err := json.Unmarshal(item, &v); err != nil {
+				var text string
+				if json.Unmarshal(item, &text) != nil {
+					values = nil
+					break
+				}
+				if _, err := fmt.Sscan(text, &v); err != nil {
+					values = nil
+					break
+				}
+			}
+			values = append(values, v)
+		}
+		if values == nil {
+			continue
+		}
+		if id == "x" {
+			xs = values
+		} else if ys == nil {
+			ys = values
+		}
+	}
+	if len(xs) == 0 || len(ys) == 0 || len(xs) != len(ys) {
+		return nil, errors.New("stats graph columns mismatch")
+	}
+	points := make([]model.ChannelStatPoint, 0, len(xs))
+	for i := range xs {
+		points = append(points, model.ChannelStatPoint{X: xs[i], Y: ys[i]})
+	}
+	return points, nil
 }

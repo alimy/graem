@@ -578,6 +578,7 @@ var zh = map[string]string{
 	"stats.failed":                          "无法加载统计。",
 	"stats.empty":                           "暂无统计数据。",
 	"stats.refresh":                         "刷新",
+	"stats.growth":                          "增长趋势",
 	"stats.period":                          "统计周期：%s",
 	"stats.topPosters":                      "活跃成员",
 	"stats.followers":                       "订阅者",

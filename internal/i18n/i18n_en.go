@@ -603,6 +603,7 @@ var en = map[string]string{
 	"stats.failed":                          "Could not load statistics.",
 	"stats.empty":                           "No statistics available.",
 	"stats.refresh":                         "Refresh",
+	"stats.growth":                          "Growth",
 	"stats.period":                          "Period: %s",
 	"stats.topPosters":                      "Top posters",
 	"stats.followers":                       "Followers",
