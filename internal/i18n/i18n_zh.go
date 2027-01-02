@@ -837,6 +837,7 @@ var zh = map[string]string{
 	"chat.topicUpdated":                     "话题已更新",
 	"chat.topicUpdateFailed":                "无法更新话题。",
 	"chat.topicTitle":                       "话题标题",
+	"chat.topicColor":                       "图标颜色",
 	"chat.topicRequired":                    "请输入话题标题。",
 	"chat.createTopic":                      "创建",
 	"chat.topicCreated":                     "已创建话题",

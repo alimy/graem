@@ -46,3 +46,32 @@ func TestTopicRenameCloseAndPin(t *testing.T) {
 		t.Fatal("topic not pinned")
 	}
 }
+
+func TestCreateTopicWithIconColor(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true}
+	forum := &model.Peer{Key: model.ChannelKey(42), Kind: model.PeerChannel, ID: 42, AccessHash: 43, Title: "Forum", IsGroup: true, IsForum: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(forum)
+	a.ready.Set(true)
+	a.selected.Set(string(forum.Key))
+	a.openTopicCreate()
+	if a.topicCreateColor.Peek() != 0x6FB9F0 {
+		t.Fatalf("default topic color = %x", a.topicCreateColor.Peek())
+	}
+	a.topicCreateTitle.Set("Design")
+	a.topicCreateColor.Set(0xCB86DB)
+	a.saveTopicCreate()
+	if svc.createdTopicPeer != forum.Key || svc.createdTopicTitle != "Design" || svc.createdTopicColor != 0xCB86DB {
+		t.Fatalf("create topic = %s %q %x", svc.createdTopicPeer, svc.createdTopicTitle, svc.createdTopicColor)
+	}
+	a.openTopicCreate()
+	a.topicCreateTitle.Set("Invalid")
+	a.topicCreateColor.Set(123)
+	a.saveTopicCreate()
+	if svc.createdTopicColor != 0x6FB9F0 {
+		t.Fatalf("invalid color fallback = %x", svc.createdTopicColor)
+	}
+}

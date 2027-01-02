@@ -44,7 +44,7 @@ type Service interface {
 	RefreshMessages(peer *model.Peer, ids []int)
 	LoadThemes()
 	LoadTopics(peer *model.Peer)
-	CreateTopic(peer *model.Peer, title string)
+	CreateTopic(peer *model.Peer, title string, iconColor int)
 	RenameTopic(peer *model.Peer, topicID int, title string) error
 	SetTopicClosed(peer *model.Peer, topicID int, closed bool) error
 	SetTopicPinned(peer *model.Peer, topicID int, pinned bool) error

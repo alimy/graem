@@ -868,6 +868,7 @@ var en = map[string]string{
 	"chat.topicUpdated":                     "Topic updated",
 	"chat.topicUpdateFailed":                "Could not update topic.",
 	"chat.topicTitle":                       "Topic title",
+	"chat.topicColor":                       "Icon color",
 	"chat.topicRequired":                    "Enter a topic title.",
 	"chat.createTopic":                      "Create",
 	"chat.topicCreated":                     "Topic created",

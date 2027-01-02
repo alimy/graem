@@ -170,9 +170,9 @@ func (a *App) LoadTopics(peer *model.Peer) {
 	}
 }
 
-func (a *App) CreateTopic(peer *model.Peer, title string) {
+func (a *App) CreateTopic(peer *model.Peer, title string, iconColor int) {
 	if c := a.tgClient(); c != nil {
-		c.CreateTopic(peer, title)
+		c.CreateTopic(peer, title, iconColor)
 	}
 }
 

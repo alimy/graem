@@ -49,9 +49,9 @@ func (f *fakeService) LoadTopics(p *model.Peer) {
 	}
 }
 
-func (f *fakeService) CreateTopic(p *model.Peer, title string) {
+func (f *fakeService) CreateTopic(p *model.Peer, title string, iconColor int) {
 	if p != nil {
-		f.createdTopicPeer, f.createdTopicTitle = p.Key, title
+		f.createdTopicPeer, f.createdTopicTitle, f.createdTopicColor = p.Key, title, iconColor
 	}
 }
 

@@ -154,6 +154,7 @@ type fakeService struct {
 	topicLoads               []model.PeerKey
 	createdTopicPeer         model.PeerKey
 	createdTopicTitle        string
+	createdTopicColor        int
 	sentTopics               []int
 	searches                 []string
 	searchFilters            []model.SearchFilter

@@ -81,6 +81,7 @@ type App struct {
 	activeTopic               *ui.Signal[int]
 	topicCreateOpen           *ui.Signal[bool]
 	topicCreateTitle          *ui.Signal[string]
+	topicCreateColor          *ui.Signal[int]
 	topicCreateErr            *ui.Signal[string]
 	topicCreateBusy           *ui.Signal[bool]
 	settingsOpen              *ui.Signal[bool]

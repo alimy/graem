@@ -66,6 +66,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		activeTopic:           ui.NewSignal(0),
 		topicCreateOpen:       ui.NewSignal(false),
 		topicCreateTitle:      ui.NewSignal(""),
+		topicCreateColor:      ui.NewSignal(0x6FB9F0),
 		topicCreateErr:        ui.NewSignal(""),
 		topicCreateBusy:       ui.NewSignal(false),
 		settingsOpen:          ui.NewSignal(false),

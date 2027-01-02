@@ -298,7 +298,11 @@ func (a *App) saveTopicCreate() {
 		}()
 		return
 	}
-	a.service.CreateTopic(peer, title)
+	color := a.topicCreateColor.Peek()
+	if !validTopicColor(color) {
+		color = 0x6FB9F0
+	}
+	a.service.CreateTopic(peer, title, color)
 	a.topicCreateOpen.Set(false)
 }
 
@@ -377,6 +381,32 @@ func (a *App) topicCreateDialog() {
 				Style(profileField).
 				Label(i18n.T("chat.topicTitle")).
 				Ref(&a.topicCreateEl)
+		})
+		ui.Show(func() bool { return a.topicEditingID == 0 }, func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+				ui.Text(i18n.T("chat.topicColor")).Style(profileLabel)
+				ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center)).Children(func() {
+					for _, color := range []int{0x6FB9F0, 0xFFD67E, 0xCB86DB, 0x8EEE98, 0xFF93B2, 0xFB6F5F} {
+						color := color
+						ui.Dynamic(func() {
+							selected := a.topicCreateColor.Get() == color
+							box := ui.Box().Style(
+								s.Width(28), s.Height(28), s.Radius(14), s.Align(s.Center), s.Justify(s.Center),
+								s.Background(s.RGB(uint8(color>>16), uint8(color>>8), uint8(color))),
+								s.BorderWidth(func() float32 {
+									if selected {
+										return 2
+									}
+									return 0
+								}), s.BorderColor(s.Palette.Text), s.Cursor(s.CursorPointer),
+							).OnClick(func() { a.topicCreateColor.Set(color) })
+							if selected {
+								box.Children(func() { ui.Icon(iconCheck).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.Text)) })
+							}
+						})
+					}
+				})
+			})
 		})
 		ui.Show(func() bool { return a.topicCreateErr.Get() != "" }, func() {
 			ui.Text(func() string { return a.topicCreateErr.Get() }).Style(profileError)
@@ -468,4 +498,13 @@ func (a *App) toggleTopicPinned(topic model.Topic) {
 			a.toast(i18n.T("chat.topicUpdated"))
 		})
 	}()
+}
+
+func validTopicColor(color int) bool {
+	switch color {
+	case 0x6FB9F0, 0xFFD67E, 0xCB86DB, 0x8EEE98, 0xFF93B2, 0xFB6F5F:
+		return true
+	default:
+		return false
+	}
 }

@@ -59,10 +59,13 @@ func (c *Client) loadTopics(ctx context.Context, peer *model.Peer) {
 	c.handler.OnTopics(peer.Key, topics)
 }
 
-func (c *Client) CreateTopic(peer *model.Peer, title string) {
+func (c *Client) CreateTopic(peer *model.Peer, title string, iconColor int) {
 	title = strings.TrimSpace(title)
 	if peer == nil || !peer.IsForum || title == "" || !c.ready.Load() {
 		return
+	}
+	if !validTopicColor(iconColor) {
+		iconColor = 0x6FB9F0
 	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -72,11 +75,13 @@ func (c *Client) CreateTopic(peer *model.Peer, title string) {
 			c.handler.OnError(err)
 			return
 		}
-		res, err := c.api.MessagesCreateForumTopic(ctx, &tg.MessagesCreateForumTopicRequest{
+		req := &tg.MessagesCreateForumTopicRequest{
 			Peer:     input,
 			Title:    title,
 			RandomID: randomID(),
-		})
+		}
+		req.SetIconColor(iconColor)
+		res, err := c.api.MessagesCreateForumTopic(ctx, req)
 		if err != nil {
 			c.log.Zap.Warn("create topic", zapString("peer", string(peer.Key)), zapString("title", title), zapErr(err))
 			c.handler.OnError(err)
@@ -192,4 +197,13 @@ func (c *Client) SetTopicPinned(peer *model.Peer, topicID int, pinned bool) erro
 	}
 	c.consumeUpdates(res)
 	return nil
+}
+
+func validTopicColor(color int) bool {
+	switch color {
+	case 0x6FB9F0, 0xFFD67E, 0xCB86DB, 0x8EEE98, 0xFF93B2, 0xFB6F5F:
+		return true
+	default:
+		return false
+	}
 }
