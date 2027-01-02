@@ -54,6 +54,7 @@ func (a *App) openUploadPreview(peer *model.Peer, paths []string, audio bool, ca
 	a.uploadPreviewTopic = topicID
 	a.uploadPreviewCap = caption
 	a.uploadPreviewCaption.Set(caption)
+	a.uploadPreviewSpoiler.Set(false)
 	a.uploadPreviewOpen.Set(true)
 }
 
@@ -79,6 +80,7 @@ func (a *App) closeUploadPreview() {
 	a.uploadPreviewPaths = nil
 	a.uploadPreviewCap = ""
 	a.uploadPreviewCaption.Set("")
+	a.uploadPreviewSpoiler.Set(false)
 }
 
 func (a *App) confirmUploadPreview() {
@@ -92,6 +94,7 @@ func (a *App) confirmUploadPreview() {
 	}
 	paths := append([]string(nil), a.uploadPreviewPaths...)
 	audio := a.uploadPreviewAudio
+	spoiler := a.uploadPreviewSpoiler.Peek() && !audio
 	caption := strings.TrimSpace(a.uploadPreviewCaption.Peek())
 	reply, topicID := a.uploadPreviewReply, a.uploadPreviewTopic
 	a.closeUploadPreview()
@@ -99,7 +102,7 @@ func (a *App) confirmUploadPreview() {
 		if audio {
 			a.service.SendAudio(current, path, caption, reply, topicID)
 		} else {
-			a.service.SendFile(current, path, caption, reply, topicID)
+			a.service.SendFile(current, path, caption, reply, topicID, spoiler)
 		}
 	}
 	a.uploading.Set(true)

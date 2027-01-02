@@ -100,6 +100,7 @@ type App struct {
 	uploadPreviewTopic        int
 	uploadPreviewCap          string
 	uploadPreviewCaption      *ui.Signal[string]
+	uploadPreviewSpoiler      *ui.Signal[bool]
 	uploadPreviewRev          *ui.Signal[int]
 	recordOpen                *ui.Signal[bool]
 	recordKind                *ui.Signal[string]

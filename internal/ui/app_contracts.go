@@ -145,7 +145,7 @@ type Service interface {
 	LoadScheduled(peer *model.Peer)
 	DeleteScheduled(peer *model.Peer, ids []int)
 	SendScheduledNow(peer *model.Peer, ids []int)
-	SendFile(peer *model.Peer, path, caption string, replyTo, topicID int)
+	SendFile(peer *model.Peer, path, caption string, replyTo, topicID int, spoiler bool)
 	SendLocation(peer *model.Peer, lat, lon float64, title, address, caption string, replyTo, topicID int)
 	SendContact(peer, contact *model.Peer, caption string, replyTo, topicID int)
 	CreatePoll(peer *model.Peer, draft model.PollDraft, replyTo, topicID int)

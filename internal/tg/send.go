@@ -359,7 +359,7 @@ func (c *Client) ReplaceScheduledMedia(peer *model.Peer, id int, path, caption s
 	}()
 }
 
-func (c *Client) SendFile(peer *model.Peer, path, caption string, replyTo, topicID int) {
+func (c *Client) SendFile(peer *model.Peer, path, caption string, replyTo, topicID int, spoiler bool) {
 	if peer == nil || path == "" {
 		return
 	}
@@ -397,11 +397,18 @@ func (c *Client) SendFile(peer *model.Peer, path, caption string, replyTo, topic
 		var res tg.UpdatesClass
 		switch ext {
 		case ".jpg", ".jpeg", ".png", ".webp":
-			res, err = builder.UploadedPhoto(ctx, file, opts...)
+			media := message.UploadedPhoto(file, opts...)
+			if spoiler {
+				media = media.Spoiler(true)
+			}
+			res, err = builder.Media(ctx, media)
 		default:
 			doc := message.File(file, opts...).Filename(filepath.Base(path))
 			if typ := mime.TypeByExtension(ext); typ != "" {
 				doc = doc.MIME(typ)
+			}
+			if spoiler {
+				doc = doc.Spoiler(true)
 			}
 			res, err = builder.Media(ctx, doc)
 		}

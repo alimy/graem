@@ -146,6 +146,7 @@ type fakeService struct {
 	uploadPeer               model.PeerKey
 	uploadPath               string
 	uploadCaption            string
+	uploadSpoiler            bool
 	files                    []string
 	historyLoads             []model.PeerKey
 	fullPeerLoads            []model.PeerKey

@@ -607,6 +607,7 @@ var en = map[string]string{
 	"chat.uploadPreview.captionPlaceholder": "Add a caption",
 	"chat.uploadPreview.edit":               "Edit",
 	"chat.uploadPreview.send":               "Send",
+	"chat.uploadPreview.spoiler":            "Send with spoiler",
 	"chat.attach.music":                     "Music file",
 	"chat.stats":                            "Statistics",
 	"stats.needRights":                      "Statistics require channel owner or admin rights.",

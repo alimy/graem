@@ -399,12 +399,13 @@ func (f *fakeService) SendScheduledNow(_ *model.Peer, ids []int) {
 	f.sentScheduled = append(f.sentScheduled, ids...)
 }
 
-func (f *fakeService) SendFile(peer *model.Peer, path, caption string, replyTo, topicID int) {
+func (f *fakeService) SendFile(peer *model.Peer, path, caption string, replyTo, topicID int, spoiler bool) {
 	f.files = append(f.files, "file")
 	if peer != nil {
 		f.uploadPeer = peer.Key
 	}
 	f.uploadPath, f.uploadCaption = path, caption
+	f.uploadSpoiler = spoiler
 }
 
 func (f *fakeService) EditMessage(*model.Peer, int, string) {}

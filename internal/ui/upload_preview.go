@@ -66,6 +66,12 @@ func (a *App) uploadPreviewDialog() {
 			)
 			area.Label(i18n.T("chat.uploadPreview.caption"))
 		})
+		ui.Show(func() bool { return !a.uploadPreviewAudio }, func() {
+			ui.Row().Style(settingsRowStyle).Children(func() {
+				ui.Text(i18n.T("chat.uploadPreview.spoiler")).Style(settingsLabel)
+				ui.Switch(a.uploadPreviewSpoiler, "")
+			})
+		})
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8)).Children(func() {
 			ui.Button(i18n.T("common.cancel")).OnClick(a.closeUploadPreview)
 			ui.PrimaryButton(i18n.T("chat.uploadPreview.send")).OnClick(a.confirmUploadPreview)

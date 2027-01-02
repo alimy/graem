@@ -62,9 +62,9 @@ func (a *App) SendScheduledNow(peer *model.Peer, ids []int) {
 	}
 }
 
-func (a *App) SendFile(peer *model.Peer, path, caption string, replyTo, topicID int) {
+func (a *App) SendFile(peer *model.Peer, path, caption string, replyTo, topicID int, spoiler bool) {
 	if c := a.tgClient(); c != nil {
-		c.SendFile(peer, path, caption, replyTo, topicID)
+		c.SendFile(peer, path, caption, replyTo, topicID, spoiler)
 	}
 }
 

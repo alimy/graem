@@ -120,3 +120,35 @@ func TestUploadPreviewEditPhotoInFreeCrop(t *testing.T) {
 		t.Fatalf("free crop output size = %v", img.Bounds())
 	}
 }
+
+func TestUploadPreviewSpoilerToggle(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice"}
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(alice)
+	a.reg.Dialogs = []*model.Dialog{model.NewDialog(alice)}
+	a.ready.Set(true)
+	a.selected.Set(string(alice.Key))
+	a.openUploadPreview(alice, []string{"/tmp/photo.png"}, false, "", 0, 0)
+	if a.uploadPreviewSpoiler.Peek() {
+		t.Fatal("spoiler enabled by default")
+	}
+	a.uploadPreviewSpoiler.Set(true)
+	a.confirmUploadPreview()
+	if !svc.uploadSpoiler {
+		t.Fatal("spoiler media option was not sent")
+	}
+	a.openUploadPreview(alice, []string{"/tmp/song.mp3"}, true, "", 0, 0)
+	if a.uploadPreviewSpoiler.Peek() {
+		t.Fatal("spoiler should reset for audio uploads")
+	}
+	svc.uploadSpoiler = false
+	a.uploadPreviewSpoiler.Set(true)
+	a.confirmUploadPreview()
+	if svc.uploadSpoiler {
+		t.Fatal("audio upload sent spoiler flag")
+	}
+}

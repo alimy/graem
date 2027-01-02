@@ -576,6 +576,7 @@ var zh = map[string]string{
 	"chat.uploadPreview.captionPlaceholder": "添加说明文字",
 	"chat.uploadPreview.edit":               "编辑",
 	"chat.uploadPreview.send":               "发送",
+	"chat.uploadPreview.spoiler":            "以剧透形式发送",
 	"chat.attach.music":                     "音乐文件",
 	"chat.stats":                            "统计",
 	"stats.needRights":                      "统计需要频道所有者或管理员权限。",
