@@ -81,6 +81,15 @@ func (a *App) albumBubble(row model.ChatRow) {
 				if row.ShowSender && !out {
 					a.senderNameView(m, link)
 				}
+				if m.FwdFrom != "" {
+					a.forwardedHeaderView(m, date)
+				}
+				if m.ViaBot != "" {
+					a.viaBotHeaderView(m, link)
+				}
+				if m.ReplyToID > 0 {
+					a.replyHeader(m, ink, link, date)
+				}
 				a.albumGrid(row.Album)
 				if caption := albumCaption(row.Album); caption != nil {
 					ui.Dynamic(func() {

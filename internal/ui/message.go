@@ -319,35 +319,10 @@ func (a *App) messageBody(m *model.Message, row model.ChatRow, ink, link, date, 
 		a.senderNameView(m, link)
 	}
 	if m.FwdFrom != "" {
-		fwd := ui.Text(i18n.T("chat.forwarded")+" "+m.FwdFrom).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(date), s.SingleLine(true))
-		if m.FwdFromPeer != "" {
-			fwd.Style(s.Cursor(s.CursorPointer))
-			key, msgID := m.FwdFromPeer, m.FwdFromMsgID
-			fwd.OnClick(func() { a.openForwardSource(key, msgID) })
-		}
+		a.forwardedHeaderView(m, date)
 	}
 	if m.ViaBot != "" {
-		bot := a.reg.Peer(m.ViaBot)
-		show := func() string {
-			name := ""
-			if bot != nil {
-				bot.Sig.Get()
-				if bot.Username != "" {
-					name = "@" + bot.Username
-				} else {
-					name = bot.DisplayName()
-				}
-			}
-			if name == "" {
-				return ""
-			}
-			return i18n.Tf("chat.viaBot", name)
-		}
-		text := ui.Text(show).Style(s.FontSize(11), s.TextColor(link), s.SingleLine(true))
-		if bot != nil {
-			text.Style(s.Cursor(s.CursorPointer))
-			text.OnClick(func() { a.openServicePeer(bot.Key) })
-		}
+		a.viaBotHeaderView(m, link)
 	}
 	if m.ReplyToID > 0 {
 		a.replyHeader(m, ink, link, date)
@@ -365,6 +340,41 @@ func (a *App) messageBody(m *model.Message, row model.ChatRow, ink, link, date, 
 		a.messageButtons(m, ink, link)
 	}
 	a.messageFooter(m, date, tick)
+}
+
+func (a *App) forwardedHeaderView(m *model.Message, date s.Color) {
+	fwd := ui.Text(i18n.T("chat.forwarded")+" "+m.FwdFrom).Style(
+		s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(date), s.SingleLine(true),
+	)
+	if m.FwdFromPeer != "" {
+		fwd.Style(s.Cursor(s.CursorPointer))
+		key, msgID := m.FwdFromPeer, m.FwdFromMsgID
+		fwd.OnClick(func() { a.openForwardSource(key, msgID) })
+	}
+}
+
+func (a *App) viaBotHeaderView(m *model.Message, link s.Color) {
+	bot := a.reg.Peer(m.ViaBot)
+	show := func() string {
+		name := ""
+		if bot != nil {
+			bot.Sig.Get()
+			if bot.Username != "" {
+				name = "@" + bot.Username
+			} else {
+				name = bot.DisplayName()
+			}
+		}
+		if name == "" {
+			return ""
+		}
+		return i18n.Tf("chat.viaBot", name)
+	}
+	text := ui.Text(show).Style(s.FontSize(11), s.TextColor(link), s.SingleLine(true))
+	if bot != nil {
+		text.Style(s.Cursor(s.CursorPointer))
+		text.OnClick(func() { a.openServicePeer(bot.Key) })
+	}
 }
 
 func (a *App) openForwardSource(key model.PeerKey, msgID int) {
