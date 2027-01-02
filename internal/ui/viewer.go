@@ -23,20 +23,23 @@ func (a *App) openPhoto(m *model.Message) {
 		a.toast(i18n.T("chat.ttlExpired"))
 		return
 	}
-	photos := make([]*model.Message, 0, 4)
-	if h := a.reg.Histories[m.Peer]; h != nil {
-		for _, candidate := range h.Messages {
-			if candidate == nil || candidate.Media.Kind != model.MediaPhoto || candidate.Media.Location.Kind == model.LocationNone {
-				continue
+	photos := []*model.Message{m}
+	if m.GroupedID != 0 {
+		if h := a.reg.Histories[m.Peer]; h != nil {
+			photos = photos[:0]
+			for _, candidate := range h.Messages {
+				if candidate == nil || candidate.Media.Kind != model.MediaPhoto || candidate.Media.Location.Kind == model.LocationNone {
+					continue
+				}
+				if candidate.GroupedID != m.GroupedID {
+					continue
+				}
+				photos = append(photos, candidate)
 			}
-			if m.GroupedID != 0 && candidate.GroupedID != m.GroupedID {
-				continue
+			if len(photos) == 0 {
+				photos = []*model.Message{m}
 			}
-			photos = append(photos, candidate)
 		}
-	}
-	if len(photos) == 0 {
-		photos = []*model.Message{m}
 	}
 	index := 0
 	for i, candidate := range photos {

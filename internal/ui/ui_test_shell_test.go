@@ -451,6 +451,7 @@ func TestPhotoViewerNavigationAndZoom(t *testing.T) {
 		m.Peer = alice.Key
 		m.From = alice.Key
 		m.Date = time.Now()
+		m.GroupedID = 77
 		m.Media = model.Media{
 			Kind:     model.MediaPhoto,
 			Width:    800,
@@ -547,6 +548,7 @@ func TestPhotoViewerSideNavigationButtons(t *testing.T) {
 		m.Peer = alice.Key
 		m.From = alice.Key
 		m.Date = time.Now()
+		m.GroupedID = 77
 		m.Media = model.Media{
 			Kind: model.MediaPhoto, Width: 800, Height: 600,
 			Location: model.MediaLocation{Kind: model.LocationPhoto, PhotoID: int64(id), AccessHash: 1},
