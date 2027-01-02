@@ -123,3 +123,30 @@ func TestTodoToggle(t *testing.T) {
 		t.Fatal("item did not uncomplete")
 	}
 }
+
+func TestCloseCreatorPoll(t *testing.T) {
+	a, svc, alice := pollTestApp(t)
+	m := model.NewMessage()
+	m.ID = 15
+	m.Peer = alice.Key
+	m.From = alice.Key
+	m.Date = time.Now()
+	m.Out = true
+	m.Media = model.Media{
+		Kind: model.MediaPoll,
+		Poll: &model.Poll{
+			ID:       99,
+			Question: "Lunch?",
+			Creator:  true,
+			Answers:  []model.PollAnswer{{Text: "Yes", Option: []byte("a")}, {Text: "No", Option: []byte("b")}},
+		},
+	}
+	a.closePollMessage(m)
+	if svc.pollClosed == nil || svc.pollClosed.ID != 99 || svc.pollClosedID != 15 || svc.pollClosedPeer != alice.Key || !m.Media.Poll.Closed {
+		t.Fatalf("close poll = peer %s id %d poll %+v closed %v", svc.pollClosedPeer, svc.pollClosedID, svc.pollClosed, m.Media.Poll.Closed)
+	}
+	a.closePollMessage(m)
+	if svc.pollClosedID != 15 {
+		t.Fatal("closed poll called twice")
+	}
+}

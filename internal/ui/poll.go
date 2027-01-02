@@ -73,6 +73,12 @@ func (a *App) pollView(m *model.Message) {
 					OnClick(func() { a.openPollVoters(m) })
 			})
 		}
+		if poll.Creator && !poll.Closed {
+			ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
+				ui.Button(i18n.T("chat.poll.stop")).Style(s.Height(28), s.FontSize(12)).
+					OnClick(func() { a.closePollMessage(m) })
+			})
+		}
 		if poll.Multiple && !poll.Closed {
 			ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
 				ui.PrimaryButton(i18n.T("chat.poll.vote")).
@@ -87,6 +93,21 @@ func (a *App) pollView(m *model.Message) {
 			ui.Text(i18n.T("chat.poll.closed")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 		}
 	})
+}
+
+func (a *App) closePollMessage(m *model.Message) {
+	if m == nil || m.Media.Poll == nil || m.Media.Poll.Closed || !m.Media.Poll.Creator || m.ID <= 0 {
+		return
+	}
+	peer := a.reg.Peer(m.Peer)
+	if peer == nil || a.service == nil {
+		return
+	}
+	poll := m.Media.Poll
+	a.service.ClosePoll(peer, m.ID, poll)
+	poll.Closed = true
+	delete(a.pollSelected, gifKey(m))
+	m.Touch()
 }
 
 func (a *App) votePollOption(m *model.Message, option []byte) {

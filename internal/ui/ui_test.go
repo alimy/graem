@@ -365,6 +365,9 @@ type fakeService struct {
 	contactSendTopic         int
 	pollPeer                 model.PeerKey
 	pollDraft                model.PollDraft
+	pollClosedPeer           model.PeerKey
+	pollClosedID             int
+	pollClosed               *model.Poll
 	pollReply                int
 	pollTopic                int
 	todoPeer                 model.PeerKey

@@ -901,6 +901,7 @@ var en = map[string]string{
 	"chat.poll.vote":                        "Vote",
 	"chat.poll.closed":                      "Final results",
 	"chat.poll.viewVoters":                  "View voters",
+	"chat.poll.stop":                        "End poll",
 	"chat.poll.voters":                      "Voters",
 	"chat.poll.votersEmpty":                 "No voters yet.",
 	"chat.poll.votersFailed":                "Could not load voters.",

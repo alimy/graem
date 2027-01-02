@@ -248,6 +248,8 @@ func TestParsePollMedia(t *testing.T) {
 			ID:             7,
 			Question:       tg.TextWithEntities{Text: "Lunch?"},
 			MultipleChoice: true,
+			Creator:        true,
+			OpenAnswers:    true,
 			Answers: []tg.PollAnswerClass{
 				&tg.PollAnswer{Text: tg.TextWithEntities{Text: "Yes"}, Option: []byte("a")},
 				&tg.PollAnswer{Text: tg.TextWithEntities{Text: "No"}, Option: []byte("b")},
@@ -268,7 +270,7 @@ func TestParsePollMedia(t *testing.T) {
 	}
 	got := c.parseMedia(media, newEntitySet(0))
 	if got.Kind != model.MediaPoll || got.Poll == nil || got.Poll.Question != "Lunch?" ||
-		!got.Poll.Multiple || got.Poll.Total != 10 || len(got.Poll.Answers) != 2 ||
+		!got.Poll.Multiple || !got.Poll.Creator || !got.Poll.OpenAnswers || got.Poll.Total != 10 || len(got.Poll.Answers) != 2 ||
 		!got.Poll.Answers[0].Chosen || got.Poll.Answers[0].Voters != 7 {
 		t.Fatalf("poll = %+v", got.Poll)
 	}

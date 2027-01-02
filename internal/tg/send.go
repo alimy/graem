@@ -562,6 +562,69 @@ func (c *Client) CreatePoll(peer *model.Peer, draft model.PollDraft, replyTo, to
 	}()
 }
 
+func (c *Client) ClosePoll(peer *model.Peer, msgID int, poll *model.Poll) {
+	if peer == nil || msgID <= 0 || poll == nil || poll.ID == 0 || !c.ready.Load() {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		input, err := inputPeer(peer)
+		if err != nil {
+			c.handler.OnError(err)
+			return
+		}
+		answers := make([]tg.PollAnswerClass, 0, len(poll.Answers))
+		correct := make([]int, 0, len(poll.Answers))
+		for _, answer := range poll.Answers {
+			if len(answer.Option) == 0 {
+				continue
+			}
+			if poll.Quiz && answer.Correct {
+				correct = append(correct, len(answers))
+			}
+			answers = append(answers, &tg.PollAnswer{
+				Text:   tg.TextWithEntities{Text: answer.Text},
+				Option: append([]byte(nil), answer.Option...),
+			})
+		}
+		raw := tg.Poll{
+			ID:                    poll.ID,
+			Closed:                true,
+			PublicVoters:          poll.Public,
+			MultipleChoice:        poll.Multiple,
+			Quiz:                  poll.Quiz,
+			OpenAnswers:           poll.OpenAnswers,
+			RevotingDisabled:      poll.RevotingDisabled,
+			ShuffleAnswers:        poll.ShuffleAnswers,
+			HideResultsUntilClose: poll.HideResultsUntilClose,
+			SubscribersOnly:       poll.SubscribersOnly,
+			Question:              tg.TextWithEntities{Text: poll.Question},
+			Answers:               answers,
+		}
+		raw.SetFlags()
+		media := &tg.InputMediaPoll{Poll: raw}
+		if poll.Quiz && len(correct) > 0 {
+			media.SetCorrectAnswers(correct)
+			if poll.Solution != "" {
+				media.SetSolution(poll.Solution)
+			}
+		}
+		req := &tg.MessagesEditMessageRequest{
+			Peer:  input,
+			ID:    msgID,
+			Media: media,
+		}
+		res, err := c.api.MessagesEditMessage(ctx, req)
+		if err != nil {
+			c.log.Zap.Warn("close poll", zapString("peer", string(peer.Key)), zapErr(err))
+			c.handler.OnError(err)
+			return
+		}
+		c.consumeUpdates(res)
+	}()
+}
+
 func (c *Client) CreateTodo(peer *model.Peer, draft model.TodoDraft, replyTo, topicID int) {
 	if peer == nil || len(draft.Items) == 0 || !c.ready.Load() {
 		return

@@ -470,13 +470,19 @@ func geoLong(point tg.GeoPointClass) float64 {
 
 func pollFromTG(poll tg.Poll, results tg.PollResults) model.Poll {
 	out := model.Poll{
-		ID:       poll.ID,
-		Question: poll.Question.Text,
-		Closed:   poll.Closed,
-		Multiple: poll.MultipleChoice,
-		Quiz:     poll.Quiz,
-		Public:   poll.PublicVoters,
-		Solution: results.Solution,
+		ID:                    poll.ID,
+		Question:              poll.Question.Text,
+		Closed:                poll.Closed,
+		Multiple:              poll.MultipleChoice,
+		Quiz:                  poll.Quiz,
+		Public:                poll.PublicVoters,
+		Creator:               poll.Creator,
+		OpenAnswers:           poll.OpenAnswers,
+		RevotingDisabled:      poll.RevotingDisabled,
+		ShuffleAnswers:        poll.ShuffleAnswers,
+		HideResultsUntilClose: poll.HideResultsUntilClose,
+		SubscribersOnly:       poll.SubscribersOnly,
+		Solution:              results.Solution,
 	}
 	if total, ok := results.GetTotalVoters(); ok {
 		out.Total = total

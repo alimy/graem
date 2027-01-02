@@ -149,6 +149,7 @@ type Service interface {
 	SendLocation(peer *model.Peer, lat, lon float64, title, address, caption string, replyTo, topicID int)
 	SendContact(peer, contact *model.Peer, caption string, replyTo, topicID int)
 	CreatePoll(peer *model.Peer, draft model.PollDraft, replyTo, topicID int)
+	ClosePoll(peer *model.Peer, msgID int, poll *model.Poll)
 	CreateTodo(peer *model.Peer, draft model.TodoDraft, replyTo, topicID int)
 	ToggleTodo(peer *model.Peer, msgID int, ids []int, done bool)
 	EditMessage(peer *model.Peer, id int, text string)

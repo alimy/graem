@@ -870,6 +870,7 @@ var zh = map[string]string{
 	"chat.poll.vote":                        "投票",
 	"chat.poll.closed":                      "最终结果",
 	"chat.poll.viewVoters":                  "查看投票者",
+	"chat.poll.stop":                        "结束投票",
 	"chat.poll.voters":                      "投票者",
 	"chat.poll.votersEmpty":                 "暂无投票者。",
 	"chat.poll.votersFailed":                "无法加载投票者。",

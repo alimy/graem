@@ -86,6 +86,12 @@ func (a *App) CreatePoll(peer *model.Peer, draft model.PollDraft, replyTo, topic
 	}
 }
 
+func (a *App) ClosePoll(peer *model.Peer, msgID int, poll *model.Poll) {
+	if c := a.tgClient(); c != nil {
+		c.ClosePoll(peer, msgID, poll)
+	}
+}
+
 func (a *App) CreateTodo(peer *model.Peer, draft model.TodoDraft, replyTo, topicID int) {
 	if c := a.tgClient(); c != nil {
 		c.CreateTodo(peer, draft, replyTo, topicID)

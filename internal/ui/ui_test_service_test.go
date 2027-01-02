@@ -786,6 +786,14 @@ func (f *fakeService) CreatePoll(peer *model.Peer, draft model.PollDraft, replyT
 	f.pollReply, f.pollTopic = replyTo, topicID
 }
 
+func (f *fakeService) ClosePoll(peer *model.Peer, msgID int, poll *model.Poll) {
+	if peer != nil {
+		f.pollClosedPeer = peer.Key
+	}
+	f.pollClosedID = msgID
+	f.pollClosed = poll
+}
+
 func (f *fakeService) CreateTodo(peer *model.Peer, draft model.TodoDraft, replyTo, topicID int) {
 	if peer != nil {
 		f.todoPeer = peer.Key

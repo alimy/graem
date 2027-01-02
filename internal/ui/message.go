@@ -154,6 +154,9 @@ func (a *App) messageBubble(row model.ChatRow) {
 				if m.Media.Kind == model.MediaPoll && m.Media.Poll != nil && m.Media.Poll.Public && m.Media.Poll.Total > 0 {
 					a.menuItem(menu, i18n.T("chat.poll.viewVoters"), iconChart).OnClick(func() { a.openPollVoters(m) })
 				}
+				if m.Media.Kind == model.MediaPoll && m.Media.Poll != nil && m.Media.Poll.Creator && !m.Media.Poll.Closed {
+					a.menuItem(menu, i18n.T("chat.poll.stop"), iconClose).OnClick(func() { a.closePollMessage(m) })
+				}
 				if m.Media.StoryMention && m.Media.StoryID > 0 {
 					a.menuItem(menu, i18n.T("story.view"), iconPlay).OnClick(func() {
 						if peer := a.reg.Peer(m.Peer); peer != nil {

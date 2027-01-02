@@ -144,15 +144,21 @@ type InlineResults struct {
 }
 
 type Poll struct {
-	ID       int64
-	Question string
-	Closed   bool
-	Multiple bool
-	Quiz     bool
-	Public   bool
-	Total    int
-	Answers  []PollAnswer
-	Solution string
+	ID                    int64
+	Question              string
+	Closed                bool
+	Multiple              bool
+	Quiz                  bool
+	Public                bool
+	Creator               bool
+	OpenAnswers           bool
+	RevotingDisabled      bool
+	ShuffleAnswers        bool
+	HideResultsUntilClose bool
+	SubscribersOnly       bool
+	Total                 int
+	Answers               []PollAnswer
+	Solution              string
 }
 
 type TodoItem struct {
