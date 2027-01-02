@@ -79,6 +79,7 @@ func (a *App) sidebar() {
 			a.folderChip(0, i18n.T("chats.title"), 0, false)
 			a.folderChip(1, i18n.T("chats.archive"), 0, false)
 			ui.Dynamic(func() {
+				a.reg.DialogsSig.Get()
 				for _, folder := range a.folders.Get() {
 					label := folder.Title
 					if folder.Emoticon != "" {

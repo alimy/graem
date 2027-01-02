@@ -181,3 +181,72 @@ func (a *App) removePeer(peer model.PeerKey) {
 func (a *App) toggleSilentSend() {
 	a.silent.Update(func(on bool) bool { return !on })
 }
+
+func dialogInFolder(d *model.Dialog, folder model.Folder) bool {
+	if d == nil || d.Peer == nil {
+		return false
+	}
+	peer := d.Peer
+	filters := folder.Filters
+	for _, key := range filters.ExcludePeers {
+		if key == peer.Key {
+			return false
+		}
+	}
+	if filters.ExcludeArchived && d.FolderID == 1 {
+		return false
+	}
+	if filters.ExcludeMuted && d.Muted {
+		return false
+	}
+	if filters.ExcludeRead && d.Unread == 0 {
+		return false
+	}
+	included := false
+	for _, key := range filters.IncludePeers {
+		if key == peer.Key {
+			included = true
+			break
+		}
+	}
+	if !included {
+		switch {
+		case filters.Contacts && peer.Kind == model.PeerUser && peer.IsContact:
+			included = true
+		case filters.NonContacts && peer.Kind == model.PeerUser && !peer.IsContact:
+			included = true
+		case filters.Groups && (peer.IsGroup || peer.Kind == model.PeerChat):
+			included = true
+		case filters.Broadcasts && peer.IsChannel:
+			included = true
+		case filters.Bots && peer.Kind == model.PeerUser && peer.IsBot:
+			included = true
+		}
+	}
+	return included
+}
+
+func (a *App) folderUnreadCount(id int) int {
+	if id <= 1 {
+		return 0
+	}
+	var folder *model.Folder
+	for _, candidate := range a.folders.Peek() {
+		if candidate.ID == id {
+			copy := candidate
+			folder = &copy
+			break
+		}
+	}
+	if folder == nil {
+		return 0
+	}
+	dialogs := a.reg.DialogsSig.Peek()
+	total := 0
+	for _, d := range dialogs {
+		if d != nil && d.Unread > 0 && dialogInFolder(d, *folder) {
+			total += d.Unread
+		}
+	}
+	return total
+}

@@ -1,6 +1,8 @@
 package appui
 
 import (
+	"strconv"
+
 	"github.com/alimy/graem/internal/i18n"
 	"github.com/alimy/graem/internal/model"
 	"github.com/alimy/graem/internal/theme"
@@ -10,6 +12,14 @@ import (
 
 func (a *App) folderChip(id int, label string, color int, hasColor bool) {
 	active := func() bool { return a.folderID() == id }
+	unread := a.folderUnreadCount(id)
+	unreadLabel := ""
+	if unread > 0 {
+		unreadLabel = strconv.Itoa(unread)
+		if unread > 99 {
+			unreadLabel = "99+"
+		}
+	}
 	width := float32(30)
 	for _, r := range label {
 		if r < 128 {
@@ -20,6 +30,9 @@ func (a *App) folderChip(id int, label string, color int, hasColor bool) {
 	}
 	if hasColor {
 		width += 10
+	}
+	if unreadLabel != "" {
+		width += 8 + float32(len(unreadLabel))*6
 	}
 	el := ui.Box().Style(
 		folderTab,
@@ -52,6 +65,14 @@ func (a *App) folderChip(id int, label string, color int, hasColor bool) {
 					return s.Palette.TextMuted
 				}),
 			)
+			if unreadLabel != "" {
+				ui.Box().Style(
+					s.Height(16), s.MinWidth(16), s.PaddingX(4), s.Radius(8),
+					s.Align(s.Center), s.Justify(s.Center), s.Background(theme.Accent),
+				).Children(func() {
+					ui.Text(unreadLabel).Style(s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(theme.OnAccent))
+				})
+			}
 		})
 	})
 	el.OnClick(func() { a.setFolderID(id) })
