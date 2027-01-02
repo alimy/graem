@@ -1403,6 +1403,8 @@ var en = map[string]string{
 	"profile.changePhoto":      "Change photo",
 	"crop.title":               "Crop photo",
 	"crop.zoom":                "Zoom",
+	"crop.brightness":          "Brightness",
+	"crop.contrast":            "Contrast",
 	"crop.hint":                "Drag the photo to reposition it.",
 	"crop.failed":              "Could not open this image.",
 	"crop.processing":          "Preparing photo…",

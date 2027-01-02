@@ -118,3 +118,16 @@ func TestCropEditorRotateAndFilterOutput(t *testing.T) {
 		t.Fatalf("filtered output pixel = %d,%d,%d", r>>8, g>>8, b>>8)
 	}
 }
+
+func TestCropBrightnessAndContrastAdjustments(t *testing.T) {
+	flat := image.NewRGBA(image.Rect(0, 0, 1, 1))
+	flat.SetRGBA(0, 0, color.RGBA{R: 100, G: 150, B: 200, A: 255})
+	bright := adjustCropImage(flat, cropAdjustment{Contrast: 100, Brightness: 20}).(*image.RGBA).RGBAAt(0, 0)
+	if bright.R != 151 || bright.G != 201 || bright.B != 251 {
+		t.Fatalf("brightness pixel = %+v", bright)
+	}
+	contrast := adjustCropImage(flat, cropAdjustment{Contrast: 150}).(*image.RGBA).RGBAAt(0, 0)
+	if contrast.R != 86 || contrast.G != 161 || contrast.B != 236 {
+		t.Fatalf("contrast pixel = %+v", contrast)
+	}
+}

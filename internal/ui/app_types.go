@@ -597,6 +597,9 @@ type App struct {
 	cropZoom              *ui.Signal[float64]
 	cropPan               *ui.Signal[ui.Point]
 	cropFilter            *ui.Signal[int]
+	cropBrightness        *ui.Signal[float64]
+	cropContrast          *ui.Signal[float64]
+	cropDebounce          int
 	cropInSettings        *ui.Signal[bool]
 	cropImage             image.Image
 	cropGen               int

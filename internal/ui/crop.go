@@ -9,6 +9,7 @@ import (
 	"image/jpeg"
 	"math"
 	"os"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -57,6 +58,9 @@ func (a *App) startCropEditorWith(path string, peer model.PeerKey, profile, stor
 	a.cropZoom.Set(1)
 	a.cropPan.Set(ui.Point{})
 	a.cropFilter.Set(0)
+	a.cropBrightness.Set(0)
+	a.cropContrast.Set(100)
+	a.cropDebounce++
 	a.cropRev++
 	a.cropErr.Set("")
 	a.cropBusy.Set(false)
@@ -119,7 +123,7 @@ func (a *App) applyCrop() {
 	story := a.cropStory
 	free := a.cropFree
 	done := a.cropDone
-	mode := a.cropFilter.Peek()
+	adjust := a.cropAdjust()
 	outW, outH := cropOutput, cropOutput
 	if story {
 		outW, outH = 540, 960
@@ -137,7 +141,7 @@ func (a *App) applyCrop() {
 		dst := image.NewRGBA(image.Rect(0, 0, outW, outH))
 		draw.Draw(dst, dst.Bounds(), &image.Uniform{C: color.White}, image.Point{}, draw.Src)
 		xdraw.CatmullRom.Scale(dst, dst.Bounds(), img, rect, draw.Over, nil)
-		applyCropFilter(dst, mode)
+		applyCropAdjustments(dst, adjust)
 		prefix := "graem-avatar-*.jpg"
 		if story {
 			prefix = "graem-story-*.jpg"
@@ -213,7 +217,7 @@ func (a *App) previewCrop(mutate func(image.Image) image.Image) {
 	if img == nil {
 		return
 	}
-	mode := a.cropFilter.Peek()
+	adjust := a.cropAdjust()
 	a.cropRev++
 	rev := a.cropRev
 	a.cropLoading.Set(true)
@@ -223,8 +227,8 @@ func (a *App) previewCrop(mutate func(image.Image) image.Image) {
 			next = mutate(next)
 		}
 		out := next
-		if mode != 0 {
-			out = filterCropImage(next, mode)
+		if adjust != (cropAdjustment{}) {
+			out = adjustCropImage(next, adjust)
 		}
 		bitmap := ui.NewBitmap(out)
 		a.postUI(func() {
@@ -240,6 +244,32 @@ func (a *App) previewCrop(mutate func(image.Image) image.Image) {
 			a.cropLoading.Set(false)
 		})
 	}()
+}
+
+func (a *App) cropAdjust() cropAdjustment {
+	return cropAdjustment{
+		Mode:       a.cropFilter.Peek(),
+		Brightness: a.cropBrightness.Peek(),
+		Contrast:   a.cropContrast.Peek(),
+	}
+}
+
+func (a *App) scheduleCropPreview() {
+	if a.cropImage == nil || a.cropLoading.Peek() || a.cropBusy.Peek() {
+		return
+	}
+	a.cropDebounce++
+	seq := a.cropDebounce
+	if a.ctx == nil {
+		a.previewCrop(nil)
+		return
+	}
+	a.ctx.After(120*time.Millisecond, func() {
+		if seq != a.cropDebounce || !a.cropOpen.Peek() || a.cropLoading.Peek() || a.cropBusy.Peek() {
+			return
+		}
+		a.previewCrop(nil)
+	})
 }
 
 func rotateCropImage(img image.Image, clockwise bool) image.Image {
@@ -270,28 +300,46 @@ func flipCropImage(img image.Image) image.Image {
 	return dst
 }
 
+type cropAdjustment struct {
+	Mode       int
+	Brightness float64
+	Contrast   float64
+}
+
 func filterCropImage(img image.Image, mode int) image.Image {
-	if mode == 0 {
+	return adjustCropImage(img, cropAdjustment{Mode: mode, Contrast: 100})
+}
+
+func adjustCropImage(img image.Image, adjust cropAdjustment) image.Image {
+	if adjust == (cropAdjustment{}) {
 		return img
 	}
 	b := img.Bounds()
 	dst := image.NewRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
 	draw.Draw(dst, dst.Bounds(), img, b.Min, draw.Src)
-	applyCropFilter(dst, mode)
+	applyCropAdjustments(dst, adjust)
 	return dst
 }
 
-func applyCropFilter(img *image.RGBA, mode int) {
-	if img == nil || mode == 0 {
+func applyCropAdjustments(img *image.RGBA, adjust cropAdjustment) {
+	if img == nil {
 		return
 	}
+	if adjust.Brightness == 0 && adjust.Contrast == 100 && adjust.Mode == 0 {
+		return
+	}
+	contrast := adjust.Contrast / 100
+	if contrast <= 0 {
+		contrast = 1
+	}
+	brightness := adjust.Brightness * 2.55
 	b := img.Bounds()
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		for x := b.Min.X; x < b.Max.X; x++ {
 			r, g, bl, a := img.RGBAAt(x, y).RGBA()
 			r8, g8, b8 := float64(r>>8), float64(g>>8), float64(bl>>8)
 			var nr, ng, nb float64
-			switch mode {
+			switch adjust.Mode {
 			case 1:
 				v := 0.299*r8 + 0.587*g8 + 0.114*b8
 				nr, ng, nb = v, v, v
@@ -300,7 +348,17 @@ func applyCropFilter(img *image.RGBA, mode int) {
 				ng = 0.349*r8 + 0.686*g8 + 0.168*b8
 				nb = 0.272*r8 + 0.534*g8 + 0.131*b8
 			default:
-				continue
+				nr, ng, nb = r8, g8, b8
+			}
+			if contrast != 1 {
+				nr = (nr-128)*contrast + 128
+				ng = (ng-128)*contrast + 128
+				nb = (nb-128)*contrast + 128
+			}
+			if brightness != 0 {
+				nr += brightness
+				ng += brightness
+				nb += brightness
 			}
 			img.SetRGBA(x, y, color.RGBA{
 				R: clampCropChannel(nr),
@@ -310,6 +368,10 @@ func applyCropFilter(img *image.RGBA, mode int) {
 			})
 		}
 	}
+}
+
+func applyCropFilter(img *image.RGBA, mode int) {
+	applyCropAdjustments(img, cropAdjustment{Mode: mode, Contrast: 100})
 }
 
 func clampCropChannel(v float64) uint8 {
@@ -463,9 +525,27 @@ func (a *App) cropDialog() {
 				a.cropPan.Set(ui.Point{})
 			}
 		})
+		ui.Watch(func() float64 { return a.cropBrightness.Get() }, func(v, old float64) {
+			if v != old {
+				a.scheduleCropPreview()
+			}
+		})
+		ui.Watch(func() float64 { return a.cropContrast.Get() }, func(v, old float64) {
+			if v != old {
+				a.scheduleCropPreview()
+			}
+		})
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(10)).Children(func() {
 			ui.Text(i18n.T("crop.zoom")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 			ui.Slider(a.cropZoom, 1, cropMaxZoom).Style(s.Grow(1), s.MinWidth(80))
+		})
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(10)).Children(func() {
+			ui.Text(i18n.T("crop.brightness")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+			ui.Slider(a.cropBrightness, -100, 100).Style(s.Grow(1), s.MinWidth(80))
+		})
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(10)).Children(func() {
+			ui.Text(i18n.T("crop.contrast")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+			ui.Slider(a.cropContrast, 50, 150).Style(s.Grow(1), s.MinWidth(80))
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
 			a.cropToolButton("↺", "crop.rotateLeft", func() bool { return false }, func() { a.rotateCropImage(false) })

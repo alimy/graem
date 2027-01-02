@@ -564,6 +564,8 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		cropZoom:              ui.NewSignal(1.0),
 		cropPan:               ui.NewSignal(ui.Point{}),
 		cropFilter:            ui.NewSignal(0),
+		cropBrightness:        ui.NewSignal(0.0),
+		cropContrast:          ui.NewSignal(100.0),
 		cropInSettings:        ui.NewSignal(false),
 		autoDownloads:         map[string]bool{},
 		mapPreviews:           map[string]*ui.Signal[*ui.Bitmap]{},

@@ -1362,6 +1362,8 @@ var zh = map[string]string{
 	"profile.changePhoto":      "更换头像",
 	"crop.title":               "裁剪照片",
 	"crop.zoom":                "缩放",
+	"crop.brightness":          "亮度",
+	"crop.contrast":            "对比度",
 	"crop.hint":                "拖动照片调整位置。",
 	"crop.failed":              "无法打开此图片。",
 	"crop.processing":          "正在处理照片…",
