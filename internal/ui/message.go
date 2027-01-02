@@ -319,7 +319,12 @@ func (a *App) messageBody(m *model.Message, row model.ChatRow, ink, link, date, 
 		a.senderNameView(m, link)
 	}
 	if m.FwdFrom != "" {
-		ui.Text(i18n.T("chat.forwarded")+" "+m.FwdFrom).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(date), s.SingleLine(true))
+		fwd := ui.Text(i18n.T("chat.forwarded")+" "+m.FwdFrom).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(date), s.SingleLine(true))
+		if m.FwdFromPeer != "" {
+			fwd.Style(s.Cursor(s.CursorPointer))
+			key, msgID := m.FwdFromPeer, m.FwdFromMsgID
+			fwd.OnClick(func() { a.openForwardSource(key, msgID) })
+		}
 	}
 	if m.ViaBot != "" {
 		bot := a.reg.Peer(m.ViaBot)
@@ -360,6 +365,21 @@ func (a *App) messageBody(m *model.Message, row model.ChatRow, ink, link, date, 
 		a.messageButtons(m, ink, link)
 	}
 	a.messageFooter(m, date, tick)
+}
+
+func (a *App) openForwardSource(key model.PeerKey, msgID int) {
+	if key == "" {
+		return
+	}
+	if peer := a.reg.Peer(key); peer != nil {
+		a.openLinkedPeer(peer, msgID)
+		return
+	}
+	if key.Kind() == model.PeerChannel || key.Kind() == model.PeerChat {
+		a.openServicePeer(key)
+		return
+	}
+	a.toast(i18n.T("chat.peerUnavailable"))
 }
 
 func (a *App) senderNameView(m *model.Message, link s.Color) {

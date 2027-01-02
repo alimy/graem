@@ -351,6 +351,8 @@ type Message struct {
 	Views              int
 	Forwards           int
 	FwdFrom            string
+	FwdFromPeer        PeerKey
+	FwdFromMsgID       int
 	ViaBot             PeerKey
 	PostAuthor         string
 	GroupedID          int64

@@ -655,3 +655,22 @@ func TestParseLivePhotoMedia(t *testing.T) {
 		t.Fatalf("live photo = %+v", media)
 	}
 }
+
+func TestParseForwardTarget(t *testing.T) {
+	c := testClient()
+	hdr := tg.MessageFwdHeader{}
+	hdr.SetFromID(&tg.PeerChannel{ChannelID: 42})
+	hdr.SetChannelPost(77)
+	msg := &tg.Message{
+		ID:      9,
+		PeerID:  &tg.PeerUser{UserID: 7},
+		FromID:  &tg.PeerUser{UserID: 8},
+		Date:    1700000000,
+		Message: "fwd",
+		FwdFrom: hdr,
+	}
+	got := c.parseUserMessage(msg, newEntitySet(0))
+	if got == nil || got.FwdFromPeer != model.ChannelKey(42) || got.FwdFromMsgID != 77 {
+		t.Fatalf("forward target = %+v", got)
+	}
+}

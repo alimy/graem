@@ -433,6 +433,7 @@ func (c *Client) parseUserMessage(m *tg.Message, es entitySet) *model.Message {
 	msg.Views = m.Views
 	if m.FwdFrom.FromID != nil || m.FwdFrom.FromName != "" || m.FwdFrom.SavedFromPeer != nil {
 		msg.FwdFrom = forwardName(m.FwdFrom, c, es)
+		msg.FwdFromPeer, msg.FwdFromMsgID = forwardTarget(m.FwdFrom)
 	}
 	if botID, ok := m.GetViaBotID(); ok && botID != 0 {
 		msg.ViaBot = model.UserKey(botID)
@@ -541,4 +542,24 @@ func forwardName(f tg.MessageFwdHeader, c *Client, es entitySet) string {
 		return f.SavedFromName
 	}
 	return ""
+}
+
+func forwardTarget(f tg.MessageFwdHeader) (model.PeerKey, int) {
+	if peer, ok := f.GetSavedFromPeer(); ok {
+		if key := keyFromPeer(peer); key != "" {
+			if id, ok := f.GetSavedFromMsgID(); ok && id > 0 {
+				return key, id
+			}
+			return key, 0
+		}
+	}
+	if peer, ok := f.GetFromID(); ok {
+		if key := keyFromPeer(peer); key != "" {
+			if id, ok := f.GetChannelPost(); ok && id > 0 {
+				return key, id
+			}
+			return key, 0
+		}
+	}
+	return "", 0
 }
