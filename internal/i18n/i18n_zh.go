@@ -1464,4 +1464,11 @@ var zh = map[string]string{
 	"call.rateSend":           "发送",
 	"call.rateThanks":         "感谢评价",
 	"call.rateFailed":         "无法发送通话评价",
+	"chats.folderLinks":       "文件夹链接",
+	"folder.linksTitle":       "文件夹链接",
+	"folder.linksEmpty":       "暂无分享链接。",
+	"folder.linkDelete":       "删除链接",
+	"folder.linkDeleted":      "文件夹链接已删除",
+	"folder.linksFailed":      "无法加载文件夹链接。",
+	"folder.linkDeleteFailed": "无法删除文件夹链接。",
 }

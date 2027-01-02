@@ -57,6 +57,11 @@ type App struct {
 	folderInviteJoining       *ui.Signal[bool]
 	folderInviteErr           *ui.Signal[string]
 	folderInviteData          *ui.Signal[*model.FolderInvite]
+	folderLinksOpen           *ui.Signal[bool]
+	folderLinksLoading        *ui.Signal[bool]
+	folderLinksErr            *ui.Signal[string]
+	folderLinksData           *ui.Signal[[]model.FolderLink]
+	folderLinksID             int
 	folderInviteSlug          string
 	folderInvitePeers         []*model.Peer
 	folderDragging            *ui.Signal[int]

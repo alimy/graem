@@ -80,3 +80,42 @@ func TestOpenAndJoinFolderInvite(t *testing.T) {
 		t.Fatalf("joined folder = slug %q peers %v open=%v", svc.folderInviteJoinSlug, svc.folderInviteJoinPeers, a.folderInviteOpen.Peek())
 	}
 }
+
+func TestFolderLinksDialogCopyAndDelete(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true, folderLinks: []model.FolderLink{{
+		URL: "https://t.me/addlist/abc", Title: "Reading", PeerCount: 2,
+	}}}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.ready.Set(true)
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	a.openFolderLinks(2)
+	waitFor(t, func() bool {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+		return !a.folderLinksLoading.Peek() && len(a.folderLinksData.Peek()) == 1
+	})
+	if !a.folderLinksOpen.Peek() || !tt.HasText("Reading") || !tt.HasText("https://t.me/addlist/abc") {
+		t.Fatalf("folder links texts = %v", tt.Texts())
+	}
+	if err := tt.Click("Copy link"); err != nil {
+		t.Fatalf("click copy link: %v", err)
+	}
+	if got := tt.Clipboard(); got != "https://t.me/addlist/abc" {
+		t.Fatalf("clipboard = %q", got)
+	}
+	if err := tt.Click("Delete link"); err != nil {
+		t.Fatalf("click delete link: %v", err)
+	}
+	waitFor(t, func() bool {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+		return svc.folderLinkDeleteSlug == "abc" && len(a.folderLinksData.Peek()) == 0
+	})
+	if svc.folderLinkDeleteID != 2 || svc.folderLinksID != 2 {
+		t.Fatalf("folder link ids = delete %d load %d", svc.folderLinkDeleteID, svc.folderLinksID)
+	}
+}

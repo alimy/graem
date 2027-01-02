@@ -890,6 +890,17 @@ func (f *fakeService) ExportFolderInvite(folderID int, peers []*model.Peer, titl
 	return f.folderInviteURL, f.folderInviteErr
 }
 
+func (f *fakeService) LoadFolderInvites(folderID int) ([]model.FolderLink, error) {
+	f.folderLinksID = folderID
+	return f.folderLinks, f.folderLinksErr
+}
+
+func (f *fakeService) DeleteFolderInvite(folderID int, slug string) error {
+	f.folderLinkDeleteID = folderID
+	f.folderLinkDeleteSlug = slug
+	return f.folderLinkDeleteErr
+}
+
 func (f *fakeService) CheckFolderInvite(slug string) (*model.FolderInvite, []*model.Peer, error) {
 	return f.folderInvite, f.folderInviteCheckPeers, f.folderInviteCheckErr
 }

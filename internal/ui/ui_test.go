@@ -216,6 +216,12 @@ type fakeService struct {
 	callRatingValue          int
 	callRatingComment        string
 	callRatingErr            error
+	folderLinks              []model.FolderLink
+	folderLinksErr           error
+	folderLinksID            int
+	folderLinkDeleteID       int
+	folderLinkDeleteSlug     string
+	folderLinkDeleteErr      error
 	folderInviteURL          string
 	folderInviteErr          error
 	folderInviteID           int

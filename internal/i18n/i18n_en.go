@@ -1499,4 +1499,11 @@ var en = map[string]string{
 	"folder.inviteFailed":     "Could not load folder invite.",
 	"folder.inviteJoinFailed": "Could not join folder.",
 	"folder.inviteJoined":     "Folder added",
+	"chats.folderLinks":       "Folder links",
+	"folder.linksTitle":       "Folder links",
+	"folder.linksEmpty":       "No share links yet.",
+	"folder.linkDelete":       "Delete link",
+	"folder.linkDeleted":      "Folder link deleted",
+	"folder.linksFailed":      "Could not load folder links.",
+	"folder.linkDeleteFailed": "Could not delete folder link.",
 }

@@ -106,6 +106,9 @@ func (a *App) folderChip(id int, label string, color int, hasColor bool) {
 				Disabled(index <= 0).OnClick(func() { a.moveFolder(id, -1) })
 			a.menuItem(menu, i18n.T("chats.moveFolderRight"), iconNext).
 				Disabled(index < 0 || index >= len(folders)-1).OnClick(func() { a.moveFolder(id, 1) })
+			a.menuItem(menu, i18n.T("chats.folderLinks"), iconLink).OnClick(func() {
+				a.openFolderLinks(id)
+			})
 			a.menuItem(menu, i18n.T("chats.copyFolderLink"), iconLink).OnClick(func() {
 				a.exportFolderLink(id)
 			})

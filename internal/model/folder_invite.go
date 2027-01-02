@@ -7,3 +7,9 @@ type FolderInvite struct {
 	Already  bool
 	FilterID int
 }
+
+type FolderLink struct {
+	URL       string
+	Title     string
+	PeerCount int
+}

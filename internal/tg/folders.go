@@ -469,3 +469,38 @@ func (c *Client) JoinFolderInvite(slug string, peers []*model.Peer) error {
 	c.LoadDialogs()
 	return nil
 }
+
+func (c *Client) LoadFolderInvites(folderID int) ([]model.FolderLink, error) {
+	if !c.ready.Load() || folderID <= 0 {
+		return nil, errString("folder invites are unavailable")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	res, err := c.api.ChatlistsGetExportedInvites(ctx, tg.InputChatlistDialogFilter{FilterID: folderID})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.FolderLink, 0, len(res.Invites))
+	for _, invite := range res.Invites {
+		out = append(out, model.FolderLink{
+			URL:       strings.TrimSpace(invite.URL),
+			Title:     invite.Title,
+			PeerCount: len(invite.Peers),
+		})
+	}
+	return out, nil
+}
+
+func (c *Client) DeleteFolderInvite(folderID int, slug string) error {
+	slug = strings.TrimSpace(slug)
+	if !c.ready.Load() || folderID <= 0 || slug == "" {
+		return errString("folder invite is unavailable")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	_, err := c.api.ChatlistsDeleteExportedInvite(ctx, &tg.ChatlistsDeleteExportedInviteRequest{
+		Chatlist: tg.InputChatlistDialogFilter{FilterID: folderID},
+		Slug:     slug,
+	})
+	return err
+}

@@ -80,6 +80,7 @@ func (a *App) View() {
 	a.statsDialog()
 	a.uploadPreviewDialog()
 	a.folderInviteDialog()
+	a.folderLinksDialog()
 	a.recordDialog()
 	a.contactQRDialog()
 	a.boostsDialog()
