@@ -424,6 +424,10 @@ func (c *Client) parseUserMessage(m *tg.Message, es entitySet) *model.Message {
 		msg.ReplyToID = header.ReplyToMsgID
 		msg.TopicID = replyTopicID(header)
 	}
+	if replies, ok := m.GetReplies(); ok && replies.Comments {
+		msg.RepliesComments = true
+		msg.Replies = replies.Replies
+	}
 	if repeat, ok := m.GetScheduleRepeatPeriod(); ok {
 		msg.RepeatPeriod = repeat
 	}

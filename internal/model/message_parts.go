@@ -344,6 +344,8 @@ type Message struct {
 	Entities           []Entity
 	Out                bool
 	ReplyToID          int
+	RepliesComments    bool
+	Replies            int
 	TopicID            int
 	RepeatPeriod       int
 	EditDate           time.Time

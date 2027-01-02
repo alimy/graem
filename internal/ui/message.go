@@ -530,6 +530,18 @@ func (a *App) messageFooter(m *model.Message, date, tick s.Color) {
 				ui.Text(compactCount(m.Forwards)).Style(s.FontSize(11), s.TextColor(date))
 			})
 		}
+		if m.RepliesComments && m.ID > 0 {
+			label := i18n.T("chat.comments")
+			txt := label
+			if m.Replies > 0 {
+				txt = compactCount(m.Replies)
+			}
+			ui.Row().Style(s.Align(s.Center), s.Gap(2), s.Cursor(s.CursorPointer)).
+				Label(label).Tooltip(label).Children(func() {
+				ui.Icon(iconReply).Style(s.Width(12), s.Height(12), s.TextColor(date))
+				ui.Text(txt).Style(s.FontSize(11), s.TextColor(date))
+			}).OnClick(func() { a.openComments(m) })
+		}
 		ui.Text(i18n.ClockLabel(m.Date)).Style(s.FontSize(11), s.TextColor(date))
 		if m.Out {
 			switch m.State {

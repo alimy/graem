@@ -674,3 +674,21 @@ func TestParseForwardTarget(t *testing.T) {
 		t.Fatalf("forward target = %+v", got)
 	}
 }
+
+func TestParseMessageCommentsCount(t *testing.T) {
+	c := testClient()
+	raw := &tg.Message{
+		ID:      11,
+		PeerID:  &tg.PeerChannel{ChannelID: 42},
+		FromID:  &tg.PeerChannel{ChannelID: 42},
+		Date:    1700000000,
+		Message: "post",
+	}
+	raw.SetPost(true)
+	raw.Replies = tg.MessageReplies{Comments: true, Replies: 7}
+	raw.SetReplies(raw.Replies)
+	got := c.parseUserMessage(raw, newEntitySet(0))
+	if got == nil || !got.RepliesComments || got.Replies != 7 {
+		t.Fatalf("comments = %+v", got)
+	}
+}
