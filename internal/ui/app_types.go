@@ -149,6 +149,7 @@ type App struct {
 	gifQuery                  *ui.Signal[string]
 	gifInline                 *ui.Signal[*model.InlineResults]
 	gifSearching              *ui.Signal[bool]
+	gifMoreLoading            *ui.Signal[bool]
 	gifSearchErr              *ui.Signal[string]
 	gifSearchSeq              int
 	inlineLoading             *ui.Signal[bool]

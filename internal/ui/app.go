@@ -171,6 +171,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		gifQuery:              ui.NewSignal(""),
 		gifInline:             ui.NewSignalFunc[*model.InlineResults](nil, nil),
 		gifSearching:          ui.NewSignal(false),
+		gifMoreLoading:        ui.NewSignal(false),
 		gifSearchErr:          ui.NewSignal(""),
 		inlineMoreLoading:     ui.NewSignal(false),
 		inlineErr:             ui.NewSignal(""),

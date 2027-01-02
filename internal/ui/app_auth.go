@@ -106,6 +106,12 @@ func (a *App) resumeOfflineHistories() {
 
 func (a *App) OnLoggedOut() {
 	a.starting.Set(false)
+	a.gifSearchSeq++
+	a.gifQuery.Set("")
+	a.gifInline.Set(nil)
+	a.gifSearching.Set(false)
+	a.gifMoreLoading.Set(false)
+	a.gifSearchErr.Set("")
 	a.availableReactions = nil
 	a.availableReactionsSet = false
 	a.infoDialogOpen.Set(false)

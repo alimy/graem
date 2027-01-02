@@ -260,7 +260,7 @@
 | Bot Attach WebView / URL 授权 / 网页登录 | ✅ | ❌ | 未做 |
 | Bot 命令菜单与补全 | ✅ | ✅ | 输入 `/` 弹出匹配命令并补全 |
 | Telegram Passport（加密表单/证件/扫码上传） | ✅ | ❌ | `passport/` 整块未实现 |
-| GIF/Sticker/AI 搜索机器人 | ✅ | 🟡 | 贴纸搜索分页已有；GIF 面板支持内联 @gif Bot 搜索并以缩略图结果发送；AI 搜索/完整结果分页仍简化 |
+| GIF/Sticker/AI 搜索机器人 | ✅ | 🟡 | 贴纸搜索分页已有；GIF 面板支持内联 @gif Bot 搜索、远程缩略图、分页加载更多并发送；AI 搜索仍简化 |
 
 ## 13. 主题、外观与语言
 

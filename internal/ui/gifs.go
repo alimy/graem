@@ -72,11 +72,13 @@ func (a *App) gifSearchChanged(query string) {
 	query = strings.TrimSpace(query)
 	if query == "" {
 		a.gifSearching.Set(false)
+		a.gifMoreLoading.Set(false)
 		a.gifSearchErr.Set("")
 		a.gifInline.Set(nil)
 		return
 	}
 	a.gifSearching.Set(true)
+	a.gifMoreLoading.Set(false)
 	a.gifSearchErr.Set("")
 	a.gifInline.Set(nil)
 	if a.ctx == nil || a.service == nil {
@@ -114,6 +116,43 @@ func (a *App) gifSearchChanged(query string) {
 	})
 }
 
+func (a *App) loadGifMore() {
+	results := a.gifInline.Peek()
+	query := strings.TrimSpace(a.gifQuery.Peek())
+	if results == nil || results.NextOffset == "" || query == "" || a.gifSearching.Peek() || a.gifMoreLoading.Peek() {
+		return
+	}
+	peer := a.selectedPeer()
+	if peer == nil || a.service == nil {
+		return
+	}
+	seq := a.gifSearchSeq
+	offset := results.NextOffset
+	a.gifMoreLoading.Set(true)
+	go func() {
+		page, err := a.service.InlineQueryPage(peer, "gif", query, offset)
+		a.postUI(func() {
+			if seq != a.gifSearchSeq {
+				return
+			}
+			a.gifMoreLoading.Set(false)
+			if err != nil {
+				a.gifSearchErr.Set(err.Error())
+				return
+			}
+			current := a.gifInline.Peek()
+			if current == nil || page == nil {
+				return
+			}
+			a.gifInline.Set(&model.InlineResults{
+				QueryID:    current.QueryID,
+				NextOffset: page.NextOffset,
+				Results:    append(append([]model.InlineResult(nil), current.Results...), page.Results...),
+			})
+		})
+	}()
+}
+
 func (a *App) gifSearchResultsView() {
 	if a.gifSearching.Get() {
 		ui.Row().Style(s.Width(s.Fill), s.Height(240), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
@@ -144,6 +183,16 @@ func (a *App) gifSearchResultsView() {
 					for _, result := range items[i:min(i+4, len(items))] {
 						a.gifSearchCell(result)
 					}
+				})
+			}
+			if results.NextOffset != "" {
+				ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Padding(6)).Children(func() {
+					if a.gifMoreLoading.Get() {
+						ui.Spinner()
+						return
+					}
+					ui.Button(i18n.T("chat.inline.more")).Style(s.Height(28), s.FontSize(11)).
+						OnClick(a.loadGifMore)
 				})
 			}
 		})
