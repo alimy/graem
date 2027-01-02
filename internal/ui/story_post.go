@@ -411,8 +411,13 @@ func storyAreaSummary(area model.StoryArea) string {
 }
 
 func (a *App) openStoryArea(area model.StoryArea) {
-	if area.Kind == "url" && area.URL != "" {
-		a.openLink(area.URL)
+	switch area.Kind {
+	case "url":
+		if area.URL != "" {
+			a.openLink(area.URL)
+		}
+	case "location":
+		a.openMapLocation(area.Lat, area.Lon)
 	}
 }
 

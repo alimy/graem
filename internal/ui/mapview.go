@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -61,8 +60,11 @@ func (a *App) mapPreviewFailed(lat, lon float64) bool {
 	return a.mapFailures[mapPreviewKey(lat, lon)]
 }
 
-func openMapLocation(lat, lon float64) {
-	_ = mygo.Shell.OpenExternal(fmt.Sprintf(
+func (a *App) openMapLocation(lat, lon float64) {
+	if lat == 0 && lon == 0 {
+		return
+	}
+	a.openExternalLink(fmt.Sprintf(
 		"https://www.openstreetmap.org/?mlat=%.6f&mlon=%.6f#map=15/%.6f/%.6f",
 		lat, lon, lat, lon))
 }

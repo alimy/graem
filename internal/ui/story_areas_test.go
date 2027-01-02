@@ -3,6 +3,7 @@ package appui
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -188,5 +189,21 @@ func TestStoryAreaDragInPreview(t *testing.T) {
 	areas := a.storyPostAreas.Peek()
 	if len(areas) != 1 || areas[0].X <= 55 || areas[0].Y >= 74 {
 		t.Fatalf("dragged area = %+v", areas)
+	}
+}
+
+func TestStoryLocationAreaOpensMap(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	var opened []string
+	a := newTestApp(&cfg, &fakeService{ready: true}, Hooks{OpenURL: func(url string) { opened = append(opened, url) }})
+	a.openStoryArea(model.StoryArea{Kind: "location", Lat: 55.75, Lon: 37.62})
+	if len(opened) != 1 || !strings.Contains(opened[0], "openstreetmap.org/?mlat=55.750000") {
+		t.Fatalf("map opened = %v", opened)
+	}
+	a.openStoryArea(model.StoryArea{Kind: "location"})
+	if len(opened) != 1 {
+		t.Fatalf("zero location should not open map: %v", opened)
 	}
 }

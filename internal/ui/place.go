@@ -39,7 +39,7 @@ func (a *App) placeView(m *model.Message) {
 	)
 	if valid {
 		card.Style(s.Cursor(s.CursorPointer))
-		card.OnClick(func() { openMapLocation(media.GeoLat, media.GeoLong) })
+		card.OnClick(func() { a.openMapLocation(media.GeoLat, media.GeoLong) })
 		card.Children(func() {
 			a.mapPreviewView(media.GeoLat, media.GeoLong)
 		})
