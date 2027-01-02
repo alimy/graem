@@ -446,8 +446,11 @@ func (a *App) documentView(m *model.Message) {
 	if media.Thumb.Kind != model.LocationNone && (media.Kind == model.MediaVideo || media.Kind == model.MediaFile) && media.Width > 0 && media.Height > 0 {
 		ui.Box().Style(s.Width(300), s.Height(200)).Children(func() {
 			var onClick func()
-			if media.Kind == model.MediaVideo {
+			switch media.Kind {
+			case model.MediaVideo:
 				onClick = func() { a.openVideo(m) }
+			case model.MediaFile:
+				onClick = func() { a.downloadMedia(m) }
 			}
 			a.spoilerPhotoViewCorners(m, model.Media{
 				Location: media.Thumb, Width: media.Width, Height: media.Height, Spoiler: media.Spoiler,
@@ -487,11 +490,25 @@ func (a *App) documentView(m *model.Message) {
 		name = i18n.T("chat.video")
 		sub = model.DurationLabel(media.Duration)
 	}
-	ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Padding(2, 0, 4, 0), s.MaxWidth(360)).Children(func() {
+	row := ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Padding(2, 0, 4, 0), s.MaxWidth(360))
+	switch media.Kind {
+	case model.MediaVideo:
+		row.Style(s.Cursor(s.CursorPointer))
+		row.OnClick(func() { a.openVideo(m) })
+	case model.MediaFile:
+		row.Style(s.Cursor(s.CursorPointer))
+		row.OnClick(func() { a.downloadMedia(m) })
+	}
+	row.Children(func() {
 		play := ui.Box().Style(s.Width(38), s.Height(38), s.Radius(19), s.Background(s.Palette.Accent.Alpha(0.14)), s.Align(s.Center), s.Justify(s.Center))
-		if media.Kind == model.MediaVoice || media.Kind == model.MediaAudio {
+		switch media.Kind {
+		case model.MediaVoice, model.MediaAudio:
 			play.Style(s.Cursor(s.CursorPointer))
 			play.OnClick(func() { a.openAudio(m) })
+		case model.MediaVideo:
+			play.Style(s.Cursor(s.CursorPointer))
+			play.Label(i18n.T("chat.video"))
+			play.OnClick(func() { a.openVideo(m) })
 		}
 		play.Children(func() {
 			ui.Icon(icon).Style(s.Width(19), s.Height(19), s.TextColor(s.Palette.Accent))
