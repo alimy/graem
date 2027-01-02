@@ -548,6 +548,13 @@ func (f *fakeService) SetCallRating(peer *model.Peer, rating int, comment string
 	return f.callRatingErr
 }
 
+func (f *fakeService) ReportSponsoredMessage(randomID, option []byte) (*model.SponsoredReportResult, error) {
+	f.sponsoredReportRandomID = append([]byte(nil), randomID...)
+	f.sponsoredReportOption = append([]byte(nil), option...)
+	f.sponsoredReportCalls++
+	return f.sponsoredReportResult, f.sponsoredReportErr
+}
+
 func (f *fakeService) ReportPeer(peer *model.Peer) error {
 	if peer != nil {
 		f.reportedPeer = peer.Key

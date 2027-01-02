@@ -80,3 +80,37 @@ func (c *Client) ClickSponsoredMessage(randomID []byte) {
 		}
 	}()
 }
+
+func (c *Client) ReportSponsoredMessage(randomID, option []byte) (*model.SponsoredReportResult, error) {
+	if !c.ready.Load() || len(randomID) == 0 {
+		return nil, errString("sponsored messages are unavailable")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	res, err := c.api.MessagesReportSponsoredMessage(ctx, &tg.MessagesReportSponsoredMessageRequest{
+		RandomID: randomID,
+		Option:   option,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := &model.SponsoredReportResult{}
+	switch v := res.(type) {
+	case *tg.ChannelsSponsoredMessageReportResultChooseOption:
+		out.Kind = model.SponsoredReportChooseOption
+		out.Title = v.Title
+		for _, opt := range v.Options {
+			out.Options = append(out.Options, model.SponsoredReportOption{
+				Text:   opt.Text,
+				Option: append([]byte(nil), opt.Option...),
+			})
+		}
+	case *tg.ChannelsSponsoredMessageReportResultReported:
+		out.Kind = model.SponsoredReportReported
+	case *tg.ChannelsSponsoredMessageReportResultAdsHidden:
+		out.Kind = model.SponsoredReportAdsHidden
+	default:
+		return nil, errString("unexpected sponsored report result")
+	}
+	return out, nil
+}

@@ -171,6 +171,11 @@ type fakeService struct {
 	blockedValue             bool
 	blockCalls               int
 	reportedPeer             model.PeerKey
+	sponsoredReportRandomID  []byte
+	sponsoredReportOption    []byte
+	sponsoredReportCalls     int
+	sponsoredReportResult    *model.SponsoredReportResult
+	sponsoredReportErr       error
 	reportErr                error
 	callStartedPeer          model.PeerKey
 	callAccepted             bool

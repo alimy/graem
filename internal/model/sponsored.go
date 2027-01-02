@@ -34,3 +34,20 @@ func NewSponsoredMessage(peer PeerKey, sp SponsoredMessage) *Message {
 	m.SponsoredData = &copy
 	return m
 }
+
+const (
+	SponsoredReportChooseOption = iota + 1
+	SponsoredReportReported
+	SponsoredReportAdsHidden
+)
+
+type SponsoredReportOption struct {
+	Text   string
+	Option []byte
+}
+
+type SponsoredReportResult struct {
+	Kind    int
+	Title   string
+	Options []SponsoredReportOption
+}

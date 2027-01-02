@@ -149,3 +149,85 @@ func (a *App) hideSponsoredMessage(m *model.Message) {
 		a.hideSponsored(m.SponsoredData)
 	}
 }
+
+func (a *App) reportSponsored(msg *model.SponsoredMessage) {
+	if msg == nil || len(msg.RandomID) == 0 || a.service == nil || !msg.CanReport {
+		return
+	}
+	a.requestSponsoredReport(msg, nil)
+}
+
+func (a *App) submitSponsoredReport(option []byte) {
+	if a.sponsoredReportMsg == nil || len(a.sponsoredReportID) == 0 || a.service == nil {
+		return
+	}
+	a.requestSponsoredReport(a.sponsoredReportMsg, option)
+}
+
+func (a *App) requestSponsoredReport(msg *model.SponsoredMessage, option []byte) {
+	randomID := append([]byte(nil), msg.RandomID...)
+	optionCopy := append([]byte(nil), option...)
+	go func() {
+		res, err := a.service.ReportSponsoredMessage(randomID, optionCopy)
+		a.postUI(func() {
+			if err != nil || res == nil {
+				a.toast(i18n.T("chat.sponsoredReportFailed"))
+				return
+			}
+			switch res.Kind {
+			case model.SponsoredReportChooseOption:
+				a.sponsoredReportID = randomID
+				a.sponsoredReportMsg = msg
+				a.sponsoredReportTitle.Set(res.Title)
+				a.sponsoredReportOpts = append([]model.SponsoredReportOption(nil), res.Options...)
+				a.sponsoredReportRev.Update(func(v int) int { return v + 1 })
+				a.sponsoredReportOpen.Set(true)
+			case model.SponsoredReportReported, model.SponsoredReportAdsHidden:
+				a.sponsoredReportOpen.Set(false)
+				a.sponsoredReportMsg = nil
+				a.sponsoredReportID = nil
+				a.hideSponsored(msg)
+				a.toast(i18n.T("chat.sponsoredReported"))
+			}
+		})
+	}()
+}
+
+func (a *App) closeSponsoredReport() {
+	a.sponsoredReportOpen.Set(false)
+	a.sponsoredReportMsg = nil
+	a.sponsoredReportID = nil
+}
+
+func (a *App) sponsoredReportDialog() {
+	ui.Dialog(a.sponsoredReportOpen, func(panel ui.Element) {
+		panel.Label(i18n.T("chat.sponsoredReport"))
+		panel.Style(s.Width(s.Percent(90)), s.MaxWidth(400), s.Padding(18), s.Gap(10))
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+				ui.Text(func() string {
+					if title := a.sponsoredReportTitle.Get(); title != "" {
+						return title
+					}
+					return i18n.T("chat.sponsoredReport")
+				}).Style(s.FontSize(17), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text))
+				ui.Text(i18n.T("chat.sponsoredReportHint")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+			})
+			a.iconButton(iconClose, 32, a.closeSponsoredReport)
+		})
+		ui.Dynamic(func() {
+			a.sponsoredReportRev.Get()
+			options := a.sponsoredReportOpts
+			if len(options) == 0 {
+				ui.Text(i18n.T("chat.sponsoredReportFailed")).Style(searchHintText)
+				return
+			}
+			ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+				for _, opt := range options {
+					opt := opt
+					ui.Button(opt.Text).Style(s.Width(s.Fill), s.Height(34)).OnClick(func() { a.submitSponsoredReport(opt.Option) })
+				}
+			})
+		})
+	})
+}

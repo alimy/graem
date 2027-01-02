@@ -105,6 +105,7 @@ func (a *App) View() {
 	a.createPollDialog()
 	a.pollVotersDialog()
 	a.blockedUsersDialog()
+	a.sponsoredReportDialog()
 	a.createTodoDialog()
 	a.exportDialog()
 	if a.hooks.OpenWindow == nil {

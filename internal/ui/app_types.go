@@ -542,6 +542,12 @@ type App struct {
 	privacyErr            *ui.Signal[string]
 	privacyRev            *ui.Signal[int]
 	blockedOpen           *ui.Signal[bool]
+	sponsoredReportOpen   *ui.Signal[bool]
+	sponsoredReportTitle  *ui.Signal[string]
+	sponsoredReportRev    *ui.Signal[int]
+	sponsoredReportOpts   []model.SponsoredReportOption
+	sponsoredReportID     []byte
+	sponsoredReportMsg    *model.SponsoredMessage
 	blockedRev            *ui.Signal[int]
 	authorizations        *ui.Signal[[]model.Authorization]
 	authsLoading          *ui.Signal[bool]

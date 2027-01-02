@@ -65,6 +65,7 @@ type Service interface {
 	LoadSponsoredMessages(peer *model.Peer) (*model.SponsoredMessages, error)
 	ViewSponsoredMessage(randomID []byte)
 	ClickSponsoredMessage(randomID []byte)
+	ReportSponsoredMessage(randomID, option []byte) (*model.SponsoredReportResult, error)
 	LoadCommonChats(peer *model.Peer) ([]*model.Peer, error)
 	LoadSimilarChannels(peer *model.Peer) ([]*model.Peer, error)
 	LoadStoryViews(peer *model.Peer, storyID int) (*model.StoryViews, []*model.Peer, error)

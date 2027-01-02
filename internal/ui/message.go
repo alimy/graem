@@ -123,6 +123,9 @@ func (a *App) messageBubble(row model.ChatRow) {
 				styleMenu(menu)
 				if m.Sponsored {
 					a.menuItem(menu, i18n.T("chat.sponsoredOpen"), iconNext).OnClick(func() { a.openSponsoredMessage(m) })
+					if m.SponsoredData != nil && m.SponsoredData.CanReport {
+						a.menuItem(menu, i18n.T("chat.sponsoredReport"), iconInfo).OnClick(func() { a.reportSponsored(m.SponsoredData) })
+					}
 					a.menuItem(menu, i18n.T("chat.sponsoredHide"), iconClose).OnClick(func() { a.hideSponsoredMessage(m) })
 					return
 				}

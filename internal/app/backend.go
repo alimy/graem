@@ -497,6 +497,13 @@ func (a *App) ClickSponsoredMessage(randomID []byte) {
 	}
 }
 
+func (a *App) ReportSponsoredMessage(randomID, option []byte) (*model.SponsoredReportResult, error) {
+	if c := a.tgClient(); c != nil {
+		return c.ReportSponsoredMessage(randomID, option)
+	}
+	return nil, nil
+}
+
 func (a *App) QRCodeImage(text string) (image.Image, error) {
 	return graemtg.QRCodeImage(text)
 }
