@@ -62,6 +62,7 @@ type App struct {
 	soundPath     string
 	soundMu       sync.Mutex
 	ringtone      *audio.Sound
+	ringtonePath  string
 	ringPlayer    *audio.Player
 	ringMu        sync.Mutex
 	tray          *mygo.Tray
@@ -85,7 +86,8 @@ func Run() error {
 	a := &App{cfg: cfg, paths: paths, log: log}
 	a.soundPath = strings.TrimSpace(cfg.NotificationSoundFile)
 	a.sound = notificationSoundFromFile(a.soundPath)
-	a.ringtone = ringtoneSound()
+	a.ringtonePath = strings.TrimSpace(cfg.CallRingtoneFile)
+	a.ringtone = ringtoneSoundFromFile(a.ringtonePath)
 	mygo.App.OnSecondInstance(func(args []string, workingDir string) {
 		a.focusMainWindow()
 	})
@@ -411,6 +413,7 @@ func (a *App) reloadConfig() error {
 		}
 	}
 	a.reloadNotificationSound()
+	a.reloadCallRingtone()
 	return nil
 }
 
@@ -430,9 +433,30 @@ func (a *App) reloadNotificationSound() {
 	}(path)
 }
 
+func (a *App) reloadCallRingtone() {
+	path := strings.TrimSpace(a.cfg.CallRingtoneFile)
+	if path == a.ringtonePath {
+		return
+	}
+	a.ringtonePath = path
+	go func(p string) {
+		sound := ringtoneSoundFromFile(p)
+		a.ringMu.Lock()
+		if a.ringtonePath == p {
+			a.ringtone = sound
+			if a.ringPlayer != nil {
+				a.ringPlayer.Close()
+				a.ringPlayer = nil
+			}
+		}
+		a.ringMu.Unlock()
+	}(path)
+}
+
 func (a *App) saveConfig() error {
 	err := a.cfg.Save(a.paths)
 	a.reloadNotificationSound()
+	a.reloadCallRingtone()
 	return err
 }
 

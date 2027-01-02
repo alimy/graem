@@ -483,6 +483,7 @@ type App struct {
 	videoSpeed            *ui.Signal[float64]
 	callVolume            *ui.Signal[float64]
 	callRingtone          *ui.Signal[bool]
+	callRingtoneFile      *ui.Signal[string]
 	callNoiseSuppression  *ui.Signal[bool]
 	cloudThemesOpen       *ui.Signal[bool]
 	cloudThemes           *ui.Signal[[]model.CloudTheme]

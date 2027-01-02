@@ -2,6 +2,9 @@ package appui
 
 import (
 	"fmt"
+	"strings"
+
+	"github.com/egoist/mygo"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -37,6 +40,16 @@ func (a *App) settingsCalls() {
 	a.settingsOptionRow(i18n.T("settings.calls.ringtone"), i18n.T("settings.calls.ringtoneHint"), func() {
 		ui.Switch(a.callRingtone, "")
 	})
+	a.settingsOptionRow(i18n.T("settings.calls.ringtoneFile"), "", func() {
+		ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+			ui.Button(i18n.T("settings.calls.ringtoneChoose")).Style(s.Height(28), s.FontSize(11)).
+				OnClick(a.chooseCallRingtoneFile)
+			if a.callRingtoneFile.Get() != "" {
+				ui.Button(i18n.T("settings.calls.ringtoneDefault")).Style(s.Height(28), s.FontSize(11)).
+					OnClick(func() { a.setCallRingtoneFile("") })
+			}
+		})
+	})
 	ui.Watch(func() bool { return a.callNoiseSuppression.Get() }, func(v, prev bool) {
 		if v != prev {
 			a.setCallNoiseSuppression(v)
@@ -49,4 +62,33 @@ func (a *App) settingsCalls() {
 	a.settingsValueRow(i18n.T("settings.calls.output"), i18n.T("settings.calls.systemDefault"))
 	a.settingsValueRow(i18n.T("settings.calls.input"), i18n.T("settings.calls.systemDefault"))
 	a.settingsValueRow(i18n.T("settings.calls.camera"), i18n.T("settings.calls.systemDefault"))
+}
+
+func (a *App) chooseCallRingtoneFile() {
+	go func() {
+		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+			Title: i18n.T("settings.calls.ringtoneChoose"),
+			Filters: []mygo.FileFilter{{
+				Name:       i18n.T("settings.calls.ringtoneFile"),
+				Extensions: []string{"wav", "mp3", "ogg", "flac", "m4a", "aac", "aiff"},
+				MIMETypes:  []string{"audio/*"},
+			}},
+		})
+		if err != nil || len(paths) == 0 {
+			return
+		}
+		a.postUI(func() { a.setCallRingtoneFile(strings.TrimSpace(paths[0])) })
+	}()
+}
+
+func (a *App) setCallRingtoneFile(path string) {
+	path = strings.TrimSpace(path)
+	a.callRingtoneFile.Set(path)
+	if a.cfg != nil {
+		a.cfg.CallRingtoneFile = path
+	}
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
+	a.updateCallRing()
 }

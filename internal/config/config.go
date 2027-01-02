@@ -29,6 +29,7 @@ type Config struct {
 	Volume                float64        `json:"volume"`
 	CallVolume            float64        `json:"call_volume"`
 	CallRingtone          bool           `json:"call_ringtone"`
+	CallRingtoneFile      string         `json:"call_ringtone_file,omitempty"`
 	CallNoiseSuppression  bool           `json:"call_noise_suppression"`
 	RecentEmojis          []string       `json:"recent_emojis,omitempty"`
 	RecentReactions       []string       `json:"recent_reactions,omitempty"`

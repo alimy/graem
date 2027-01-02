@@ -462,6 +462,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		videoSpeed:            ui.NewSignal(cfg.VideoSpeed),
 		callVolume:            ui.NewSignal(cfg.CallVolume),
 		callRingtone:          ui.NewSignal(cfg.CallRingtone),
+		callRingtoneFile:      ui.NewSignal(cfg.CallRingtoneFile),
 		callNoiseSuppression:  ui.NewSignal(cfg.CallNoiseSuppression),
 		cloudThemesOpen:       ui.NewSignal(false),
 		cloudThemes:           ui.NewSignalFunc[[]model.CloudTheme](nil, nil),

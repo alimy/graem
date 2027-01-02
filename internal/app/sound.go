@@ -64,6 +64,21 @@ func ringtoneSound() *audio.Sound {
 	return audio.NewSound(rate, 1, samples)
 }
 
+func ringtoneSoundFromFile(path string) *audio.Sound {
+	path = strings.TrimSpace(path)
+	if path != "" {
+		if info, err := os.Stat(path); err == nil && info.Size() > 0 && info.Size() <= 16<<20 {
+			if data, readErr := os.ReadFile(path); readErr == nil {
+				if sound, decodeErr := audio.DecodeSound(data); decodeErr == nil && sound != nil &&
+					sound.Duration() > 0 && sound.Duration() <= 45*time.Second {
+					return sound
+				}
+			}
+		}
+	}
+	return ringtoneSound()
+}
+
 func (a *App) callRing(on bool, volume float64) {
 	a.ringMu.Lock()
 	defer a.ringMu.Unlock()

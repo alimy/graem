@@ -51,3 +51,18 @@ func TestNotificationSoundFromFile(t *testing.T) {
 		t.Fatalf("custom sound = %v", custom)
 	}
 }
+
+func TestRingtoneSoundFromFile(t *testing.T) {
+	defaultRing := ringtoneSoundFromFile("")
+	if defaultRing == nil || defaultRing.Duration() <= 0 {
+		t.Fatalf("default ringtone = %v", defaultRing)
+	}
+	path := filepath.Join(t.TempDir(), "ring.wav")
+	if err := os.WriteFile(path, testWAV(200*time.Millisecond), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	custom := ringtoneSoundFromFile(path)
+	if custom == nil || custom.Duration() < 150*time.Millisecond || custom.Duration() > 260*time.Millisecond {
+		t.Fatalf("custom ringtone = %v", custom)
+	}
+}
