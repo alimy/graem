@@ -52,6 +52,13 @@ type App struct {
 	selected                  *ui.Signal[string]
 	archive                   *ui.Signal[bool]
 	folders                   *ui.Signal[[]model.Folder]
+	folderInviteOpen          *ui.Signal[bool]
+	folderInviteLoading       *ui.Signal[bool]
+	folderInviteJoining       *ui.Signal[bool]
+	folderInviteErr           *ui.Signal[string]
+	folderInviteData          *ui.Signal[*model.FolderInvite]
+	folderInviteSlug          string
+	folderInvitePeers         []*model.Peer
 	folderDragging            *ui.Signal[int]
 	folderDropTarget          *ui.Signal[int]
 	customFolder              *ui.Signal[int]

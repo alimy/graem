@@ -40,3 +40,43 @@ func TestExportFolderInviteLink(t *testing.T) {
 		t.Fatalf("clipboard = %q", got)
 	}
 }
+
+func TestOpenAndJoinFolderInvite(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	channel := &model.Peer{Key: model.ChannelKey(42), Kind: model.PeerChannel, ID: 42, AccessHash: 43, Title: "News", Sig: ui.NewSignal(0)}
+	data := &model.FolderInvite{Title: "Reading", Emoticon: "📚", Peers: []*model.Peer{channel}}
+	svc := &fakeService{ready: true, self: self, folderInvite: data, folderInviteCheckPeers: []*model.Peer{channel}}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(channel)
+	a.reg.Self = self
+	a.OnReady(self)
+	tt := ui.NewTester(a.View, 900, 640)
+	tt.Frame()
+	if slug, ok := parseFolderInviteLink("https://t.me/addlist/abc123"); !ok || slug != "abc123" {
+		t.Fatalf("parse addlist = %q %v", slug, ok)
+	}
+	a.openFolderInvite("abc123")
+	waitFor(t, func() bool {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+		return !a.folderInviteLoading.Peek() && a.folderInviteData.Peek() != nil
+	})
+	if !a.folderInviteOpen.Peek() || !tt.HasText("Reading") || !tt.HasText("News") {
+		t.Fatalf("folder invite dialog texts = %v", tt.Texts())
+	}
+	if err := tt.Click("Add folder"); err != nil {
+		t.Fatalf("click add folder: %v", err)
+	}
+	waitFor(t, func() bool {
+		tt.Advance(10 * time.Millisecond)
+		tt.Frame()
+		return svc.folderInviteJoinSlug == "abc123" && !a.folderInviteOpen.Peek()
+	})
+	if len(svc.folderInviteJoinPeers) != 1 || svc.folderInviteJoinPeers[0] != channel.Key || a.folderInviteOpen.Peek() {
+		t.Fatalf("joined folder = slug %q peers %v open=%v", svc.folderInviteJoinSlug, svc.folderInviteJoinPeers, a.folderInviteOpen.Peek())
+	}
+}

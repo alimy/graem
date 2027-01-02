@@ -882,6 +882,21 @@ func (f *fakeService) ExportFolderInvite(folderID int, peers []*model.Peer, titl
 	return f.folderInviteURL, f.folderInviteErr
 }
 
+func (f *fakeService) CheckFolderInvite(slug string) (*model.FolderInvite, []*model.Peer, error) {
+	return f.folderInvite, f.folderInviteCheckPeers, f.folderInviteCheckErr
+}
+
+func (f *fakeService) JoinFolderInvite(slug string, peers []*model.Peer) error {
+	f.folderInviteJoinSlug = slug
+	f.folderInviteJoinPeers = nil
+	for _, peer := range peers {
+		if peer != nil {
+			f.folderInviteJoinPeers = append(f.folderInviteJoinPeers, peer.Key)
+		}
+	}
+	return f.folderInviteJoinErr
+}
+
 func (f *fakeService) LoadAvailableReactions() ([]string, error) {
 	return f.availableReactions, f.availableReactionsErr
 }

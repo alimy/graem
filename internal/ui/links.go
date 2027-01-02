@@ -116,6 +116,35 @@ func normalizeLinkURL(raw string) string {
 	return raw
 }
 
+func parseFolderInviteLink(raw string) (string, bool) {
+	raw = normalizeLinkURL(raw)
+	if raw == "" {
+		return "", false
+	}
+	if strings.HasPrefix(strings.ToLower(raw), "tg://") {
+		u, err := url.Parse(raw)
+		if err != nil || strings.ToLower(u.Host) != "addlist" {
+			return "", false
+		}
+		slug := strings.TrimSpace(u.Query().Get("slug"))
+		return slug, slug != ""
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "", false
+	}
+	host := strings.TrimPrefix(strings.ToLower(u.Host), "www.")
+	if host != "t.me" && host != "telegram.me" && host != "telegram.dog" {
+		return "", false
+	}
+	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+	if len(parts) < 2 || parts[0] != "addlist" {
+		return "", false
+	}
+	slug := strings.TrimSpace(parts[1])
+	return slug, slug != ""
+}
+
 func parseStickerPackLink(raw string) (string, bool) {
 	raw = normalizeLinkURL(raw)
 	if raw == "" {
@@ -206,6 +235,10 @@ func (a *App) openLink(raw string) {
 		a.openInvitePreview(hash)
 		return
 	}
+	if _, ok := parseFolderInviteLink(raw); ok {
+		a.openTelegramLink(raw)
+		return
+	}
 	if _, ok := parseStickerPackLink(raw); ok {
 		a.openTelegramLink(raw)
 		return
@@ -241,6 +274,10 @@ func (a *App) openTelegramLink(raw string) {
 	raw = normalizeLinkURL(raw)
 	if hash, ok := parseInviteLink(raw); ok {
 		a.openInvitePreview(hash)
+		return
+	}
+	if slug, ok := parseFolderInviteLink(raw); ok {
+		a.openFolderInvite(slug)
 		return
 	}
 	if name, ok := parseStickerPackLink(raw); ok {

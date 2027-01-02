@@ -35,6 +35,8 @@ type Service interface {
 	ReorderFolders(ids []int)
 	SetFolderColor(folderID, color int)
 	ExportFolderInvite(folderID int, peers []*model.Peer, title string) (string, error)
+	CheckFolderInvite(slug string) (*model.FolderInvite, []*model.Peer, error)
+	JoinFolderInvite(slug string, peers []*model.Peer) error
 	LoadHistory(peer *model.Peer, topicID, offsetID, limit int)
 	LoadHistoryAt(peer *model.Peer, topicID, targetID int)
 	RefreshMessages(peer *model.Peer, ids []int)

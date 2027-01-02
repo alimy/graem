@@ -39,6 +39,7 @@ func TestReactionChipContextMenuOpensList(t *testing.T) {
 	if err := tt.Click("Reactions"); err != nil {
 		t.Fatalf("click reaction list action: %v", err)
 	}
+	waitFor(t, func() bool { return svc.reactionUsersMsgID == 9 })
 	if !a.reactionOpen.Peek() || svc.reactionUsersMsgID != 9 {
 		t.Fatalf("reaction list = open %v msg %d", a.reactionOpen.Peek(), svc.reactionUsersMsgID)
 	}

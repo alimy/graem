@@ -391,3 +391,81 @@ func (c *Client) ExportFolderInvite(folderID int, peers []*model.Peer, title str
 	}
 	return strings.TrimSpace(res.Invite.URL), nil
 }
+
+func (c *Client) CheckFolderInvite(slug string) (*model.FolderInvite, []*model.Peer, error) {
+	slug = strings.TrimSpace(slug)
+	if !c.ready.Load() || slug == "" {
+		return nil, nil, errString("folder invite is unavailable")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	res, err := c.api.ChatlistsCheckChatlistInvite(ctx, slug)
+	if err != nil {
+		return nil, nil, err
+	}
+	out := &model.FolderInvite{}
+	switch value := res.(type) {
+	case *tg.ChatlistsChatlistInvite:
+		out.Title = value.Title.Text
+		out.Emoticon = value.Emoticon
+		es := newEntitySet(len(value.Users) + len(value.Chats))
+		es.absorb(value.Chats, value.Users)
+		for _, raw := range value.Peers {
+			if peer := c.peerFromClass(raw, es); peer != nil {
+				out.Peers = append(out.Peers, peer)
+			}
+		}
+	case *tg.ChatlistsChatlistInviteAlready:
+		out.Already = true
+		out.FilterID = value.FilterID
+		es := newEntitySet(len(value.Users) + len(value.Chats))
+		es.absorb(value.Chats, value.Users)
+		for _, raw := range value.MissingPeers {
+			if peer := c.peerFromClass(raw, es); peer != nil {
+				out.Peers = append(out.Peers, peer)
+			}
+		}
+		for _, raw := range value.AlreadyPeers {
+			if peer := c.peerFromClass(raw, es); peer != nil {
+				out.Peers = append(out.Peers, peer)
+			}
+		}
+	default:
+		return nil, nil, errString("unexpected folder invite response")
+	}
+	for _, peer := range out.Peers {
+		if peer != nil {
+			c.rememberPeer(peer)
+		}
+	}
+	return out, append([]*model.Peer(nil), out.Peers...), nil
+}
+
+func (c *Client) JoinFolderInvite(slug string, peers []*model.Peer) error {
+	slug = strings.TrimSpace(slug)
+	if !c.ready.Load() || slug == "" {
+		return errString("folder invite is unavailable")
+	}
+	inputs := make([]tg.InputPeerClass, 0, len(peers))
+	for _, peer := range peers {
+		if peer == nil {
+			continue
+		}
+		input, err := inputPeer(peer)
+		if err == nil {
+			inputs = append(inputs, input)
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	res, err := c.api.ChatlistsJoinChatlistInvite(ctx, &tg.ChatlistsJoinChatlistInviteRequest{
+		Slug:  slug,
+		Peers: inputs,
+	})
+	if err != nil {
+		return err
+	}
+	c.consumeUpdates(res)
+	c.LoadDialogs()
+	return nil
+}

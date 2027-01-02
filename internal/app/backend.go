@@ -106,6 +106,20 @@ func (a *App) ExportFolderInvite(folderID int, peers []*model.Peer, title string
 	return "", errors.New("telegram client is not ready")
 }
 
+func (a *App) CheckFolderInvite(slug string) (*model.FolderInvite, []*model.Peer, error) {
+	if c := a.tgClient(); c != nil {
+		return c.CheckFolderInvite(slug)
+	}
+	return nil, nil, errors.New("telegram client is not ready")
+}
+
+func (a *App) JoinFolderInvite(slug string, peers []*model.Peer) error {
+	if c := a.tgClient(); c != nil {
+		return c.JoinFolderInvite(slug, peers)
+	}
+	return errors.New("telegram client is not ready")
+}
+
 func (a *App) LoadFolderDialogs(folderID int) {
 	if c := a.tgClient(); c != nil {
 		c.LoadFolderDialogs(folderID)
