@@ -106,6 +106,9 @@ func (a *App) folderChip(id int, label string, color int, hasColor bool) {
 				Disabled(index <= 0).OnClick(func() { a.moveFolder(id, -1) })
 			a.menuItem(menu, i18n.T("chats.moveFolderRight"), iconNext).
 				Disabled(index < 0 || index >= len(folders)-1).OnClick(func() { a.moveFolder(id, 1) })
+			a.menuItem(menu, i18n.T("chats.copyFolderLink"), iconLink).OnClick(func() {
+				a.exportFolderLink(id)
+			})
 			if index >= 0 {
 				current := folders[index]
 				a.menuSubmenu(menu, i18n.T("chats.folderColor"), iconTheme, func(sub *ui.Menu) {
@@ -270,4 +273,46 @@ func (a *App) persistFolders() {
 	if a.hooks.Store != nil {
 		a.hooks.Store.PersistFolders(a.folders.Peek())
 	}
+}
+
+func (a *App) exportFolderLink(folderID int) {
+	var folder model.Folder
+	found := false
+	for _, item := range a.folders.Peek() {
+		if item.ID == folderID {
+			folder = item
+			found = true
+			break
+		}
+	}
+	if !found || folderID <= 1 {
+		return
+	}
+	peers := make([]*model.Peer, 0, len(folder.Filters.IncludePeers))
+	for _, key := range folder.Filters.IncludePeers {
+		if peer := a.reg.Peer(key); peer != nil && (peer.Kind == model.PeerChannel || peer.Kind == model.PeerChat) {
+			peers = append(peers, peer)
+		}
+	}
+	if len(peers) == 0 {
+		a.toast(i18n.T("chats.folderLinkNoChats"))
+		return
+	}
+	if a.service == nil || !a.service.IsReady() {
+		a.toast(i18n.T("auth.connecting"))
+		return
+	}
+	go func() {
+		url, err := a.service.ExportFolderInvite(folderID, peers, folder.Title)
+		a.postUI(func() {
+			if err != nil || url == "" {
+				a.toast(i18n.T("chats.folderLinkFailed"))
+				return
+			}
+			if a.ctx != nil {
+				a.ctx.WriteClipboard(url)
+			}
+			a.toast(i18n.T("chats.folderLinkCopied"))
+		})
+	}()
 }

@@ -871,6 +871,17 @@ func (f *fakeService) RestrictMember(peer, member *model.Peer, until time.Time) 
 	return f.restrictMemberErr
 }
 
+func (f *fakeService) ExportFolderInvite(folderID int, peers []*model.Peer, title string) (string, error) {
+	f.folderInviteID = folderID
+	f.folderInvitePeers = nil
+	for _, peer := range peers {
+		if peer != nil {
+			f.folderInvitePeers = append(f.folderInvitePeers, peer.Key)
+		}
+	}
+	return f.folderInviteURL, f.folderInviteErr
+}
+
 func (f *fakeService) LoadAvailableReactions() ([]string, error) {
 	return f.availableReactions, f.availableReactionsErr
 }

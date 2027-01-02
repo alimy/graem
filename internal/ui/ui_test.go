@@ -206,6 +206,10 @@ type fakeService struct {
 	topicActionErr           error
 	inlinePages              []*model.InlineResults
 	inlinePageOffsets        []string
+	folderInviteURL          string
+	folderInviteErr          error
+	folderInviteID           int
+	folderInvitePeers        []model.PeerKey
 	availableReactions       []string
 	availableReactionsErr    error
 	invitedMemberPeer        model.PeerKey

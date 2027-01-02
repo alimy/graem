@@ -99,6 +99,13 @@ func (a *App) SetFolderColor(folderID, color int) {
 	}
 }
 
+func (a *App) ExportFolderInvite(folderID int, peers []*model.Peer, title string) (string, error) {
+	if c := a.tgClient(); c != nil {
+		return c.ExportFolderInvite(folderID, peers, title)
+	}
+	return "", errors.New("telegram client is not ready")
+}
+
 func (a *App) LoadFolderDialogs(folderID int) {
 	if c := a.tgClient(); c != nil {
 		c.LoadFolderDialogs(folderID)

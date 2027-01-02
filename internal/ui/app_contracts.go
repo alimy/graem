@@ -34,6 +34,7 @@ type Service interface {
 	CreateFolder(title, emoticon string, peers []*model.Peer, filters model.FolderFilters)
 	ReorderFolders(ids []int)
 	SetFolderColor(folderID, color int)
+	ExportFolderInvite(folderID int, peers []*model.Peer, title string) (string, error)
 	LoadHistory(peer *model.Peer, topicID, offsetID, limit int)
 	LoadHistoryAt(peer *model.Peer, topicID, targetID int)
 	RefreshMessages(peer *model.Peer, ids []int)

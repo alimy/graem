@@ -361,3 +361,33 @@ func (c *Client) SetFolderColor(folderID, color int) {
 		c.handler.OnFolderColor(folderID, color)
 	}()
 }
+
+func (c *Client) ExportFolderInvite(folderID int, peers []*model.Peer, title string) (string, error) {
+	if !c.ready.Load() || folderID <= 0 {
+		return "", errString("folder invite is unavailable")
+	}
+	inputs := make([]tg.InputPeerClass, 0, len(peers))
+	for _, peer := range peers {
+		if peer == nil || peer.Kind == model.PeerUser || peer.Kind == model.PeerSelf {
+			continue
+		}
+		input, err := inputPeer(peer)
+		if err == nil {
+			inputs = append(inputs, input)
+		}
+	}
+	if len(inputs) == 0 {
+		return "", errString("folder link needs at least one chat")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	res, err := c.api.ChatlistsExportChatlistInvite(ctx, &tg.ChatlistsExportChatlistInviteRequest{
+		Chatlist: tg.InputChatlistDialogFilter{FilterID: folderID},
+		Title:    strings.TrimSpace(title),
+		Peers:    inputs,
+	})
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(res.Invite.URL), nil
+}
