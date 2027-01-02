@@ -1291,6 +1291,7 @@ var en = map[string]string{
 	"viewer.resetZoom":          "Reset zoom",
 	"viewer.download":           "Save photo",
 	"viewer.photo":              "Photo",
+	"viewer.failed":             "Could not load this photo.",
 	"viewer.liveBadge":          "Live",
 	"viewer.playLive":           "Play live photo",
 	"proxy.import":              "Import link or QR",

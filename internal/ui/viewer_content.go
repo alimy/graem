@@ -309,10 +309,25 @@ func (a *App) viewerCanvas() {
 		}
 		bitmap := a.viewerBitmap(msg)
 		if bitmap == nil {
+			errText := ""
+			var errSig *ui.Signal[string]
+			if a.media != nil && msg.Media.Location.Kind != model.LocationNone {
+				errSig = a.media.LoadError(msg.Media.Location, 1600)
+				errText = errSig.Get()
+			}
 			ui.Column().Style(
 				s.Width(s.Fill), s.Height(s.Fill),
 				s.Align(s.Center), s.Justify(s.Center), s.Gap(8),
 			).Children(func() {
+				if errText != "" {
+					ui.Text(i18n.T("viewer.failed")).Style(s.FontSize(13), s.TextColor(s.RGBA(255, 255, 255, 0.8)))
+					ui.Button(i18n.T("common.retry")).Style(s.Height(30)).OnClick(func() {
+						if a.media != nil {
+							a.media.Request(msg.Media.Location, 1600)
+						}
+					})
+					return
+				}
 				ui.Spinner()
 				ui.Text(i18n.T("viewer.photo")).Style(s.FontSize(12), s.TextColor(s.RGBA(255, 255, 255, 0.62)))
 			})

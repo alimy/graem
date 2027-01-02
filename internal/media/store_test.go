@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"errors"
 	"image"
 	"image/color"
 	"image/png"
@@ -20,13 +21,14 @@ type fakeFetcher struct {
 	mu    sync.Mutex
 	calls int
 	data  []byte
+	err   error
 }
 
 func (f *fakeFetcher) Download(context.Context, model.MediaLocation) ([]byte, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls++
-	return f.data, nil
+	return f.data, f.err
 }
 
 func pngBytes(t *testing.T) []byte {
@@ -201,5 +203,45 @@ func TestStatsAndClear(t *testing.T) {
 	}
 	if files != 0 || bytes != 0 {
 		t.Fatalf("stats after clear = %d files, %d bytes", files, bytes)
+	}
+}
+
+func TestStoreReportsLoadErrorAndRetries(t *testing.T) {
+	fetcher := &fakeFetcher{err: errors.New("offline")}
+	posted := make(chan struct{}, 8)
+	store := New(t.TempDir(), fetcher, func(fn func()) {
+		fn()
+		select {
+		case posted <- struct{}{}:
+		default:
+		}
+	})
+	loc := model.MediaLocation{Kind: model.LocationPhoto, PhotoID: 21, AccessHash: 22}
+	sig := store.Get(loc, 32)
+	errSig := store.LoadError(loc, 32)
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) && errSig.Peek() == "" {
+		select {
+		case <-posted:
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	if errSig.Peek() == "" || sig.Peek() != nil {
+		t.Fatalf("load error = %q bitmap=%v", errSig.Peek(), sig.Peek())
+	}
+	fetcher.mu.Lock()
+	fetcher.err = nil
+	fetcher.data = pngBytes(t)
+	fetcher.mu.Unlock()
+	store.Request(loc, 32)
+	deadline = time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) && sig.Peek() == nil {
+		select {
+		case <-posted:
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	if sig.Peek() == nil || errSig.Peek() != "" {
+		t.Fatalf("retry bitmap=%v err=%q", sig.Peek(), errSig.Peek())
 	}
 }

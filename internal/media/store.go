@@ -31,6 +31,7 @@ type Store struct {
 
 	mu      sync.Mutex
 	signals map[string]*ui.Signal[*ui.Bitmap]
+	errors  map[string]*ui.Signal[string]
 	loading map[string]bool
 	used    map[string]uint64
 	sizes   map[string]int64
@@ -44,6 +45,7 @@ func New(dir string, fetcher Fetcher, post func(func())) *Store {
 		fetcher: fetcher,
 		post:    post,
 		signals: map[string]*ui.Signal[*ui.Bitmap]{},
+		errors:  map[string]*ui.Signal[string]{},
 		loading: map[string]bool{},
 		used:    map[string]uint64{},
 		sizes:   map[string]int64{},
@@ -75,6 +77,7 @@ func (s *Store) get(loc model.MediaLocation, maxSide int, auto bool) *ui.Signal[
 	}
 	sig := ui.NewSignalFunc[*ui.Bitmap](nil, nil)
 	s.signals[key] = sig
+	s.ensureErrorLocked(key)
 	s.used[key] = s.clock
 	loading := s.loading[key]
 	s.loading[key] = true
@@ -85,6 +88,28 @@ func (s *Store) get(loc model.MediaLocation, maxSide int, auto bool) *ui.Signal[
 	}
 	go s.load(key, loc, maxSide, sig, auto)
 	return sig
+}
+
+func (s *Store) ensureErrorLocked(key string) *ui.Signal[string] {
+	if s.errors == nil {
+		s.errors = map[string]*ui.Signal[string]{}
+	}
+	if sig, ok := s.errors[key]; ok {
+		return sig
+	}
+	sig := ui.NewSignal("")
+	s.errors[key] = sig
+	return sig
+}
+
+func (s *Store) LoadError(loc model.MediaLocation, maxSide int) *ui.Signal[string] {
+	if loc.Kind == model.LocationNone {
+		return ui.NewSignal("")
+	}
+	key := cacheKey(loc, maxSide)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.ensureErrorLocked(key)
 }
 
 func (s *Store) Request(loc model.MediaLocation, maxSide int) {
@@ -99,16 +124,27 @@ func (s *Store) Request(loc model.MediaLocation, maxSide int) {
 		s.signals[key] = sig
 		s.used[key] = s.clock
 	}
+	errSig := s.ensureErrorLocked(key)
 	if s.loading[key] || sig.Peek() != nil {
 		s.mu.Unlock()
 		return
 	}
 	s.loading[key] = true
 	s.mu.Unlock()
+	if errSig.Peek() != "" {
+		s.post(func() { errSig.Set("") })
+	}
 	go s.load(key, loc, maxSide, sig, true)
 }
 
 func (s *Store) load(key string, loc model.MediaLocation, maxSide int, sig *ui.Signal[*ui.Bitmap], auto bool) {
+	fail := func(message string) {
+		s.mu.Lock()
+		errSig := s.ensureErrorLocked(key)
+		s.mu.Unlock()
+		s.post(func() { errSig.Set(message) })
+		s.finishLoading(key)
+	}
 	path := filepath.Join(s.dir, key)
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -120,7 +156,7 @@ func (s *Store) load(key string, loc model.MediaLocation, maxSide int, sig *ui.S
 		defer cancel()
 		data, err = s.fetcher.Download(ctx, loc)
 		if err != nil {
-			s.finishLoading(key)
+			fail("download failed")
 			return
 		}
 		tmp := path + ".tmp"
@@ -129,20 +165,22 @@ func (s *Store) load(key string, loc model.MediaLocation, maxSide int, sig *ui.S
 		}
 	}
 	if !mediaDecodable(data) {
-		s.finishLoading(key)
+		fail("unsupported media")
 		return
 	}
 	bitmap, err := ui.DecodeBitmapScaled(data, maxSide)
 	if err != nil {
-		s.finishLoading(key)
+		fail("decode failed")
 		return
 	}
 	w, h := bitmap.Size()
 	s.mu.Lock()
 	s.sizes[key] = int64(w * h * 4)
 	s.bytes += int64(w * h * 4)
+	errSig := s.ensureErrorLocked(key)
 	s.mu.Unlock()
 	s.post(func() {
+		errSig.Set("")
 		sig.Set(bitmap)
 		s.evict()
 	})
@@ -172,6 +210,7 @@ func (s *Store) evict() {
 			return
 		}
 		delete(s.signals, oldestKey)
+		delete(s.errors, oldestKey)
 		delete(s.used, oldestKey)
 		s.bytes -= s.sizes[oldestKey]
 		delete(s.sizes, oldestKey)

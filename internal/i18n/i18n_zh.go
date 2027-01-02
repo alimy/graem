@@ -1256,6 +1256,7 @@ var zh = map[string]string{
 	"viewer.resetZoom":          "重置缩放",
 	"viewer.download":           "保存图片",
 	"viewer.photo":              "图片",
+	"viewer.failed":             "无法加载此图片。",
 	"viewer.liveBadge":          "实况",
 	"viewer.playLive":           "播放实况照片",
 	"proxy.import":              "导入链接或二维码",
