@@ -143,3 +143,50 @@ func TestStoryPostPreviewLoads(t *testing.T) {
 		t.Fatalf("story preview thumbnail missing: %v", tt.Texts())
 	}
 }
+
+func TestStoryAreaDragInPreview(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.Self = self
+	a.OnReady(self)
+	path := filepath.Join(t.TempDir(), "story.png")
+	if err := os.WriteFile(path, gradientPNG(t, 90, 160), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a.openStoryPostDialog()
+	tt := ui.NewTester(a.View, 900, 700)
+	tt.Frame()
+	a.storyPostPath.Set(path)
+	a.loadStoryPostPreview(path)
+	waitFor(t, func() bool {
+		tt.Advance(20 * time.Millisecond)
+		tt.Frame()
+		return a.storyPostBitmap.Peek() != nil
+	})
+	a.storyAreaKind.Set("url")
+	a.storyAreaURL.Set("https://example.com")
+	a.storyAreaAnchorX.Set("center")
+	a.storyAreaAnchor.Set("bottom")
+	a.addStoryArea()
+	tt.Frame()
+	rect, ok := tt.Find("Story preview")
+	if !ok {
+		t.Fatalf("preview missing: %v", tt.Texts())
+	}
+	start := ui.Point{X: rect.X + rect.W*0.5, Y: rect.Y + rect.H*0.74}
+	tt.FingerDown(start)
+	tt.Advance(16 * time.Millisecond)
+	tt.FingerMove(ui.Point{X: start.X + rect.W*0.15, Y: start.Y - rect.H*0.1})
+	tt.Advance(16 * time.Millisecond)
+	tt.FingerUp(ui.Point{X: start.X + rect.W*0.15, Y: start.Y - rect.H*0.1})
+	tt.Frame()
+	areas := a.storyPostAreas.Peek()
+	if len(areas) != 1 || areas[0].X <= 55 || areas[0].Y >= 74 {
+		t.Fatalf("dragged area = %+v", areas)
+	}
+}

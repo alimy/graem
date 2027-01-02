@@ -47,6 +47,8 @@ func (a *App) openStoryPostDialog() {
 	a.storyAreaReaction.Set("❤️")
 	a.storyAreaAnchor.Set("bottom")
 	a.storyAreaAnchorX.Set("center")
+	a.storyAreaDragActive = false
+	a.storyAreaDragIdx = -1
 	a.storyPostBusy.Set(false)
 	a.storyPostErr.Set("")
 	a.storyPostOpen.Set(true)
@@ -433,16 +435,7 @@ func (a *App) storyPostDialog() {
 			}
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(10)).Children(func() {
 				if path != "" {
-					ui.Box().Style(
-						s.Width(54), s.Height(96), s.Radius(8), s.Overflow(s.Clip),
-						s.Background(s.RGBA(0, 0, 0, 0.85)), s.Align(s.Center), s.Justify(s.Center),
-					).Label(i18n.T("story.preview")).Children(func() {
-						if bitmap != nil {
-							ui.Image(bitmap).Fit(ui.Cover).Style(s.Width(s.Fill), s.Height(s.Fill))
-						} else {
-							ui.Spinner()
-						}
-					})
+					a.storyPostPreview(bitmap)
 					ui.Text(filepath.Base(path)).Style(
 						s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.SingleLine(true),
 					)
@@ -582,4 +575,109 @@ func (a *App) storyCaptionFormatBar() {
 			}).OnClick(func() { a.wrapStoryCaptionSelection(format.prefix, format.suffix) })
 		}
 	})
+}
+
+func (a *App) storyPostPreview(bitmap *ui.Bitmap) {
+	const previewW, previewH = float32(72), float32(128)
+	pw, ph := float64(previewW), float64(previewH)
+	ui.Box().Style(
+		s.Width(previewW), s.Height(previewH), s.Radius(8), s.Overflow(s.Clip),
+		s.Background(s.RGBA(0, 0, 0, 0.85)), s.Position(s.Relative),
+	).Label(i18n.T("story.preview")).Children(func() {
+		if bitmap != nil {
+			ui.Image(bitmap).Fit(ui.Cover).Style(s.Width(s.Fill), s.Height(s.Fill))
+		} else {
+			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				ui.Spinner()
+			})
+		}
+		for i, area := range a.storyPostAreas.Get() {
+			index, item := i, area
+			w := max(item.W*pw/100, 10)
+			h := max(item.H*ph/100, 8)
+			left := item.X*pw/100 - w/2
+			top := item.Y*ph/100 - h/2
+			left = max(0, min(left, pw-w))
+			top = max(0, min(top, ph-h))
+			chip := ui.Box().Style(
+				s.Position(s.Absolute), s.Left(float32(left)), s.Top(float32(top)), s.Width(float32(w)), s.Height(float32(h)),
+				s.Radius(3), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorGrab),
+				s.Background(s.RGBA(0, 0, 0, 0.55)),
+				s.BorderWidth(1), s.BorderColor(s.RGBA(255, 255, 255, 0.35)),
+			).Label(storyAreaSummary(item)).Tooltip(storyAreaSummary(item)).Focusable().Role(ui.RoleButton)
+			chip.Children(func() {
+				ui.Text(storyAreaPreviewLabel(item)).Style(
+					s.FontSize(9), s.FontWeight(s.Semibold), s.TextColor(s.RGBA(255, 255, 255, 0.95)), s.SingleLine(true),
+				)
+			})
+			chip.OnPointer(func(ev ui.PointerEvent) {
+				switch ev.Kind {
+				case ui.PointerPress:
+					if ev.Button != 0 {
+						return
+					}
+					a.storyAreaDragIdx = index
+					a.storyAreaDragActive = true
+					a.storyAreaDragStart = ev.Window
+					a.storyAreaDragArea = item
+				case ui.PointerMove:
+					if !a.storyAreaDragActive || a.storyAreaDragIdx != index {
+						return
+					}
+					dx := float64(ev.Window.X-a.storyAreaDragStart.X) / pw * 100
+					dy := float64(ev.Window.Y-a.storyAreaDragStart.Y) / ph * 100
+					nx := clampStoryAreaCoord(a.storyAreaDragArea.X+dx, a.storyAreaDragArea.W, 100)
+					ny := clampStoryAreaCoord(a.storyAreaDragArea.Y+dy, a.storyAreaDragArea.H, 100)
+					a.updateStoryAreaPosition(index, nx, ny)
+				case ui.PointerRelease, ui.PointerCancel:
+					if a.storyAreaDragIdx == index {
+						a.storyAreaDragActive = false
+						a.storyAreaDragIdx = -1
+					}
+				}
+			})
+		}
+	})
+}
+
+func clampStoryAreaCoord(value, size, maxValue float64) float64 {
+	half := size / 2
+	if half > maxValue/2 {
+		return maxValue / 2
+	}
+	return max(half+2, min(value, maxValue-half-2))
+}
+
+func (a *App) updateStoryAreaPosition(index int, x, y float64) {
+	areas := append([]model.StoryArea(nil), a.storyPostAreas.Peek()...)
+	if index < 0 || index >= len(areas) {
+		return
+	}
+	if areas[index].X == x && areas[index].Y == y {
+		return
+	}
+	areas[index].X = x
+	areas[index].Y = y
+	a.storyPostAreas.Set(areas)
+}
+
+func storyAreaPreviewLabel(area model.StoryArea) string {
+	switch area.Kind {
+	case "url":
+		return "🔗"
+	case "weather":
+		if area.Emoji != "" {
+			return area.Emoji
+		}
+		return "☀️"
+	case "location":
+		return "📍"
+	case "reaction":
+		if area.Emoji != "" {
+			return area.Emoji
+		}
+		return i18n.T("story.react")
+	default:
+		return area.Title
+	}
 }

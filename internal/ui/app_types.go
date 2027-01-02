@@ -259,6 +259,10 @@ type App struct {
 	storyAreaAnchor           *ui.Signal[string]
 	storyAreaAnchorX          *ui.Signal[string]
 	storyPostBitmap           *ui.Signal[*ui.Bitmap]
+	storyAreaDragIdx          int
+	storyAreaDragActive       bool
+	storyAreaDragStart        ui.Point
+	storyAreaDragArea         model.StoryArea
 	storyPostPreviewGen       int
 	storyPostPreviewPath      string
 	storyCaptionArea          *ui.TextAreaElement
