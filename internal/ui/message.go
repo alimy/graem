@@ -455,25 +455,38 @@ func (a *App) goToReply(m *model.Message) {
 	}
 }
 
-func (a *App) scrollToMessage(id int) {
+func (a *App) scrollToMessage(id int) bool {
 	if a.msgList == nil || id <= 0 {
-		return
+		return false
 	}
 	h := a.currentHistory()
 	if h == nil {
-		return
+		return false
 	}
 	for i, row := range h.Rows {
 		if row.Msg != nil && row.Msg.ID == id {
 			a.msgList.ScrollTo(i, s.Center)
-			return
+			return true
 		}
 		for _, m := range row.Album {
 			if m != nil && m.ID == id {
 				a.msgList.ScrollTo(i, s.Center)
-				return
+				return true
 			}
 		}
+	}
+	return false
+}
+
+func (a *App) jumpToMessage(peerKey model.PeerKey, id int) {
+	if id <= 0 {
+		return
+	}
+	if a.scrollToMessage(id) {
+		return
+	}
+	if peer := a.reg.Peer(peerKey); peer != nil {
+		a.startHistoryAt(peer, id)
 	}
 }
 

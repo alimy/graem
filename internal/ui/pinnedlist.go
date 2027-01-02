@@ -58,7 +58,7 @@ func (a *App) jumpPinnedMessage(m *model.Message) {
 		return
 	}
 	a.closePinnedList()
-	a.scrollToMessage(m.ID)
+	a.jumpToMessage(m.Peer, m.ID)
 }
 
 func (a *App) unpinListItem(m *model.Message) {

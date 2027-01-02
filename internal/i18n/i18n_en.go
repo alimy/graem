@@ -1437,6 +1437,7 @@ var en = map[string]string{
 	"forward.toCount":      "Forward to %d chats",
 
 	"selection.count":   "%d selected",
+	"selection.all":     "Select all",
 	"selection.forward": "Forward selected",
 	"selection.copy":    "Copy selected",
 	"selection.delete":  "Delete selected",

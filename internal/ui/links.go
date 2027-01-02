@@ -308,7 +308,11 @@ func (a *App) openTelegramScheme(raw string) bool {
 		if id, err := strconv.ParseInt(strings.TrimSpace(u.Query().Get("user_id")), 10, 64); err == nil && id > 0 {
 			key = model.UserKey(id)
 		} else if id, err := strconv.ParseInt(strings.TrimSpace(u.Query().Get("chat_id")), 10, 64); err == nil && id > 0 {
-			key = model.ChannelKey(id)
+			if a.reg.Peer(model.ChatKey(id)) != nil {
+				key = model.ChatKey(id)
+			} else {
+				key = model.ChannelKey(id)
+			}
 		}
 		if key == "" {
 			return false

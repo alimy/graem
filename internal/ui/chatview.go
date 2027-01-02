@@ -169,7 +169,7 @@ func (a *App) chatHeaderView(key model.PeerKey, peer *model.Peer, dialog *model.
 			Children(func() {
 				a.avatarView(peer, theme.AvatarHeader)
 			}).OnClick(a.openChatInfoDialog)
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1), s.Cursor(s.CursorPointer)).Children(func() {
 			ui.Text(func() string {
 				peer.Sig.Get()
 				return peer.DisplayName()
@@ -182,7 +182,7 @@ func (a *App) chatHeaderView(key model.PeerKey, peer *model.Peer, dialog *model.
 				}
 				return a.statusText(peer, dialog)
 			}).Style(chatStatus)
-		})
+		}).OnClick(a.openChatInfoDialog)
 		if peer.IsBot && (peer.BotMenuURL != "" || peer.BotMenuCommands) {
 			ui.Dynamic(func() {
 				peer.Sig.Get()
@@ -294,7 +294,7 @@ func (a *App) pinnedBar(key model.PeerKey) {
 			})
 		}).OnClick(func() {
 			if m := a.pinnedMessage(key); m != nil {
-				a.scrollToMessage(m.ID)
+				a.jumpToMessage(key, m.ID)
 			}
 		})
 	})

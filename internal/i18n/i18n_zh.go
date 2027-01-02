@@ -1402,6 +1402,7 @@ var zh = map[string]string{
 	"forward.toCount":      "转发到 %d 个会话",
 
 	"selection.count":   "已选择 %d 条",
+	"selection.all":     "全选",
 	"selection.forward": "转发所选消息",
 	"selection.copy":    "复制所选消息",
 	"selection.delete":  "删除所选消息",

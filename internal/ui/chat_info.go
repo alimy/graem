@@ -96,7 +96,12 @@ func (a *App) infoContent(peer *model.Peer, dialog *model.Dialog, compact bool) 
 				}
 				return
 			}
-			if peer.Kind != model.PeerUser || peer.IsSelf {
+			if peer.IsSelf {
+				ui.Button(i18n.T("story.addAction")).OnClick(a.openStoryPostDialog)
+				ui.Button(i18n.T("story.archiveOpen")).OnClick(a.openStoryArchive)
+				return
+			}
+			if peer.Kind != model.PeerUser {
 				return
 			}
 			ui.Button(i18n.T("chat.sendMessage")).OnClick(func() { a.openLinkedPeer(peer, 0) })

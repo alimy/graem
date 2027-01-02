@@ -74,6 +74,7 @@ func (a *App) selectionBarView(peer model.PeerKey) {
 	}, func() {
 		ui.Row().Style(selectionBar).Children(func() {
 			a.iconButton(iconClose, 30, func() { a.clearSelection(peer) })
+			a.iconButtonElement(iconSelect, 30, a.selectAllMessages).Label(i18n.T("selection.all"))
 			ui.Text(func() string {
 				h := a.reg.Histories[peer]
 				if h == nil {
