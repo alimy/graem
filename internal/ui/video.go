@@ -209,7 +209,13 @@ func (a *App) videoViewerContent() {
 		s.Background(s.RGBA(0, 0, 0, 0.96)),
 	).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(0)).Children(func() {
-			ui.Box().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Background(s.RGBA(0, 0, 0, 0.96))).Children(func() {
+			ui.Box().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Background(s.RGBA(0, 0, 0, 0.96))).
+				Label(i18n.T("chat.video")).
+				OnPointer(func(ev ui.PointerEvent) {
+					if ev.Kind == ui.PointerPress && ev.Button == 0 && ev.Clicks == 2 {
+						a.toggleVideoFullscreen()
+					}
+				}).Children(func() {
 				ui.Show(func() bool { return a.videoLoading.Get() }, func() {
 					ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
 						ui.Spinner()

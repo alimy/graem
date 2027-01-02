@@ -11,12 +11,15 @@ import (
 )
 
 type fakeWindowHandle struct {
-	closed bool
+	closed     bool
+	fullscreen bool
 }
 
 func (w *fakeWindowHandle) Close() { w.closed = true }
 
 func (w *fakeWindowHandle) Focus() {}
+
+func (w *fakeWindowHandle) ToggleFullScreen() { w.fullscreen = !w.fullscreen }
 
 func TestPhotoViewerWindow(t *testing.T) {
 	cfg := config.Default()

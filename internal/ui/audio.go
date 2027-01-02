@@ -188,6 +188,27 @@ func (a *App) toggleAudio() {
 	p.Play()
 }
 
+func (a *App) seekAudioRelative(delta float64) {
+	p := a.audioPlayer
+	if p == nil {
+		return
+	}
+	duration := p.Duration().Seconds()
+	pos := p.Position().Seconds() + delta
+	if duration > 0 {
+		pos = max(0, min(pos, duration))
+	} else if pos < 0 {
+		pos = 0
+	}
+	a.audioSync = true
+	a.audioPos.Set(pos)
+	a.audioSync = false
+	p.Seek(time.Duration(pos * float64(time.Second)))
+	if !p.Playing() {
+		p.Play()
+	}
+}
+
 func (a *App) audioViewer() {
 	ui.Watch(func() bool { return a.audioOpen.Get() }, func(open, _ bool) {
 		if !open {
@@ -203,6 +224,10 @@ func (a *App) audioViewer() {
 	ui.Dialog(a.audioOpen, func(panel ui.Element) {
 		panel.Label(i18n.T("chat.audio"))
 		panel.Style(s.Width(s.Percent(92)), s.MaxWidth(460), s.Padding(20), s.Gap(12))
+		panel.OverlayShortcut(0, ui.KeySpace, a.toggleAudio)
+		panel.OverlayShortcut(0, ui.KeyLeft, func() { a.seekAudioRelative(-5) })
+		panel.OverlayShortcut(0, ui.KeyRight, func() { a.seekAudioRelative(5) })
+		panel.OverlayShortcut(0, ui.KeyEscape, a.closeAudio)
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
 			ui.Text(func() string { return a.audioTitle() }).Style(
 				s.FontSize(19), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.Grow(1),
