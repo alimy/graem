@@ -217,8 +217,16 @@ func (a *App) videoViewerContent() {
 					})
 				}, func() {
 					ui.Show(func() bool { return a.videoErr.Get() != "" }, func() {
-						ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+						ui.Column().Style(
+							s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(8),
+						).Children(func() {
 							ui.Text(func() string { return a.videoErr.Get() }).Style(s.FontSize(13), s.TextColor(s.RGBA(255, 255, 255, 0.75)))
+							ui.Button(i18n.T("common.retry")).Style(s.Height(30), s.FontSize(12)).OnClick(func() {
+								if m := a.videoMsg.Peek(); m != nil {
+									a.closeVideo()
+									a.openVideo(m)
+								}
+							})
 						})
 					}, func() {
 						ui.Dynamic(func() {
