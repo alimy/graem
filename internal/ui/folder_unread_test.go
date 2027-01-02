@@ -21,7 +21,8 @@ func TestFolderUnreadCounts(t *testing.T) {
 	dMuted := &model.Dialog{Peer: muted, Unread: 5, Muted: true}
 	dAlice := &model.Dialog{Peer: alice, Unread: 2}
 	dNews := &model.Dialog{Peer: news, Unread: 4}
-	a.reg.DialogsSig.Set([]*model.Dialog{dGroup, dMuted, dAlice, dNews})
+	dArchived := &model.Dialog{Peer: &model.Peer{Key: model.ChannelKey(5), Kind: model.PeerChannel, ID: 5, Title: "Old", IsChannel: true}, Unread: 6, FolderID: 1}
+	a.reg.DialogsSig.Set([]*model.Dialog{dGroup, dMuted, dAlice, dNews, dArchived})
 	a.folders.Set([]model.Folder{
 		{ID: 2, Title: "Work", Filters: model.FolderFilters{Groups: true, ExcludeMuted: true}},
 		{ID: 3, Title: "Press", Filters: model.FolderFilters{IncludePeers: []model.PeerKey{news.Key}}},
@@ -35,6 +36,9 @@ func TestFolderUnreadCounts(t *testing.T) {
 	}
 	if got := a.folderUnreadCount(4); got != 2 {
 		t.Fatalf("people unread = %d", got)
+	}
+	if got := a.folderUnreadCount(1); got != 6 {
+		t.Fatalf("archive unread = %d", got)
 	}
 	if got := a.folderUnreadCount(0); got != 0 {
 		t.Fatalf("all chats unread = %d", got)

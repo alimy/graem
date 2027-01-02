@@ -227,8 +227,17 @@ func dialogInFolder(d *model.Dialog, folder model.Folder) bool {
 }
 
 func (a *App) folderUnreadCount(id int) int {
-	if id <= 1 {
+	if id <= 0 {
 		return 0
+	}
+	if id == 1 {
+		total := 0
+		for _, d := range a.reg.DialogsSig.Peek() {
+			if d != nil && d.FolderID == 1 && d.Unread > 0 {
+				total += d.Unread
+			}
+		}
+		return total
 	}
 	var folder *model.Folder
 	for _, candidate := range a.folders.Peek() {
