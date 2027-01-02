@@ -174,6 +174,10 @@ func (a *App) membersDialog() {
 						}).
 						OnClick(a.inviteMemberByUsername)
 				})
+				ui.Row().Style(s.Width(s.Fill), s.Justify(s.Start)).Children(func() {
+					ui.Button(i18n.T("chat.inviteFromContacts")).Style(s.Height(28), s.FontSize(11)).
+						OnClick(a.openInviteContacts)
+				})
 				ui.Show(func() bool { return a.membersInviteErr.Get() != "" }, func() {
 					ui.Text(func() string { return a.membersInviteErr.Get() }).Style(
 						s.FontSize(12), s.TextColor(s.Palette.Danger),

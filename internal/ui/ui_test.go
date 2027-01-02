@@ -228,6 +228,9 @@ type fakeService struct {
 	folderInvitePeers        []model.PeerKey
 	availableReactions       []string
 	availableReactionsErr    error
+	invitedMembersPeer       model.PeerKey
+	invitedMembers           []model.PeerKey
+	invitedMembersErr        error
 	invitedMemberPeer        model.PeerKey
 	invitedMemberUsername    string
 	invitedMemberUsernames   []string

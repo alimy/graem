@@ -104,3 +104,47 @@ func TestInviteMultipleMembersByUsername(t *testing.T) {
 		t.Fatalf("member reloads = %v", svc.memberLoads)
 	}
 }
+
+func TestInviteContactsPicker(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	self := &model.Peer{Key: model.UserKey(1), Kind: model.PeerUser, ID: 1, Title: "You", IsSelf: true}
+	alice := &model.Peer{Key: model.UserKey(7), Kind: model.PeerUser, ID: 7, Title: "Alice", IsContact: true, Sig: ui.NewSignal(0)}
+	bob := &model.Peer{Key: model.UserKey(8), Kind: model.PeerUser, ID: 8, Title: "Bob", Username: "bob", IsContact: true, Sig: ui.NewSignal(0)}
+	group := &model.Peer{Key: model.ChannelKey(42), Kind: model.PeerChannel, ID: 42, AccessHash: 43, Title: "Friends", IsGroup: true}
+	svc := &fakeService{ready: true, self: self}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.reg.UpsertPeer(self)
+	a.reg.UpsertPeer(alice)
+	a.reg.UpsertPeer(bob)
+	a.reg.UpsertPeer(group)
+	a.reg.Self = self
+	a.OnReady(self)
+	a.openMembers(group)
+	tt := ui.NewTester(a.View, 900, 700)
+	tt.Frame()
+	a.OnMembers(group.Key, []*model.Peer{self}, 1, true)
+	tt.Frame()
+	if err := tt.Click("Select from contacts"); err != nil {
+		t.Fatalf("open contacts picker: %v", err)
+	}
+	tt.Frame()
+	if !a.inviteContactsOpen.Peek() || !tt.HasText("Alice") || !tt.HasText("Bob") {
+		t.Fatalf("contacts picker = open %v texts %v", a.inviteContactsOpen.Peek(), tt.Texts())
+	}
+	if err := tt.Click("Bob"); err != nil {
+		t.Fatalf("select Bob: %v", err)
+	}
+	tt.Frame()
+	if err := tt.Click("Invite (1)"); err != nil {
+		t.Fatalf("confirm contacts: %v", err)
+	}
+	waitFor(t, func() bool {
+		tt.Frame()
+		return len(svc.invitedMembers) == 1 && !a.inviteContactsOpen.Peek()
+	})
+	if svc.invitedMembersPeer != group.Key || svc.invitedMembers[0] != bob.Key {
+		t.Fatalf("invited contacts = peer %q members %v", svc.invitedMembersPeer, svc.invitedMembers)
+	}
+}

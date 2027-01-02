@@ -72,3 +72,51 @@ func (c *Client) InviteMemberByUsername(peer *model.Peer, username string) error
 func peerUsername(user *tg.User) string {
 	return user.Username
 }
+
+func (c *Client) InviteMembers(peer *model.Peer, members []*model.Peer) error {
+	if !c.ready.Load() || peer == nil || (peer.Kind != model.PeerChannel && peer.Kind != model.PeerChat) {
+		return errString("member invitation is unavailable")
+	}
+	inputs := make([]tg.InputUserClass, 0, len(members))
+	for _, member := range members {
+		if member == nil || member.Kind != model.PeerUser || member.IsSelf || member.IsBot {
+			continue
+		}
+		input, err := inputUser(member)
+		if err == nil {
+			inputs = append(inputs, input)
+		}
+	}
+	if len(inputs) == 0 {
+		return errString("select contacts to invite")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if peer.Kind == model.PeerChannel {
+		channel, err := inputChannel(peer)
+		if err != nil {
+			return err
+		}
+		res, err := c.api.ChannelsInviteToChannel(ctx, &tg.ChannelsInviteToChannelRequest{
+			Channel: channel,
+			Users:   inputs,
+		})
+		if err != nil {
+			return err
+		}
+		c.consumeUpdates(res.Updates)
+		return nil
+	}
+	for _, input := range inputs {
+		res, err := c.api.MessagesAddChatUser(ctx, &tg.MessagesAddChatUserRequest{
+			ChatID:   peer.ID,
+			UserID:   input,
+			FwdLimit: 10,
+		})
+		if err != nil {
+			return err
+		}
+		c.consumeUpdates(res.Updates)
+	}
+	return nil
+}

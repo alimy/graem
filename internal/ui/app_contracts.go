@@ -92,6 +92,7 @@ type Service interface {
 	UnbanMember(peer, member *model.Peer) error
 	RestrictMember(peer, member *model.Peer, until time.Time) error
 	InviteMemberByUsername(peer *model.Peer, username string) error
+	InviteMembers(peer *model.Peer, members []*model.Peer) error
 	SendTextScheduled(peer *model.Peer, text string, when time.Time, replyTo, topicID, repeat int) int64
 	ReplaceScheduledMedia(peer *model.Peer, id int, path, caption string, when time.Time, repeat int)
 	EditScheduled(peer *model.Peer, id int, text string, when time.Time, repeat int)

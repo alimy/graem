@@ -81,6 +81,7 @@ func (a *App) View() {
 	a.uploadPreviewDialog()
 	a.folderInviteDialog()
 	a.folderLinksDialog()
+	a.inviteContactsDialog()
 	a.recordDialog()
 	a.contactQRDialog()
 	a.boostsDialog()

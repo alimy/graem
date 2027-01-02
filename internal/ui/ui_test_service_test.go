@@ -932,6 +932,19 @@ func (f *fakeService) InviteMemberByUsername(peer *model.Peer, username string) 
 	return f.inviteMemberErr
 }
 
+func (f *fakeService) InviteMembers(peer *model.Peer, members []*model.Peer) error {
+	if peer != nil {
+		f.invitedMembersPeer = peer.Key
+	}
+	f.invitedMembers = nil
+	for _, member := range members {
+		if member != nil {
+			f.invitedMembers = append(f.invitedMembers, member.Key)
+		}
+	}
+	return f.invitedMembersErr
+}
+
 func (f *fakeService) ReorderStickerSets(ids []int64) error {
 	f.reorderedStickerIDs = append([]int64(nil), ids...)
 	return f.reorderStickerErr
