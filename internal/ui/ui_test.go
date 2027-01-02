@@ -212,6 +212,10 @@ type fakeService struct {
 	folderInviteJoinSlug     string
 	folderInviteJoinPeers    []model.PeerKey
 	folderInviteJoinErr      error
+	callRatingPeer           model.PeerKey
+	callRatingValue          int
+	callRatingComment        string
+	callRatingErr            error
 	folderInviteURL          string
 	folderInviteErr          error
 	folderInviteID           int

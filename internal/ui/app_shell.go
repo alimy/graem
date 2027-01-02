@@ -71,6 +71,7 @@ func (a *App) View() {
 	a.viewer()
 	a.videoViewer()
 	a.callDialog()
+	a.callRatingDialog()
 	a.storyPostDialog()
 	a.storyArchiveDialog()
 	a.adminLogDialog()

@@ -129,6 +129,7 @@ type Service interface {
 	AcceptCall()
 	RejectCall()
 	EndCall()
+	SetCallRating(peer *model.Peer, rating int, comment string) error
 	JoinPeer(peer *model.Peer) error
 	CheckInvite(hash string) (*model.PeerPreview, error)
 	JoinInvite(hash string) (*model.Peer, error)

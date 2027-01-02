@@ -237,6 +237,12 @@ type App struct {
 	callVideo                 *ui.Signal[bool]
 	callMuted                 *ui.Signal[bool]
 	callSeconds               *ui.Signal[int]
+	callRatingOpen            *ui.Signal[bool]
+	callRatingPeer            *ui.Signal[*model.Peer]
+	callRatingStars           *ui.Signal[int]
+	callRatingComment         *ui.Signal[string]
+	callRatingBusy            *ui.Signal[bool]
+	callRatingErr             *ui.Signal[string]
 	callSince                 time.Time
 	callGen                   int
 	callWin                   WindowHandle

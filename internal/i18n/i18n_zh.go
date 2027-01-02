@@ -1455,4 +1455,10 @@ var zh = map[string]string{
 	"folder.inviteFailed":     "无法加载文件夹邀请。",
 	"folder.inviteJoinFailed": "无法加入文件夹。",
 	"folder.inviteJoined":     "已添加文件夹",
+	"call.rateTitle":          "评价本次通话",
+	"call.rateComment":        "添加评论（可选）",
+	"call.rateSkip":           "跳过",
+	"call.rateSend":           "发送",
+	"call.rateThanks":         "感谢评价",
+	"call.rateFailed":         "无法发送通话评价",
 }

@@ -540,6 +540,14 @@ func (f *fakeService) RejectCall() { f.callRejected = true }
 
 func (f *fakeService) EndCall() { f.callEnded = true }
 
+func (f *fakeService) SetCallRating(peer *model.Peer, rating int, comment string) error {
+	if peer != nil {
+		f.callRatingPeer = peer.Key
+	}
+	f.callRatingValue, f.callRatingComment = rating, comment
+	return f.callRatingErr
+}
+
 func (f *fakeService) ReportPeer(peer *model.Peer) error {
 	if peer != nil {
 		f.reportedPeer = peer.Key

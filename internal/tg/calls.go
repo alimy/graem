@@ -2,6 +2,7 @@ package tg
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"time"
 
@@ -17,6 +18,7 @@ type callRuntime struct {
 	incoming *calls.IncomingCall
 	peer     *model.Peer
 	video    bool
+	input    tg.InputPhoneCall
 }
 
 func (c *Client) setupCalls(d *tg.UpdateDispatcher) {
@@ -35,6 +37,21 @@ func (c *Client) setupCalls(d *tg.UpdateDispatcher) {
 		c.handler.OnIncomingCall(peer, in.Video())
 	})
 	client.Register(*d)
+	d.OnPhoneCall(func(ctx context.Context, entities tg.Entities, u *tg.UpdatePhoneCall) error {
+		rt.mu.Lock()
+		switch p := u.PhoneCall.(type) {
+		case *tg.PhoneCallRequested:
+			rt.input = tg.InputPhoneCall{ID: p.ID, AccessHash: p.AccessHash}
+		case *tg.PhoneCallAccepted:
+			rt.input = tg.InputPhoneCall{ID: p.ID, AccessHash: p.AccessHash}
+		case *tg.PhoneCall:
+			rt.input = tg.InputPhoneCall{ID: p.ID, AccessHash: p.AccessHash}
+		case *tg.PhoneCallWaiting:
+			rt.input = tg.InputPhoneCall{ID: p.ID, AccessHash: p.AccessHash}
+		}
+		rt.mu.Unlock()
+		return client.Handle(ctx, u)
+	})
 	c.calls = rt
 }
 
@@ -130,4 +147,39 @@ func (c *Client) EndCall() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	_ = c.calls.client.Discard(ctx, calls.DiscardHangup)
+}
+
+func (c *Client) SetCallRating(peer *model.Peer, rating int, comment string) error {
+	if c.calls == nil {
+		return errString("calls are unavailable")
+	}
+	if rating < 1 {
+		rating = 1
+	} else if rating > 5 {
+		rating = 5
+	}
+	comment = strings.TrimSpace(comment)
+	if len(comment) > 512 {
+		comment = comment[:512]
+	}
+	c.calls.mu.Lock()
+	input := c.calls.input
+	c.calls.mu.Unlock()
+	if input.ID == 0 {
+		return errString("no call to rate")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	_, err := c.api.PhoneSetCallRating(ctx, &tg.PhoneSetCallRatingRequest{
+		UserInitiative: true,
+		Peer:           input,
+		Rating:         rating,
+		Comment:        comment,
+	})
+	if err == nil {
+		c.calls.mu.Lock()
+		c.calls.input = tg.InputPhoneCall{}
+		c.calls.mu.Unlock()
+	}
+	return err
 }

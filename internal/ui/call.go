@@ -67,6 +67,8 @@ func (a *App) callWindowClosed() {
 	a.callWin = nil
 	a.callCtx = nil
 	state := a.callState.Peek()
+	seconds := a.callSeconds.Peek()
+	peer := a.callPeer.Peek()
 	switch state {
 	case model.CallIncoming:
 		if a.service != nil {
@@ -82,6 +84,9 @@ func (a *App) callWindowClosed() {
 	a.callOpen.Set(false)
 	a.callState.Set(model.CallIdle)
 	a.callSeconds.Set(0)
+	if state == model.CallConnected && seconds > 0 {
+		a.openCallRating(peer, seconds)
+	}
 }
 
 func (a *App) OnIncomingCall(peer *model.Peer, video bool) {
@@ -114,12 +119,17 @@ func (a *App) OnCallState(peer *model.Peer, state model.CallState, err error) {
 		a.callSeconds.Set(0)
 		a.tickCall(a.callGen)
 	}
+	wasConnected := a.callState.Peek() == model.CallConnected
+	seconds := a.callSeconds.Peek()
 	a.callState.Set(state)
 	if state == model.CallEnded {
 		if err != nil {
 			a.toast(i18n.T("call.failed") + ": " + graemtg.FriendlyError(err))
 		}
 		a.closeCallWindow()
+		if wasConnected && seconds > 0 && err == nil {
+			a.openCallRating(peer, seconds)
+		}
 	}
 }
 
@@ -154,10 +164,16 @@ func (a *App) rejectCall() {
 }
 
 func (a *App) endCall() {
+	state := a.callState.Peek()
+	seconds := a.callSeconds.Peek()
+	peer := a.callPeer.Peek()
 	if a.service != nil {
 		a.service.EndCall()
 	}
 	a.closeCallWindow()
+	if state == model.CallConnected && seconds > 0 {
+		a.openCallRating(peer, seconds)
+	}
 }
 
 func (a *App) callDialog() {

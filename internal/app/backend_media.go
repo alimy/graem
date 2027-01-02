@@ -148,6 +148,13 @@ func (a *App) EndCall() {
 	}
 }
 
+func (a *App) SetCallRating(peer *model.Peer, rating int, comment string) error {
+	if c := a.tgClient(); c != nil {
+		return c.SetCallRating(peer, rating, comment)
+	}
+	return errors.New("telegram client is not ready")
+}
+
 func (a *App) LoadStoriesArchive(peer *model.Peer, offsetID, limit int) ([]*model.Message, bool, error) {
 	if c := a.tgClient(); c != nil {
 		return c.LoadStoriesArchive(peer, offsetID, limit)
