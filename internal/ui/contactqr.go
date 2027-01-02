@@ -48,7 +48,14 @@ func (a *App) openContactQR(peer *model.Peer) {
 		return
 	}
 	a.contactQRPeer = peer.Key
-	a.contactQRText = contactQRText(peer)
+	a.openQRText(contactQRText(peer))
+}
+
+func (a *App) openQRText(text string) {
+	if a.service == nil {
+		return
+	}
+	a.contactQRText = strings.TrimSpace(text)
 	a.contactQRImage.Set(nil)
 	a.contactQRErr.Set("")
 	a.contactQROpen.Set(true)
@@ -56,7 +63,7 @@ func (a *App) openContactQR(peer *model.Peer) {
 		a.contactQRErr.Set(i18n.T("chat.qrUnavailable"))
 		return
 	}
-	text := a.contactQRText
+	text = a.contactQRText
 	go func() {
 		img, err := a.service.QRCodeImage(text)
 		a.postUI(func() {

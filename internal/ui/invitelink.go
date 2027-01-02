@@ -195,6 +195,13 @@ func (a *App) deleteInviteLink(invite model.ExportedInvite) {
 	})
 }
 
+func (a *App) openInviteLinkQR(invite model.ExportedInvite) {
+	if invite.Link == "" {
+		return
+	}
+	a.openQRText(invite.Link)
+}
+
 func (a *App) copyInviteLink(link string) {
 	if link == "" {
 		return
@@ -380,6 +387,8 @@ func (a *App) inviteLinkRow(invite model.ExportedInvite) {
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(2)).Children(func() {
 			a.iconButtonElement(iconCopy, 28, func() { a.copyInviteLink(invite.Link) }).
 				Label(i18n.T("chat.copyInvite"))
+			a.iconButtonElement(iconQR, 28, func() { a.openInviteLinkQR(invite) }).
+				Label(i18n.T("chat.qrCode"))
 			a.iconButtonElement(iconEdit, 28, func() { a.showInviteForm(&invite) }).
 				Label(i18n.T("chat.inviteEdit"))
 			if !invite.Permanent {

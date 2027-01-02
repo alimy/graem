@@ -827,3 +827,21 @@ func TestPollVoting(t *testing.T) {
 		t.Fatalf("multiple vote options = %q", svc.voteOptions)
 	}
 }
+
+func TestInviteLinkQRCode(t *testing.T) {
+	cfg := config.Default()
+	cfg.APIID = 1
+	cfg.APIHash = "x"
+	svc := &fakeService{ready: true}
+	a := newTestApp(&cfg, svc, Hooks{})
+	a.openInviteLinkQR(model.ExportedInvite{Link: "https://t.me/+design"})
+	waitFor(t, func() bool { return a.contactQRImage.Peek() != nil })
+	if !a.contactQROpen.Peek() || svc.qrText != "https://t.me/+design" || a.contactQRText != "https://t.me/+design" {
+		t.Fatalf("invite qr = open %v qrText %q text %q", a.contactQROpen.Peek(), svc.qrText, a.contactQRText)
+	}
+	a.closeContactQR()
+	a.openInviteLinkQR(model.ExportedInvite{})
+	if a.contactQROpen.Peek() || a.contactQRImage.Peek() != nil {
+		t.Fatal("empty invite link opened qr")
+	}
+}
