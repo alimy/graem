@@ -38,7 +38,14 @@ func (a *App) albumBubble(row model.ChatRow) {
 						from = a.reg.Peer(m.Peer)
 					}
 					if from != nil {
-						a.avatarView(from, theme.AvatarMsg)
+						el := a.avatarView(from, theme.AvatarMsg)
+						if !from.IsSelf {
+							from.Sig.Get()
+							label := from.DisplayName()
+							el.Label(label).Tooltip(label).Focusable().Role(ui.RoleButton)
+							el.Style(s.Cursor(s.CursorPointer))
+							el.OnClick(func() { a.openServicePeer(from.Key) })
+						}
 					} else {
 						ui.Box().Style(s.Width(theme.AvatarMsg), s.Height(theme.AvatarMsg))
 					}
@@ -72,9 +79,7 @@ func (a *App) albumBubble(row model.ChatRow) {
 			}
 			bubble.Children(func() {
 				if row.ShowSender && !out {
-					if name := a.albumSender(m); name != "" {
-						ui.Text(name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(link), s.SingleLine(true))
-					}
+					a.senderNameView(m, link)
 				}
 				a.albumGrid(row.Album)
 				if caption := albumCaption(row.Album); caption != nil {

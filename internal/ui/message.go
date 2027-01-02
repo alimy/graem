@@ -51,7 +51,14 @@ func (a *App) messageBubble(row model.ChatRow) {
 						from = a.reg.Peer(m.Peer)
 					}
 					if from != nil {
-						a.avatarView(from, theme.AvatarMsg)
+						el := a.avatarView(from, theme.AvatarMsg)
+						if !from.IsSelf {
+							from.Sig.Get()
+							label := from.DisplayName()
+							el.Label(label).Tooltip(label).Focusable().Role(ui.RoleButton)
+							el.Style(s.Cursor(s.CursorPointer))
+							el.OnClick(func() { a.openServicePeer(from.Key) })
+						}
 					} else {
 						ui.Box().Style(s.Width(theme.AvatarMsg), s.Height(theme.AvatarMsg))
 					}
@@ -309,28 +316,16 @@ func (a *App) messageBody(m *model.Message, row model.ChatRow, ink, link, date, 
 		return
 	}
 	if row.ShowSender && !m.Out {
-		from := a.reg.Peer(m.From)
-		name := ""
-		color := link
-		if from != nil {
-			from.Sig.Get()
-			name = from.DisplayName()
-			color = theme.PeerColor(string(from.Key))
-		}
-		if m.PostAuthor != "" {
-			name = m.PostAuthor
-		}
-		if name != "" {
-			ui.Text(name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(color), s.SingleLine(true))
-		}
+		a.senderNameView(m, link)
 	}
 	if m.FwdFrom != "" {
 		ui.Text(i18n.T("chat.forwarded")+" "+m.FwdFrom).Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(date), s.SingleLine(true))
 	}
 	if m.ViaBot != "" {
-		ui.Text(func() string {
+		bot := a.reg.Peer(m.ViaBot)
+		show := func() string {
 			name := ""
-			if bot := a.reg.Peer(m.ViaBot); bot != nil {
+			if bot != nil {
 				bot.Sig.Get()
 				if bot.Username != "" {
 					name = "@" + bot.Username
@@ -342,7 +337,12 @@ func (a *App) messageBody(m *model.Message, row model.ChatRow, ink, link, date, 
 				return ""
 			}
 			return i18n.Tf("chat.viaBot", name)
-		}).Style(s.FontSize(11), s.TextColor(date), s.SingleLine(true))
+		}
+		text := ui.Text(show).Style(s.FontSize(11), s.TextColor(link), s.SingleLine(true))
+		if bot != nil {
+			text.Style(s.Cursor(s.CursorPointer))
+			text.OnClick(func() { a.openServicePeer(bot.Key) })
+		}
 	}
 	if m.ReplyToID > 0 {
 		a.replyHeader(m, ink, link, date)
@@ -360,6 +360,28 @@ func (a *App) messageBody(m *model.Message, row model.ChatRow, ink, link, date, 
 		a.messageButtons(m, ink, link)
 	}
 	a.messageFooter(m, date, tick)
+}
+
+func (a *App) senderNameView(m *model.Message, link s.Color) {
+	from := a.reg.Peer(m.From)
+	name := ""
+	color := link
+	if from != nil {
+		from.Sig.Get()
+		name = from.DisplayName()
+		color = theme.PeerColor(string(from.Key))
+	}
+	if m.PostAuthor != "" {
+		name = m.PostAuthor
+	}
+	if name == "" {
+		return
+	}
+	el := ui.Text(name).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(color), s.SingleLine(true))
+	if from != nil && m.PostAuthor == "" && !from.IsSelf {
+		el.Style(s.Cursor(s.CursorPointer))
+		el.OnClick(func() { a.openServicePeer(from.Key) })
+	}
 }
 
 func (a *App) replyHeader(m *model.Message, ink, link, date s.Color) {
@@ -386,7 +408,7 @@ func (a *App) replyHeader(m *model.Message, ink, link, date s.Color) {
 			ui.Text(text).Style(s.FontSize(12), s.TextColor(date), s.SingleLine(true))
 		})
 	}).OnClick(func() {
-		a.scrollToMessage(m.ReplyToID)
+		a.goToReply(m)
 	})
 }
 
