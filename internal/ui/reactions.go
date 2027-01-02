@@ -123,11 +123,15 @@ func (a *App) reactionUsersRow(user model.ReactionUser) {
 	if peer != nil {
 		label = peer.DisplayName()
 	}
-	ui.Row().Style(
+	row := ui.Row().Style(
 		s.Width(s.Fill), s.MinHeight(48), s.Padding(4, 8), s.Gap(10),
 		s.Direction(s.Horizontal), s.Align(s.Center), s.Radius(6),
 		s.Hover(s.Background(s.Palette.SurfaceHover)),
-	).Children(func() {
+	)
+	if peer != nil {
+		row.Style(s.Cursor(s.CursorPointer))
+	}
+	row.Children(func() {
 		if peer != nil {
 			a.avatarView(peer, 34)
 		} else {
@@ -145,5 +149,12 @@ func (a *App) reactionUsersRow(user model.ReactionUser) {
 			)
 		})
 		a.reactionEmojiView(model.MessageReaction{Emoji: user.Emoji, DocumentID: user.DocumentID}, 22)
-	}).Label(label)
+	})
+	row.Label(label)
+	if peer != nil {
+		row.OnClick(func() {
+			a.closeReactionList()
+			a.openServicePeer(peer.Key)
+		})
+	}
 }

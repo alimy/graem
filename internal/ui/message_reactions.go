@@ -147,6 +147,10 @@ func (a *App) reactionChips(m *model.Message, out bool, selecting bool) {
 			})
 			if !selecting {
 				chip.OnClick(func() { a.toggleReaction(m, reaction.Emoji, reaction.DocumentID) })
+				chip.ContextMenu(func(menu *ui.Menu) {
+					styleMenu(menu)
+					a.menuItem(menu, i18n.T("chat.reactions"), iconEmoji).OnClick(func() { a.openReactionList(m) })
+				})
 			}
 		}
 	})
