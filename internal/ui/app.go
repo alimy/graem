@@ -463,6 +463,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		translateLang:         ui.NewSignal(cfg.TranslateLanguage),
 		notifications:         ui.NewSignal(cfg.Notifications),
 		notificationSound:     ui.NewSignal(cfg.NotificationSound),
+		notificationSoundFile: ui.NewSignal(cfg.NotificationSoundFile),
 		notificationPreviews:  ui.NewSignal(cfg.NotificationPreviews),
 		notifyOpen:            ui.NewSignal(false),
 		notifyPreviews:        ui.NewSignal(true),

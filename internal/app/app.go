@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -58,6 +59,8 @@ type App struct {
 	accountsMu    sync.Mutex
 	accounts      accountIndex
 	sound         *audio.Sound
+	soundPath     string
+	soundMu       sync.Mutex
 	tray          *mygo.Tray
 }
 
@@ -76,7 +79,9 @@ func Run() error {
 	}
 	defer func() { _ = log.Close() }()
 
-	a := &App{cfg: cfg, paths: paths, log: log, sound: notificationSound()}
+	a := &App{cfg: cfg, paths: paths, log: log}
+	a.soundPath = strings.TrimSpace(cfg.NotificationSoundFile)
+	a.sound = notificationSoundFromFile(a.soundPath)
 	mygo.App.OnSecondInstance(func(args []string, workingDir string) {
 		a.focusMainWindow()
 	})
@@ -400,11 +405,30 @@ func (a *App) reloadConfig() error {
 			a.startTG()
 		}
 	}
+	a.reloadNotificationSound()
 	return nil
 }
 
+func (a *App) reloadNotificationSound() {
+	path := strings.TrimSpace(a.cfg.NotificationSoundFile)
+	if path == a.soundPath {
+		return
+	}
+	a.soundPath = path
+	go func(p string) {
+		sound := notificationSoundFromFile(p)
+		a.soundMu.Lock()
+		if a.soundPath == p {
+			a.sound = sound
+		}
+		a.soundMu.Unlock()
+	}(path)
+}
+
 func (a *App) saveConfig() error {
-	return a.cfg.Save(a.paths)
+	err := a.cfg.Save(a.paths)
+	a.reloadNotificationSound()
+	return err
 }
 
 func (a *App) showAbout() {
@@ -479,8 +503,13 @@ func (a *App) notify(peer *model.Peer, body string, opts appui.NotifyOptions) {
 	if a.win != nil && a.win.IsFocused() {
 		return
 	}
-	if a.cfg.NotificationSound && !a.cfg.PowerSaving && !opts.SoundOff && a.sound != nil {
-		a.sound.Play()
+	if a.cfg.NotificationSound && !a.cfg.PowerSaving && !opts.SoundOff {
+		a.soundMu.Lock()
+		sound := a.sound
+		a.soundMu.Unlock()
+		if sound != nil {
+			sound.Play()
+		}
 	}
 	if !mygo.NotificationsSupported() {
 		return

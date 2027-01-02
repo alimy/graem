@@ -382,6 +382,16 @@ func (a *App) settingsNotifications() {
 		ui.Text(i18n.T("settings.notifications.sound")).Style(settingsLabel)
 		ui.Switch(a.notificationSound, "")
 	})
+	a.settingsOptionRow(i18n.T("settings.notifications.soundFile"), "", func() {
+		ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+			ui.Button(i18n.T("settings.notifications.soundChoose")).Style(s.Height(28), s.FontSize(11)).
+				OnClick(a.chooseNotificationSoundFile)
+			if a.notificationSoundFile.Get() != "" {
+				ui.Button(i18n.T("settings.notifications.soundDefault")).Style(s.Height(28), s.FontSize(11)).
+					OnClick(func() { a.setNotificationSoundFile("") })
+			}
+		})
+	})
 	ui.Watch(func() bool { return a.notificationPreviews.Get() }, func(v, prev bool) {
 		if v != prev {
 			a.setNotificationPreviews(v)
@@ -613,4 +623,32 @@ func (a *App) settingsValueRow(label, value string) {
 		ui.Text(label).Style(settingsLabel)
 		ui.Text(value).Selectable().Style(settingsValue)
 	})
+}
+
+func (a *App) chooseNotificationSoundFile() {
+	go func() {
+		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+			Title: i18n.T("settings.notifications.soundChoose"),
+			Filters: []mygo.FileFilter{{
+				Name:       i18n.T("settings.notifications.soundFile"),
+				Extensions: []string{"wav", "mp3", "ogg", "flac", "m4a", "aac", "aiff"},
+				MIMETypes:  []string{"audio/*"},
+			}},
+		})
+		if err != nil || len(paths) == 0 {
+			return
+		}
+		a.postUI(func() { a.setNotificationSoundFile(strings.TrimSpace(paths[0])) })
+	}()
+}
+
+func (a *App) setNotificationSoundFile(path string) {
+	path = strings.TrimSpace(path)
+	a.notificationSoundFile.Set(path)
+	if a.cfg != nil {
+		a.cfg.NotificationSoundFile = path
+	}
+	if a.hooks.SaveConfig != nil {
+		_ = a.hooks.SaveConfig()
+	}
 }
