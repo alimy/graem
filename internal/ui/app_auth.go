@@ -180,6 +180,7 @@ func (a *App) OnLoggedOut() {
 	a.drafts = map[model.PeerKey]string{}
 	a.autoDownloads = map[string]bool{}
 	a.mapPreviews = map[string]*ui.Signal[*ui.Bitmap]{}
+	a.remoteImages = map[string]*ui.Signal[*ui.Bitmap]{}
 	a.mapFailures = map[string]bool{}
 	a.mapRev.Set(0)
 	a.downloads.Set(nil)

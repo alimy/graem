@@ -239,11 +239,19 @@ func (a *App) inlineResultRow(result model.InlineResult) {
 		s.Cursor(s.CursorPointer),
 	).Children(func() {
 		ui.Box().Style(
-			s.Width(30), s.Height(30), s.Radius(8),
+			s.Width(38), s.Height(38), s.Radius(8), s.Overflow(s.Clip),
 			s.Background(s.Palette.Accent.Alpha(0.14)),
 			s.Align(s.Center), s.Justify(s.Center),
 		).Children(func() {
-			ui.Icon(iconSearch).Style(s.Width(15), s.Height(15), s.TextColor(s.Palette.Accent))
+			ui.Dynamic(func() {
+				if result.ThumbURL != "" {
+					if bitmap := a.remoteImage(result.ThumbURL).Get(); bitmap != nil {
+						ui.Image(bitmap).Fit(ui.Cover).Style(s.Width(s.Fill), s.Height(s.Fill))
+						return
+					}
+				}
+				ui.Icon(iconSearch).Style(s.Width(15), s.Height(15), s.TextColor(s.Palette.Accent))
+			})
 		})
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			title := result.Title

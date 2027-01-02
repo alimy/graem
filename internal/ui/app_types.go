@@ -575,6 +575,7 @@ type App struct {
 	autoDownloads         map[string]bool
 	mapPreviewer          *maps.Previewer
 	mapPreviews           map[string]*ui.Signal[*ui.Bitmap]
+	remoteImages          map[string]*ui.Signal[*ui.Bitmap]
 	mapFailures           map[string]bool
 	mapRev                *ui.Signal[int]
 	sendOnEnter           *ui.Signal[bool]

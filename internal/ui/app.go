@@ -540,6 +540,7 @@ func New(cfg *config.Config, paths config.Paths, service Service, hooks Hooks) *
 		cropInSettings:        ui.NewSignal(false),
 		autoDownloads:         map[string]bool{},
 		mapPreviews:           map[string]*ui.Signal[*ui.Bitmap]{},
+		remoteImages:          map[string]*ui.Signal[*ui.Bitmap]{},
 		mapFailures:           map[string]bool{},
 		mapRev:                ui.NewSignal(0),
 		sendOnEnter:           ui.NewSignal(cfg.SendOnEnter),
