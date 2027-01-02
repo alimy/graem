@@ -169,6 +169,7 @@ var zh = map[string]string{
 	"stickers.uninstall":                    "移除贴纸包",
 	"stickers.uninstallFailed":              "无法移除贴纸包。",
 	"gifs.tab":                              "GIF",
+	"gifs.searchPlaceholder":                "搜索 GIF",
 	"gifs.loading":                          "正在加载 GIF…",
 	"gifs.empty":                            "没有已保存的 GIF。",
 	"gifs.error":                            "无法加载 GIF。",

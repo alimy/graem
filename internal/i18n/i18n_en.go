@@ -194,6 +194,7 @@ var en = map[string]string{
 	"stickers.uninstall":                    "Remove sticker set",
 	"stickers.uninstallFailed":              "Could not remove sticker set.",
 	"gifs.tab":                              "GIFs",
+	"gifs.searchPlaceholder":                "Search GIFs",
 	"gifs.loading":                          "Loading GIFs…",
 	"gifs.empty":                            "No saved GIFs.",
 	"gifs.error":                            "Could not load GIFs.",

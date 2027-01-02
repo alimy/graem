@@ -1,6 +1,9 @@
 package appui
 
 import (
+	"strings"
+	"time"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -47,6 +50,142 @@ func (a *App) fetchSavedGifs(force bool) {
 }
 
 func (a *App) gifPanel() {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+		ui.TextInput(a.gifQuery).
+			Placeholder(i18n.T("gifs.searchPlaceholder")).
+			OnChange(func() { a.gifSearchChanged(a.gifQuery.Peek()) }).
+			Style(searchDialogField, s.Height(32)).
+			Label(i18n.T("gifs.searchPlaceholder"))
+		ui.Dynamic(func() {
+			if strings.TrimSpace(a.gifQuery.Get()) != "" {
+				a.gifSearchResultsView()
+				return
+			}
+			a.gifSavedContentView()
+		})
+	})
+}
+
+func (a *App) gifSearchChanged(query string) {
+	a.gifSearchSeq++
+	seq := a.gifSearchSeq
+	query = strings.TrimSpace(query)
+	if query == "" {
+		a.gifSearching.Set(false)
+		a.gifSearchErr.Set("")
+		a.gifInline.Set(nil)
+		return
+	}
+	a.gifSearching.Set(true)
+	a.gifSearchErr.Set("")
+	a.gifInline.Set(nil)
+	if a.ctx == nil || a.service == nil {
+		return
+	}
+	a.ctx.After(300*time.Millisecond, func() {
+		if seq != a.gifSearchSeq || strings.TrimSpace(a.gifQuery.Peek()) == "" {
+			return
+		}
+		peer := a.selectedPeer()
+		if peer == nil {
+			return
+		}
+		go func() {
+			results, err := a.service.InlineQuery(peer, "gif", query)
+			post := func(fn func()) {
+				if a.ctx != nil {
+					a.ctx.Post(fn)
+					return
+				}
+				fn()
+			}
+			post(func() {
+				if seq != a.gifSearchSeq {
+					return
+				}
+				a.gifSearching.Set(false)
+				if err != nil {
+					a.gifSearchErr.Set(err.Error())
+					return
+				}
+				a.gifInline.Set(results)
+			})
+		}()
+	})
+}
+
+func (a *App) gifSearchResultsView() {
+	if a.gifSearching.Get() {
+		ui.Row().Style(s.Width(s.Fill), s.Height(240), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
+			ui.Spinner()
+			ui.Text(i18n.T("gifs.loading")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+		})
+		return
+	}
+	if errText := a.gifSearchErr.Get(); errText != "" {
+		ui.Text(errText).Style(s.FontSize(11), s.TextColor(s.Palette.Danger), s.MaxLines(2), s.Padding(8))
+		return
+	}
+	results := a.gifInline.Get()
+	if results == nil || len(results.Results) == 0 {
+		ui.Column().Style(s.Width(s.Fill), s.Height(240), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			ui.Text(i18n.T("gifs.empty")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+		})
+		return
+	}
+	ui.ScrollView().Style(s.Width(s.Fill), s.Height(240)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+			items := results.Results
+			if len(items) > 40 {
+				items = items[:40]
+			}
+			for i := 0; i < len(items); i += 4 {
+				ui.Row().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+					for _, result := range items[i:min(i+4, len(items))] {
+						a.gifSearchCell(result)
+					}
+				})
+			}
+		})
+	})
+}
+
+func (a *App) gifSearchCell(result model.InlineResult) {
+	el := ui.Box().Style(
+		s.Width(66), s.Height(66), s.Radius(6), s.Overflow(s.Clip),
+		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+		s.Background(s.Palette.Surface), s.Hover(s.Background(s.Palette.SurfaceHover)),
+	).Label(result.Title).Tooltip(result.Title).Focusable().Role(ui.RoleButton)
+	el.Children(func() {
+		ui.Dynamic(func() {
+			if result.ThumbURL != "" {
+				if bitmap := a.remoteImage(result.ThumbURL).Get(); bitmap != nil {
+					ui.Image(bitmap).Fit(ui.Cover).Style(s.Width(s.Fill), s.Height(s.Fill))
+					return
+				}
+			}
+			a.gifBadge()
+		})
+	})
+	el.OnClick(func() { a.sendGifInlineResult(result) })
+}
+
+func (a *App) sendGifInlineResult(result model.InlineResult) {
+	peer := a.selectedPeer()
+	results := a.gifInline.Peek()
+	if peer == nil || results == nil || result.ID == "" || a.service == nil {
+		return
+	}
+	reply := 0
+	if m := a.replyTo.Peek(); m != nil {
+		reply = m.ID
+	}
+	a.service.SendInlineResult(peer, results.QueryID, result.ID, reply, a.topicIDFor(peer))
+	a.CloseComposerPopovers()
+	a.clearComposerAfterSend(peer)
+}
+
+func (a *App) gifSavedContentView() {
 	ui.Dynamic(func() {
 		if a.savedGifsLoading.Get() {
 			ui.Row().Style(s.Width(s.Fill), s.Height(260), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {

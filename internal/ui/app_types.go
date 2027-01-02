@@ -146,6 +146,11 @@ type App struct {
 	inlineOpen                *ui.Signal[bool]
 	inlineResults             *ui.Signal[*model.InlineResults]
 	pendingBotStart           string
+	gifQuery                  *ui.Signal[string]
+	gifInline                 *ui.Signal[*model.InlineResults]
+	gifSearching              *ui.Signal[bool]
+	gifSearchErr              *ui.Signal[string]
+	gifSearchSeq              int
 	inlineLoading             *ui.Signal[bool]
 	inlineMoreLoading         *ui.Signal[bool]
 	inlineErr                 *ui.Signal[string]
