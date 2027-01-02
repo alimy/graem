@@ -36,6 +36,7 @@ func (a *App) startCall(peer *model.Peer) {
 
 func (a *App) openCallWindow() {
 	a.callOpen.Set(true)
+	a.updateCallRing()
 	if a.hooks.OpenWindow != nil {
 		if a.callWin == nil {
 			a.callWin = a.hooks.OpenWindow(WindowSpec{
@@ -58,6 +59,7 @@ func (a *App) closeCallWindow() {
 	a.callOpen.Set(false)
 	a.callState.Set(model.CallIdle)
 	a.callSeconds.Set(0)
+	a.updateCallRing()
 	if win != nil {
 		win.Close()
 	}
@@ -84,6 +86,7 @@ func (a *App) callWindowClosed() {
 	a.callOpen.Set(false)
 	a.callState.Set(model.CallIdle)
 	a.callSeconds.Set(0)
+	a.updateCallRing()
 	if state == model.CallConnected && seconds > 0 {
 		a.openCallRating(peer, seconds)
 	}
@@ -122,6 +125,7 @@ func (a *App) OnCallState(peer *model.Peer, state model.CallState, err error) {
 	wasConnected := a.callState.Peek() == model.CallConnected
 	seconds := a.callSeconds.Peek()
 	a.callState.Set(state)
+	a.updateCallRing()
 	if state == model.CallEnded {
 		if err != nil {
 			a.toast(i18n.T("call.failed") + ": " + graemtg.FriendlyError(err))
@@ -153,6 +157,7 @@ func (a *App) acceptCall() {
 	}
 	a.callState.Set(model.CallConnecting)
 	a.callIncoming.Set(false)
+	a.updateCallRing()
 	a.service.AcceptCall()
 }
 
@@ -268,4 +273,13 @@ func (a *App) callStateLabel() string {
 	default:
 		return ""
 	}
+}
+
+func (a *App) updateCallRing() {
+	if a.hooks.CallRing == nil {
+		return
+	}
+	state := a.callState.Peek()
+	on := a.callOpen.Peek() && (state == model.CallIncoming || state == model.CallCalling)
+	a.hooks.CallRing(on, a.callVolume.Peek())
 }

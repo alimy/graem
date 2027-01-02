@@ -61,6 +61,9 @@ type App struct {
 	sound         *audio.Sound
 	soundPath     string
 	soundMu       sync.Mutex
+	ringtone      *audio.Sound
+	ringPlayer    *audio.Player
+	ringMu        sync.Mutex
 	tray          *mygo.Tray
 }
 
@@ -82,6 +85,7 @@ func Run() error {
 	a := &App{cfg: cfg, paths: paths, log: log}
 	a.soundPath = strings.TrimSpace(cfg.NotificationSoundFile)
 	a.sound = notificationSoundFromFile(a.soundPath)
+	a.ringtone = ringtoneSound()
 	mygo.App.OnSecondInstance(func(args []string, workingDir string) {
 		a.focusMainWindow()
 	})
@@ -109,6 +113,7 @@ func (a *App) start() {
 	a.sessionLocked = a.sessionStore.Encrypted()
 	a.ui = appui.New(a.cfg, a.paths, a, appui.Hooks{
 		Notify:        a.notify,
+		CallRing:      a.callRing,
 		OpenWindow:    a.openWindowHandle,
 		OpenWebWindow: a.openWebWindowHandle,
 		SaveFile:      a.saveFile,

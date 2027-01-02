@@ -153,6 +153,7 @@ func (a *App) setCallVolume(volume float64) {
 	}
 	a.callVolume.Set(volume)
 	a.cfg.CallVolume = volume
+	a.updateCallRing()
 	if a.hooks.SaveConfig != nil {
 		_ = a.hooks.SaveConfig()
 	}

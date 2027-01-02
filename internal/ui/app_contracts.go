@@ -284,6 +284,7 @@ type WindowSpec struct {
 type Hooks struct {
 	Notify        func(peer *model.Peer, text string, opts NotifyOptions)
 	OpenURL       func(string)
+	CallRing      func(on bool, volume float64)
 	OpenWindow    func(opts WindowSpec, view func()) WindowHandle
 	OpenWebWindow func(opts WebWindowSpec) WindowHandle
 	SaveFile      func(title, name string) (string, error)

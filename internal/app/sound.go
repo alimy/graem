@@ -42,3 +42,49 @@ func notificationSoundFromFile(path string) *audio.Sound {
 	}
 	return notificationSound()
 }
+
+func ringtoneSound() *audio.Sound {
+	const rate = 44100
+	duration := 1.2
+	n := int(rate * duration)
+	samples := make([]float32, n)
+	for i := range samples {
+		t := float64(i) / rate
+		phase := t - 0.6*math.Floor(t/0.6)
+		env := math.Sin(math.Pi * phase / 0.45)
+		if phase > 0.45 {
+			env = 0
+		}
+		freq := 720.0
+		if phase > 0.22 {
+			freq = 880.0
+		}
+		samples[i] = float32(0.14 * env * math.Sin(2*math.Pi*freq*t))
+	}
+	return audio.NewSound(rate, 1, samples)
+}
+
+func (a *App) callRing(on bool, volume float64) {
+	a.ringMu.Lock()
+	defer a.ringMu.Unlock()
+	enabled := on && a.cfg != nil && a.cfg.CallRingtone && !a.cfg.PowerSaving
+	if !enabled {
+		if a.ringPlayer != nil {
+			a.ringPlayer.Close()
+			a.ringPlayer = nil
+		}
+		return
+	}
+	if a.ringPlayer != nil {
+		a.ringPlayer.SetVolume(volume)
+		return
+	}
+	if a.ringtone == nil {
+		a.ringtone = ringtoneSound()
+	}
+	p := a.ringtone.NewPlayer()
+	p.SetLoop(true)
+	p.SetVolume(volume)
+	p.Play()
+	a.ringPlayer = p
+}
