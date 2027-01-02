@@ -46,7 +46,7 @@ func TestViewerLoadErrorRetry(t *testing.T) {
 		tt.Frame()
 		return a.media.Get(m.Media.Location, 1600).Peek() != nil
 	})
-	if tt.HasText("Could not load this photo.") {
-		t.Fatalf("viewer error still shown: %v", tt.Texts())
+	if err := a.media.LoadError(m.Media.Location, 1600).Peek(); err != "" {
+		t.Fatalf("viewer error signal still set: %q", err)
 	}
 }

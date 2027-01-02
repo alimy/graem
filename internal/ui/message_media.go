@@ -345,6 +345,14 @@ func (a *App) photoImageViewCorners(media model.Media, w, h float32, auto bool, 
 			if bitmap := sig.Get(); bitmap != nil {
 				a.photoBitmapView(bitmap, w, h)
 			} else if auto {
+				if errText := a.media.LoadError(media.Location, 900).Get(); errText != "" {
+					ui.Column().Style(
+						s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(6),
+					).PassThrough(true).Children(func() {
+						ui.Text(i18n.T("viewer.failed")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))
+					})
+					return
+				}
 				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 					ui.Spinner()
 				})
